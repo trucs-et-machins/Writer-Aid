@@ -8,6 +8,7 @@ pub mod capture;
 pub mod continuity;
 pub mod desk;
 pub mod gallery;
+pub mod graph;
 pub mod inbox;
 pub mod ledger;
 pub mod marks;

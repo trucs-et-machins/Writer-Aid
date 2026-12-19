@@ -1134,6 +1134,44 @@ route = "/timeline/calendar"
 theme = "dark"
 viewport = "desktop"
 
+# `/graph?of=demo:iris` is the graph around Iris (two links away); `/graph` the whole vault.
+
+[[shot]]
+name = "graph-light-desktop"
+route = "/graph?of=demo:iris"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "graph-light-phone"
+route = "/graph?of=demo:iris"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "graph-dark-desktop"
+route = "/graph?of=demo:iris"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "graph-dark-phone"
+route = "/graph?of=demo:iris"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "graph-all-light-desktop"
+route = "/graph"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "graph-all-light-phone"
+route = "/graph"
+theme = "light"
+viewport = "phone"
+
 [[shot]]
 name = "continuity-light-desktop"
 route = "/continuity"

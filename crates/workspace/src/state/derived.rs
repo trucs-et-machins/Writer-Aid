@@ -93,6 +93,15 @@ impl Derived {
         found
     }
 
+    /// What each page links to: target ids and folded title-link names.
+    pub(crate) fn outgoing(
+        &self,
+    ) -> impl Iterator<Item = (PageId, &BTreeSet<PageId>, &BTreeSet<String>)> {
+        self.links
+            .iter()
+            .map(|(id, out)| (*id, &out.ids, &out.names))
+    }
+
     /// Titles of every page not in the trash, in title order.
     pub(crate) fn titles(&self) -> impl Iterator<Item = &TitleEntry> {
         self.titles.values()

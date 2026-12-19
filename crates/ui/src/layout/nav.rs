@@ -88,6 +88,7 @@ fn is_current(place: Place, shell: Shell) -> bool {
         (place == Place::Binder && list == ListPane::Binder)
             || (place == Place::Wiki && list == ListPane::Wiki)
     } else {
-        place == here || (place == Place::Wiki && here == Place::Relationships)
+        place == here
+            || (place == Place::Wiki && matches!(here, Place::Relationships | Place::Graph))
     }
 }

@@ -17,6 +17,5 @@ Set aside at planning time (2026-11-28) for their size, not their value.
 
 | Item | Note | Effort |
 |---|---|---|
-| Graph view | Pages as dots, links as lines, tap to open; it must stay fast and readable on a phone | L |
 | Story maps | Pins for places on a map image. The vault holds no images yet: needs attachments first (a new record kind, an ADR) | XL |
 | Facts pinned to chapters | "Blue eyes until chapter 12". Planned as the biggest data-model change; cheaper now as facts pinned to story dates (ADR 0017) | L |
