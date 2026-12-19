@@ -33,6 +33,9 @@
 
 # `/settings?section=spelling` scrolls to that section.
 
+# `/page/demo:maren/interview` interviews Maren's sheet; `?step=N` opens at question N,
+# `?step=done` at the finish screen.
+
 [[shot]]
 name = "home-light-desktop"
 route = "/"
@@ -1672,4 +1675,64 @@ viewport = "desktop"
 name = "settings-writing-light-phone"
 route = "/settings?section=writing"
 theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "interview-light-desktop"
+route = "/page/demo:maren/interview?step=5"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "interview-light-phone"
+route = "/page/demo:maren/interview?step=5"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "interview-dark-desktop"
+route = "/page/demo:maren/interview?step=5"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "interview-dark-phone"
+route = "/page/demo:maren/interview?step=5"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "interview-done-light-desktop"
+route = "/page/demo:maren/interview?step=done"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "interview-done-light-phone"
+route = "/page/demo:maren/interview?step=done"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "interview-done-dark-desktop"
+route = "/page/demo:maren/interview?step=done"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "interview-done-dark-phone"
+route = "/page/demo:maren/interview?step=done"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "interview-choice-light-phone"
+route = "/page/demo:maren/interview?step=1"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "interview-links-dark-phone"
+route = "/page/demo:maren/interview?step=4"
+theme = "dark"
 viewport = "phone"

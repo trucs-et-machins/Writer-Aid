@@ -1,4 +1,6 @@
-//! The page's overflow menu: read, snapshot now, freeze the draft, writing sprint, focus mode,
+//! The page's overflow menu.
+//!
+//! Read, interview (sheets), snapshot now, freeze the draft, writing sprint, focus mode,
 //! typewriter scrolling, edit lens, reading marks, plain-text export, stop for today, trash.
 
 pub mod freeze;
@@ -25,6 +27,7 @@ use super::{changes, hat, saver};
 use crate::components::{Menu, MenuItem};
 use crate::layout::use_shell;
 use crate::platform;
+use crate::screens::interview::flow::can_interview;
 use crate::screens::settings::backup::{Ask, BackupDialog};
 use crate::state::{AppState, use_app, use_sprint};
 
@@ -54,9 +57,13 @@ pub fn PageMenu(
                 .is_some_and(|v| behavior(v) == Behavior::Manuscript)
         })
     });
+    let sheet = has_sheet(state);
     view! {
         <Menu label="More">
             <MenuItem icon="visibility" label="Read" on:click=move |_| read(app, state, editor, leave) />
+            <Show when=move || sheet.get()>
+                <MenuItem icon="person" label="Interview…" on:click=move |_| interview(app, state, editor, leave) />
+            </Show>
             <MenuItem icon="history" label="Snapshot now" on:click=move |_| snapshots::take(app, state, editor) />
             <Show when=move || manuscript.get()>
                 <MenuItem icon="bookmark" label="Freeze draft…" on:click=move |_| freezing.set(true) />
@@ -167,6 +174,26 @@ fn read(app: AppState, state: PageState, editor: EditorRef, leave: Leave) {
         saver::settled().await;
         leave.try_with_value(|go| go(&format!("/read?from={id}")));
     });
+}
+
+/// Whether the page has a sheet to interview (tracked).
+fn has_sheet(state: PageState) -> Memo<bool> {
+    Memo::new(move |_| {
+        state.view.with(|view| {
+            view.as_ref()
+                .and_then(|view| view.template.as_ref())
+                .is_some_and(can_interview)
+        })
+    })
+}
+
+/// Saves, then asks the sheet's questions one by one.
+fn interview(app: AppState, state: PageState, editor: EditorRef, leave: Leave) {
+    let Some(id) = state.id.get_untracked() else {
+        return;
+    };
+    state.flush(app, editor);
+    leave.try_with_value(|go| go(&format!("/page/{id}/interview")));
 }
 
 /// Saves, moves the page to the trash (with Undo), and goes back to its list.

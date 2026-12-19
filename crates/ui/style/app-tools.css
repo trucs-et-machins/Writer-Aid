@@ -1,4 +1,4 @@
-/* The tool screens: desk, search, quick switcher, inbox, capture, sync and conflicts, ledger.
+/* The tool screens: desk, search, quick switcher, inbox, capture, sync and conflicts, ledger, interview.
    Owned by the tool-screens builder (crates/ui/src/screens/{desk,search,inbox}). Linked by
    index.html. */
 @import url("app-tools-desk.css");
@@ -9,3 +9,4 @@
 @import url("app-tools-timeline.css");
 @import url("app-tools-continuity.css");
 @import url("app-tools-ledger.css");
+@import url("app-tools-interview.css");

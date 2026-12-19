@@ -183,6 +183,11 @@ impl PageState {
         if let Some(text) = editor.text() {
             saver::body(app, id, text);
         }
+        self.save_now(app);
+    }
+
+    /// Saves delayed metadata edits at once, if any wait.
+    pub fn save_now(self, app: AppState) {
         let pending = self.pending.timer.try_update_value(Option::take).flatten();
         if let Some(timer) = pending {
             timer.clear();

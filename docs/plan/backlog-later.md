@@ -2,7 +2,6 @@
 
 | Item | Note | Effort |
 |---|---|---|
-| Interview mode | Fill a sheet one question per screen | M |
 | Standard manuscript DOCX | For submissions | M |
 | Watermarked beta-reader copies | Attribute leaks | M |
 | QR pairing | One-time key for an expiring encrypted blob, never the Dropbox token | L |
