@@ -49,7 +49,7 @@ pub(crate) fn edit(cx: &mut Ctx<'_>, call: &EditMark) -> Result<(), ApiError> {
         .pays_off
         .or(mark.pays_off)
         .filter(|_| call.kind == MarkKind::Payoff);
-    let kept = link.is_some() && link == mark.pays_off;
+    let kept = call.kind == MarkKind::Payoff && link == mark.pays_off;
     if !kept {
         mark.pays_off = ledger::check(cx.state, call.kind, &call.note, link)?;
     }

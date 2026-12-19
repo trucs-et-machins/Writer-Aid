@@ -139,3 +139,23 @@ fn continuity_flags_open_setups_late_in_the_manuscript_and_orphans() {
     ok(&mut ws, "mark.delete", json!({"id": late}));
     assert_eq!(of(&mut ws, "orphan_payoff"), [pair("Scene 4", "")]);
 }
+
+#[test]
+fn a_payoff_without_a_link_can_still_be_edited() {
+    let mut ws = fresh();
+    let (_, _, shot) = gun_and_shot(&mut ws);
+    let id: wa_domain::MarkId = serde_json::from_value(shot.clone()).unwrap();
+    if let Some(wa_domain::MarkRecord::Live(mark)) = ws.state.marks.get_mut(&id) {
+        mark.pays_off = None;
+    }
+    ok(
+        &mut ws,
+        "mark.edit",
+        json!({"id": shot, "kind": "payoff", "note": "Imported."}),
+    );
+    assert_eq!(
+        ledger(&mut ws)["orphans"][0]["note"],
+        "Imported.",
+        "still an orphan"
+    );
+}

@@ -37,8 +37,13 @@
   the guide's "new enum variant" row). 0.5.2 parses a mark file through `load::parse`: an
   unknown `kind` fails, so the record is `Read::Newer`. It is counted in "files from a newer
   version", never shown, never written over (`VaultStore` writes only files it holds), its
-  sweep cannot see it, and sync carries it as opaque bytes (a losing version it cannot read
-  is stashed encrypted in `local/conflicts/`, never dropped). A marker of a deleted setup
+  sweep cannot see it, and its first download is carried as opaque bytes (a losing version
+  it cannot read is stashed encrypted in `local/conflicts/`, never dropped). Once an
+  updated device edits or deletes that setup or payoff, 0.5.2 holds two versions it cannot
+  read and its sync plan waits on that path: it keeps its older copy, skips the path every
+  round, and its count of writes waiting to sync can stay up. Nothing is lost: the remote
+  keeps the newest version, and an updated device settles the path by lineage (ADR 0014:
+  where both sides differ, that path waits for an update). A marker of a deleted setup
   has no kind, so 0.5.2 reads it as any marker. Evidence:
   - `crates/app/src/tests/golden/older.rs` freezes 0.5.2's mark types (copied from tag
     `v0.5.2`) and shows, on fixture `format-2-g`, that each setup and payoff is refused and

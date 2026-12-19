@@ -68,6 +68,9 @@ Reading marks (0.5 and later) sit in `writer-aid-marks.json`: `{"marks": [...]}`
 its old `id` and `page`, `kind`, `note`, `anchor` (`quote`, `prefix`, `suffix`, `offset`),
 `created`, `updated`, `done` (ISO 8601 UTC) and `conflict`. Import gives them new ids on the
 new pages and drops those of pages left out; a mark it cannot read is named once.
+Setups and payoffs are marks of kinds `setup` and `payoff`; a payoff also has `pays_off`, its
+setup's old id, which import maps to the setup's new id, or drops (an orphan) when the setup
+is not imported ([ADR 0025](../adr/0025-setup-payoff-ledger.md)).
 
 **Editing a backup by hand:** edit title, tags, aliases, synopsis, status and body freely
 (a byte order mark, CRLF lines and one-line lists like `tags: [a, "b, c"]` are fine). Sheet
