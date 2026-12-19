@@ -97,8 +97,8 @@ fn story_time(all: &mut Vec<Value>) {
 
 /// Fills a new vault: the pages, a snapshot, a snapshot of the purged page 12 replaced by
 /// its marker (from `format-2-b`), two devices, relationships (from `format-2-d`), marks
-/// (from `format-2-e`), a conflict copy and a page written by three sessions, so its stamp
-/// names three chains.
+/// (from `format-2-e`), setups and payoffs (from `format-2-g`), a conflict copy and a page
+/// written by three sessions, so its stamp names three chains.
 pub(super) fn fill(vault: &Arc<Vault>) {
     let mut store = VaultStore::new(Arc::clone(vault), 0);
     for record in pages() {
@@ -113,6 +113,7 @@ pub(super) fn fill(vault: &Arc<Vault>) {
     store.put_snapshot(&snapshot).unwrap();
     gone_snapshot(&mut store);
     marks(&mut store);
+    super::story::fill(&mut store);
     devices(&mut store);
     super::relations::fill(vault, &mut store);
     copy_of_first(vault, &mut store);

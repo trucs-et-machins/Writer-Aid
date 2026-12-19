@@ -10,6 +10,7 @@ pub mod desk;
 pub mod gallery;
 pub mod graph;
 pub mod inbox;
+pub mod ledger;
 pub mod marks;
 pub mod page;
 pub mod read;

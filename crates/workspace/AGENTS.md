@@ -31,7 +31,7 @@ flowchart TD
 | `Workspace::open(loaded, me, device_name, store)` | Unlock: index what the vault held (`Loaded`) |
 | `Workspace::create_new(me, device_name, store, now)` | New vault: starter templates, "My Book" › "Chapter 1" › "Scene 1" |
 | `Workspace::demo(store, now)`, `demo_page_id(key)` | Feature `demo`: `fixtures/demo/demo.json` with stable FNV-1a ids |
-| `Workspace::handle(request, now)` | Answer one call (57 names, see `dispatch.rs`) |
+| `Workspace::handle(request, now)` | Answer one call (59 names, see `dispatch.rs`) |
 | `add_conflict_copy(id, version, now)` | Keeps a version as page `id` after the original, tagged `conflict`; false if `id` was ever used |
 | `is_copy_of`, `take_copies()` | Whether a copy still holds a version; copies made by saves |
 | `bury(id, now)` | Writes the tombstone again for a purged page that came back |
@@ -56,8 +56,9 @@ flowchart TD
 | `state.rs`, `state/derived.rs` | Pages, snapshots, devices, index; words, links, titles, kinds |
 | `tree.rs`, `backlinks.rs`, `text.rs` | Ranks and the binder; backlink context and `excerpt`; text helpers |
 | `calls/mentions.rs`, `calls/names.rs` | Appearances and linking mentions; the name harvester (manuscript bodies only, names of live pages known) |
-| `seed.rs`, `demo.rs`, `demo/fixture.rs`, `demo/relations.rs`, `demo/marks.rs`, `hooks.rs` | New vault, demo world (with relationships and marks), conflict copies |
-| `calls/continuity.rs` + `continuity/` | `continuity.list`: `links`, `dates` (undated, out of order), `lives` (after death, before birth), `relations` |
+| `seed.rs`, `demo.rs`, `demo/fixture.rs`, `demo/relations.rs`, `demo/marks.rs`, `demo/ledger.rs`, `hooks.rs` | New vault, demo world (with relationships, marks, setups and payoffs), conflict copies |
+| `calls/continuity.rs` + `continuity/` | `continuity.list`: `links`, `dates` (undated, out of order), `lives` (after death, before birth), `relations`, `setups` (open in the last fifth, orphan payoffs) |
+| `calls/ledger.rs` | `ledger.list`; `check` (a setup's label, a payoff's live setup); `Places` (binder order, chapter numbers) ([ADR 0025](../../docs/adr/0025-setup-payoff-ledger.md)) |
 | `relations.rs`, `calls/relations.rs` | `Relations` for the app around sync; the `relation.*` calls |
 | `calls/graph.rs` + `graph/` | `graph.get`: `whole` (dots, lines, hops by breadth-first search), `layout` (force layout) |
 | `marks.rs`, `calls/marks.rs`, `calls/reading.rs` | `Marks` for the app around sync; `mark.*` (never change the text); `read.pages` in binder order, `mark.list` (the queue, detached marks included) |

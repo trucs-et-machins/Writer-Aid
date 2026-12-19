@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DEFAULT_CONFIG, parseConfig } from "../src/config";
 import { parseMarks } from "../src/markspans";
+import { cardBody } from "../src/readmarks";
 
 test("byte offsets become UTF-16 spans in text order", () => {
   const doc = "Café 🙂 noir. Plain end.";
@@ -30,7 +31,7 @@ test("bad entries are left out", () => {
     "nonsense",
     { kind: "good", from: 0, to: 5 },
   ]);
-  assert.deepEqual(parseMarks(json, doc), [{ from: 0, to: 5, kind: "good", note: "" }]);
+  assert.deepEqual(parseMarks(json, doc), [{ from: 0, to: 5, kind: "good", note: "", setup: "" }]);
   assert.deepEqual(parseMarks("not json", doc), []);
   assert.deepEqual(parseMarks("{}", doc), []);
 });
@@ -39,4 +40,22 @@ test("marks show by default and can be hidden", () => {
   assert.equal(DEFAULT_CONFIG.marks, true);
   assert.equal(parseConfig('{"marks":false}', DEFAULT_CONFIG).marks, false);
   assert.equal(parseConfig('{"marks":"no"}', DEFAULT_CONFIG).marks, true);
+});
+
+test("setups and payoffs carry their label, and a payoff's card names its setup", () => {
+  const doc = "The gun. It went off.";
+  const json = JSON.stringify([
+    { kind: "setup", note: "The gun", from: 0, to: 8, pays_off: null, setup_label: "" },
+    { kind: "payoff", note: "", from: 9, to: 21, pays_off: "x", setup_label: "The gun" },
+  ]);
+  const [setup, payoff] = parseMarks(json, doc);
+  if (!setup || !payoff) {
+    throw new Error("two spans");
+  }
+  assert.deepEqual(cardBody(setup), ["The gun"]);
+  assert.deepEqual(cardBody(payoff), ["Pays off: The gun"]);
+  assert.deepEqual(cardBody({ ...payoff, setup: "", note: "Bang." }), [
+    "Its setup is gone.",
+    "Bang.",
+  ]);
 });

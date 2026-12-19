@@ -1,10 +1,11 @@
 //! `continuity.list`: possible continuity problems, worked out in memory from the pages,
-//! their story dates and the relationships. One rule per module; nothing is stored.
+//! their story dates, the relationships and the setup/payoff ledger. One rule per module; nothing is stored.
 
 mod dates;
 mod links;
 mod lives;
 mod relations;
+mod setups;
 
 use wa_api::saving::CONFLICT_TAG;
 use wa_api::{Finding, FindingKind};
@@ -39,6 +40,7 @@ pub(crate) fn list(state: &State) -> Vec<Finding> {
     found.extend(lives::outside_lives(&scan));
     found.extend(dates::out_of_order(&scan));
     found.extend(relations::odd(&scan));
+    found.extend(setups::promises(&scan));
     found
 }
 

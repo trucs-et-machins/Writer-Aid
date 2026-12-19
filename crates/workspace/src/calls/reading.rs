@@ -48,8 +48,9 @@ fn find(nodes: &[TreeNode], id: PageId) -> Option<&TreeNode> {
     })
 }
 
-/// Every mark on a page outside the trash, in manuscript order, then other pages by title;
-/// last, the kept versions whose page is gone (they are never swept, ADR 0019).
+/// Every reading mark on a page outside the trash, in manuscript order, then other pages
+/// by title; last, the kept versions whose page is gone (they are never swept, ADR 0019).
+/// Setups and payoffs are listed by the ledger instead.
 pub(crate) fn queue(state: &State) -> Vec<MarkRow> {
     let mut order = Vec::new();
     tree::flatten(&tree::binder(state), &mut order);
@@ -58,8 +59,8 @@ pub(crate) fn queue(state: &State) -> Vec<MarkRow> {
         .marks
         .values()
         .filter_map(|record| match record {
-            MarkRecord::Live(mark) => listed(state, &places, mark),
-            MarkRecord::Gone(_) => None,
+            MarkRecord::Live(mark) if !mark.kind.is_story() => listed(state, &places, mark),
+            MarkRecord::Live(_) | MarkRecord::Gone(_) => None,
         })
         .collect();
     rows.sort_by(|a, b| {
@@ -127,7 +128,7 @@ fn listed(
 }
 
 /// Whether the page or one of its ancestors is in the trash.
-fn is_trashed(state: &State, page: &Page) -> bool {
+pub(crate) fn is_trashed(state: &State, page: &Page) -> bool {
     page.meta.trashed.is_some()
         || tree::ancestors(state, page.id)
             .iter()
@@ -135,7 +136,7 @@ fn is_trashed(state: &State, page: &Page) -> bool {
 }
 
 /// The page itself if it is a chapter, else its nearest chapter above.
-fn chapter_of<'a>(state: &'a State, page: &'a Page) -> Option<&'a Page> {
+pub(crate) fn chapter_of<'a>(state: &'a State, page: &'a Page) -> Option<&'a Page> {
     let is_chapter = |it: &&Page| it.meta.kind.as_str() == builtin::CHAPTER;
     if is_chapter(&page) {
         return Some(page);

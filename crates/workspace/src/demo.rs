@@ -1,6 +1,7 @@
 //! The synthetic demo world (feature `demo`): `fixtures/demo/demo.json` with stable ids.
 
 mod fixture;
+mod ledger;
 mod marks;
 mod relations;
 
@@ -65,9 +66,10 @@ const WORDS: [&str; 8] = [
     "Vantongeren",
 ];
 
-/// Writes every demo page, mark, device state and relationship through the store.
+/// Writes every demo page, mark (setups and payoffs too), device state and relationship through the store.
 pub(crate) fn write(cx: &mut Ctx<'_>, demo: Demo) -> Result<(), ApiError> {
     marks::write(cx, &demo.pages)?;
+    ledger::write(cx, &demo.pages)?;
     let id = demo_page_id("dictionary");
     cx.put_page(crate::calls::dictionary::demo_page(id, &WORDS, cx.now)?)?;
     for page in demo.pages {

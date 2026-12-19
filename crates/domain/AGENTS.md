@@ -25,7 +25,7 @@ has `extra`, and `tests/round_trip.rs` covers every type.
 | `names.rs`, `names/` | `harvest_names`: recurring capitalised names (`scan` reads runs, `stop` the EN/FR stop lists) |
 | `device.rs`, `stats.rs` | `DeviceState` (`build`, `seen`), `latest_bridge`, `week_summary` |
 | `device/lock.rs` | `LockRequest`, `LockAck`, `LockOrder` (epoch, then device id), `lock_due`, `next_lock_epoch` (epochs over `MAX_EPOCH_JUMP` above the others' ignored), `answered` ([ADR 0020](../../docs/adr/0020-passphrase-change-and-rekey.md)) |
-| `mark.rs`, `mark/anchor.rs` | `MarkRecord` (live, or `"state": "gone"`), `Mark`, `MarkKind`; `Anchor::around`/`locate` (quote, 32 characters each side, offset; `None` = detached) ([ADR 0019](../../docs/adr/0019-reading-marks.md)) |
+| `mark.rs`, `mark/anchor.rs` | `MarkRecord` (live, or `"state": "gone"`), `Mark`, `MarkKind` (reading `ALL`, story `STORY`: setup, payoff naming its setup in `pays_off`, [ADR 0025](../../docs/adr/0025-setup-payoff-ledger.md)); `Anchor::around`/`locate` (quote, 32 characters each side, offset; `None` = detached) ([ADR 0019](../../docs/adr/0019-reading-marks.md)) |
 | `relation.rs` | `Relation` (two pages, a label each way, note, reserved `start`/`end` story days), `RelationRecord` (`state` live or gone), `RelationTombstone`, `RELATION_PAIRS` ([ADR 0018](../../docs/adr/0018-relationship-records.md)) |
 | `snapshot.rs` | `Snapshot`; `SnapshotRecord` (live without `state`, or `"state": "gone"`), `SnapshotTombstone` ([ADR 0016](../../docs/adr/0016-snapshot-tombstones.md)) |
 | `starter.rs` | `starter_templates`: the nine built-in template pages (tests in `starter/tests.rs`) |

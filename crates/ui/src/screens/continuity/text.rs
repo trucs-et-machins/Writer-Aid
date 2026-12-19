@@ -20,15 +20,18 @@ pub enum Filter {
     Lives,
     /// Odd relationships.
     Relationships,
+    /// Setups left open late, and payoffs without a setup.
+    Promises,
 }
 
 /// The chips, in the order they show.
-pub const FILTERS: [(Filter, &str); 5] = [
+pub const FILTERS: [(Filter, &str); 6] = [
     (Filter::All, "All"),
     (Filter::Links, "Links"),
     (Filter::Dates, "Dates"),
     (Filter::Lives, "Life dates"),
     (Filter::Relationships, "Relationships"),
+    (Filter::Promises, "Setups"),
 ];
 
 impl Filter {
@@ -40,6 +43,7 @@ impl Filter {
             Self::Dates => matches!(kind, FindingKind::Undated | FindingKind::OutOfOrder),
             Self::Lives => matches!(kind, FindingKind::AfterDeath | FindingKind::BeforeBirth),
             Self::Relationships => matches!(kind, FindingKind::Relationship),
+            Self::Promises => matches!(kind, FindingKind::OpenSetup | FindingKind::OrphanPayoff),
         }
     }
 }
@@ -62,6 +66,8 @@ pub const fn kind_label(kind: FindingKind) -> (&'static str, &'static str) {
         FindingKind::BeforeBirth => ("Before birth", "person"),
         FindingKind::OutOfOrder => ("Out of order", "history"),
         FindingKind::Relationship => ("Relationship", "account_tree"),
+        FindingKind::OpenSetup => ("Open setup", "link"),
+        FindingKind::OrphanPayoff => ("Payoff", "link"),
     }
 }
 
@@ -106,15 +112,27 @@ pub fn explain(found: &Finding) -> String {
             "Set on {when}, before {who} just above it ({then}). Tag it “flashback” if that is the plan."
         ),
         FindingKind::Relationship => relation_words(found),
+        FindingKind::OpenSetup => format!(
+            "Sets up {} this late, and nothing pays it off yet.",
+            quoted(&found.name, "a promise")
+        ),
+        FindingKind::OrphanPayoff => {
+            "Pays off a setup that was deleted or is in the trash.".to_owned()
+        },
+    }
+}
+
+/// `name` in quotes, or `none` when it is empty.
+fn quoted(name: &str, none: &str) -> String {
+    if name.is_empty() {
+        none.to_owned()
+    } else {
+        format!("“{name}”")
     }
 }
 
 fn link_words(found: &Finding) -> String {
-    let name = if found.name.is_empty() {
-        "a page".to_owned()
-    } else {
-        format!("“{}”", found.name)
-    };
+    let name = quoted(&found.name, "a page");
     match found.why {
         Some(Why::Trashed) => format!("Links to {}, which is in the trash.", other(found)),
         Some(Why::ConflictCopy) => {

@@ -21,7 +21,7 @@ flowchart LR
 | Architecture | [vault-format](architecture/vault-format.md) | Files, keyslots, encryption layout |
 | Architecture | [sync](architecture/sync.md) | Engine, remotes, conflicts |
 | Security | [threat-model](security/threat-model.md) | What we defend, what we do not |
-| Decisions | [adr/](adr/) | ADRs 0001 to 0024 |
+| Decisions | [adr/](adr/) | ADRs 0001 to 0025 |
 | Research | [stack](research/2026-11-stack.md), [tooling](research/2026-11-tooling.md), [sync-crypto](research/2026-11-sync-crypto.md), [feature-debate](research/2026-11-feature-debate.md) | Evidence behind the ADRs |
 | Guides | [install](guides/install.md) | Install, first start, the warnings: for friends |
 | Guides | [getting-started](guides/getting-started.md) | Set up a Fedora/Nobara machine |
@@ -59,6 +59,7 @@ flowchart LR
 | [0022](adr/0022-offline-spelling.md) | Offline spelling with bundled Hunspell dictionaries |
 | [0023](adr/0023-fingerprint-unlock.md) | Fingerprint unlock through the Android Keystore |
 | [0024](adr/0024-shared-text-in-memory.md) | Shared text waits in memory, never on disk |
+| [0025](adr/0025-setup-payoff-ledger.md) | Setups and payoffs, as marks of two new kinds |
 
 ## Doc rules
 

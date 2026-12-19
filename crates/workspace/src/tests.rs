@@ -19,6 +19,7 @@ mod graph_perf;
 mod history;
 mod hooks;
 mod inbox;
+mod ledger;
 mod marks;
 mod marks_purge;
 mod mentions;
