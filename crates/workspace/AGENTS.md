@@ -93,8 +93,9 @@ flowchart TD
   as a copy. Timeline: binder pages with a date by start, untimed first, then binder order;
   undated scenes after. The lens ages only bible pages the page links to.
 - Spelling dictionary (`calls/dictionary.rs`): words on live pages of kind `dictionary`, read
-  as a union of all of them less words older than the newest Clear stamp (`dictionary/list.rs`);
-  `add` writes the oldest non-copy, made on first add; `clear` stamps it and trashes copies.
+  as a union of all of them less words older than the newest Clear stamp or than their newest
+  removal line (`dictionary/list.rs`); `add` and `remove` write the oldest non-copy, made on
+  first add; `clear` stamps it and trashes copies. The demo has one, `demo_page_id("dictionary")`.
   `is_hidden_kind` pages skip the index and `Derived`, and the wiki and loose ends filter them.
 - Continuity (`continuity.list`, read-only, in memory): links in live pages but templates and
   conflict copies; scenes are binder pages of kind `scene`. Undated only once a scene is dated.

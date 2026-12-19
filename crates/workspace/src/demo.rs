@@ -53,9 +53,23 @@ pub(crate) fn build(now: Timestamp) -> Result<Demo, ApiError> {
     Ok(demo)
 }
 
+/// Names from the demo story kept in its spelling dictionary.
+const WORDS: [&str; 8] = [
+    "Bellhaven",
+    "Corvin",
+    "Gullmere",
+    "Odile",
+    "Oyelaran",
+    "Saltwick",
+    "Tidewrack",
+    "Vantongeren",
+];
+
 /// Writes every demo page, mark, device state and relationship through the store.
 pub(crate) fn write(cx: &mut Ctx<'_>, demo: Demo) -> Result<(), ApiError> {
     marks::write(cx, &demo.pages)?;
+    let id = demo_page_id("dictionary");
+    cx.put_page(crate::calls::dictionary::demo_page(id, &WORDS, cx.now)?)?;
     for page in demo.pages {
         cx.put_page(page)?;
     }

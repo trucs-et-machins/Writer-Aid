@@ -24,6 +24,13 @@
     added before the newest Clear on any page, trashed ones too: a stale device's copy keeps
     only what it added after the Clear, and an old backup brings nothing back (a clock behind
     the Clear is moved past it). Clear trashes the other copies, so none is left hidden.
+  - **Removing one word** (WB-43, Settings › Spelling › Your words, 2026-12-19) writes a line
+    `<tab>removed<tab>TIME<tab>word` and drops the word's line. A word is listed if its
+    newest add on any copy is later than the newest Clear and than its newest removal; the
+    removal is dated after its add, a re-add after the removal (slow clocks moved past). A
+    Clear forgets older removals. 0.5.2 and older skip the line (it starts with a tab, like
+    the Clear stamp), so the word stays gone there; but when they save the dictionary they
+    drop the line, and a word still on another copy comes back: **update all devices**.
     Hidden: not indexed, nothing derived, not in the wiki or loose ends (`is_hidden_kind`).
     An earlier draft kept them in `settings.json`, in plaintext: removed before release.
   - **Older builds:** no new key, folder or format; a kind is free text. 0.4.1 has 0.3.0's

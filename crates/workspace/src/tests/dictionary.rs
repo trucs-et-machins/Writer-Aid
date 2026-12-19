@@ -168,3 +168,39 @@ fn an_old_backup_imported_after_a_clear_brings_nothing_back() {
         json!(["Corvin"])
     );
 }
+
+#[test]
+fn a_removed_word_stays_removed_against_an_older_copy_until_added_again() {
+    let mut ws = fresh();
+    call_at(&mut ws, "dictionary.add", json!({"word": "Iris"}), at(0)).unwrap();
+    call_at(&mut ws, "dictionary.add", json!({"word": "Maren"}), at(0)).unwrap();
+    let removed = call_at(
+        &mut ws,
+        "dictionary.remove",
+        json!({"word": "Iris"}),
+        at(1_000),
+    );
+    assert_eq!(removed.unwrap(), json!(["Maren"]));
+    import(&mut ws, &backup_with(&[("Iris", 500), ("Corvin", 2_000)]));
+    assert_eq!(
+        ok(&mut reopened(&ws), "dictionary.get", json!(null)),
+        json!(["Corvin", "Maren"]),
+        "the stale add is older than the removal"
+    );
+    import(&mut ws, &backup_with(&[("Iris", 3_000)]));
+    assert_eq!(
+        ok(&mut ws, "dictionary.get", json!(null)),
+        json!(["Corvin", "Iris", "Maren"]),
+        "added again after"
+    );
+    ok(&mut ws, "dictionary.remove", json!({"word": "Iris"}));
+    assert_eq!(add(&mut ws, "Iris"), json!(["Corvin", "Iris", "Maren"]));
+    call_at(
+        &mut ws,
+        "dictionary.clear",
+        json!(null),
+        at(9_000_000_000_000),
+    )
+    .unwrap();
+    assert_eq!(add(&mut ws, "Iris"), json!(["Iris"]), "after a clear");
+}

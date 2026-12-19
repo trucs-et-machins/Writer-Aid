@@ -39,7 +39,7 @@ pub use biometric::{
 };
 pub use continuity::{Continuity, Finding, FindingKind, Severity, Why};
 pub use devices::{DeviceList, DeviceRow, ListDevices, LockAnswer, LockOthers};
-pub use dictionary::{AddWord, ClearDictionary, GetDictionary};
+pub use dictionary::{AddWord, ClearDictionary, GetDictionary, RemoveWord};
 pub use export::{CompileManuscript, ExportBackup, ExportMarkdown, ExportToFolder, ExportedFiles};
 pub use find::{LooseEndRow, LooseEnds, SearchText, SearchTitles, TextHit, TitleHit};
 pub use folder::{OpenLink, PickFolder};

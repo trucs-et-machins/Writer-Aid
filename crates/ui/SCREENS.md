@@ -39,7 +39,8 @@ page shows how the pieces fit.
 - Spelling: `EditorPrefs.spelling` (Settings → Spelling, `settings/spelling.rs`), sent as
   `spelling`; added words come from the vault (`dictionary.*` calls, `state/dictionary.rs`,
   `use_dictionary()`), sent as `spellWords`; the editor's `add-word` event calls
-  `dictionary.add`. Dictionaries: `assets/dict/` (licences beside them).
+  `dictionary.add`. Settings › Spelling › Your words (`settings/spelling_words.rs`) searches
+  them and calls `dictionary.remove`. Dictionaries: `assets/dict/` (licences beside them).
 - Reading marks in the editor (`page/highlights.rs`): `mark.page` after each load or newer
   version, each sync round and each time they are turned on, once saves settle, sent only if
   the editor still holds the stored text; the page menu's "Reading marks" toggles
