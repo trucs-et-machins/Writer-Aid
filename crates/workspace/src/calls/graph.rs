@@ -19,7 +19,8 @@ use crate::text::fold;
 pub(crate) const MAX_DOTS: usize = 200;
 
 /// The graph asked for. A centre that is not a dot (a template, a page in the trash)
-/// gives the whole vault.
+/// gives the whole vault; so does a centre with any distance (`hops: None`), with
+/// unconnected pages after the connected ones.
 pub(crate) fn get(state: &State, call: &GetGraph) -> Graph {
     let all = whole(state);
     let center = call
@@ -30,7 +31,9 @@ pub(crate) fn get(state: &State, call: &GetGraph) -> Graph {
         |start| distances(&all.near, start, call.hops),
     );
     let reach: Vec<usize> = (0..all.pages.len())
-        .filter(|dot| center.is_none() || hops.get(*dot).copied().flatten().is_some())
+        .filter(|dot| {
+            center.is_none() || call.hops.is_none() || hops.get(*dot).copied().flatten().is_some()
+        })
         .collect();
     let kinds = kinds(state, &all, &reach);
     let hidden: BTreeSet<&KindKey> = call.hidden.iter().collect();

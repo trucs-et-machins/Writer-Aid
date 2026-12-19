@@ -28,7 +28,7 @@ fn title_of(titles: &[TitleEntry], id: wa_domain::PageId) -> Option<String> {
 }
 
 /// A field value as words; links show their pages' titles.
-fn shown(value: &FieldValue, titles: &[TitleEntry]) -> Option<String> {
+pub fn shown(value: &FieldValue, titles: &[TitleEntry]) -> Option<String> {
     let text = match value {
         FieldValue::Text(text) | FieldValue::Choice(text) => text.trim().to_owned(),
         FieldValue::Number(number) => number.to_string(),
@@ -60,15 +60,18 @@ pub fn facts(
 
 /// The first lines of text of a body, without headings, comments or link markup.
 pub fn snippet(body: &str, titles: &[TitleEntry]) -> String {
-    let plain = strip_comments(body);
-    let text: Vec<String> = plain
+    shorten(&plain_lines(body, titles).join(" "))
+}
+
+/// The lines of text of a body, without blank lines, headings, comments or link markup.
+pub fn plain_lines(body: &str, titles: &[TitleEntry]) -> Vec<String> {
+    strip_comments(body)
         .lines()
         .map(str::trim)
         .filter(|line| !line.is_empty() && !line.starts_with('#'))
         .map(|line| unlink(line, titles).replace(['*', '_'], ""))
         .map(|line| line.trim_start_matches(['-', '>', ' ']).to_owned())
-        .collect();
-    shorten(&text.join(" "))
+        .collect()
 }
 
 /// A line with its `[[links]]` shown as their labels or titles.

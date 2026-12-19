@@ -1,31 +1,59 @@
 //! The graph (`/graph`, `/graph?of=<id>`): pages as dots, links and relationships as lines.
 //!
-//! Around a page it reaches a few links away (1, 2, 3 or all); kind chips hide kinds.
-//! Reached from the wiki and the page menu; a tap on a dot opens the page.
+//! Around a page it reaches a few links away (1, 2, 3, or all: the whole vault, the centre
+//! ringed); a chip leaves the centre for the whole graph; kind chips hide kinds, a toggle
+//! picks the lines. Pointing at a dot shows its card; a tap opens the page in a side
+//! panel; dragging from dot to dot adds a relationship. Reached from the wiki and the page
+//! menu. `?open=<id>` opens a page in the panel, `?card=<id>` shows a card, `?hops=1|2|3|all`
+//! picks the hops (for shots).
 
+pub mod address;
+pub mod bar;
 pub mod canvas;
-pub mod dots;
+pub mod card;
+pub mod draw;
+pub mod follow;
 pub mod gesture;
+pub mod glide;
+pub mod keys;
+pub mod labels;
+pub mod legend;
+pub mod listen;
+pub mod memory;
+pub mod pointer;
+pub mod preview;
+pub mod scene;
+pub mod search;
+pub mod select;
+pub mod side;
+pub mod stage;
+pub mod ties;
 pub mod view;
+pub mod wheel;
 
 use leptos::either::EitherOf3;
 use leptos::prelude::{
-    AddAnyAttr, AriaAttributes, Callback, ClassAttribute, CollectView, Effect, ElementChild, Get,
-    GetUntracked, GetValue, GlobalAttributes, IntoView, Memo, RwSignal, Set, StoredValue, Update,
-    UpdateValue, With, component, view,
+    Callback, ClassAttribute, Effect, ElementChild, Get, GetUntracked, GetValue, IntoView, Memo,
+    RwSignal, Set, StoredValue, Update, UpdateValue, With, component, view,
 };
 use leptos::task::spawn_local;
 use leptos_router::NavigateOptions;
 use leptos_router::hooks::{use_location, use_navigate};
-use wa_api::{GetGraph, Graph, GraphKind};
+use wa_api::{GetGraph, Graph};
 use wa_domain::{KindKey, PageId};
 
+use self::address::{ask, centre_in, hops_in};
+use self::bar::Bar;
 use self::canvas::GraphCanvas;
-use self::view::ink;
-use super::page::page_id;
+use self::follow::shot_of;
+use self::memory::{Filters, Shot, filters, keep_filters};
+use self::scene::Scene;
+use self::side::SidePanel;
+use super::page::details::relations::editor::Editor;
 use super::page::text::shown_title;
+use super::page::{changes, page_id};
 use super::search::kit::{page_href, param};
-use crate::components::{Chip, ChipStyle, EmptyState, Segmented, TopBar};
+use crate::components::{EmptyState, TopBar};
 use crate::state::{AppState, use_app};
 
 /// The address of the graph around a page.
@@ -33,34 +61,22 @@ pub fn href(id: PageId) -> String {
     format!("/graph?of={id}")
 }
 
-/// Hop choices: links away from the centre (`None`: any distance).
-const HOPS: [(Option<u8>, &str); 4] = [
-    (Some(1), "1"),
-    (Some(2), "2"),
-    (Some(3), "3"),
-    (None, "All"),
-];
-
 /// The graph screen.
 #[component]
 pub fn GraphScreen() -> impl IntoView {
     let app = use_app();
-    let center = Memo::new(move |_| page_id(&param(&use_location().search.get(), "of")?));
-    let hops = RwSignal::new(Some(2_u8));
-    let hidden = RwSignal::new(Vec::<KindKey>::new());
+    let search = use_location().search;
+    let center = Memo::new(move |_| centre_in(&search.get()));
+    let kept = filters();
+    let hops = RwSignal::new(hops_in(&search.get_untracked(), kept.hops));
+    let hidden = RwSignal::new(kept.hidden);
+    let scene = Scene::new(center, kept.lines);
+    start(scene, &search.get_untracked());
     let graph = RwSignal::new(None::<Graph>);
-    let asked = StoredValue::new(0_u32);
-    Effect::new(move |_| {
-        let call = GetGraph {
-            center: center.get(),
-            hops: hops.get(),
-            hidden: hidden.get(),
-        };
-        load(app, call, graph, asked);
-    });
+    follow_filters(app, scene, graph, (hops, hidden));
+    reload(app, scene);
     let navigate = use_navigate();
-    let open =
-        Callback::new(move |id: PageId| navigate(&page_href(id), NavigateOptions::default()));
+    let recentre = Callback::new(move |id: PageId| navigate(&href(id), NavigateOptions::default()));
     let title = move || {
         graph.with(|g| {
             let centre = g
@@ -73,62 +89,98 @@ pub fn GraphScreen() -> impl IntoView {
     let back = center
         .get_untracked()
         .map_or_else(|| "/wiki".to_owned(), page_href);
-    let body = move || match graph.get() {
-        None => EitherOf3::A(view! { <p class="wa-graph__note">"Drawing the graph…"</p> }),
-        Some(found) if found.nodes.is_empty() => EitherOf3::B(view! {
-            <EmptyState icon="link" title="Nothing to draw" body="Link pages with [[double brackets]], and they show here as dots and lines." />
-        }),
-        Some(found) => EitherOf3::C(view! { <GraphCanvas graph=found on_open=open /> }),
+    let body = move || {
+        let shot = shot_of(
+            center.get_untracked(),
+            hops.get_untracked(),
+            &hidden.get_untracked(),
+        );
+        drawing(graph.get(), scene, shot, recentre)
     };
     view! {
         <TopBar title=title overline="Graph" back=back />
         <div class="wa-pane__body wa-graph">
-            <div class="wa-graph__bar">
-                {move || center.get().is_some().then(|| view! {
-                    <Segmented label="Links away" options=HOPS.to_vec() selected=hops on_select=move |n| hops.set(n) />
-                })}
-                {move || graph.with(|g| g.as_ref().map(|g| chips(&g.kinds, hidden)))}
+            <Bar graph=graph scene=scene hops=hops hidden=hidden />
+            <div class="wa-graph__main" class:wa-graph__main--panel=move || scene.pick.with(|p| p.open.is_some())>
+                {body}
+                <SidePanel scene=scene />
             </div>
-            {move || graph.with(|g| g.as_ref().and_then(count))}
-            {body}
+            <Editor open=scene.dialog.0 form=scene.dialog.1 />
         </div>
     }
 }
 
-/// One filter chip per kind, in its ink: on shows the kind, off hides it.
-fn chips(kinds: &[GraphKind], hidden: RwSignal<Vec<KindKey>>) -> impl IntoView + use<> {
-    let chips = kinds
-        .iter()
-        .map(|kind| {
-            let key = kind.kind.clone();
-            let shown = !hidden.with(|h| h.contains(&key));
-            let class = format!("wa-graph__kind wa-graph-ink--{}", ink(key.as_str()));
-            let text = format!("{} {}", kind.label, kind.count);
-            view! {
-                <span class=class>
-                    <Chip variant=ChipStyle::Filter selected=shown on:click=move |_| toggle(hidden, &key)>{text}</Chip>
-                </span>
-            }
-        })
-        .collect_view();
-    view! { <div class="wa-graph__kinds" role="group" aria-label="Kinds shown">{chips}</div> }
+/// The stage once the graph is read, or a note.
+fn drawing(
+    graph: Option<Graph>,
+    scene: Scene,
+    shot: Shot,
+    recentre: Callback<PageId>,
+) -> impl IntoView {
+    match graph {
+        None => EitherOf3::A(view! { <p class="wa-graph__note">"Drawing the graph…"</p> }),
+        Some(found) if found.nodes.is_empty() => EitherOf3::B(view! {
+            <EmptyState icon="link" title="Nothing to draw" body="Link pages with [[double brackets]], and they show here as dots and lines." />
+        }),
+        Some(found) => EitherOf3::C(
+            view! { <GraphCanvas graph=found scene=scene shot=shot recentre=recentre /> },
+        ),
+    }
 }
 
-/// "Showing the 200 nearest of 640 pages", when the cap left some out.
-fn count(graph: &Graph) -> Option<impl IntoView + use<>> {
-    let shown = graph.nodes.len();
-    let total = usize::try_from(graph.total).unwrap_or(usize::MAX);
-    (total > shown).then(|| {
-        let which = if graph.nodes.first().is_some_and(|n| n.hop == Some(0)) {
-            "nearest"
-        } else {
-            "most linked"
-        };
-        view! { <p class="wa-graph__note">{format!("Showing the {shown} {which} of {total} pages.")}</p> }
-    })
+/// Reads the graph again when a filter changes, and keeps the filters for the session.
+fn follow_filters(
+    app: AppState,
+    scene: Scene,
+    graph: RwSignal<Option<Graph>>,
+    (hops, hidden): (RwSignal<Option<u8>>, RwSignal<Vec<KindKey>>),
+) {
+    let asked = StoredValue::new(0_u32);
+    Effect::new(move |_| {
+        let call = ask(scene.centre.get(), hops.get(), hidden.get());
+        load(app, call, graph, asked);
+    });
+    Effect::new(move |_| {
+        let lines = scene.lines.get();
+        keep_filters(Filters {
+            hops: hops.get(),
+            hidden: hidden.get(),
+            lines,
+        });
+    });
 }
 
-fn toggle(hidden: RwSignal<Vec<KindKey>>, kind: &KindKey) {
+/// Opens what the address asks for: `?open=` in the panel, `?card=` as a card.
+fn start(scene: Scene, search: &str) {
+    let asked = |key: &str| {
+        let raw = param(search, key)?;
+        page_id(&raw)
+    };
+    if let Some(id) = asked("open") {
+        scene.pick.update(|pick| pick.open(id));
+    }
+    if let Some(id) = asked("card") {
+        scene.pick.update(|pick| pick.hold(Some(id)));
+    }
+}
+
+/// Reads relationships now and after each change; drops previews when pages change.
+fn reload(app: AppState, scene: Scene) {
+    Effect::new(move |_| {
+        changes::track_relations();
+        scene.load_ties(app);
+    });
+    Effect::new(move |was: Option<u64>| {
+        let now = changes::track();
+        if was.is_some() {
+            scene.forget();
+        }
+        now
+    });
+}
+
+/// Hides a kind, or shows it again.
+pub fn toggle(hidden: RwSignal<Vec<KindKey>>, kind: &KindKey) {
     hidden.update(|list| {
         if let Some(at) = list.iter().position(|k| k == kind) {
             list.remove(at);

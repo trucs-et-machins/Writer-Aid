@@ -88,18 +88,18 @@ page shows how the pieces fit.
 | `/capture` | `screens/capture.rs` | One box; after saving goes back (or to the desk) |
 | `/relationships` | `screens/relations.rs` | Every page with relationships, characters first (from the wiki pane and board, which stay current: `Place::Relationships`); read-only |
 | `/timeline` | `screens/timeline.rs` | Dated pages in story order with gaps, then undated scenes; from the binder bar |
-| `/graph`, `/graph?of=<id>` | `screens/graph.rs` | Pages as dots, links and relationships as lines; hop choice (1, 2, 3, All; 2 at first) around a page, kind chips (`view::ink`); a tap opens the page; from the wiki pane, the wiki board and the page menu |
+| `/graph`, `/graph?of=<id>` | `screens/graph.rs` | Pages as dots, links and relationships as lines; hops (1, 2, 3, All: the whole vault) and a "Centred on … ×" chip back to `/graph` (centre only from `?of=`, `address.rs`), lines and kind chips, search (`bar.rs`); a card on hover or long press, a tap opens the side panel (`side.rs`); drag dot to dot to relate; `?open=`/`?card=`/`?hops=` for shots |
 | `/continuity` | `screens/continuity.rs` | Findings of `continuity.list` as cards (`card`); filter chips and sentences in `text`; Hide keeps keys (ids only) in memory, forgotten on lock; from the Desk menu and the Timeline bar |
 | `/timeline/calendar` | `screens/timeline/calendar.rs` | Story calendar form (`form`, `months`), other versions sync kept (`others`) |
 
 - `QuickSwitcher` (`search/switcher.rs`) is mounted once in `AppShell`: Ctrl/Cmd+K opens it,
   on `/search` the keys focus the field instead.
-- Graph: `canvas.rs` draws an SVG on a stage (drag, two-finger pinch, wheel, + − Fit; a press
-  that moved over 6 px opens nothing, `gesture.rs`); `dots.rs` draws each dot in screen pixels
-  (shape by behaviour, so never colour alone); `view.rs` is pure: `Camera` (fit, pan, zoom
-  around a point) and `labelled` (right or left of each dot, off other labels and dots, on
-  the stage, at most 60). It refits on a resize until the writer moves the view. Demo:
-  `/graph?of=demo:iris`.
+- Graph: `canvas.rs` draws an SVG on a stage (`stage.rs`: camera, glides). `pointer.rs` and
+  pure `gesture.rs`: hover, tap, drag, pinch, long press, drag-to-link (opens the relationship
+  `Editor`, `ties.rs` adds the line at once). `listen.rs` takes wheel and `gesture*` events
+  (not passive, prevented: only the graph zooms, `wheel.rs`) and keys (`keys.rs`). `scene.rs`
+  is shared state; previews (`preview.rs`, from `page.get`) stay in memory. `labels.rs` sizes
+  and places labels; `memory.rs` keeps the view until lock. Demo: `/graph?of=demo:iris`.
 - The sync chip links to `/sync`.
 - `search/kit.rs`: page addresses (`page_href`, `page_at`), kind icons, query parameters,
   highlighted snippets.
