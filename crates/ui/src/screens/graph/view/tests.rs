@@ -1,7 +1,7 @@
 use wa_api::GraphNode;
 use wa_domain::{Behavior, KindKey, PageId};
 
-use super::{Camera, LABELS_MAX, Shape, Side, ink, label, labelled, shape};
+use super::{Camera, Shape, hit, ink, shape};
 
 fn node(n: u8, title: &str, x: f64, y: f64) -> GraphNode {
     GraphNode {
@@ -16,28 +16,8 @@ fn node(n: u8, title: &str, x: f64, y: f64) -> GraphNode {
     }
 }
 
-/// A stage so big no label reaches its edge.
-const BIG: (f64, f64) = (1e6, 1e6);
-
-fn wide(scale: f64) -> Camera {
-    Camera {
-        x: 0.0,
-        y: 0.0,
-        scale,
-    }
-}
-
-#[test]
-fn labels_stay_on_the_stage() {
-    let edge = [node(1, "Iris Vantongeren", 180.0, 0.0)];
-    let small = (400.0, 300.0);
-    assert_eq!(
-        labelled(&edge, wide(1.0), small),
-        [Some(Side::Left)],
-        "no room on the right"
-    );
-    let out = [node(1, "Iris", 900.0, 0.0)];
-    assert_eq!(labelled(&out, wide(1.0), small), [None], "off the stage");
+fn close(a: (f64, f64), b: (f64, f64)) -> bool {
+    (a.0 - b.0).abs() < 1e-9 && (a.1 - b.1).abs() < 1e-9
 }
 
 #[test]
@@ -59,19 +39,12 @@ fn fitting_shows_every_dot() {
 #[test]
 fn zooming_keeps_the_point_under_the_pointer() {
     let camera = Camera::default();
-    let (width, height) = (400.0_f64, 300.0_f64);
+    let stage = (400.0_f64, 300.0_f64);
     let at = (300.0_f64, 50.0_f64);
-    let under = |c: Camera| {
-        (
-            (at.0 - width / 2.0).mul_add(c.scale, c.x),
-            (at.1 - height / 2.0).mul_add(c.scale, c.y),
-        )
-    };
-    let zoomed = camera.zoom(2.0, at, width, height);
+    let zoomed = camera.zoom(2.0, at, stage.0, stage.1);
     assert!((zoomed.scale - 0.5).abs() < 1e-9, "twice as close");
-    let (before, after) = (under(camera), under(zoomed));
     assert!(
-        (before.0 - after.0).abs() < 1e-9 && (before.1 - after.1).abs() < 1e-9,
+        close(camera.to_layout(at, stage), zoomed.to_layout(at, stage)),
         "fixed point"
     );
     let panned = camera.pan(10.0, -20.0);
@@ -80,58 +53,64 @@ fn zooming_keeps_the_point_under_the_pointer() {
         (-10.0, 20.0),
         "drag moves the view the other way"
     );
+    let far = camera.zoom(1e-9, at, stage.0, stage.1);
+    assert!((far.scale - 40.0).abs() < 1e-9, "clamped");
 }
 
 #[test]
-fn labels_keep_off_dots_and_each_other() {
-    let nodes = [
-        node(1, "Iris", 0.0, 0.0),
-        node(2, "Maren", 5.0, 2.0),
-        node(3, "Gullmere", 0.0, 200.0),
-    ];
-    let (right, left) = (Some(Side::Right), Some(Side::Left));
-    assert_eq!(
-        labelled(&nodes, wide(1.0), BIG),
-        [left, right, right],
-        "Maren's dot pushes Iris left"
-    );
-    assert_eq!(
-        labelled(&nodes, wide(0.01), BIG),
-        [right, right, right],
-        "zoomed in, room for all"
-    );
-    let blocked = [
-        node(1, "Iris", 0.0, 0.0),
-        node(2, "Maren", 0.0, 100.0),
-        node(3, "Pell", 30.0, 100.0),
-    ];
-    assert_eq!(
-        labelled(&blocked, wide(1.0), BIG),
-        [right, left, right],
-        "Pell's dot pushes Maren left"
-    );
-    let crowded = [1, 2, 3].map(|n| node(n, "Iris", 0.0, f64::from(n)));
-    assert_eq!(
-        labelled(&crowded, wide(1.0), BIG),
-        [right, left, None],
-        "a third has no side left"
-    );
-    let many: Vec<GraphNode> = (0..200_u8)
-        .map(|n| node(n, "X", 0.0, f64::from(n) * 100.0))
-        .collect();
-    let shown = labelled(&many, wide(1.0), BIG)
-        .into_iter()
-        .flatten()
-        .count();
-    assert_eq!(shown, LABELS_MAX, "capped");
+fn screen_and_layout_points_round_trip() {
+    let camera = Camera {
+        x: 40.0,
+        y: -10.0,
+        scale: 0.5,
+    };
+    let stage = (800.0, 600.0);
+    let point = camera.to_screen(100.0, 20.0, stage);
+    assert!(close(point, (520.0, 360.0)), "{point:?}");
+    assert!(close(camera.to_layout(point, stage), (100.0, 20.0)), "back");
 }
 
 #[test]
-fn long_titles_are_cut() {
-    assert_eq!(label("Iris"), "Iris", "short");
-    assert_eq!(label("  "), "Untitled", "blank");
-    let long = label("The Long Night of the Gullmere Archive");
-    assert!(long.ends_with('…') && long.chars().count() <= 22, "{long}");
+fn a_panel_opening_does_not_move_the_dots() {
+    let camera = Camera {
+        x: 5.0,
+        y: 5.0,
+        scale: 2.0,
+    };
+    let (wide, narrow) = ((1000.0, 600.0), (640.0, 600.0));
+    let moved = camera.resized(wide, narrow);
+    let before = camera.to_screen(30.0, 40.0, wide);
+    let after = moved.to_screen(30.0, 40.0, narrow);
+    assert!(close(before, after), "{before:?} {after:?}");
+}
+
+#[test]
+fn moving_towards_a_view_ends_there() {
+    let from = Camera::default();
+    let goal = Camera {
+        x: 100.0,
+        y: -50.0,
+        scale: 0.25,
+    };
+    assert_eq!(from.towards(goal, 0.0), from, "start");
+    assert_eq!(from.towards(goal, 1.0), goal, "end");
+    let half = from.towards(goal, 0.5);
+    assert!((half.scale - 0.5).abs() < 1e-9, "zoom moves on a log scale");
+    assert!((half.x - 50.0).abs() < 1e-9, "halfway");
+    assert!(
+        (from.on(3.0, 4.0, 0.5).scale - 0.5).abs() < 1e-9,
+        "comes closer"
+    );
+}
+
+#[test]
+fn the_nearest_dot_within_reach_is_hit() {
+    let nodes = [node(1, "A", 0.0, 0.0), node(2, "B", 30.0, 0.0)];
+    let camera = Camera::default();
+    let stage = (200.0, 200.0);
+    assert_eq!(hit(&nodes, camera, stage, (104.0, 100.0), 12.0), Some(0));
+    assert_eq!(hit(&nodes, camera, stage, (122.0, 100.0), 12.0), Some(1));
+    assert_eq!(hit(&nodes, camera, stage, (100.0, 150.0), 12.0), None);
 }
 
 #[test]

@@ -16,6 +16,9 @@
   gap: var(--wa-space-2) var(--wa-space-4);
 }
 
+.wa-graph__filters { display: contents; }
+
+
 .wa-graph__kinds {
   display: flex;
   flex-wrap: wrap;
@@ -41,41 +44,89 @@
   font: var(--wa-type-body-medium);
 }
 
+.wa-graph__main {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  gap: var(--wa-space-3);
+}
+
 .wa-graph__stage {
   position: relative;
   flex: 1;
+  min-width: 0;
   min-height: 18rem;
   overflow: hidden;
   border-radius: var(--md-sys-shape-corner-large);
   background: var(--md-sys-color-surface-container-low);
   touch-action: none;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   cursor: grab;
 }
 
-.wa-graph__stage:active {
-  cursor: grabbing;
+.wa-graph__stage:active { cursor: grabbing; }
+.wa-graph__stage--linking, .wa-graph__stage--linking:active { cursor: crosshair; }
+
+.wa-graph__stage:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: -2px;
 }
 
 .wa-graph__svg {
   display: block;
   width: 100%;
   height: 100%;
+  animation: wa-graph-in 280ms ease-out;
+  transform-origin: center;
+}
+
+@keyframes wa-graph-in {
+  from { opacity: 0; transform: scale(0.97); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wa-graph__svg { animation: none; }
 }
 
 .wa-graph__line {
   stroke: var(--md-sys-color-outline-variant);
-  stroke-width: 1.25px;
+  stroke-width: 1.5px;
   vector-effect: non-scaling-stroke;
+  transition: opacity 120ms;
 }
 
-.wa-graph__line--relation {
-  stroke-dasharray: 5 4;
+.wa-graph__line-hit {
+  stroke: transparent;
+  stroke-width: 12px;
+  vector-effect: non-scaling-stroke;
+  pointer-events: stroke;
 }
 
-.wa-graph__line--near {
+.wa-graph__edge--relation .wa-graph__line { stroke-dasharray: 6 4; }
+
+.wa-graph__edge--near .wa-graph__line {
   stroke: var(--md-sys-color-primary);
   stroke-width: 2px;
+}
+
+.wa-graph__edge:hover .wa-graph__line,
+.wa-graph__edge--lit .wa-graph__line {
+  stroke: var(--md-sys-color-primary);
+  stroke-width: 2.5px;
+}
+
+.wa-graph__svg--relations .wa-graph__edge:not(.wa-graph__edge--relation),
+.wa-graph__svg--links .wa-graph__edge--relation { display: none; }
+
+.wa-graph__drag {
+  stroke: var(--md-sys-color-primary);
+  stroke-width: 2.5px;
+  stroke-dasharray: 4 4;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
 }
 
 .wa-graph-ink--0 { --wa-graph-ink: var(--md-sys-color-primary); }
@@ -87,14 +138,9 @@
 .wa-graph-ink--6 { --wa-graph-ink: var(--wa-color-draft); }
 .wa-graph-ink--7 { --wa-graph-ink: var(--wa-color-mark-fix); }
 
-.wa-graph__dot {
-  cursor: pointer;
-  outline: none;
-}
-
-.wa-graph__hit {
-  fill: transparent;
-}
+.wa-graph__dot { cursor: pointer; outline: none; transition: opacity 120ms; }
+.wa-graph__hit { fill: transparent; }
+.wa-graph__halo { fill: none; }
 
 .wa-graph__mark {
   fill: var(--wa-graph-ink);
@@ -108,37 +154,38 @@
   stroke-width: 2.5px;
 }
 
+.wa-graph__dot--open .wa-graph__halo {
+  fill: color-mix(in srgb, var(--md-sys-color-primary) 16%, transparent);
+  stroke: var(--md-sys-color-primary);
+  stroke-width: 2px;
+}
+
 .wa-graph__label {
   fill: var(--md-sys-color-on-surface);
-  font: 500 12px var(--wa-font-ui);
+  font-family: var(--wa-font-ui);
+  font-weight: 500;
   paint-order: stroke;
   stroke: var(--md-sys-color-surface-container-low);
-  stroke-width: 3px;
+  stroke-width: 3.5px;
   stroke-linejoin: round;
   pointer-events: none;
 }
 
-.wa-graph__dot--centre .wa-graph__label {
-  font-weight: 700;
-  font-size: 13px;
-}
+.wa-graph__dot--centre .wa-graph__label { font-weight: 700; }
+.wa-graph__label--off { display: none; }
+.wa-graph__dot--far { opacity: 0.6; }
 
-.wa-graph__label--off {
-  display: none;
-}
-
-.wa-graph__dot--far {
-  opacity: 0.6;
-}
-
-.wa-graph__dot:is(:hover, :focus-visible) .wa-graph__label {
-  display: inline;
-}
+.wa-graph__dot:is(:hover, :focus-visible) .wa-graph__label { display: inline; }
 
 .wa-graph__dot:focus-visible .wa-graph__hit {
   stroke: var(--md-sys-color-primary);
   stroke-width: 2px;
 }
+
+.wa-graph__svg--dim .wa-graph__dot:not(.wa-graph__dot--lit) { opacity: 0.22; }
+.wa-graph__svg--dim .wa-graph__dot:not(.wa-graph__dot--lit) .wa-graph__label { display: none; }
+.wa-graph__svg--dim .wa-graph__edge:not(.wa-graph__edge--lit) .wa-graph__line { opacity: 0.18; }
+.wa-graph__dot--lit { opacity: 1; }
 
 .wa-graph__zoom {
   position: absolute;
@@ -150,4 +197,18 @@
   padding: var(--wa-space-1);
   border-radius: var(--md-sys-shape-corner-full);
   background: var(--md-sys-color-surface-container-high);
+}
+
+@media (max-width: 599px) {
+  .wa-graph__filters {
+    display: flex;
+    flex: 1 1 100%;
+    align-items: center;
+    gap: var(--wa-space-2);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .wa-graph__filters > *, .wa-graph__kinds .wa-graph__kind { flex: none; }
+  .wa-graph__kinds { flex-wrap: nowrap; }
 }

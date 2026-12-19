@@ -17,7 +17,7 @@ use crate::screens::continuity::{self, ContinuityScreen};
 use crate::screens::desk::Desk;
 use crate::screens::desk::sync::SyncScreen;
 use crate::screens::gallery::Gallery;
-use crate::screens::graph::GraphScreen;
+use crate::screens::graph::{self, GraphScreen};
 use crate::screens::inbox::Inbox;
 use crate::screens::interview::InterviewScreen;
 use crate::screens::ledger::LedgerScreen;
@@ -104,6 +104,7 @@ fn SessionGuard() -> impl IntoView {
         if !unlocked {
             names::forget();
             continuity::forget();
+            graph::memory::forget();
         }
         unlocked
     });

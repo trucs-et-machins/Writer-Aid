@@ -1175,6 +1175,56 @@ route = "/graph"
 theme = "light"
 viewport = "phone"
 
+# `&open=demo:maren` opens Maren in the side panel; `&card=demo:corvin` shows Corvin's card.
+
+[[shot]]
+name = "graph-panel-light-desktop"
+route = "/graph?of=demo:iris&open=demo:maren"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "graph-panel-light-phone"
+route = "/graph?of=demo:iris&open=demo:maren"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "graph-panel-dark-desktop"
+route = "/graph?of=demo:iris&open=demo:maren"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "graph-panel-dark-phone"
+route = "/graph?of=demo:iris&open=demo:maren"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "graph-card-light-desktop"
+route = "/graph?of=demo:iris&card=demo:corvin"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "graph-card-light-phone"
+route = "/graph?of=demo:iris&card=demo:corvin"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "graph-card-dark-desktop"
+route = "/graph?of=demo:iris&card=demo:corvin"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "graph-card-dark-phone"
+route = "/graph?of=demo:iris&card=demo:corvin"
+theme = "dark"
+viewport = "phone"
+
 [[shot]]
 name = "continuity-light-desktop"
 route = "/continuity"

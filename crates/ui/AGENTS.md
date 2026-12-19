@@ -38,6 +38,8 @@ Leptos 0.8 (CSR) compiled to wasm by Trunk. Talks only through `wa-api` calls: t
 
 Page, binder, wiki, relationships, desk, search, inbox, capture and `/sync`: see [SCREENS.md](SCREENS.md).
 Styles are linked in `index.html` (no runtime injection); use `--wa-inset-*` for safe areas.
+To stop the browser zooming or scrolling the app (wheel, `gesture*`), add the listener by
+hand with `passive: false` and prevent it, as `screens/graph/listen.rs` does.
 
 ## Calling the backend
 

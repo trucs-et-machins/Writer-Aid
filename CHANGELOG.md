@@ -14,6 +14,13 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
   Each kind has its own colour and shape; the page you came from and its neighbours stand
   out. Drag to move, pinch or scroll to zoom, **Fit** to see it all again. Big vaults show the
   200 nearest (or most linked) pages, so it stays quick and readable on a phone.
+- **A better graph**: point at a dot for a card (what it is, its summary, its links, how it
+  relates to the page in the middle; a long press on a phone). A click opens the page beside
+  the graph (a sheet on phones) with its sheet, the start of its text and its links, plus
+  **Open page**, **Centre graph here** and **Link to…**; the graph stays put. Pinch and
+  Ctrl+scroll now zoom the graph, never the whole app. Drag from one dot to another to add a
+  relationship. Bigger dots and text, a search box, arrow keys, a key to the shapes, and a
+  choice of lines (all, relationships, links); the view is kept until the vault locks.
 - **Interview mode**: page menu › **Interview…** on a character, place or lore page asks
   its sheet one question per screen ("How old is Maren?"), with Back, Skip and Next, a
   progress bar and a finish screen leading back to the page. Answers go into the sheet as

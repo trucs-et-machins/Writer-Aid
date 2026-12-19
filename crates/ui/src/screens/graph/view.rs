@@ -1,27 +1,18 @@
-//! Pure parts of the graph screen: what part of the layout is on screen, which dots get a
-//! label, and the ink and shape of each kind.
+//! Pure parts of the graph screen: what part of the layout is on screen, which dot is under
+//! a pointer, and the ink and shape of each kind.
 
 use wa_api::GraphNode;
 use wa_domain::{Behavior, builtin};
 
 /// Room kept around the dots when fitting, in pixels (labels hang to the right).
-const MARGIN: f64 = 28.0;
+const MARGIN: f64 = 32.0;
 /// Extra room on the right for labels, in pixels.
-const LABEL_ROOM: f64 = 72.0;
+const LABEL_ROOM: f64 = 96.0;
 /// Closest and farthest zoom, in layout units per pixel.
 const SCALES: (f64, f64) = (0.05, 40.0);
-/// Most labels on screen at once.
-pub const LABELS_MAX: usize = 60;
-/// Label font size in pixels, and the width of an average character at that size.
-const FONT: (f64, f64) = (12.0, 6.6);
-/// Gap between a dot's middle and its label, in pixels.
-const LABEL_GAP: f64 = 11.0;
-/// The same for the centre, clear of its ring.
-const CENTRE_GAP: f64 = 18.0;
-/// Half the room a dot takes, in pixels; labels keep off it.
-const DOT_ROOM: f64 = 8.0;
-/// Longest label in characters; longer titles are cut with "…".
-const LABEL_CHARS: usize = 22;
+
+/// A point in stage pixels.
+pub type Point = (f64, f64);
 
 /// The part of the layout on screen: its middle, and layout units per pixel.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -86,7 +77,7 @@ impl Camera {
 
     #[must_use]
     /// Zoomed in by `factor` (above 1) or out, keeping the point under pixel `at` in place.
-    pub fn zoom(self, factor: f64, at: (f64, f64), width: f64, height: f64) -> Self {
+    pub fn zoom(self, factor: f64, at: Point, width: f64, height: f64) -> Self {
         let scale = (self.scale / factor).clamp(SCALES.0, SCALES.1);
         let (ox, oy) = (at.0 - width / 2.0, at.1 - height / 2.0);
         Self {
@@ -95,106 +86,73 @@ impl Camera {
             scale,
         }
     }
-}
 
-/// The label shown for a title: at most `LABEL_CHARS` characters.
-pub fn label(title: &str) -> String {
-    let title = title.trim();
-    let shown = if title.is_empty() { "Untitled" } else { title };
-    if shown.chars().count() <= LABEL_CHARS {
-        return shown.to_owned();
+    #[must_use]
+    /// The same view on a stage that changed size, its top left corner kept in place (a
+    /// panel opening on the right does not move the dots).
+    pub fn resized(self, from: Point, to: Point) -> Self {
+        Self {
+            x: ((to.0 - from.0) / 2.0).mul_add(self.scale, self.x),
+            y: ((to.1 - from.1) / 2.0).mul_add(self.scale, self.y),
+            ..self
+        }
     }
-    let cut: String = shown.chars().take(LABEL_CHARS - 1).collect();
-    format!("{}…", cut.trim_end())
+
+    #[must_use]
+    /// Part of the way (`t` from 0 to 1) to `goal`; the zoom moves evenly on a log scale.
+    pub fn towards(self, goal: Self, t: f64) -> Self {
+        let t = t.clamp(0.0, 1.0);
+        let scale = (goal.scale / self.scale).powf(t) * self.scale;
+        Self {
+            x: (goal.x - self.x).mul_add(t, self.x),
+            y: (goal.y - self.y).mul_add(t, self.y),
+            scale,
+        }
+    }
+
+    #[must_use]
+    /// Centred on a layout point, at least as close as `scale`.
+    pub const fn on(self, x: f64, y: f64, scale: f64) -> Self {
+        Self {
+            x,
+            y,
+            scale: self.scale.min(scale),
+        }
+    }
+
+    /// Where a layout point is on the stage, in pixels.
+    pub fn to_screen(self, x: f64, y: f64, (width, height): Point) -> Point {
+        (
+            (x - self.x) / self.scale + width / 2.0,
+            (y - self.y) / self.scale + height / 2.0,
+        )
+    }
+
+    /// The layout point under a stage pixel.
+    pub fn to_layout(self, (px, py): Point, (width, height): Point) -> Point {
+        (
+            (px - width / 2.0).mul_add(self.scale, self.x),
+            (py - height / 2.0).mul_add(self.scale, self.y),
+        )
+    }
 }
 
-/// Which side of its dot a label sits on.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Side {
-    /// Reads on from the dot.
-    Right,
-    /// Ends at the dot.
-    Left,
-}
-
-/// A box: left, top, right, bottom.
-type Area = (f64, f64, f64, f64);
-
-/// Where each dot's label goes at this zoom, or `None`.
-///
-/// In the order given (centre and neighbours first): right of its dot, else left, never
-/// over another label or dot, never past the edge of the `width` × `height` stage; none once
-/// `LABELS_MAX` are placed.
-pub fn labelled(
+/// The dot under stage pixel `at`: the nearest within `reach` pixels, if any.
+pub fn hit(
     nodes: &[GraphNode],
     camera: Camera,
-    (width, height): (f64, f64),
-) -> Vec<Option<Side>> {
-    let scale = camera.scale;
-    let (half_w, half_h) = (width * scale / 2.0, height * scale / 2.0);
-    let stage = (
-        camera.x - half_w,
-        camera.y - half_h,
-        camera.x + half_w,
-        camera.y + half_h,
-    );
-    let dot = DOT_ROOM * scale;
-    let dots: Vec<Area> = nodes
-        .iter()
-        .map(|n| (n.x - dot, n.y - dot, n.x + dot, n.y + dot))
-        .collect();
-    let mut placed: Vec<Area> = Vec::new();
+    stage: Point,
+    at: Point,
+    reach: f64,
+) -> Option<usize> {
+    let (x, y) = camera.to_layout(at, stage);
     nodes
         .iter()
         .enumerate()
-        .map(|(at, node)| {
-            if placed.len() >= LABELS_MAX {
-                return None;
-            }
-            let free = |area: &Area| {
-                let clear_of_dots = dots
-                    .iter()
-                    .enumerate()
-                    .all(|(n, d)| n == at || !overlaps(*area, *d));
-                let on_stage = stage.0 <= area.0
-                    && area.2 <= stage.2
-                    && stage.1 <= area.1
-                    && area.3 <= stage.3;
-                on_stage && clear_of_dots && placed.iter().all(|other| !overlaps(*area, *other))
-            };
-            let (side, area) = [Side::Right, Side::Left]
-                .into_iter()
-                .map(|side| (side, area(node, side, scale)))
-                .find(|(_, area)| free(area))?;
-            placed.push(area);
-            Some(side)
-        })
-        .collect()
-}
-
-/// Gap between a dot's middle and its label, in pixels (more for the ringed centre).
-pub fn gap(node: &GraphNode) -> f64 {
-    if node.hop == Some(0) {
-        CENTRE_GAP
-    } else {
-        LABEL_GAP
-    }
-}
-
-/// The box a dot's label covers on that side, in layout units.
-fn area(node: &GraphNode, side: Side, scale: f64) -> Area {
-    let chars = f64::from(u32::try_from(label(&node.title).chars().count()).unwrap_or(0));
-    let (near, width) = (gap(node) * scale, chars * FONT.1 * scale);
-    let half = FONT.0 * 0.75 * scale;
-    let (left, right) = match side {
-        Side::Right => (node.x + near, node.x + near + width),
-        Side::Left => (node.x - near - width, node.x - near),
-    };
-    (left, node.y - half, right, node.y + half)
-}
-
-const fn overlaps(a: Area, b: Area) -> bool {
-    a.0 < b.2 && b.0 < a.2 && a.1 < b.3 && b.1 < a.3
+        .map(|(n, node)| (n, (node.x - x).hypot(node.y - y) / camera.scale))
+        .filter(|(_, pixels)| *pixels <= reach)
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(n, _)| n)
 }
 
 /// The ink of a kind (0–7, a `wa-graph-ink--N` class): fixed for built-in kinds; others
