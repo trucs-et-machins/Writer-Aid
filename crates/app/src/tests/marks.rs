@@ -23,6 +23,7 @@ fn add(device: &Device, quote: &str) -> MarkId {
         to: u32::try_from(from + quote.len()).unwrap(),
         kind: MarkKind::Fix,
         note: "First note.".to_owned(),
+        pays_off: None,
     };
     device.ask(&call).unwrap()
 }
@@ -32,6 +33,7 @@ fn edit(device: &Device, id: MarkId, note: &str) {
         id,
         kind: MarkKind::Check,
         note: note.to_owned(),
+        pays_off: None,
     };
     device.ask(&call).unwrap();
 }

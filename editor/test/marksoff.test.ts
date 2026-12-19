@@ -27,7 +27,7 @@ test("turning marks off hides them, on shows them again", () => {
     doc: "Fog on the glass.",
     extensions: [baseExtensions(ignore, ignore), configured.of(configExtensions(DEFAULT_CONFIG))],
   });
-  const fix = { from: 0, to: 3, kind: "fix", note: "" } as const;
+  const fix = { from: 0, to: 3, kind: "fix", note: "", setup: "" } as const;
   state = state.update({ effects: setMarksEffect.of([fix]) }).state;
   assert.equal(shownMarks(state), 1, "shown");
   const off = { ...DEFAULT_CONFIG, marks: false };
@@ -46,9 +46,9 @@ test("every mark is decorated, wherever the cursor is", () => {
     extensions: [baseExtensions(ignore, ignore), configExtensions(DEFAULT_CONFIG)],
   });
   const spans = [
-    { from: 0, to: 3, kind: "fix", note: "" },
-    { from: 19, to: 23, kind: "cut", note: "" },
-    { from: 40, to: 44, kind: "good", note: "" },
+    { from: 0, to: 3, kind: "fix", note: "", setup: "" },
+    { from: 19, to: 23, kind: "cut", note: "", setup: "" },
+    { from: 40, to: 44, kind: "good", note: "", setup: "" },
   ] as const;
   state = state.update({ effects: setMarksEffect.of(spans) }).state;
   for (const anchor of [0, 21, doc.length]) {

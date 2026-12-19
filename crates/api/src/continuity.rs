@@ -31,6 +31,10 @@ pub enum FindingKind {
     OutOfOrder,
     /// A relationship between a page and itself, or with an end in the trash or gone.
     Relationship,
+    /// A setup with no payoff, planted in the last fifth of the manuscript (ADR 0025).
+    OpenSetup,
+    /// A payoff whose setup is gone or in the trash.
+    OrphanPayoff,
 }
 
 /// Why a link or a relationship end does not lead to a usable page.
@@ -62,7 +66,7 @@ pub struct Finding {
     pub other: Option<PageSummary>,
     /// For links and relationships: why the target does not lead anywhere useful.
     pub why: Option<Why>,
-    /// The link's target as written, or the relationship's label; else empty.
+    /// The link's target as written, the relationship's label, or the setup's; else empty.
     pub name: String,
     /// The page's story date as it reads; else empty.
     pub when: String,
@@ -87,10 +91,12 @@ impl FindingKind {
     /// How much this kind of finding asks of the writer.
     pub const fn severity(self) -> Severity {
         match self {
-            Self::Undated | Self::OutOfOrder => Severity::Info,
-            Self::DanglingLink | Self::AfterDeath | Self::BeforeBirth | Self::Relationship => {
-                Severity::Check
-            },
+            Self::Undated | Self::OutOfOrder | Self::OrphanPayoff => Severity::Info,
+            Self::DanglingLink
+            | Self::AfterDeath
+            | Self::BeforeBirth
+            | Self::Relationship
+            | Self::OpenSetup => Severity::Check,
         }
     }
 }

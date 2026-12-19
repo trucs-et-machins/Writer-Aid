@@ -36,13 +36,18 @@ export const outline = "var(--md-sys-color-outline, GrayText)";
 /** Hairlines around tooltips and panels. */
 export const outlineVariant = "var(--md-sys-color-outline-variant, GrayText)";
 
-/** Reading marks, one ink per kind: Fix deep blue, Cut red, far apart for every eye. */
+/**
+ * Marks, one ink per reading kind: Fix deep blue, Cut red, far apart for every eye. Setup and
+ * payoff share a plum ink and differ by their lines.
+ */
 export const MARK_INKS = {
   fix: "var(--wa-color-mark-fix, LinkText)",
   cut: error,
   check: "var(--wa-color-draft, LinkText)",
   idea: "var(--wa-color-idea, Mark)",
   good: "var(--wa-color-final, GrayText)",
+  setup: "var(--wa-color-revised, LinkText)",
+  payoff: "var(--wa-color-revised, LinkText)",
 } as const;
 
 /** Font stacks for the `font` setting; the design tokens win when defined. */

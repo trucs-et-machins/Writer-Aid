@@ -3,8 +3,10 @@
 use std::collections::BTreeSet;
 use std::fs;
 
+use serde_json::json;
 use wa_api::{LockVault, PurgePage, SyncNow, TrashPage};
 use wa_domain::{Id, PageId};
+use wa_sync::lineage::Lineage;
 use wa_vault::ObjectKind;
 
 use super::editor::Editor;
@@ -12,6 +14,7 @@ use super::join::{body, save, unlock, write};
 use super::lineage::{PAGE, pair, settle};
 use super::remote::Cloud;
 use super::{Device, PASSPHRASE};
+use crate::load::Object;
 
 /// Every page body on disk.
 pub(super) fn texts(device: &Device) -> BTreeSet<String> {
@@ -104,4 +107,19 @@ fn a_stale_save_claims_nothing_that_could_outlive_its_copy() {
     for device in [&laptop, &phone] {
         assert!(texts(device).contains("From the phone."), "lost");
     }
+}
+
+#[test]
+fn copy_ids_are_the_same_on_every_device() {
+    let version = Lineage::of(&json!({"text": "Call me Ishmael."}));
+    let object = Object {
+        kind: ObjectKind::Page,
+        id: core::array::from_fn(|n| u8::try_from(n).unwrap()),
+    };
+    let ids = [0, 1].map(|attempt| object.copy_id::<()>(&version, attempt).unwrap().to_string());
+    let pinned = ["20pckwmngxe8d236fb2qfer5hj", "6mkm6kbnt0pg9sd8kmpsasqcmz"];
+    assert_eq!(
+        ids, pinned,
+        "the vector, also computed with Python's hashlib"
+    );
 }

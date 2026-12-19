@@ -99,6 +99,7 @@ fn put(
         updated: made,
         done: done.then_some(cx.now),
         conflict: false,
+        pays_off: None,
         extra: Extra::new(),
     };
     cx.put_mark(MarkRecord::Live(Box::new(mark)))

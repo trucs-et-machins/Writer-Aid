@@ -97,6 +97,7 @@ fn add_marks(device: &Device) {
             to: end,
             kind,
             note: note.to_owned(),
+            pays_off: None,
         };
         let id = device.ask(&call).unwrap();
         if kind == MarkKind::Cut {

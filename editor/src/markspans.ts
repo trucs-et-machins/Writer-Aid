@@ -1,8 +1,8 @@
 import { field, parseJson } from "./json";
 import { indexAtByte, utf8Length } from "./offsets";
 
-/** Kinds of reading marks, as `wa-domain` names them. */
-export const MARK_KINDS = ["fix", "cut", "check", "idea", "good"] as const;
+/** Kinds of marks, as `wa-domain` names them: reading kinds, then setup and payoff (ADR 0025). */
+export const MARK_KINDS = ["fix", "cut", "check", "idea", "good", "setup", "payoff"] as const;
 
 /** One kind of reading mark. */
 export type MarkKind = (typeof MARK_KINDS)[number];
@@ -13,6 +13,8 @@ export interface MarkSpan {
   to: number;
   kind: MarkKind;
   note: string;
+  /** For a payoff: its setup's label, empty when the setup is gone. */
+  setup: string;
 }
 
 /** What the writer reads for each kind, on its card. */
@@ -22,6 +24,8 @@ export const MARK_NAMES: Readonly<Record<MarkKind, string>> = {
   check: "Check fact",
   idea: "Idea",
   good: "Good",
+  setup: "Setup",
+  payoff: "Payoff",
 };
 
 function kindOf(value: unknown): MarkKind | undefined {
@@ -33,7 +37,8 @@ function byteOf(value: unknown): number | undefined {
 }
 
 /**
- * Reads `[{from, to, kind, note}]` with UTF-8 byte offsets into `doc` and gives UTF-16 spans.
+ * Reads `[{from, to, kind, note, setup_label}]` with UTF-8 byte offsets into `doc` and gives
+ * UTF-16 spans.
  * Entries that are empty, reversed, past the end or of an unknown kind are left out.
  */
 export function parseMarks(json: string, doc: string): MarkSpan[] {
@@ -54,7 +59,14 @@ export function parseMarks(json: string, doc: string): MarkSpan[] {
     const to = indexAtByte(doc, toByte);
     if (from < to && toByte <= bytes) {
       const note = field(item, "note");
-      spans.push({ from, to, kind, note: typeof note === "string" ? note : "" });
+      const setup = field(item, "setup_label");
+      spans.push({
+        from,
+        to,
+        kind,
+        note: typeof note === "string" ? note : "",
+        setup: typeof setup === "string" ? setup : "",
+      });
     }
   }
   return spans.sort((a, b) => a.from - b.from || a.to - b.to);

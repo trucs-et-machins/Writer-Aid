@@ -58,6 +58,7 @@ mod tests {
             updated: Timestamp::from_millis(NOW.millis() + 100),
             done: (number == 2).then_some(NOW),
             conflict: number == 3,
+            pays_off: None,
             extra: Extra::new(),
         }
     }
@@ -71,10 +72,14 @@ mod tests {
             .collect();
         let mut later = mark(3, 2, MarkKind::Check, two, "Smoked fish");
         later.extra.insert("later".into(), json!(true));
+        let mut payoff = mark(5, 2, MarkKind::Payoff, two, "in paper");
+        payoff.pays_off = Some(MarkId::from_bytes([4; 16]));
         let marks = vec![
             mark(1, 1, MarkKind::Cut, one, "Dull."),
             mark(2, 1, MarkKind::Fix, one, "sea came"),
             later,
+            mark(4, 1, MarkKind::Setup, one, "The sea"),
+            payoff,
         ];
         (pages, marks)
     }
@@ -96,8 +101,11 @@ mod tests {
         let files = export(&pages, &marks, &ExportScope::Vault);
         let read = read_backup(&files, NOW);
         assert!(read.skipped.is_empty(), "{:?}", read.skipped);
-        assert_eq!(read.manifest.unwrap().marks, Some(3), "counted");
-        let back: Vec<Mark> = read.marks.into_iter().map(|m| m.into_mark(NOW)).collect();
+        assert_eq!(read.manifest.unwrap().marks, Some(5), "counted");
+        let mut back: Vec<Mark> = read.marks.into_iter().map(|m| m.into_mark(NOW)).collect();
+        let mut marks = marks;
+        back.sort_by_key(|m| m.id);
+        marks.sort_by_key(|m| m.id);
         assert_eq!(
             back, marks,
             "every key, done, conflict and unknown keys kept"
@@ -110,7 +118,7 @@ mod tests {
         let part = ExportScope::Pages { ids: vec![id(2)] };
         let files = export(&pages, &marks, &part);
         let read = read_backup(&files, NOW);
-        assert_eq!(read.marks.len(), 1, "only the mark of page 2");
+        assert_eq!(read.marks.len(), 2, "only the marks of page 2");
         let plain = export(&pages, &[], &ExportScope::Vault);
         assert!(plain.iter().all(|(path, _)| path != MARKS_FILE), "no file");
         let manifest = &plain
@@ -143,10 +151,40 @@ mod tests {
             })
             .collect();
         let rebound = rebind_marks(read.marks, &ids, &mark_ids, NOW);
-        assert_eq!(rebound.len(), 2, "page 2 is not imported");
+        assert_eq!(rebound.len(), 3, "page 2 is not imported");
         assert!(rebound.iter().all(|m| m.page == id(41)), "new page id");
         let first = rebound.first().unwrap();
         assert_eq!(first.id, MarkId::from_bytes([51; 16]), "new mark id");
+    }
+
+    #[test]
+    fn a_payoff_follows_its_setup_to_its_new_id_or_becomes_an_orphan() {
+        let (pages, marks) = world();
+        let read = read_backup(&export(&pages, &marks, &ExportScope::Vault), NOW);
+        let ids = BTreeMap::from([(id(1), id(41)), (id(2), id(42))]);
+        let new =
+            |m: &wa_domain::BackupMark| (m.id, MarkId::from_bytes([m.id.as_bytes()[0] + 50; 16]));
+        let all: BTreeMap<MarkId, MarkId> = read.marks.iter().map(new).collect();
+        let rebound = rebind_marks(read.marks.clone(), &ids, &all, NOW);
+        let payoff = rebound.iter().find(|m| m.kind == MarkKind::Payoff).unwrap();
+        assert_eq!(
+            payoff.pays_off,
+            Some(MarkId::from_bytes([54; 16])),
+            "its setup's new id"
+        );
+        let only_two = BTreeMap::from([(id(2), id(42))]);
+        let without: BTreeMap<MarkId, MarkId> = read
+            .marks
+            .iter()
+            .filter(|m| m.page == id(2))
+            .map(new)
+            .collect();
+        let alone = rebind_marks(read.marks, &only_two, &without, NOW);
+        let orphan = alone.iter().find(|m| m.kind == MarkKind::Payoff).unwrap();
+        assert_eq!(
+            orphan.pays_off, None,
+            "its setup was not imported: an orphan"
+        );
     }
 
     /// The vault's backup with its marks file replaced by `edit` of it.
@@ -172,7 +210,7 @@ mod tests {
         let read = read_backup(&files, NOW);
         assert_eq!(
             read.marks.len(),
-            1,
+            3,
             "a newer kind and a repeated id left out"
         );
         assert_eq!(read.skipped.len(), 1, "named once");
@@ -187,6 +225,6 @@ mod tests {
         assert_eq!(reasons, ["the marks file is damaged"]);
         assert_eq!(read.pages.len(), 2, "pages still read");
         let manifest: ExportManifest = read.manifest.unwrap();
-        assert_eq!(manifest.marks, Some(3));
+        assert_eq!(manifest.marks, Some(5));
     }
 }

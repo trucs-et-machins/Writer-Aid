@@ -2,8 +2,9 @@
 //! a page's text (ADR 0019).
 
 use wa_api::{AddMark, ApiError, EditMark, MarkSpan, SetMarkDone};
-use wa_domain::{Anchor, Extra, Mark, MarkId, MarkRecord, MarkTombstone, PageId};
+use wa_domain::{Anchor, Extra, Mark, MarkId, MarkKind, MarkRecord, MarkTombstone, PageId};
 
+use super::ledger;
 use crate::ctx::Ctx;
 use crate::state::{State, fresh, invalid};
 
@@ -16,6 +17,7 @@ pub(crate) fn add(cx: &mut Ctx<'_>, call: &AddMark) -> Result<MarkId, ApiError> 
     let range = offset(call.from)..offset(call.to);
     let anchor = Anchor::around(&page.body, range)
         .ok_or_else(|| invalid("select a passage of the text, up to a few paragraphs"))?;
+    let pays_off = ledger::check(cx.state, call.kind, &call.note, call.pays_off)?;
     let mark = Mark {
         id: fresh()?,
         page: call.page,
@@ -26,6 +28,7 @@ pub(crate) fn add(cx: &mut Ctx<'_>, call: &AddMark) -> Result<MarkId, ApiError> 
         updated: cx.now,
         done: None,
         conflict: false,
+        pays_off,
         extra: Extra::new(),
     };
     let id = mark.id;
@@ -33,9 +36,23 @@ pub(crate) fn add(cx: &mut Ctx<'_>, call: &AddMark) -> Result<MarkId, ApiError> 
     Ok(id)
 }
 
-/// Changes a mark's kind and note.
+/// Changes a mark's kind and note; a story mark stays one, and a reading mark too. A
+/// payoff keeps its setup unless the call names a new one.
 pub(crate) fn edit(cx: &mut Ctx<'_>, call: &EditMark) -> Result<(), ApiError> {
     let mut mark = live(cx.state, call.id)?.clone();
+    if mark.kind.is_story() != call.kind.is_story() {
+        return Err(invalid(
+            "a reading mark and a setup or payoff are not interchangeable",
+        ));
+    }
+    let link = call
+        .pays_off
+        .or(mark.pays_off)
+        .filter(|_| call.kind == MarkKind::Payoff);
+    let kept = link.is_some() && link == mark.pays_off;
+    if !kept {
+        mark.pays_off = ledger::check(cx.state, call.kind, &call.note, link)?;
+    }
     mark.kind = call.kind;
     mark.note = note(&call.note)?;
     mark.updated = cx.now;
@@ -80,6 +97,11 @@ pub(crate) fn spans(state: &State, page: PageId) -> Result<Vec<MarkSpan>, ApiErr
                     note: mark.note.clone(),
                     from: u32::try_from(at.start).ok()?,
                     to: u32::try_from(at.end).ok()?,
+                    pays_off: mark.pays_off,
+                    setup_label: mark
+                        .pays_off
+                        .and_then(|id| ledger::setup(state, id))
+                        .map_or_else(String::new, |setup| setup.note.clone()),
                 })
             },
             MarkRecord::Live(_) | MarkRecord::Gone(_) => None,

@@ -7,10 +7,11 @@ use leptos::prelude::{
 };
 use leptos::task::spawn_local;
 use wa_api::{AddMark, DeleteMark, EditMark, MarkSpan, SetMarkDone};
-use wa_domain::MarkKind;
+use wa_domain::{MarkId, MarkKind};
 
 use super::kinds::KindPick;
 use super::select::Selected;
+use super::story::SetupPick;
 use crate::components::{Button, ButtonStyle, Dialog, FieldKind, TextField};
 use crate::state::{AppState, use_app};
 
@@ -30,13 +31,18 @@ pub fn MarkDialog(
     target: RwSignal<Option<Target>>,
     /// Called once a change is stored.
     on_done: Callback<()>,
+    /// The kind offered first.
+    first: MarkKind,
 ) -> impl IntoView {
     let app = use_app();
     let open = RwSignal::new(false);
-    let kind = RwSignal::new(MarkKind::Fix);
+    let kind = RwSignal::new(first);
     let note = RwSignal::new(String::new());
-    follow(target, open, (kind, note));
+    let pays_off = RwSignal::new(None::<MarkId>);
+    follow(target, open, (kind, note, pays_off));
     let existing = Signal::derive(move || matches!(target.get(), Some(Target::Existing(_))));
+    let paying = Signal::derive(move || kind.get() == MarkKind::Payoff);
+    let label = move || note_label(kind.get());
     let quote = move || match target.get() {
         Some(Target::New(_, quote)) => quote,
         Some(Target::Existing(_)) | None => String::new(),
@@ -46,7 +52,11 @@ pub fn MarkDialog(
             return;
         };
         open.set(false);
-        let chosen = (kind.get_untracked(), note.get_untracked());
+        let chosen = (
+            kind.get_untracked(),
+            note.get_untracked(),
+            pays_off.get_untracked(),
+        );
         send(app, about, action, chosen, on_done);
     };
     let headline = move || {
@@ -61,8 +71,9 @@ pub fn MarkDialog(
             <Show when=move || !existing.get()>
                 <blockquote class="wa-markdialog__quote">{quote}</blockquote>
             </Show>
-            <KindPick kind=kind />
-            <TextField label="Note (optional)" value=note kind=FieldKind::Multiline />
+            <KindPick kind=kind same_family=existing />
+            <SetupPick choice=pays_off shown=paying />
+            <TextField label=label value=note kind=FieldKind::Multiline />
             <div class="wa-dialog__actions">
                 <Show when=move || existing.get()>
                     <Button variant=ButtonStyle::Text icon="delete" on:click=move |_| act(Action::Delete)>"Delete"</Button>
@@ -75,20 +86,39 @@ pub fn MarkDialog(
     }
 }
 
+/// What the note field is called: a setup's note is its label.
+const fn note_label(kind: MarkKind) -> &'static str {
+    match kind {
+        MarkKind::Setup => "Label: a few words",
+        MarkKind::Fix
+        | MarkKind::Cut
+        | MarkKind::Check
+        | MarkKind::Idea
+        | MarkKind::Good
+        | MarkKind::Payoff => "Note (optional)",
+    }
+}
+
 /// Opens the dialog for each new target, filled in; clears the target once it closes.
 fn follow(
     target: RwSignal<Option<Target>>,
     open: RwSignal<bool>,
-    (kind, note): (RwSignal<MarkKind>, RwSignal<String>),
+    (kind, note, pays_off): (
+        RwSignal<MarkKind>,
+        RwSignal<String>,
+        RwSignal<Option<MarkId>>,
+    ),
 ) {
     Effect::new(move |_| match target.get() {
         Some(Target::New(..)) => {
             note.set(String::new());
+            pays_off.set(None);
             open.set(true);
         },
         Some(Target::Existing(span)) => {
             kind.set(span.kind);
             note.set(span.note);
+            pays_off.set(span.pays_off);
             open.set(true);
         },
         None => open.set(false),
@@ -113,7 +143,7 @@ fn send(
     app: AppState,
     about: Target,
     action: Action,
-    (kind, note): (MarkKind, String),
+    (kind, note, pays_off): (MarkKind, String, Option<MarkId>),
     on_done: Callback<()>,
 ) {
     spawn_local(async move {
@@ -126,6 +156,7 @@ fn send(
                     to,
                     kind,
                     note,
+                    pays_off,
                 };
                 app.call(&call).await.map(|_id| "Marked")
             },
@@ -134,6 +165,7 @@ fn send(
                     id: span.id,
                     kind,
                     note,
+                    pays_off,
                 };
                 app.call(&call).await.map(|()| "Mark saved")
             },

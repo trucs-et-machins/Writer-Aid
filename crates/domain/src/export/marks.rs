@@ -42,6 +42,9 @@ pub struct BackupMark {
     /// A version sync kept as another mark.
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
     pub conflict: bool,
+    /// For a payoff: the exported id of its setup (ADR 0025).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pays_off: Option<MarkId>,
     /// Keys this version does not know.
     #[serde(flatten)]
     pub extra: Extra,
@@ -61,6 +64,7 @@ impl BackupMark {
             updated: iso(mark.updated),
             done: mark.done.map(iso),
             conflict: mark.conflict,
+            pays_off: mark.pays_off,
             extra: mark.extra.clone(),
         }
     }
@@ -80,6 +84,7 @@ impl BackupMark {
                 .done
                 .map(|done| Timestamp::parse_iso(&done).unwrap_or(now)),
             conflict: self.conflict,
+            pays_off: self.pays_off,
             extra: self.extra,
         }
     }

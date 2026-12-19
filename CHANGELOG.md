@@ -13,6 +13,12 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
   reading marks or cards; rendered Markdown and French typography stay. Edit shows every aid
   as you set it; your own toggles never change. Settings › Writing › **Start in** picks the
   hat each session opens in, per device.
+- **Setups and payoffs**: while reading, mark a passage as a **Setup** with a short label,
+  and later another as its **Payoff**, picked from your setups. **Setups and payoffs**
+  (Desk menu, or the revision queue's bar) lists open setups, those paid off with both
+  ends ("Ch. 2 → Ch. 5") and payoffs whose setup was deleted; tap an end to open it.
+  Continuity flags setups still open in the last fifth of the manuscript. Update every
+  device: 0.5.2 keeps setups and payoffs safe but does not show them.
 
 ### Fixed
 

@@ -39,7 +39,8 @@ export const readMarksField = StateField.define<DecorationSet>({
 /*
  * Never color alone, never the edit lens's dotted or dashed lines, never spelling's wavy one:
  * Fix has a line above and below, Cut is struck through, Check fact a double underline, Idea
- * an overline, Good a solid underline. Every mark has a light tint of its ink.
+ * an overline, Good a solid underline; a Setup a double overline, a Payoff double lines above
+ * and below. Every mark has a light tint of its ink.
  */
 const LINES: Readonly<Record<MarkKind, [string, string]>> = {
   fix: ["underline overline", "solid"],
@@ -47,6 +48,8 @@ const LINES: Readonly<Record<MarkKind, [string, string]>> = {
   check: ["underline", "double"],
   idea: ["overline", "solid"],
   good: ["underline", "solid"],
+  setup: ["overline", "double"],
+  payoff: ["underline overline", "double"],
 };
 
 const kinds = Object.fromEntries(
@@ -71,7 +74,18 @@ const markTheme = EditorView.baseTheme({
   ...kinds,
 });
 
-/** The card of a reading mark: its kind in its ink, and the reader's note. */
+/** What a mark's card says: the note; a setup's label; a payoff's setup, then its note. */
+export function cardBody(span: MarkSpan): string[] {
+  const note = span.note.trim();
+  if (span.kind === "payoff") {
+    const setup = span.setup.trim();
+    const pays = setup ? `Pays off: ${setup}` : "Its setup is gone.";
+    return note ? [pays, note] : [pays];
+  }
+  return [note || (span.kind === "setup" ? "No label." : "No note.")];
+}
+
+/** The card of a mark: its kind in its ink, and {@link cardBody}. */
 const markTips: TipSource = {
   name: "mark",
   priority: 30,
@@ -91,13 +105,13 @@ const markTips: TipSource = {
     return {
       from: span.from,
       to: span.to,
-      key: `mark:${span.from}:${span.kind}:${span.note}`,
+      key: `mark:${span.from}:${span.kind}:${span.note}:${span.setup}`,
       render: () => ({
         sections: [
           {
             ink: MARK_INKS[span.kind],
             heading: MARK_NAMES[span.kind],
-            body: [span.note.trim() || "No note."],
+            body: cardBody(span),
           },
         ],
         actions: [],

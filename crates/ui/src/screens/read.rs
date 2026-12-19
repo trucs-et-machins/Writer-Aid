@@ -8,6 +8,7 @@ pub mod emphasis;
 pub mod kinds;
 pub mod pager;
 pub mod select;
+pub mod story;
 pub mod text;
 mod view;
 
@@ -82,7 +83,7 @@ pub fn ReadScreen() -> impl IntoView {
                 </Button>
             </Show>
         </PaneBody>
-        <MarkDialog target=target on_done=reload />
+        <MarkDialog target=target on_done=reload first=view::preview_kind(&search) />
     }
 }
 
