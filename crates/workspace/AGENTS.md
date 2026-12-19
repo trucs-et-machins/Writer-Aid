@@ -31,7 +31,7 @@ flowchart TD
 | `Workspace::open(loaded, me, device_name, store)` | Unlock: index what the vault held (`Loaded`) |
 | `Workspace::create_new(me, device_name, store, now)` | New vault: starter templates, "My Book" › "Chapter 1" › "Scene 1" |
 | `Workspace::demo(store, now)`, `demo_page_id(key)` | Feature `demo`: `fixtures/demo/demo.json` with stable FNV-1a ids |
-| `Workspace::handle(request, now)` | Answer one call (59 names, see `dispatch.rs`) |
+| `Workspace::handle(request, now)` | Answer one call (60 names, see `dispatch.rs`) |
 | `add_conflict_copy(id, version, now)` | Keeps a version as page `id` after the original, tagged `conflict`; false if `id` was ever used |
 | `is_copy_of`, `take_copies()` | Whether a copy still holds a version; copies made by saves |
 | `bury(id, now)` | Writes the tombstone again for a purged page that came back |
@@ -93,7 +93,10 @@ flowchart TD
   tagged (`demote`); only `calendar.use` switches it, keeping the replaced one.
   `calendar.set` makes that page on first save and keeps a calendar it was not edited from
   as a copy. Timeline: binder pages with a date by start, untimed first, then binder order;
-  undated scenes after. The lens ages only bible pages the page links to.
+  undated scenes after. The lens ages only bible pages the page links to. `timeline.board`
+  (`story/board.rs`, `board/cast.rs`): nearest chapter and part, characters (live, no copies)
+  matched once per scene as `page.appearances` does, lanes by first appearance; relationships
+  with a day touching a lane; `continuity::lives` findings.
 - Spelling dictionary (`calls/dictionary.rs`): words on live pages of kind `dictionary`, read
   as a union of all of them less words older than the newest Clear stamp or than their newest
   removal line (`dictionary/list.rs`); `add` and `remove` write the oldest non-copy, made on
@@ -130,5 +133,6 @@ snapshots the demo binder with insta; `perf.rs` is ignored: run
 (1,000 pages: `page.get` about 30 µs, a hub with 999 backlinks about 6 ms);
 `continuity_perf.rs`: 150,000 words, 750 after-death findings, about 16 ms in release;
 `graph_perf.rs`: 1,000 pages and 5,000 links, `graph.get` about 60 ms and a layout of all
-1,000 dots about 1 s in release (loose bounds so debug builds pass).
+1,000 dots about 1 s in release (loose bounds so debug builds pass);
+`board.rs`: 500 dated scenes and 40 characters, `timeline.board` about 40 ms in debug.
 Snapshot changes: `INSTA_UPDATE=always cargo test -p wa-workspace --all-features --locked`, then review the diff.

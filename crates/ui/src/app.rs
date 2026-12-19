@@ -28,8 +28,9 @@ use crate::screens::relations::RelationsScreen;
 use crate::screens::search::Search;
 use crate::screens::settings::SettingsScreen;
 use crate::screens::settings::licenses::LicensesScreen;
-use crate::screens::timeline::TimelineScreen;
 use crate::screens::timeline::calendar::CalendarScreen;
+use crate::screens::timeline::visual::VisualScreen;
+use crate::screens::timeline::{self, TimelineScreen};
 use crate::screens::unlock::Unlock;
 use crate::screens::wiki::WikiScreen;
 use crate::screens::wiki::names::{self, NameHarvest};
@@ -81,6 +82,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("timeline") view=TimelineScreen />
                     <Route path=path!("continuity") view=ContinuityScreen />
                     <Route path=path!("timeline/calendar") view=CalendarScreen />
+                    <Route path=path!("timeline/visual") view=VisualScreen />
                     <Route path=path!("gallery") view=Gallery />
                 </ParentRoute>
             </Routes>
@@ -105,6 +107,7 @@ fn SessionGuard() -> impl IntoView {
             names::forget();
             continuity::forget();
             graph::memory::forget();
+            timeline::memory::forget();
         }
         unlocked
     });

@@ -7,7 +7,6 @@
 | QR pairing | One-time key for an expiring encrypted blob, never the Dropbox token | L |
 | Richer formatting | Text size within the text; a right-click menu with formatting shortcuts | M |
 | Unencrypted vault option | Against golden rule 2 (no plaintext on disk): needs an ADR and a talk first. The plain-text backup export already gives readable files on demand | XL, talk first |
-| Visual timeline | Story time as a horizontal axis on the custom calendar: scenes as blocks on their dates (spans as long blocks), one lane per character from appearances, births, deaths and relationship dates as markers, continuity findings as red dots; zoom years to hours, click to open. Phone: a vertical layout | M |
 
 ## Back from rejected
 

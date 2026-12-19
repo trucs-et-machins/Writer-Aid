@@ -7,6 +7,7 @@
 //! for vault/sync/settings), call it from `wa-ui`.
 
 mod biometric;
+mod board;
 mod continuity;
 mod devices;
 mod dictionary;
@@ -38,6 +39,9 @@ use serde::{Deserialize, Serialize};
 pub use biometric::{
     BiometricOutcome, Biometrics, DisableBiometrics, EnableBiometrics, GetBiometrics,
     UnlockBiometrics,
+};
+pub use board::{
+    BoardCharacter, BoardFinding, BoardGroup, BoardRelation, BoardScene, GetStoryBoard, StoryBoard,
 };
 pub use continuity::{Continuity, Finding, FindingKind, Severity, Why};
 pub use devices::{DeviceList, DeviceRow, ListDevices, LockAnswer, LockOthers};

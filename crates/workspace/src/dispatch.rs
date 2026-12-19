@@ -5,12 +5,12 @@ use wa_api::{
     AddMark, AddWord, AllRelations, AllTitles, ApiError, Appearances, Binder, Call, Capture,
     ClearDictionary, CompileManuscript, Continuity, CreatePage, DeleteMark, EditMark, ExportBackup,
     ExportMarkdown, FileCapture, FreezeDraft, GetBridge, GetCalendar, GetDictionary, GetGraph,
-    GetLens, GetPage, GetTimeline, HarvestNames, ImportFiles, LinkMentions, ListDevices, ListInbox,
-    ListLedger, ListMarks, ListRelations, ListSnapshots, LockOthers, LooseEnds, MovePage,
-    PageMarks, PeekPage, PurgePage, ReadPages, RefreshPage, RemoveRelation, RemoveWord, Request,
-    RestorePage, RestoreSnapshot, SaveBody, SaveMeta, SaveRelation, SearchText, SearchTitles,
-    SetBridge, SetCalendar, SetLastOpen, SetMarkDone, TakeSnapshot, TrashPage, UseCalendar,
-    WeekStats, Wiki, WordTotal, decode_args, encode_reply,
+    GetLens, GetPage, GetStoryBoard, GetTimeline, HarvestNames, ImportFiles, LinkMentions,
+    ListDevices, ListInbox, ListLedger, ListMarks, ListRelations, ListSnapshots, LockOthers,
+    LooseEnds, MovePage, PageMarks, PeekPage, PurgePage, ReadPages, RefreshPage, RemoveRelation,
+    RemoveWord, Request, RestorePage, RestoreSnapshot, SaveBody, SaveMeta, SaveRelation,
+    SearchText, SearchTitles, SetBridge, SetCalendar, SetLastOpen, SetMarkDone, TakeSnapshot,
+    TrashPage, UseCalendar, WeekStats, Wiki, WordTotal, decode_args, encode_reply,
 };
 
 use crate::calls::{
@@ -84,6 +84,7 @@ fn story_call(cx: &mut Ctx<'_>, request: &Request) -> Result<Value, ApiError> {
         UseCalendar::NAME => run(request, |c: UseCalendar| story::use_version(cx, c.page)),
         GetTimeline::NAME => run(request, |GetTimeline| Ok(story::timeline(cx.state))),
         GetLens::NAME => run(request, |c: GetLens| story::lens(cx.state, c.id)),
+        GetStoryBoard::NAME => run(request, |GetStoryBoard| Ok(story::board(cx.state))),
         _ => relation_calls(cx, request),
     }
 }

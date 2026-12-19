@@ -1,8 +1,12 @@
 //! The timeline (`/timeline`): dated scenes in story order, with the days between them,
-//! then the scenes without a date. The calendar editor lives in `calendar`.
+//! then the scenes without a date; "List | Visual" switches to `visual`. The calendar
+//! editor lives in `calendar`.
 
 pub mod calendar;
+pub mod memory;
+pub mod switch;
 pub mod text;
+pub mod visual;
 
 use leptos::either::EitherOf3;
 use leptos::prelude::{
@@ -12,6 +16,8 @@ use leptos::prelude::{
 use leptos::task::spawn_local;
 use wa_api::{GetTimeline, PageSummary, Timeline, TimelineEntry};
 
+use self::memory::Mode;
+use self::switch::{ViewSwitch, follow_last};
 use self::text::{gap_words, shown_when};
 use super::PaneBody;
 use super::search::kit::page_href;
@@ -22,6 +28,7 @@ use crate::state::use_app;
 /// The timeline screen.
 #[component]
 pub fn TimelineScreen() -> impl IntoView {
+    follow_last();
     let app = use_app();
     let line = RwSignal::new(None::<Timeline>);
     spawn_local(async move {
@@ -55,6 +62,7 @@ pub fn TimelineScreen() -> impl IntoView {
             <IconButton icon="settings" label="Story calendar" href="/timeline/calendar" />
         </TopBar>
         <PaneBody>
+            <div class="wa-vtl-bar"><ViewSwitch mode=Mode::List /></div>
             <div class="wa-timeline">{body}</div>
         </PaneBody>
     }
