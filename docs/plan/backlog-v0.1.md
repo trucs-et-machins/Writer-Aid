@@ -32,7 +32,7 @@ Each item has an acceptance check ("done when"). Tick it in the same change that
 | WA-F1 | ~~Bump `url` to 2.5.9 (RUSTSEC-2026-0592)~~ | done 2026-12-05 |  |
 | WA-F2 | ~~Bump `cookie` to 0.18.3 (RUSTSEC-2026-0594)~~ | done 2026-12-08 (#21) |  |
 | WA-F3 | ~~Set `cargo::unused_dependencies` back to `deny`~~ | Done 2026-11-29; nothing unused turned up |  |
-| WA-F4 | Bump cargo-deny to ≥ 0.21 | Adds expiry dates on advisory ignores; eligible 2026-11-30 | S |
+| WA-F4 | ~~Bump cargo-deny to ≥ 0.21~~ | done 2026-12-19: 0.22.3; dated advisory ignores carry `expiry` |  |
 | WA-F5 | ~~Decide: may security fixes skip the 14-day cooldown?~~ | decided 2026-12-07: high/critical only, dated ([ADR 0007](../adr/0007-dependency-policy.md)) |  |
 | WA-F6 | `withGlobalTauri` off; the UI imports the IPC instead of `window.__TAURI__` | Security review: deferred, touches the UI build | M |
 | WA-F7 | Agent fence via a Bash deny rule for the real data folder | Security review: the writer's call | S + you |
