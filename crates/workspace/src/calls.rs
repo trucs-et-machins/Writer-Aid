@@ -6,6 +6,7 @@ pub(crate) mod dictionary;
 pub(crate) mod find;
 pub(crate) mod history;
 pub(crate) mod inbox;
+pub(crate) mod ledger;
 pub(crate) mod marks;
 pub(crate) mod mentions;
 pub(crate) mod names;

@@ -39,7 +39,7 @@ mod tests {
             "later": {"deep": [1]}})
     }
 
-    fn records() -> [Value; 10] {
+    fn records() -> [Value; 11] {
         [
             json!({"state": "live", "id": ID, "meta": meta(), "body": "B", "later": {"deep": [1]}}),
             json!({"state": "gone", "id": ID, "deleted": 1, "later": 1}),
@@ -60,6 +60,9 @@ mod tests {
                     "later": [1]},
                 "created": 1, "updated": 2, "done": 3, "conflict": true, "later": {"deep": [1]}}),
             json!({"state": "gone", "id": ID, "page": ID, "deleted": 1, "later": 1}),
+            json!({"state": "live", "id": ID, "page": ID, "kind": "payoff", "note": "",
+                "anchor": {"quote": "Q", "prefix": "", "suffix": "", "offset": 0},
+                "created": 1, "updated": 1, "done": null, "pays_off": ID, "later": [1]}),
         ]
     }
 
@@ -132,7 +135,7 @@ mod tests {
 
     #[test]
     fn a_relationship_file_refuses_unknown_states_and_older_shapes() {
-        let [_, _, _, _, _, _, live, gone, _, _] = records();
+        let [_, _, _, _, _, _, live, gone, _, _, _] = records();
         let read = |record: &Value| serde_json::from_value::<RelationRecord>(record.clone());
         assert!(matches!(read(&live), Ok(RelationRecord::Live(_))), "live");
         assert!(matches!(read(&gone), Ok(RelationRecord::Gone(_))), "gone");

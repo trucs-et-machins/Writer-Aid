@@ -6,16 +6,16 @@ use wa_api::{
     ClearDictionary, CompileManuscript, Continuity, CreatePage, DeleteMark, EditMark, ExportBackup,
     ExportMarkdown, FileCapture, FreezeDraft, GetBridge, GetCalendar, GetDictionary, GetLens,
     GetPage, GetTimeline, HarvestNames, ImportFiles, LinkMentions, ListDevices, ListInbox,
-    ListMarks, ListRelations, ListSnapshots, LockOthers, LooseEnds, MovePage, PageMarks, PeekPage,
-    PurgePage, ReadPages, RefreshPage, RemoveRelation, RemoveWord, Request, RestorePage,
-    RestoreSnapshot, SaveBody, SaveMeta, SaveRelation, SearchText, SearchTitles, SetBridge,
-    SetCalendar, SetLastOpen, SetMarkDone, TakeSnapshot, TrashPage, UseCalendar, WeekStats, Wiki,
-    WordTotal, decode_args, encode_reply,
+    ListLedger, ListMarks, ListRelations, ListSnapshots, LockOthers, LooseEnds, MovePage,
+    PageMarks, PeekPage, PurgePage, ReadPages, RefreshPage, RemoveRelation, RemoveWord, Request,
+    RestorePage, RestoreSnapshot, SaveBody, SaveMeta, SaveRelation, SearchText, SearchTitles,
+    SetBridge, SetCalendar, SetLastOpen, SetMarkDone, TakeSnapshot, TrashPage, UseCalendar,
+    WeekStats, Wiki, WordTotal, decode_args, encode_reply,
 };
 
 use crate::calls::{
-    backup, continuity, dictionary, find, history, inbox, marks, mentions, names, organize, pages,
-    peek, progress, reading, relations, story,
+    backup, continuity, dictionary, find, history, inbox, ledger, marks, mentions, names, organize,
+    pages, peek, progress, reading, relations, story,
 };
 use crate::ctx::Ctx;
 use crate::devices;
@@ -119,6 +119,7 @@ fn mark_calls(cx: &mut Ctx<'_>, request: &Request) -> Result<Value, ApiError> {
     match request.name.as_str() {
         ReadPages::NAME => run(request, |c: ReadPages| reading::pages(cx.state, c.root)),
         ListMarks::NAME => run(request, |ListMarks| Ok(reading::queue(cx.state))),
+        ListLedger::NAME => run(request, |ListLedger| Ok(ledger::list(cx.state))),
         PageMarks::NAME => run(request, |c: PageMarks| marks::spans(cx.state, c.id)),
         AddMark::NAME => run(request, |c: AddMark| marks::add(cx, &c)),
         EditMark::NAME => run(request, |c: EditMark| marks::edit(cx, &c)),

@@ -81,6 +81,8 @@ fn marks_split_pieces_and_tag_them() {
         note: String::new(),
         from: 4,
         to: 13,
+        pays_off: None,
+        setup_label: String::new(),
     };
     let found = blocks(body, &[span], &none);
     let texts: Vec<(&str, bool)> = found[0]
@@ -102,4 +104,34 @@ fn marks_split_pieces_and_tag_them() {
 fn unpaired_markers_stay_as_typed() {
     let found = blocks("2 * 3 = 6 and a_b", &[], &none);
     assert_eq!(shown(&found), ["2 * 3 = 6 and a_b"]);
+}
+
+#[test]
+fn a_payoff_is_offered_open_setups_first() {
+    use wa_api::{Ledger, LedgerEnd, LedgerSetup};
+    use wa_domain::PageId;
+
+    use super::story::choices;
+    let end = |n: u8, note: &str| LedgerEnd {
+        mark: MarkId::from_bytes([n; 16]),
+        page: PageId::from_bytes([9; 16]),
+        page_title: "The Five Rules".to_owned(),
+        chapter: Some(2),
+        chapter_title: "Cataloguing".to_owned(),
+        quote: "the glass".to_owned(),
+        note: note.to_owned(),
+        at: Some(0),
+        conflict: false,
+    };
+    let row = |n: u8, note: &str| LedgerSetup {
+        setup: end(n, note),
+        payoffs: Vec::new(),
+    };
+    let ledger = Ledger {
+        paid: vec![row(1, "Paid")],
+        open: vec![row(2, "Open")],
+        orphans: Vec::new(),
+    };
+    let words: Vec<String> = choices(&ledger).into_iter().map(|(_, w)| w).collect();
+    assert_eq!(words, ["Open · Ch. 2 · open", "Paid · Ch. 2 · paid off"]);
 }

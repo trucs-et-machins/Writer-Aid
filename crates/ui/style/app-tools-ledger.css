@@ -1,0 +1,88 @@
+/* The setup/payoff ledger (/ledger). Owned by crates/ui/src/screens/ledger. Kind tags and
+   their inks come from app-read.css. */
+.wa-ledger {
+  display: grid;
+  align-content: start;
+  gap: var(--wa-space-3);
+  width: min(100%, 44rem);
+  margin-inline: auto;
+  padding: var(--wa-space-2) var(--wa-space-4) var(--wa-space-6);
+}
+
+.wa-ledger__count, .wa-ledger__hint {
+  padding-inline: var(--wa-space-2);
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--wa-type-label-large);
+}
+
+.wa-ledger__heading {
+  margin-block-start: var(--wa-space-3);
+  padding-inline: var(--wa-space-2);
+  font: var(--wa-type-title-medium);
+}
+
+.wa-ledger__list { display: grid; gap: var(--wa-space-2); }
+
+.wa-ledger__item {
+  display: grid;
+  gap: var(--wa-space-2);
+  padding: var(--wa-space-3) var(--wa-space-4);
+  border-radius: var(--md-sys-shape-corner-large);
+  background: var(--md-sys-color-surface-container-low);
+}
+
+.wa-ledger__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-2);
+  font: var(--wa-type-title-small);
+}
+
+.wa-ledger__route {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: var(--wa-space-2);
+}
+
+.wa-ledger__arrow {
+  align-self: center;
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--wa-type-title-medium);
+}
+
+.wa-ledger__end {
+  display: grid;
+  flex: 1 1 12rem;
+  align-content: start;
+  gap: var(--wa-space-1);
+  min-width: 0;
+  padding: var(--wa-space-2) var(--wa-space-3);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-medium);
+  color: var(--md-sys-color-on-surface);
+  text-decoration: none;
+
+  &:hover { background: var(--md-sys-color-surface-container); }
+}
+
+.wa-ledger__place { color: var(--md-sys-color-primary); font: var(--wa-type-label-large); }
+
+.wa-ledger__quote {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-family: var(--wa-font-prose);
+  line-height: 1.45;
+}
+
+.wa-ledger__warning { color: var(--md-sys-color-error); font: var(--wa-type-label-medium); }
+
+/* Narrow windows: the ends stack, the arrow points down. */
+@media (width < 40rem) {
+  .wa-ledger__route { flex-direction: column; }
+  .wa-ledger__end { flex: none; }
+  .wa-ledger__arrow { transform: rotate(90deg); line-height: 1; }
+}

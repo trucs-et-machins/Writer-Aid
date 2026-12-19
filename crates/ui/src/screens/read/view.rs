@@ -8,7 +8,7 @@ use leptos::prelude::{
     GetUntracked, IntoAny, IntoView, RwSignal, Set, With, WithUntracked, set_timeout, view,
 };
 use wa_api::{ReadPage, TitleEntry};
-use wa_domain::{LinkTarget, MarkId, PageId, builtin};
+use wa_domain::{LinkTarget, MarkId, MarkKind, PageId, builtin};
 use wasm_bindgen::JsCast as _;
 use web_sys::Element;
 
@@ -131,6 +131,14 @@ pub(super) fn quote(pages: Option<&[ReadPage]>, picked: &Selected) -> String {
         .and_then(|(page, (from, to))| page.body.get(from..to))
         .unwrap_or_default()
         .to_owned()
+}
+
+/// For screenshots: `?mark=payoff` opens the dialog on a Payoff, else on a Fix.
+pub(super) fn preview_kind(search: &str) -> MarkKind {
+    match param(search, "mark").as_deref() {
+        Some("payoff") => MarkKind::Payoff,
+        _ => MarkKind::Fix,
+    }
 }
 
 /// For screenshots: `?mark` opens the mark dialog on the first sentence, once loaded.

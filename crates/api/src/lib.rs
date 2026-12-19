@@ -16,6 +16,7 @@ mod folder;
 mod history;
 mod import;
 mod inbox;
+mod ledger;
 mod marks;
 mod mentions;
 mod organize;
@@ -46,6 +47,7 @@ pub use folder::{OpenLink, PickFolder};
 pub use history::{FreezeDraft, ListSnapshots, RestoreSnapshot, SnapshotInfo, TakeSnapshot};
 pub use import::{ImportFiles, ImportFromFolder, ImportReport};
 pub use inbox::{Capture, FileCapture, FileMode, ListInbox};
+pub use ledger::{Ledger, LedgerEnd, LedgerSetup, ListLedger};
 pub use marks::{
     AddMark, DeleteMark, EditMark, ListMarks, MarkRow, MarkSpan, PageMarks, ReadPage, ReadPages,
     SetMarkDone,

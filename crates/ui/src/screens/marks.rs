@@ -89,6 +89,7 @@ pub fn MarksScreen() -> impl IntoView {
     };
     view! {
         <TopBar title="Revision queue" back="/">
+            <IconButton icon="link" label="Setups and payoffs" href="/ledger" />
             <IconButton icon="visibility" label="Read the manuscript" href="/read" />
         </TopBar>
         <PaneBody>

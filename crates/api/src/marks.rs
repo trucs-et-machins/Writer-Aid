@@ -18,6 +18,12 @@ pub struct MarkSpan {
     pub from: u32,
     /// End of that range.
     pub to: u32,
+    /// For a payoff: the setup it pays off.
+    #[serde(default)]
+    pub pays_off: Option<MarkId>,
+    /// For a payoff: that setup's label, empty if it is gone (an orphan).
+    #[serde(default)]
+    pub setup_label: String,
 }
 
 /// One page of the reading view.
@@ -71,8 +77,11 @@ pub struct AddMark {
     pub to: u32,
     /// What to do.
     pub kind: MarkKind,
-    /// An optional note.
+    /// An optional note; a setup's short label, which it needs.
     pub note: String,
+    /// For a payoff: the live setup it pays off, which it needs.
+    #[serde(default)]
+    pub pays_off: Option<MarkId>,
 }
 
 impl Call for AddMark {
@@ -85,10 +94,13 @@ impl Call for AddMark {
 pub struct EditMark {
     /// The mark.
     pub id: MarkId,
-    /// What to do.
+    /// What to do: a reading kind stays a reading kind, a story kind a story kind.
     pub kind: MarkKind,
     /// The note.
     pub note: String,
+    /// For a payoff: the setup it pays off.
+    #[serde(default)]
+    pub pays_off: Option<MarkId>,
 }
 
 impl Call for EditMark {
@@ -156,9 +168,11 @@ pub struct MarkRow {
     pub page_gone: bool,
 }
 
-/// Every mark on a page outside the trash: manuscript order, then other pages by title,
-/// then by place in the page, then kept versions whose page is gone. Done ones included;
-/// the UI hides them.
+/// Every reading mark on a page outside the trash, for the revision queue.
+///
+/// Manuscript order, then other pages by title, then by place in the page, then kept
+/// versions whose page is gone. Done ones included; the UI hides them. Setups and payoffs
+/// are in the ledger instead.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ListMarks;
 
