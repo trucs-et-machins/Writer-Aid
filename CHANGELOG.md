@@ -19,6 +19,9 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
   ends ("Ch. 2 → Ch. 5") and payoffs whose setup was deleted; tap an end to open it.
   Continuity flags setups still open in the last fifth of the manuscript. Update every
   device: 0.5.2 keeps setups and payoffs safe but does not show them.
+- Settings › Spelling › **Your words**: search the words you added to the dictionary and
+  remove one with its ×. Update every device: an older version that saves the dictionary
+  again can bring a removed word back from another device's copy.
 
 ### Fixed
 

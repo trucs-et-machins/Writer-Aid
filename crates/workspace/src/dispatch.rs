@@ -7,10 +7,10 @@ use wa_api::{
     ExportMarkdown, FileCapture, FreezeDraft, GetBridge, GetCalendar, GetDictionary, GetLens,
     GetPage, GetTimeline, HarvestNames, ImportFiles, LinkMentions, ListDevices, ListInbox,
     ListLedger, ListMarks, ListRelations, ListSnapshots, LockOthers, LooseEnds, MovePage,
-    PageMarks, PeekPage, PurgePage, ReadPages, RefreshPage, RemoveRelation, Request, RestorePage,
-    RestoreSnapshot, SaveBody, SaveMeta, SaveRelation, SearchText, SearchTitles, SetBridge,
-    SetCalendar, SetLastOpen, SetMarkDone, TakeSnapshot, TrashPage, UseCalendar, WeekStats, Wiki,
-    WordTotal, decode_args, encode_reply,
+    PageMarks, PeekPage, PurgePage, ReadPages, RefreshPage, RemoveRelation, RemoveWord, Request,
+    RestorePage, RestoreSnapshot, SaveBody, SaveMeta, SaveRelation, SearchText, SearchTitles,
+    SetBridge, SetCalendar, SetLastOpen, SetMarkDone, TakeSnapshot, TrashPage, UseCalendar,
+    WeekStats, Wiki, WordTotal, decode_args, encode_reply,
 };
 
 use crate::calls::{
@@ -78,6 +78,7 @@ fn story_call(cx: &mut Ctx<'_>, request: &Request) -> Result<Value, ApiError> {
         GetCalendar::NAME => run(request, |GetCalendar| Ok(story::get(cx.state))),
         GetDictionary::NAME => run(request, |GetDictionary| Ok(dictionary::get(cx.state))),
         AddWord::NAME => run(request, |c: AddWord| dictionary::add(cx, &c.word)),
+        RemoveWord::NAME => run(request, |c: RemoveWord| dictionary::remove(cx, &c.word)),
         ClearDictionary::NAME => run(request, |ClearDictionary| dictionary::clear(cx)),
         SetCalendar::NAME => run(request, |c: SetCalendar| story::set(cx, c)),
         UseCalendar::NAME => run(request, |c: UseCalendar| story::use_version(cx, c.page)),

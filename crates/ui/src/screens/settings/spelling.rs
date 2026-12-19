@@ -5,10 +5,11 @@ use leptos::prelude::{AddAnyAttr, IntoView, Signal, With, component, view};
 use wa_api::Spelling;
 
 use super::row::{Row, Section};
+use super::spelling_words::YourWords;
 use crate::components::{Button, ButtonStyle, Segmented};
 use crate::state::{use_app, use_dictionary};
 
-/// The dictionaries to use, and how many words were added (with a way to clear them).
+/// The dictionaries to use, and the added words (to search, remove one, or clear them all).
 #[component]
 pub fn SpellingSection() -> impl IntoView {
     let app = use_app();
@@ -48,6 +49,7 @@ pub fn SpellingSection() -> impl IntoView {
                     "Clear"
                 </Button>
             </Row>
+            <YourWords />
         </Section>
     }
 }
