@@ -18,6 +18,18 @@
 
 .wa-graph__filters { display: contents; }
 
+/* "Centred on Iris ×": an input chip whose × leads to the whole graph. */
+.wa-chip.wa-graph__centred {
+  max-width: min(22rem, 100%);
+  padding-inline-end: var(--wa-space-2);
+  border-color: transparent;
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+
+  & > .wa-icon { color: inherit; }
+}
+
+.wa-graph__centred-text { overflow: hidden; text-overflow: ellipsis; }
 
 .wa-graph__kinds {
   display: flex;

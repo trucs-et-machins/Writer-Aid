@@ -1,5 +1,5 @@
-//! The controls above the stage: links away, which lines, kind chips, the search box, and
-//! a note when the graph was cut to its nearest pages.
+//! The controls above the stage: links away and the centre's chip, which lines, kind chips,
+//! the search box, and a note when the graph was cut to its nearest pages.
 
 use leptos::prelude::{
     AddAnyAttr, AriaAttributes, ClassAttribute, CollectView, ElementChild, Get, GlobalAttributes,
@@ -8,12 +8,14 @@ use leptos::prelude::{
 use wa_api::{Graph, GraphKind};
 use wa_domain::{KindKey, PageId};
 
+use super::address::WHOLE;
 use super::memory::Lines;
 use super::scene::Scene;
 use super::search::GraphSearch;
 use super::toggle;
 use super::view::ink;
-use crate::components::{Chip, ChipStyle, Segmented};
+use crate::components::{Chip, ChipStyle, Icon, Segmented};
+use crate::screens::page::text::shown_title;
 
 /// Hop choices: links away from the centre (`None`: any distance).
 const HOPS: [(Option<u8>, &str); 4] = [
@@ -56,12 +58,35 @@ pub fn Bar(
             <div class="wa-graph__filters">
                 {move || scene.centre.get().is_some().then(|| view! {
                     <Segmented label="Links away" options=HOPS.to_vec() selected=hops on_select=move |n| hops.set(n) />
+                    {centred(graph)}
                 })}
                 <Segmented label="Lines shown" options=LINES.to_vec() selected=scene.lines on_select=move |l| scene.lines.set(l) />
                 {move || graph.with(|g| g.as_ref().map(|g| chips(&g.kinds, hidden)))}
             </div>
         </div>
         {move || graph.with(|g| g.as_ref().and_then(count))}
+    }
+}
+
+/// "Centred on Iris ×": the × leaves the centre for the whole graph.
+fn centred(graph: RwSignal<Option<Graph>>) -> impl IntoView {
+    let name = move || {
+        graph.with(|g| {
+            let centre = g.as_ref()?.nodes.first().filter(|n| n.hop == Some(0))?;
+            Some(shown_title(&centre.title))
+        })
+    };
+    let label = move || {
+        name().map_or_else(
+            || "Show the whole graph".to_owned(),
+            |name| format!("Centred on {name}. Show the whole graph"),
+        )
+    };
+    view! {
+        <a class="wa-chip wa-chip--assist wa-graph__centred" href=WHOLE aria-label=label title="Show the whole graph">
+            <span class="wa-graph__centred-text">"Centred on "<strong>{name}</strong></span>
+            <Icon name="close" />
+        </a>
     }
 }
 

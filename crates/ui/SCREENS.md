@@ -88,7 +88,7 @@ page shows how the pieces fit.
 | `/capture` | `screens/capture.rs` | One box; after saving goes back (or to the desk) |
 | `/relationships` | `screens/relations.rs` | Every page with relationships, characters first (from the wiki pane and board, which stay current: `Place::Relationships`); read-only |
 | `/timeline` | `screens/timeline.rs` | Dated pages in story order with gaps, then undated scenes; from the binder bar |
-| `/graph`, `/graph?of=<id>` | `screens/graph.rs` | Pages as dots, links and relationships as lines; hops (1, 2, 3, All), lines and kind chips, search (`bar.rs`); a card on hover or long press, a tap opens the side panel (`side.rs`); drag dot to dot to relate; `?open=`/`?card=` for shots |
+| `/graph`, `/graph?of=<id>` | `screens/graph.rs` | Pages as dots, links and relationships as lines; hops (1, 2, 3, All: the whole vault) and a "Centred on … ×" chip back to `/graph` (centre only from `?of=`, `address.rs`), lines and kind chips, search (`bar.rs`); a card on hover or long press, a tap opens the side panel (`side.rs`); drag dot to dot to relate; `?open=`/`?card=`/`?hops=` for shots |
 | `/continuity` | `screens/continuity.rs` | Findings of `continuity.list` as cards (`card`); filter chips and sentences in `text`; Hide keeps keys (ids only) in memory, forgotten on lock; from the Desk menu and the Timeline bar |
 | `/timeline/calendar` | `screens/timeline/calendar.rs` | Story calendar form (`form`, `months`), other versions sync kept (`others`) |
 

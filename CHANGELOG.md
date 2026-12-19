@@ -21,6 +21,9 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
   Ctrl+scroll now zoom the graph, never the whole app. Drag from one dot to another to add a
   relationship. Bigger dots and text, a search box, arrow keys, a key to the shapes, and a
   choice of lines (all, relationships, links); the view is kept until the vault locks.
+  A graph centred on a page shows **Centred on <page> ×**: the × goes back to the whole
+  graph, and **All** now means every page, the centre ringed. A click on the empty graph or
+  Esc (after closing the panel) clears the highlight.
 - **Interview mode**: page menu › **Interview…** on a character, place or lore page asks
   its sheet one question per screen ("How old is Maren?"), with Back, Skip and Next, a
   progress bar and a finish screen leading back to the page. Answers go into the sheet as

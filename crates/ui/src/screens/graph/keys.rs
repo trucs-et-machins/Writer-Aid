@@ -10,7 +10,7 @@ pub enum Key {
     Step(i8, i8),
     /// Open the page in the panel.
     Open,
-    /// Close the card, then the panel.
+    /// Close the panel, then the highlight.
     Close,
     /// Zoom in.
     In,

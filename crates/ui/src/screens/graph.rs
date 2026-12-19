@@ -1,10 +1,13 @@
 //! The graph (`/graph`, `/graph?of=<id>`): pages as dots, links and relationships as lines.
 //!
-//! Around a page it reaches a few links away (1, 2, 3 or all); kind chips hide kinds, a
-//! toggle picks the lines. Pointing at a dot shows its card; a tap opens the page in a side
+//! Around a page it reaches a few links away (1, 2, 3, or all: the whole vault, the centre
+//! ringed); a chip leaves the centre for the whole graph; kind chips hide kinds, a toggle
+//! picks the lines. Pointing at a dot shows its card; a tap opens the page in a side
 //! panel; dragging from dot to dot adds a relationship. Reached from the wiki and the page
-//! menu. `?open=<id>` opens a page in the panel, `?card=<id>` shows a card (for shots).
+//! menu. `?open=<id>` opens a page in the panel, `?card=<id>` shows a card, `?hops=1|2|3|all`
+//! picks the hops (for shots).
 
+pub mod address;
 pub mod bar;
 pub mod canvas;
 pub mod card;
@@ -39,6 +42,7 @@ use leptos_router::hooks::{use_location, use_navigate};
 use wa_api::{GetGraph, Graph};
 use wa_domain::{KindKey, PageId};
 
+use self::address::{ask, centre_in, hops_in};
 use self::bar::Bar;
 use self::canvas::GraphCanvas;
 use self::follow::shot_of;
@@ -62,9 +66,9 @@ pub fn href(id: PageId) -> String {
 pub fn GraphScreen() -> impl IntoView {
     let app = use_app();
     let search = use_location().search;
-    let center = Memo::new(move |_| page_id(&param(&search.get(), "of")?));
+    let center = Memo::new(move |_| centre_in(&search.get()));
     let kept = filters();
-    let hops = RwSignal::new(kept.hops);
+    let hops = RwSignal::new(hops_in(&search.get_untracked(), kept.hops));
     let hidden = RwSignal::new(kept.hidden);
     let scene = Scene::new(center, kept.lines);
     start(scene, &search.get_untracked());
@@ -133,11 +137,7 @@ fn follow_filters(
 ) {
     let asked = StoredValue::new(0_u32);
     Effect::new(move |_| {
-        let call = GetGraph {
-            center: scene.centre.get(),
-            hops: hops.get(),
-            hidden: hidden.get(),
-        };
+        let call = ask(scene.centre.get(), hops.get(), hidden.get());
         load(app, call, graph, asked);
     });
     Effect::new(move |_| {

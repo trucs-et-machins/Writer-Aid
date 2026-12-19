@@ -11,7 +11,8 @@ use leptos::prelude::{
 use leptos_router::NavigateOptions;
 use leptos_router::hooks::use_navigate;
 use wa_domain::PageId;
-use web_sys::{KeyboardEvent, PointerEvent};
+use wasm_bindgen::JsCast;
+use web_sys::{Element, HtmlElement, KeyboardEvent, PointerEvent};
 
 use super::preview::Preview;
 use super::scene::{Goto, Scene};
@@ -62,11 +63,22 @@ pub fn SidePanel(
     }
 }
 
-/// Escape in the panel closes it.
+/// Escape in the panel closes it and hands the keys back to the stage (a second Escape
+/// drops the highlight).
 fn close_on_escape(event: &KeyboardEvent, scene: Scene) {
-    if event.key() == "Escape" {
-        event.prevent_default();
-        scene.pick.update(|pick| pick.open = None);
+    if event.key() != "Escape" {
+        return;
+    }
+    event.prevent_default();
+    let stage = event
+        .current_target()
+        .and_then(|t| t.dyn_into::<Element>().ok())
+        .and_then(|panel| panel.closest(".wa-graph__main").ok().flatten())
+        .and_then(|main| main.query_selector(".wa-graph__stage").ok().flatten())
+        .and_then(|stage| stage.dyn_into::<HtmlElement>().ok());
+    scene.pick.update(|pick| pick.open = None);
+    if let Some(stage) = stage {
+        let _focused = stage.focus();
     }
 }
 

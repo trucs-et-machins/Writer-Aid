@@ -61,13 +61,31 @@ fn hops_limit_how_far_the_graph_reaches() {
     );
     let two = graph(&mut ws, Some("Scene 1"), Some(2), &[]);
     assert_eq!(titles(&two), ["Scene 1", "Iris", "Gullmere"], "two hops");
+}
+
+#[test]
+fn any_distance_around_a_centre_is_the_whole_vault() {
+    let mut ws = world();
     let all = graph(&mut ws, Some("Scene 1"), None, &[]);
+    let shown = titles(&all);
     assert_eq!(
-        titles(&all),
+        shown[..4],
         ["Scene 1", "Iris", "Gullmere", "The Glass"],
-        "connected only"
+        "the centre, then connected pages, nearest first"
     );
-    assert_eq!(all["total"], 4, "total");
+    let mut rest = shown[4..].to_vec();
+    rest.sort();
+    assert_eq!(
+        rest,
+        ["Chapter 1", "Maren", "My Book"],
+        "then the unconnected"
+    );
+    assert_eq!(dots(&all)[0].1, json!(0), "the centre stays marked");
+    assert!(
+        dots(&all)[4..].iter().all(|(_, hop)| hop.is_null()),
+        "unconnected pages have no hop"
+    );
+    assert_eq!(all["total"], 7, "total");
 }
 
 #[test]

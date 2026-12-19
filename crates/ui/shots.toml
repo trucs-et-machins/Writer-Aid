@@ -1163,6 +1163,14 @@ route = "/graph?of=demo:iris"
 theme = "dark"
 viewport = "phone"
 
+# `&hops=all` around Iris: the whole vault, Iris ringed, with the "Centred on Iris ×" chip.
+
+[[shot]]
+name = "graph-centred-light-desktop"
+route = "/graph?of=demo:iris&hops=all"
+theme = "light"
+viewport = "desktop"
+
 [[shot]]
 name = "graph-all-light-desktop"
 route = "/graph"

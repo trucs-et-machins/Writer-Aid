@@ -15,8 +15,8 @@ pub struct Selection {
 }
 
 impl Selection {
-    /// A tap (or click) on a dot opens its page in the panel; on the empty stage it drops a
-    /// held card, or else closes the panel.
+    /// A tap (or click) on a dot opens its page in the panel; on the empty stage it drops the
+    /// highlight (a card, the dimming), or else closes the panel.
     pub const fn tap(&mut self, on: Option<PageId>) {
         match on {
             Some(id) => {
@@ -24,7 +24,10 @@ impl Selection {
                 self.held = None;
                 self.hover = None;
             },
-            None if self.held.is_some() => self.held = None,
+            None if self.held.is_some() || self.hover.is_some() => {
+                self.held = None;
+                self.hover = None;
+            },
             None => self.open = None,
         }
     }
@@ -49,15 +52,16 @@ impl Selection {
         self.tap(Some(id));
     }
 
-    /// Escape: drops the card, else closes the panel. Whether anything closed.
-    pub fn escape(&mut self) -> bool {
-        if self.card().is_some() {
-            self.held = None;
-            self.hover = None;
-            true
-        } else {
-            self.open.take().is_some()
+    /// Escape: closes the panel, else drops the highlight (a card, the dimming). Whether
+    /// anything closed.
+    pub const fn escape(&mut self) -> bool {
+        if self.open.take().is_some() {
+            return true;
         }
+        let lit = self.held.is_some() || self.hover.is_some();
+        self.held = None;
+        self.hover = None;
+        lit
     }
 
     /// The page whose card shows: held first, then hovered; never the one in the panel.
@@ -116,14 +120,22 @@ mod tests {
     }
 
     #[test]
-    fn escape_closes_one_thing_at_a_time() {
+    fn escape_closes_the_panel_then_the_highlight() {
         let mut pick = Selection::default();
         assert!(!pick.escape(), "nothing to close");
         pick.open(id(1));
         pick.hold(Some(id(2)));
-        assert!(pick.escape(), "the card");
-        assert_eq!(pick.open, Some(id(1)), "the panel stays");
-        assert!(pick.escape(), "then the panel");
+        assert!(pick.escape(), "the panel");
+        assert_eq!(pick.lit(), Some(id(2)), "the highlight stays");
+        assert!(pick.escape(), "then the highlight");
         assert_eq!(pick, Selection::default(), "all closed");
+    }
+
+    #[test]
+    fn the_empty_stage_clears_a_lingering_hover() {
+        let mut pick = Selection::default();
+        pick.hover(Some(id(4)));
+        pick.tap(None);
+        assert_eq!(pick.lit(), None, "nothing dims");
     }
 }
