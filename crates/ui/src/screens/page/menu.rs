@@ -1,4 +1,4 @@
-//! The page's overflow menu: read, snapshot now, freeze the draft, writing sprint, focus mode,
+//! The page's overflow menu: read, graph of links, snapshot now, freeze the draft, writing sprint, focus mode,
 //! typewriter scrolling, edit lens, reading marks, plain-text export, stop for today, trash.
 
 pub mod freeze;
@@ -57,6 +57,7 @@ pub fn PageMenu(
     view! {
         <Menu label="More">
             <MenuItem icon="visibility" label="Read" on:click=move |_| read(app, state, editor, leave) />
+            <MenuItem icon="link" label="Graph of links" on:click=move |_| graph(app, state, editor, leave) />
             <MenuItem icon="history" label="Snapshot now" on:click=move |_| snapshots::take(app, state, editor) />
             <Show when=move || manuscript.get()>
                 <MenuItem icon="bookmark" label="Freeze draft…" on:click=move |_| freezing.set(true) />
@@ -166,6 +167,18 @@ fn read(app: AppState, state: PageState, editor: EditorRef, leave: Leave) {
     spawn_local(async move {
         saver::settled().await;
         leave.try_with_value(|go| go(&format!("/read?from={id}")));
+    });
+}
+
+/// Saves, then opens the graph centred on this page.
+fn graph(app: AppState, state: PageState, editor: EditorRef, leave: Leave) {
+    let Some(id) = state.id.get_untracked() else {
+        return;
+    };
+    state.flush(app, editor);
+    spawn_local(async move {
+        saver::settled().await;
+        leave.try_with_value(|go| go(&crate::screens::graph::href(id)));
     });
 }
 

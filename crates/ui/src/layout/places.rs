@@ -11,6 +11,8 @@ pub enum Place {
     Wiki,
     /// `/relationships`, reached from the wiki.
     Relationships,
+    /// `/graph`, reached from the wiki and the page menu.
+    Graph,
     /// `/page/:id`.
     Page,
     /// `/search`.
@@ -33,6 +35,7 @@ impl Place {
             "/binder" => Self::Binder,
             "/wiki" => Self::Wiki,
             "/relationships" => Self::Relationships,
+            "/graph" => Self::Graph,
             "/search" => Self::Search,
             "/inbox" => Self::Inbox,
             "/capture" => Self::Capture,
@@ -111,6 +114,7 @@ mod tests {
             ("/binder/", Place::Binder),
             ("/page/3k9x", Place::Page),
             ("/relationships", Place::Relationships),
+            ("/graph", Place::Graph),
             ("/settings", Place::Settings),
             ("/settings/licenses", Place::Settings),
             ("/pages", Place::Other),
