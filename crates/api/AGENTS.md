@@ -41,6 +41,7 @@ sequenceDiagram
 | `folder.rs` | `folder.pick` (shell: native picker on desktop, reply `None` when cancelled; `Unsupported` on Android), `link.open` (http, https, mailto only) | app |
 | `story.rs` | `calendar.get/set/use` (`set` carries `base`, the calendar it was edited from), `timeline.list`, `timeline.lens` ([ADR 0017](../../docs/adr/0017-story-dates-and-calendar.md)) | workspace |
 | `dictionary.rs` | `dictionary.get/add/remove/clear`: added spelling words, on a hidden page of kind `dictionary`; copies merge as a union, a Clear or removal never undone ([ADR 0022](../../docs/adr/0022-offline-spelling.md)) | workspace |
+| `graph.rs` | `graph.get`: dots (pages) and lines (links, link fields, relationships) around a page or for the whole vault, laid out; `hops`, hidden kinds; `total` before the cap | workspace |
 | `continuity.rs` | `continuity.list`: findings (dangling links, undated scenes, named after death or before birth, out of order, odd relationships, open setups late in the manuscript, orphan payoffs), each `info` or `check`, never an error; `key` is ids only | workspace |
 | `import.rs` | `import.files` (workspace), `import.from_folder` (app); reply `ImportReport` with skipped files by name | both |
 

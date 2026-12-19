@@ -1,7 +1,8 @@
 //! The page's overflow menu.
 //!
-//! Read, interview (sheets), snapshot now, freeze the draft, writing sprint, focus mode,
-//! typewriter scrolling, edit lens, reading marks, plain-text export, stop for today, trash.
+//! Read, interview (sheets), graph of links, snapshot now, freeze the draft, writing sprint,
+//! focus mode, typewriter scrolling, edit lens, reading marks, plain-text export, stop for
+//! today, trash.
 
 pub mod freeze;
 pub mod stop;
@@ -64,6 +65,7 @@ pub fn PageMenu(
             <Show when=move || sheet.get()>
                 <MenuItem icon="person" label="Interview…" on:click=move |_| interview(app, state, editor, leave) />
             </Show>
+            <MenuItem icon="link" label="Graph of links" on:click=move |_| graph(app, state, editor, leave) />
             <MenuItem icon="history" label="Snapshot now" on:click=move |_| snapshots::take(app, state, editor) />
             <Show when=move || manuscript.get()>
                 <MenuItem icon="bookmark" label="Freeze draft…" on:click=move |_| freezing.set(true) />
@@ -194,6 +196,18 @@ fn interview(app: AppState, state: PageState, editor: EditorRef, leave: Leave) {
     };
     state.flush(app, editor);
     leave.try_with_value(|go| go(&format!("/page/{id}/interview")));
+}
+
+/// Saves, then opens the graph centred on this page.
+fn graph(app: AppState, state: PageState, editor: EditorRef, leave: Leave) {
+    let Some(id) = state.id.get_untracked() else {
+        return;
+    };
+    state.flush(app, editor);
+    spawn_local(async move {
+        saver::settled().await;
+        leave.try_with_value(|go| go(&crate::screens::graph::href(id)));
+    });
 }
 
 /// Saves, moves the page to the trash (with Undo), and goes back to its list.

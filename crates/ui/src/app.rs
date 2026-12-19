@@ -17,6 +17,7 @@ use crate::screens::continuity::{self, ContinuityScreen};
 use crate::screens::desk::Desk;
 use crate::screens::desk::sync::SyncScreen;
 use crate::screens::gallery::Gallery;
+use crate::screens::graph::GraphScreen;
 use crate::screens::inbox::Inbox;
 use crate::screens::interview::InterviewScreen;
 use crate::screens::ledger::LedgerScreen;
@@ -67,6 +68,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("page/:id") view=PageScreen />
                     <Route path=path!("page/:id/interview") view=InterviewScreen />
                     <Route path=path!("relationships") view=RelationsScreen />
+                    <Route path=path!("graph") view=GraphScreen />
                     <Route path=path!("search") view=Search />
                     <Route path=path!("inbox") view=Inbox />
                     <Route path=path!("read") view=ReadScreen />

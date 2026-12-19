@@ -4,8 +4,8 @@ use serde_json::Value;
 use wa_api::{
     AddMark, AddWord, AllRelations, AllTitles, ApiError, Appearances, Binder, Call, Capture,
     ClearDictionary, CompileManuscript, Continuity, CreatePage, DeleteMark, EditMark, ExportBackup,
-    ExportMarkdown, FileCapture, FreezeDraft, GetBridge, GetCalendar, GetDictionary, GetLens,
-    GetPage, GetTimeline, HarvestNames, ImportFiles, LinkMentions, ListDevices, ListInbox,
+    ExportMarkdown, FileCapture, FreezeDraft, GetBridge, GetCalendar, GetDictionary, GetGraph,
+    GetLens, GetPage, GetTimeline, HarvestNames, ImportFiles, LinkMentions, ListDevices, ListInbox,
     ListLedger, ListMarks, ListRelations, ListSnapshots, LockOthers, LooseEnds, MovePage,
     PageMarks, PeekPage, PurgePage, ReadPages, RefreshPage, RemoveRelation, RemoveWord, Request,
     RestorePage, RestoreSnapshot, SaveBody, SaveMeta, SaveRelation, SearchText, SearchTitles,
@@ -14,8 +14,8 @@ use wa_api::{
 };
 
 use crate::calls::{
-    backup, continuity, dictionary, find, history, inbox, ledger, marks, mentions, names, organize,
-    pages, peek, progress, reading, relations, story,
+    backup, continuity, dictionary, find, graph, history, inbox, ledger, marks, mentions, names,
+    organize, pages, peek, progress, reading, relations, story,
 };
 use crate::ctx::Ctx;
 use crate::devices;
@@ -101,7 +101,7 @@ fn relation_calls(cx: &mut Ctx<'_>, request: &Request) -> Result<Value, ApiError
     }
 }
 
-/// Mentions, the name harvester and the continuity lint; anything else goes on to the mark calls.
+/// Mentions, the name harvester, the continuity lint and the graph; anything else goes on to the mark calls.
 fn mentions_call(cx: &mut Ctx<'_>, request: &Request) -> Result<Value, ApiError> {
     match request.name.as_str() {
         Appearances::NAME => run(request, |c: Appearances| {
@@ -110,6 +110,7 @@ fn mentions_call(cx: &mut Ctx<'_>, request: &Request) -> Result<Value, ApiError>
         LinkMentions::NAME => run(request, |c: LinkMentions| mentions::link(cx, &c)),
         HarvestNames::NAME => run(request, |c: HarvestNames| Ok(names::harvest(cx.state, &c))),
         Continuity::NAME => run(request, |Continuity| Ok(continuity::list(cx.state))),
+        GetGraph::NAME => run(request, |c: GetGraph| Ok(graph::get(cx.state, &c))),
         _ => mark_calls(cx, request),
     }
 }

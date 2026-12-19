@@ -14,6 +14,8 @@ mod demo;
 mod dictionary;
 mod edit;
 mod find;
+mod graph;
+mod graph_perf;
 mod history;
 mod hooks;
 mod inbox;

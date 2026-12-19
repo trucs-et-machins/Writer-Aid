@@ -94,6 +94,7 @@ pub fn WikiPane() -> impl IntoView {
             </Show>
             <div class="wa-list wa-list--inset wa-wiki__relations">
                 <ListItem headline="Relationships" supporting="Who is what to whom" icon="account_tree" href="/relationships" />
+                <ListItem headline="Graph" supporting="Pages as dots, links as lines" icon="link" href="/graph" />
             </div>
             {move || groups.get().map(|groups| {
                 groups.into_iter().map(|group| view! { <GroupList group=group create=create /> }).collect_view()

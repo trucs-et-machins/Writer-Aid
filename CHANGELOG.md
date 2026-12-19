@@ -8,6 +8,12 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 
 ### Added
 
+- **Graph**: your pages as dots and their links as lines (relationships dashed), from the
+  wiki or a page's menu (**Graph of links**, centred on that page). Choose how far it reaches
+  (1, 2, 3 links away or all), hide kinds with the chips, and tap a dot to open its page.
+  Each kind has its own colour and shape; the page you came from and its neighbours stand
+  out. Drag to move, pinch or scroll to zoom, **Fit** to see it all again. Big vaults show the
+  200 nearest (or most linked) pages, so it stays quick and readable on a phone.
 - **Interview mode**: page menu › **Interview…** on a character, place or lore page asks
   its sheet one question per screen ("How old is Maren?"), with Back, Skip and Next, a
   progress bar and a finish screen leading back to the page. Answers go into the sheet as
