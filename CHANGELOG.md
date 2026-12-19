@@ -14,6 +14,11 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
   Each kind has its own colour and shape; the page you came from and its neighbours stand
   out. Drag to move, pinch or scroll to zoom, **Fit** to see it all again. Big vaults show the
   200 nearest (or most linked) pages, so it stays quick and readable on a phone.
+- **Interview mode**: page menu › **Interview…** on a character, place or lore page asks
+  its sheet one question per screen ("How old is Maren?"), with Back, Skip and Next, a
+  progress bar and a finish screen leading back to the page. Answers go into the sheet as
+  you type; Enter moves on. Questions follow the edit lens language (Settings › Writing):
+  English, French, or guessed from the page.
 - **Two hats**: a **Draft | Edit** switch in the page bar (one button on phones), or
   Ctrl+Shift+H. Draft shows only the text and its links: no edit lens, spelling underlines,
   reading marks or cards; rendered Markdown and French typography stay. Edit shows every aid

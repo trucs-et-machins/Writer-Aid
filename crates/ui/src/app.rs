@@ -19,6 +19,7 @@ use crate::screens::desk::sync::SyncScreen;
 use crate::screens::gallery::Gallery;
 use crate::screens::graph::GraphScreen;
 use crate::screens::inbox::Inbox;
+use crate::screens::interview::InterviewScreen;
 use crate::screens::ledger::LedgerScreen;
 use crate::screens::marks::MarksScreen;
 use crate::screens::page::{PageScreen, saver};
@@ -65,6 +66,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("wiki") view=WikiScreen />
                     <Route path=path!("wiki/names") view=NameHarvest />
                     <Route path=path!("page/:id") view=PageScreen />
+                    <Route path=path!("page/:id/interview") view=InterviewScreen />
                     <Route path=path!("relationships") view=RelationsScreen />
                     <Route path=path!("graph") view=GraphScreen />
                     <Route path=path!("search") view=Search />

@@ -13,6 +13,7 @@ page shows how the pieces fit.
 | `/read?from=<id>`, `/read` | `screens/read.rs` | Reading view: `text` (pieces tied to body bytes), `pager` (CSS columns, page per session), `select` (DOM selection → byte range), `dialog` (reading kinds, then Setup and Payoff; `story` picks a payoff's setup); demo `&mark` opens the dialog, `&mark=payoff` on a Payoff |
 | `/marks` | `screens/marks.rs` | Revision queue (reading kinds): filters by kind, chapter, open/done; a row opens `/page/:id?at=` |
 | `/ledger` | `screens/ledger.rs` | Setups and payoffs: open, paid off ("Ch. 2 → Ch. 5"), payoffs without a setup; words in `text`; each end opens `/page/:id?at=`; from the Desk menu and the queue's bar |
+| `/page/:id/interview` | `screens/interview.rs` | Interview mode: the sheet one question per screen (`flow`: questions and Back/Skip/Next; `prompts`: EN/FR wording; `answer`; `finish`); from the page menu on sheet pages; `?step=N\|done` |
 | `/wiki/names` | `screens/wiki/names.rs` | Name harvester (`names.harvest`): rows (`row`) with examples, Create page (kind chips), Ignore |
 
 - `page/session.rs` (`PageState`) holds the loaded page and its edited metadata; `open` flushes
@@ -67,6 +68,12 @@ page shows how the pieces fit.
   `details/lens.rs` shows the scenes before and after it and ages of linked characters.
 - Wide windows show the details in the inspector (`InspectorPane`), whose top bar folds it to
   a strip (`layout/fold.rs`, Ctrl/Cmd+Shift+D); phones keep the bottom sheet.
+- Interview mode reuses `PageState` and the sheet's fields (`sheet/field.rs`, `links.rs`):
+  answers save as typed, and what waits is saved as soon as the address changes (the next
+  screen is up before this one goes). Questions are asked in the edit lens language
+  (`EditorPrefs.lens_language`; Auto guesses from the page's synopsis and text); the rest of
+  the screen stays English, like the app. Enter is Next in a text or number answer
+  (Shift+Enter: new line). Built-in fields have their own wording, others a fallback.
 - `page/changes.rs` counters tell the binder, wiki, snapshot and relationship lists to reload.
 - Styles: `style/app-writing.css` (imports `app-writing-*.css`), linked by `index.html`.
 
