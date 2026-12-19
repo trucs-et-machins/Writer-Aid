@@ -3,7 +3,7 @@
 
 use leptos::prelude::{Get, Read, RwSignal, Set, provide_context, use_context};
 use leptos::task::spawn_local;
-use wa_api::{AddWord, ClearDictionary, GetDictionary};
+use wa_api::{AddWord, ClearDictionary, GetDictionary, RemoveWord};
 
 use super::AppState;
 
@@ -53,6 +53,16 @@ impl Dictionary {
     pub fn add(self, app: AppState, word: String) {
         spawn_local(async move {
             match app.call(&AddWord { word }).await {
+                Ok(words) => self.words.set(words),
+                Err(error) => app.toasts.error(&error),
+            }
+        });
+    }
+
+    /// Removes one word the writer added by mistake, on every device once synced.
+    pub fn remove(self, app: AppState, word: String) {
+        spawn_local(async move {
+            match app.call(&RemoveWord { word }).await {
                 Ok(words) => self.words.set(words),
                 Err(error) => app.toasts.error(&error),
             }

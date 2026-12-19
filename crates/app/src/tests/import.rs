@@ -33,9 +33,9 @@ fn an_export_imports_into_another_vault_and_stays_encrypted_there() {
     assert!(report.pages > 0, "pages added");
     let after = second.ask(&AllTitles).unwrap().len();
     assert_eq!(
-        after - before,
+        after - before + 1,
         usize::try_from(report.pages).unwrap(),
-        "as many"
+        "as many, and the hidden dictionary page"
     );
     assert!(
         report.skipped.iter().any(|s| s.file == "Broken.md"),

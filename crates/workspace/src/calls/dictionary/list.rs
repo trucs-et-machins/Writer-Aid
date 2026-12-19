@@ -1,5 +1,6 @@
 //! The text of a dictionary page: a header, then one line per word with the time it was
-//! added, and a line with the time of the last Clear. Copies merge without a Clear undone.
+//! added, a line with the time of the last Clear, and one line per removed word with the
+//! time it was removed. Copies merge without a Clear or a removal undone.
 
 use std::collections::BTreeMap;
 
@@ -10,6 +11,8 @@ const HEADER: &str = "Words added to the spelling dictionary, one per line with 
 it was added. Writer Aid keeps this page hidden. Please keep it.";
 /// Starts the line holding the time of the last Clear; a word never starts with a tab.
 const CLEARED: &str = "\tcleared\t";
+/// Starts a line holding a removal time, a tab, then the word. Builds before 0.5.3 skip it.
+const REMOVED: &str = "\tremoved\t";
 
 /// The words of one dictionary page, or of all of them merged.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -18,6 +21,8 @@ pub(crate) struct WordList {
     pub cleared: i64,
     /// Each word and when it was added (milliseconds; 0 if unknown).
     pub words: BTreeMap<String, i64>,
+    /// Each removed word not added again since, and when it was removed (milliseconds).
+    pub removed: BTreeMap<String, i64>,
 }
 
 impl WordList {
@@ -28,15 +33,23 @@ impl WordList {
         for line in rest.lines() {
             if let Some(time) = line.strip_prefix(CLEARED) {
                 list.cleared = list.cleared.max(time.trim().parse().unwrap_or(0));
-                continue;
-            }
-            let (word, added) = line.split_once('\t').unwrap_or((line, "0"));
-            let word = word.trim();
-            if !word.is_empty() {
-                list.note(word, added.trim().parse().unwrap_or(0));
+            } else if let Some(entry) = line.strip_prefix(REMOVED) {
+                let (time, word) = entry.split_once('\t').unwrap_or(("0", ""));
+                note(
+                    &mut list.removed,
+                    word.trim(),
+                    time.trim().parse().unwrap_or(0),
+                );
+            } else {
+                let (word, added) = line.split_once('\t').unwrap_or((line, "0"));
+                note(
+                    &mut list.words,
+                    word.trim(),
+                    added.trim().parse().unwrap_or(0),
+                );
             }
         }
-        list.forget_cleared();
+        list.settle();
         list
     }
 
@@ -48,28 +61,50 @@ impl WordList {
                 .iter()
                 .map(|(word, added)| format!("{word}\t{added}")),
         );
+        lines.extend(
+            self.removed
+                .iter()
+                .map(|(word, removed)| format!("{REMOVED}{removed}\t{word}")),
+        );
         lines.join("\n")
     }
 
-    /// Folds `other` in: the newest Clear wins, and only words added after it stay.
+    /// Folds `other` in: the newest Clear wins, and a word stays only if its newest add is
+    /// later than that Clear and than its newest removal.
     pub(crate) fn merge(&mut self, other: &Self) {
         self.cleared = self.cleared.max(other.cleared);
         for (word, &added) in &other.words {
-            self.note(word, added);
+            note(&mut self.words, word, added);
         }
-        self.forget_cleared();
+        for (word, &removed) in &other.removed {
+            note(&mut self.removed, word, removed);
+        }
+        self.settle();
     }
 
-    /// Adds `word` at `now`, or later than the last Clear if the clock is behind it.
+    /// Adds `word` at `now`, or later than the last Clear or its removal if the clock is
+    /// behind them.
     pub(crate) fn add(&mut self, word: &str, now: Timestamp) {
-        let added = now.millis().max(self.cleared.saturating_add(1));
+        let removed = self.removed.remove(word).unwrap_or(0);
+        let added = now
+            .millis()
+            .max(self.cleared.max(removed).saturating_add(1));
         self.words.insert(word.to_owned(), added);
+    }
+
+    /// Removes `word` at `now`, or later than its add if the clock is behind it.
+    pub(crate) fn remove(&mut self, word: &str, now: Timestamp) {
+        if let Some(added) = self.words.remove(word) {
+            let removed = now.millis().max(added.saturating_add(1));
+            self.removed.insert(word.to_owned(), removed);
+        }
     }
 
     /// Empties the list at `now`, or later than the last Clear if the clock is behind it.
     pub(crate) fn clear(&mut self, now: Timestamp) {
         self.cleared = now.millis().max(self.cleared.saturating_add(1));
         self.words.clear();
+        self.settle();
     }
 
     /// The words, sorted.
@@ -77,69 +112,26 @@ impl WordList {
         self.words.keys().cloned().collect()
     }
 
-    fn note(&mut self, word: &str, added: i64) {
-        let entry = self.words.entry(word.to_owned()).or_insert(added);
-        *entry = (*entry).max(added);
-    }
-
-    fn forget_cleared(&mut self) {
+    /// Drops what a Clear or a later add or removal outdates.
+    fn settle(&mut self) {
         let cleared = self.cleared;
-        self.words
-            .retain(|_, added| cleared == 0 || *added > cleared);
+        let removed = &self.removed;
+        self.words.retain(|word, added| {
+            (cleared == 0 || *added > cleared) && removed.get(word).is_none_or(|time| time < added)
+        });
+        let words = &self.words;
+        self.removed
+            .retain(|word, time| *time > cleared && !words.contains_key(word));
+    }
+}
+
+/// Keeps the newest time seen for `word`, if there is a word.
+fn note(times: &mut BTreeMap<String, i64>, word: &str, time: i64) {
+    if !word.is_empty() {
+        let entry = times.entry(word.to_owned()).or_insert(time);
+        *entry = (*entry).max(time);
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use wa_domain::Timestamp;
-
-    use super::WordList;
-
-    fn at(millis: i64) -> Timestamp {
-        Timestamp::from_millis(millis)
-    }
-
-    #[test]
-    fn the_body_round_trips_and_ignores_what_it_does_not_know() {
-        let mut list = WordList::default();
-        list.add("a’b", at(5));
-        list.add("Zoë", at(7));
-        assert_eq!(WordList::parse(&list.body()), list);
-        assert_eq!(WordList::parse("just a header"), WordList::default());
-        let old = WordList::parse("header\n\nIris\nMaren\n");
-        assert_eq!(old.sorted(), ["Iris", "Maren"], "a list without times");
-    }
-
-    #[test]
-    fn a_stale_copy_never_brings_cleared_words_back() {
-        let mut stale = WordList::default();
-        stale.add("Old", at(10));
-        let mut cleared = stale.clone();
-        cleared.clear(at(20));
-        stale.add("New", at(30));
-        let mut merged = WordList::parse(&cleared.body());
-        merged.merge(&WordList::parse(&stale.body()));
-        assert_eq!(
-            merged.sorted(),
-            ["New"],
-            "only the word added after the clear"
-        );
-        assert_eq!(merged.cleared, 20);
-    }
-
-    #[test]
-    fn the_newest_of_two_clears_wins_and_a_slow_clock_still_moves_on() {
-        let mut list = WordList::default();
-        list.add("Iris", at(10));
-        list.clear(at(20));
-        list.add("Maren", at(15));
-        assert_eq!(
-            list.sorted(),
-            ["Maren"],
-            "added after the clear, despite the clock"
-        );
-        list.clear(at(5));
-        assert!(list.words.is_empty());
-        assert!(list.cleared > 20, "a second clear is newer than the first");
-    }
-}
+mod tests;

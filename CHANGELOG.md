@@ -13,6 +13,9 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
   reading marks or cards; rendered Markdown and French typography stay. Edit shows every aid
   as you set it; your own toggles never change. Settings › Writing › **Start in** picks the
   hat each session opens in, per device.
+- Settings › Spelling › **Your words**: search the words you added to the dictionary and
+  remove one with its ×. Update every device: an older version that saves the dictionary
+  again can bring a removed word back from another device's copy.
 
 ### Fixed
 
