@@ -200,3 +200,48 @@ mod request_tests {
         assert!(!same_count(&shown, &more));
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use wa_api::{ForgetCheck, RemoteKind};
+
+    use super::explain;
+
+    #[test]
+    fn the_dialog_warns_before_anything_is_lost() {
+        let check = |remote, unsynced| explain(&ForgetCheck { remote, unsynced }, false);
+        let (calm, safe) = check(RemoteKind::Dropbox, 0);
+        assert!(calm.is_none(), "all synced");
+        assert!(safe.contains("stays safe in Dropbox"), "{safe}");
+        let unsynced = check(RemoteKind::Folder, 2).0.unwrap();
+        assert!(
+            unsynced.starts_with("2 changes have not reached"),
+            "{unsynced}"
+        );
+        let only = check(RemoteKind::None, 9).0.unwrap();
+        assert!(only.contains("only copy"), "no sync place");
+    }
+
+    #[test]
+    fn while_locked_it_says_what_could_be_counted() {
+        let check = |unsynced| {
+            let found = ForgetCheck {
+                remote: RemoteKind::Dropbox,
+                unsynced,
+            };
+            explain(&found, true)
+        };
+        let (calm, safe) = check(0);
+        assert!(calm.is_none(), "all synced");
+        assert!(
+            safe.contains("only its encrypted files can be counted"),
+            "{safe}"
+        );
+        let one = check(1).0.unwrap();
+        assert!(
+            one.starts_with("1 file on this device has not reached Dropbox"),
+            "{one}"
+        );
+        assert!(one.contains("Unlock and sync first"), "{one}");
+    }
+}
