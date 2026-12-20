@@ -4,7 +4,25 @@
       "Read(~/.local/share/writer-aid/**)",
       "Read(~/.local/share/dev.writeraid.app/**)",
       "Read(~/Dropbox/Apps/**)",
-      "Read(~/.config/writer-aid/**)"
+      "Read(~/.config/writer-aid/**)",
+      "Edit(~/.local/share/writer-aid/**)",
+      "Edit(~/.local/share/dev.writeraid.app/**)",
+      "Edit(~/Dropbox/Apps/**)",
+      "Edit(~/.config/writer-aid/**)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -r '.tool_input.command // empty' | grep -qE '(\\.local/share/writer-aid|\\.local/share/dev\\.writeraid\\.app|Dropbox/Apps|\\.config/writer-aid)' && { echo 'Blocked: this command names the real Writer Aid data folder (AGENTS.md golden rule 1). Use synthetic vaults.' >&2; exit 2; } || exit 0",
+            "statusMessage": "Checking for the real data folder"
+          }
+        ]
+      }
     ]
   }
 }
