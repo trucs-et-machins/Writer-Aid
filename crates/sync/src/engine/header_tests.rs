@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use crate::layout::HEADER;
-use crate::testkit::{Replica, Starts, page};
+use crate::testkit::{DAMAGED, Replica, Starts, page};
 use crate::{Expect, MemoryRemote, Remote, RemoteEntry, RemoteError, SyncError, SyncReport};
 
 fn synced() -> (tempfile::TempDir, Replica, MemoryRemote) {
@@ -166,4 +166,24 @@ fn a_header_swapped_at_any_call_is_noticed_and_never_installed() {
             assert_eq!(after.get(&page(1)), before.get(&page(1)), "text kept");
         }
     }
+}
+
+#[test]
+fn a_damaged_local_header_is_kept_then_replaced() {
+    let (_dir, mut a, mut remote) = synced();
+    a.write(HEADER, DAMAGED);
+    remote.store(HEADER, b"new there");
+    a.sync(&mut remote).unwrap();
+    assert_eq!(
+        a.read(HEADER).unwrap(),
+        b"new there",
+        "remote header installed"
+    );
+    let kept: Vec<Vec<u8>> = a
+        .kept
+        .set_aside()
+        .into_iter()
+        .map(|(_, _, bytes)| bytes)
+        .collect();
+    assert_eq!(kept, [DAMAGED.to_vec()], "damaged bytes kept as they were");
 }

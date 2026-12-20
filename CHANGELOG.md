@@ -110,6 +110,8 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
   piece of pill behind.
 - The phone **Details** sheet opens without a blue focus box on its drag handle; the ring
   still shows when Tab reaches it.
+- A damaged local `vault.json` is set aside in `local/conflicts/` before sync installs the
+  remote header, so a keyslot that only it held is no longer lost.
 
 ### Security
 
