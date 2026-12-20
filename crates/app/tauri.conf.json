@@ -10,7 +10,7 @@
     "beforeBuildCommand": { "script": "trunk build --release --skip-version-check", "cwd": "../ui" }
   },
   "app": {
-    "withGlobalTauri": true,
+    "withGlobalTauri": false,
     "windows": [
       { "label": "main", "create": false, "title": "Writer Aid", "width": 1280, "height": 820, "minWidth": 360, "minHeight": 560 }
     ],
