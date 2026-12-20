@@ -1,8 +1,8 @@
 //! Settings files round-trip, and files from older versions still load.
 
 use super::{
-    EditorPrefs, Hat, LayoutPrefs, LensLanguage, MarksInEditor, Markup, Settings, Spelling,
-    Typography,
+    EditorPrefs, Hat, KeyboardLearning, LayoutPrefs, LensLanguage, MarksInEditor, Markup, Settings,
+    Spelling, Typography,
 };
 
 #[test]
@@ -82,6 +82,25 @@ fn starting_hat_round_trips() {
     settings.editor.hat = Hat::Draft;
     let json = serde_json::to_string(&settings).unwrap();
     assert!(json.contains("\"hat\":\"draft\""), "{json}");
+    assert_eq!(serde_json::from_str::<Settings>(&json).unwrap(), settings);
+}
+
+#[test]
+fn keyboard_learning_starts_refused_and_round_trips() {
+    let old = r#"{"theme":"light","editor":{"font":"serif","font_size":19,"focus_mode":false,
+        "typewriter":false},"auto_lock_minutes":5,"privacy_shield":true}"#;
+    let loaded: Settings = serde_json::from_str(old).unwrap();
+    assert_eq!(
+        loaded.keyboard_learning,
+        KeyboardLearning::Refused,
+        "older files ask too"
+    );
+    let settings = Settings {
+        keyboard_learning: KeyboardLearning::Allowed,
+        ..Settings::default()
+    };
+    let json = serde_json::to_string(&settings).unwrap();
+    assert!(json.contains("\"keyboard_learning\":\"allowed\""), "{json}");
     assert_eq!(serde_json::from_str::<Settings>(&json).unwrap(), settings);
 }
 

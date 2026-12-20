@@ -1,9 +1,9 @@
 //! Following a re-key (ADR 0020): the unlock that moves this device into `v3/`, and the
 //! import of what it wrote under the old key and never sent.
 //!
-//! The format 2 folder is never changed or removed: it stays the only copy of that work
-//! until the copies are in the new vault. `v3/local/active` is written last, so a crash
-//! before it leaves the device on format 2, ready to follow again.
+//! The old slot is never changed or removed: it stays the only copy of that work until
+//! the copies are in the new vault. `v3/local/active` is written last, so a crash before
+//! it leaves the device on the old generation, ready to follow again.
 
 use std::path::Path;
 
@@ -18,7 +18,12 @@ use crate::load::Object;
 use crate::paths::Paths;
 use crate::sync::rekeyed;
 
-/// In `v3/local/`: the old vault whose unsent writes still have to be carried over.
+mod lost;
+
+pub(crate) use lost::stash_lost;
+
+/// In the new slot's `local/`: the old vault whose unsent writes still have to be carried
+/// over.
 pub(crate) const STALE: &str = "stale.json";
 
 /// Unlocks the re-keyed vault this device staged, and moves the device into it. `None`
@@ -27,21 +32,25 @@ pub(crate) const STALE: &str = "stale.json";
 /// always opens the copy here.
 ///
 /// # Errors
-/// Any error reading the vaults or writing `v3/local/`, which leaves format 2 in use.
+/// Any error reading the vaults or writing the new slot, which leaves the old one in use.
 pub(crate) fn unlock(
     paths: &Paths,
     fence: Fence,
     passphrase: &SecretString,
 ) -> Result<Option<Vault>, AppError> {
-    if rekeyed::staged(paths).is_none() {
+    let Some((new_paths, staged)) = rekeyed::staged(paths) else {
         return Ok(None);
-    }
-    let (old_paths, new_paths) = (paths.of(Format::V2), paths.of(Format::V3));
+    };
+    let mut old_paths = paths.at(paths.slot());
     let Ok(new) = Vault::unlock(&new_paths.vault(), passphrase) else {
         return Ok(None);
     };
     fence.check(new.profile())?;
-    let before = Vault::read_header(&old_paths.vault())?;
+    let mut before = Vault::read_header(&old_paths.vault())?;
+    if rekeyed::rival(&before, &staged) {
+        old_paths = lost::stashed(paths, &old_paths)?;
+        before = Vault::read_header(&old_paths.vault())?;
+    }
     let Ok(old) = open_previous(&new, &old_paths.vault(), before.vault_id()) else {
         log::warn!("the staged re-key does not hold this vault's key: not followed");
         return Ok(None);
@@ -49,8 +58,8 @@ pub(crate) fn unlock(
     carry_secret(&old, &new, &old_paths, &new_paths)?;
     let stale = serde_json::to_vec(&before.vault_id()).map_err(|_err| AppError::Malformed)?;
     fsx::write_atomic(&new_paths.local().join(STALE), &stale)?;
-    fsx::write_atomic(&paths.active_marker(), b"")?;
-    log::info!("followed a re-key: this device now uses format 3");
+    paths.activate(&new_paths.slot())?;
+    log::info!("followed a re-key: this device now uses its new key generation");
     Ok(Some(new))
 }
 
@@ -95,12 +104,44 @@ pub(crate) fn import_stale(inner: &mut Inner, paths: &Paths) {
     }
 }
 
+/// Carries every older copy `file` names, and the one each of those still owed, so a
+/// device that followed twice before a full round loses nothing.
 fn carry_stale(vault: &Vault, paths: &Paths, file: &Path) -> Result<usize, AppError> {
-    let bytes = fsx::read_optional(file)?.unwrap_or_default();
-    let id: VaultId = serde_json::from_slice(&bytes).map_err(|_err| AppError::Malformed)?;
-    let old_paths = paths.of(Format::V2);
-    let old = open_previous(vault, &old_paths.vault(), id)?;
     let mut count = 0_usize;
+    let mut next = Some(file.to_path_buf());
+    for _generation in 0..HOPS {
+        let Some(note) = next.take() else {
+            break;
+        };
+        let bytes = fsx::read_optional(&note)?.unwrap_or_default();
+        let id: VaultId = serde_json::from_slice(&bytes).map_err(|_err| AppError::Malformed)?;
+        let Some(old_paths) = paths.holding(id) else {
+            log::warn!("the older copy to bring over is no longer here");
+            break;
+        };
+        count += carry_copy(
+            &open_previous(vault, &old_paths.vault(), id)?,
+            vault,
+            paths,
+            &old_paths,
+        )?;
+        next = Some(old_paths.local().join(STALE)).filter(|older| older.is_file());
+    }
+    Ok(count)
+}
+
+/// How many older copies one import walks back through, at most.
+const HOPS: usize = 64;
+
+/// Seals again every version the older copy in `old_paths` holds, its conflicts too.
+pub(super) fn carry_copy(
+    old: &Vault,
+    vault: &Vault,
+    paths: &Paths,
+    old_paths: &Paths,
+) -> Result<usize, AppError> {
+    let mut count = 0_usize;
+    let tag = old.vault_id().to_string();
     for folder in ObjectKind::SYNCED
         .into_iter()
         .filter_map(ObjectKind::folder)
@@ -111,12 +152,13 @@ fn carry_stale(vault: &Vault, paths: &Paths, file: &Path) -> Result<usize, AppEr
                 .and_then(|name| name.to_str())
                 .unwrap_or_default();
             let object = Object::parse(&format!("{folder}/{name}"));
-            count += usize::from(carry(&old, vault, object, (&entry, "stale"), paths)?);
+            let tag = format!("stale{tag}");
+            count += usize::from(carry(old, vault, object, (&entry, &tag), paths)?);
         }
     }
     for (n, kept) in listed(&old_paths.kept())?.iter().enumerate() {
-        let tag = format!("stale-kept{n}");
-        count += usize::from(carry(&old, vault, kept_object(kept), (kept, &tag), paths)?);
+        let tag = format!("stale{tag}-kept{n}");
+        count += usize::from(carry(old, vault, kept_object(kept), (kept, &tag), paths)?);
     }
     Ok(count)
 }

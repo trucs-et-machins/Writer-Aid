@@ -7,7 +7,10 @@ use wa_domain::KindKey;
 
 use crate::Call;
 
+mod keyboard;
 pub(crate) mod table;
+
+pub use keyboard::KeyboardLearning;
 
 /// Color theme.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -199,6 +202,9 @@ pub struct Settings {
     /// The wiki table of each kind (columns and sort). Missing before 0.6.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub tables: BTreeMap<KindKey, table::TableView>,
+    /// Android: whether the keyboard is asked not to learn from what is typed in the app.
+    #[serde(default)]
+    pub keyboard_learning: KeyboardLearning,
 }
 
 impl Default for Settings {
@@ -211,6 +217,7 @@ impl Default for Settings {
             quick_lock: false,
             layout: LayoutPrefs::default(),
             tables: BTreeMap::new(),
+            keyboard_learning: KeyboardLearning::Refused,
         }
     }
 }

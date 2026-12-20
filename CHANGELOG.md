@@ -18,6 +18,14 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
   two columns under each title.
 - **Link cards on phones**: tapping a `[[link]]` now opens its card as a sheet along the
   bottom (kind, title, summary, **Open**) instead of leaving the scene.
+- **Re-key again**: Change passphrase › **Also protect against old copies (re-key)** now works
+  on a vault re-keyed before, as often as you like. Same steps: lock the other devices, the
+  copy (resumable), new recovery words. Devices behind by one re-key or more follow with the
+  newest passphrase and keep what they never sent. **Remove the old folder** removes every
+  older key's folder once all your devices followed. Still vault format 3
+  ([ADR 0026](docs/adr/0026-second-rekey.md)); devices on 0.5.2 or older stop syncing with
+  "update the app" and change nothing, so update every device before a second re-key.
+
 - **Visual timeline** (Timeline › **List | Visual**; the binder's Timeline opens the one you
   used last): story time as an axis in your own calendar, years down to hours. Scenes are
   blocks on their days (ranges as long blocks), coloured by chapter or part; scenes without a
@@ -63,6 +71,10 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
   remove one with its ×. Update every device: an older version that saves the dictionary
   again can bring a removed word back from another device's copy.
 
+- A **screenshot gallery** in [docs/gallery](docs/gallery/README.md), to see the app before
+  installing it: 18 screens of the demo vault, desktop and phone, light and dark, taken by
+  `cargo xtask gallery` (`--check` lists the pictures older than their screen).
+
 ### Fixed
 
 - A **Fix** mark now has a line above and below its words, in the editor and the reading
@@ -77,6 +89,11 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 - The app's programming interface is no longer a global that every script in the window can
   reach (`withGlobalTauri` is off), and the window may now only listen to app events, never
   stop listening or send its own. Nothing changes for you.
+- **Android: the keyboard is asked not to learn from your writing.** Every field you type in
+  (the editor, titles, notes, captures) asks keyboards like Gboard not to save your words to
+  their personal dictionary. Suggestions and autocorrect still work. On by default; switch it
+  off in Settings › Security › **Ask the keyboard not to learn from my writing**. This is a
+  request: some keyboards ignore it.
 
 ## Older versions
 

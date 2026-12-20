@@ -2,7 +2,7 @@
 
 mod calls;
 mod dropbox;
-mod guard;
+pub(crate) mod guard;
 mod import;
 mod join;
 mod keep;

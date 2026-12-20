@@ -93,7 +93,7 @@ the only remote files ever deleted, once the remote holds their content elsewher
 | `local/joining` marks objects that are only downloads; removed before a vault opens | Without a key they may give way, and are kept aside |
 | The base survives relinking only if app key **and** Dropbox account id match | They name one App folder. Otherwise it starts empty; lineage still prevents needless copies |
 | A sign-in (no token) lives 10 minutes in RAM, through locks | Opening the browser locks a phone. Finishing needs an unlocked vault, except in a join |
-| A re-keyed place (the `moved` stub, or a `v3/vault.json` claiming this vault): rounds stop and change nothing; the writer is told; the new passphrase follows | One key per folder; an unfinished re-key (no `v3/vault.json`) is invisible |
+| A re-keyed place (the `moved` stub, or a `v3/vault.json` claiming this vault; stubs chain to a later `v3/<id>/vault.json`, [ADR 0026](../adr/0026-second-rekey.md)): rounds stop and change nothing; the writer is told; the new passphrase follows | One key per folder; an unfinished re-key (no switch yet) is invisible |
 
 ## What is not guaranteed
 
@@ -119,7 +119,7 @@ the only remote files ever deleted, once the remote holds their content elsewher
 
 | Remote | Revision | Conditional writes | Use |
 |---|---|---|---|
-| `FolderRemote` | SHA-256 of the content | checked just before writing; a missing root is never created; lists only `v2/` and its layout folders; at the root it only looks for other formats' headers (never read, no link followed; one it cannot look at counts as there) | Syncthing, Dropbox-desktop folder |
+| `FolderRemote` | SHA-256 of the content | checked just before writing; a missing root is never created; lists only `v2/`, `v3/` and their layout folders (each generation's `vault.json` too); at the root it only looks for other formats' headers (never read, no link followed; one it cannot look at counts as there) | Syncthing, Dropbox-desktop folder |
 | `MemoryRemote` | counter, new on every write | exact | tests here and in other crates; `Fault` injection |
 | `DropboxRemote` | Dropbox `rev` | `files/upload` `add` or `update(rev)`, `strict_conflict`; `delete_v2` `parent_rev` | Dropbox App folder over HTTPS |
 

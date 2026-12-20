@@ -1,46 +1,64 @@
-//! The old key's folder after a re-key: its stub kept in the sync place, the late writes
-//! counted, and its removal once every device followed.
+//! The older generations' folders after a re-key: their stubs kept in the sync place, the
+//! late writes counted, and their removal once every device followed.
 
 use wa_api::{ApiError, RekeyStatus, RemoteKind};
-use wa_sync::{FORMAT_DIR, Remote, Scope, SyncState, Versioned};
-use wa_vault::{Format, HEADER_FILE, Moved, fsx};
+use wa_sync::{FORMAT_DIR, FORMAT3_DIR, Remote, Scope, SyncError, SyncState, Versioned};
+use wa_vault::{Format, HEADER_FILE, Header, Moved, Vault, fsx};
 
 use super::{journal, place, status};
 use crate::error::AppError;
+use crate::paths::{Paths, Slot};
 use crate::session::SessionManager;
 use crate::session::follow::STALE;
+use crate::sync::rekeyed::{self, generation};
 
-/// After a format 3 round, while the old copy is here: writes the stub again if the place
-/// lost it, and answers how many files changed in the place's old folder since this device
-/// last synced it. Problems are logged: the round itself went well.
+/// After a format 3 round, while an older copy is here: writes each older generation's
+/// stub again if the place lost it, and answers how many files changed in their folders
+/// of the place since this device last synced them. Problems are logged: the round
+/// itself went well.
 pub(crate) fn after_round(manager: &SessionManager, remote: &mut dyn Remote) -> Option<u32> {
-    if manager.paths.active() != Format::V3 {
+    let paths = &manager.paths;
+    let older = paths.older();
+    if paths.active() != Format::V3 || older.is_empty() {
         return None;
     }
-    let old = place::old_header(manager)?;
-    if let Err(err) = place::keep_stub(remote, &old) {
-        log::warn!("the stub of the old folder could not be checked: {err}");
+    let current = rekeyed::local_header(paths).ok()?;
+    let now = paths.slot();
+    let mut waiting = 0_u32;
+    for slot in &older {
+        let Ok(old) = Vault::read_header(&slot.vault()) else {
+            continue;
+        };
+        if let Err(err) = place::keep_stub_of(remote, (&slot.slot(), &old), (&now, &current)) {
+            log::warn!("the stub of an older generation could not be checked: {err}");
+        }
+        if !slot.sync_state().is_file() {
+            continue;
+        }
+        let state = SyncState::load(slot.sync_state()).ok()?;
+        match Versioned::scoped(&mut *remote, rekeyed::scope_of(slot)).list() {
+            Ok(listed) => {
+                let changed = u32::try_from(state.changed_there(&listed)).unwrap_or(u32::MAX);
+                waiting = waiting.saturating_add(changed);
+            },
+            Err(err) => {
+                log::warn!("an older folder could not be listed: {err}");
+                return None;
+            },
+        }
     }
-    let state = SyncState::load(manager.paths.of(Format::V2).sync_state()).ok()?;
-    match Versioned::scoped(remote, Scope::V2).list() {
-        Ok(listed) => Some(u32::try_from(state.changed_there(&listed)).unwrap_or(u32::MAX)),
-        Err(err) => {
-            log::warn!("the old folder could not be listed: {err}");
-            None
-        },
-    }
+    Some(waiting)
 }
 
-/// `rekey.remove_old`: removes the old key's files from the sync place (its stub stays,
-/// so older versions still stop) and this device's old copy.
+/// `rekey.remove_old`: removes every older generation's files from the sync place (their
+/// stubs stay, so older versions still stop) and this device's older copies.
 ///
 /// # Errors
-/// Refused before the re-key is complete here, while what this device wrote under the old
+/// Refused before the re-key is complete here, while what this device wrote under an old
 /// key waits to be brought over, or while a device in the list has not followed.
 pub(crate) fn remove_old(manager: &SessionManager) -> Result<RekeyStatus, AppError> {
     let paths = &manager.paths;
     let rounds = manager.rounds();
-    let old = paths.of(Format::V2);
     if paths.active() != Format::V3 || journal::load(paths).is_some() {
         return Err(AppError::invalid("finish the re-key first"));
     }
@@ -50,6 +68,7 @@ pub(crate) fn remove_old(manager: &SessionManager) -> Result<RekeyStatus, AppErr
         ));
     }
     refuse_behind(manager)?;
+    let older = paths.older();
     let remote_set = manager.lock().remote.kind != RemoteKind::None;
     if remote_set {
         let status = crate::sync::round(manager, &rounds);
@@ -61,20 +80,14 @@ pub(crate) fn remove_old(manager: &SessionManager) -> Result<RekeyStatus, AppErr
             .live
             .take()
             .ok_or_else(|| AppError::invalid("sync must work to remove the old folder"))?;
-        let removed = stub_kept(manager, &mut *remote).and_then(|()| remove_there(&mut *remote));
+        let removed = remove_there(paths, &mut *remote, &older);
         manager.lock().live = Some(remote);
         removed?;
     }
-    for gone in [old.vault(), old.kept()] {
-        match std::fs::remove_dir_all(&gone) {
-            Err(err) if err.kind() != std::io::ErrorKind::NotFound => return Err(err.into()),
-            _done => {},
-        }
+    for slot in &older {
+        remove_here(slot)?;
     }
-    for file in [old.sync_state(), old.dropbox_secret(), old.biometric()] {
-        fsx::remove_optional(&file)?;
-    }
-    log::info!("the old key's folder was removed");
+    log::info!("the older key generations' folders were removed");
     Ok(status(manager))
 }
 
@@ -93,29 +106,103 @@ fn refuse_behind(manager: &SessionManager) -> Result<(), AppError> {
     Ok(())
 }
 
-/// Writes the stub of the old folder if it is missing, then checks it is there: older
-/// versions must still stop once the files under the old key are gone.
-fn stub_kept(manager: &SessionManager, remote: &mut dyn Remote) -> Result<(), AppError> {
-    if let Some(old) = place::old_header(manager) {
-        place::keep_stub(remote, &old)?;
+/// Deletes every file of the older generations' folders of the place but their headers,
+/// once each one's stub there leads to the vault in use: older versions must still stop.
+fn remove_there(paths: &Paths, remote: &mut dyn Remote, older: &[Paths]) -> Result<(), AppError> {
+    let current = rekeyed::local_header(paths)?;
+    let now = paths.slot();
+    for slot in older {
+        if let Ok(old) = Vault::read_header(&slot.vault()) {
+            place::keep_stub_of(remote, (&slot.slot(), &old), (&now, &current))?;
+        }
     }
-    let path = format!("{FORMAT_DIR}/{HEADER_FILE}");
-    let (there, _rev) = remote.get(&path)?;
-    if Moved::parse(&there).is_none() {
+    let moved = moved_there(remote, &current)?;
+    let kept_here = older
+        .iter()
+        .filter_map(|slot| Vault::read_header(&slot.vault()).ok());
+    let unmoved = kept_here
+        .map(|old| scope_named(&old))
+        .any(|scope| !moved.contains(&scope));
+    if unmoved {
         return Err(AppError::invalid(
             "the old folder of the sync place does not say the vault moved: nothing was removed",
         ));
     }
-    Ok(())
-}
-
-/// Deletes every file of the place's old folder but its stub.
-fn remove_there(remote: &mut dyn Remote) -> Result<(), AppError> {
-    let mut old = Versioned::scoped(remote, Scope::V2);
-    for entry in old.list()? {
-        if entry.path != HEADER_FILE && !entry.unreadable {
-            old.delete(&entry.path, &entry.rev)?;
+    for scope in moved {
+        let mut old = Versioned::scoped(&mut *remote, scope);
+        for entry in old.list()? {
+            if entry.path != HEADER_FILE && !entry.unreadable {
+                old.delete(&entry.path, &entry.rev)?;
+            }
         }
     }
     Ok(())
+}
+
+/// The part of a place the generation `header` names holds its files in.
+fn scope_named(header: &Header) -> Scope {
+    match header.format() {
+        Format::V2 => Scope::V2,
+        Format::V3 => Scope::Later(generation(header.vault_id())),
+    }
+}
+
+/// The older generations of the place whose stub leads to `current`, by their folders: the
+/// stub in `v2/`, then each stub of the chain from `v3/vault.json`.
+fn moved_there(remote: &mut dyn Remote, current: &Header) -> Result<Vec<Scope>, AppError> {
+    let mut found = Vec::new();
+    let mut path = format!("{FORMAT_DIR}/{HEADER_FILE}");
+    let mut next = Some(format!("{FORMAT3_DIR}/{HEADER_FILE}"));
+    for _hop in 0..64 {
+        let bytes = match remote.get(&path) {
+            Ok((bytes, _rev)) => Some(bytes),
+            Err(SyncError::NotFound(_)) => None,
+            Err(err) => return Err(err.into()),
+        };
+        let stub = bytes.as_deref().and_then(Moved::parse);
+        if let Some(stub) = stub.filter(|stub| stub.leads_to(current)) {
+            let v2 = path.starts_with(FORMAT_DIR);
+            found.push(if v2 {
+                Scope::V2
+            } else {
+                Scope::Later(generation(stub.vault_id()))
+            });
+            if !v2 {
+                next = stub
+                    .onward_id()
+                    .filter(|id| *id != current.vault_id())
+                    .map(|id| format!("{FORMAT3_DIR}/{}/{HEADER_FILE}", generation(id)));
+            }
+        } else if !path.starts_with(FORMAT_DIR) {
+            break;
+        }
+        let Some(then) = next.take() else {
+            break;
+        };
+        path = then;
+    }
+    Ok(found)
+}
+
+/// Removes this device's copy in the older slot `slot`; `v3/local/` itself stays, as it
+/// holds the marker of the slot in use.
+fn remove_here(slot: &Paths) -> Result<(), AppError> {
+    if let Slot::Later(_) = slot.slot() {
+        return gone(&slot.format());
+    }
+    for dir in [slot.vault(), slot.kept()] {
+        gone(&dir)?;
+    }
+    let files = [slot.sync_state(), slot.dropbox_secret(), slot.biometric()];
+    for file in files.into_iter().chain([slot.local().join(STALE)]) {
+        fsx::remove_optional(&file)?;
+    }
+    Ok(())
+}
+
+fn gone(dir: &std::path::Path) -> Result<(), AppError> {
+    match std::fs::remove_dir_all(dir) {
+        Err(err) if err.kind() != std::io::ErrorKind::NotFound => Err(err.into()),
+        _done => Ok(()),
+    }
 }

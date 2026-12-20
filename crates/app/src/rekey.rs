@@ -1,11 +1,12 @@
 //! Changing the passphrase (A) and re-keying the vault (B), from this device
 //! ([ADR 0020](../../../docs/adr/0020-passphrase-change-and-rekey.md)).
 //!
-//! A re-key stages the new vault in `v3/local/rekey/`, sends it to `v3/<new id>/`, switches
-//! `v3/vault.json`, leaves the stub in `v2/`, then moves the stage to `v3/vault/` and
-//! writes `v3/local/active` last. The journal `v3/local/rekey.json` says how far it got, so
-//! a crash or a lost connection is resumed or cancelled; `v2/` stays whole until the old
-//! folder is removed on purpose.
+//! A re-key stages the new vault in `v3/local/rekey/` and sends it to `v3/<new id>/`. From
+//! format 2 it switches `v3/vault.json` and leaves the stub in `v2/`; from format 3 its
+//! header goes to `v3/<new id>/vault.json` and the switch is the stub replacing the old
+//! generation's header. Then the stage moves to the new slot and `v3/local/active` is
+//! written last. The journal `v3/local/rekey.json` says how far it got, so a crash or a
+//! lost connection is resumed or cancelled; older slots stay whole until removed on purpose.
 
 mod change;
 mod journal;
@@ -23,6 +24,7 @@ use wa_vault::Format;
 
 pub(crate) use self::change::change_passphrase;
 pub(crate) use self::old::{after_round, remove_old};
+pub(crate) use self::place::LOST;
 pub(crate) use self::run::{cancel, resume, start};
 pub(crate) use self::words::{confirm, words};
 use crate::session::{SessionManager, reply, secret};
@@ -45,6 +47,12 @@ pub(crate) fn handle(manager: &SessionManager, request: Request) -> Result<Value
     }
 }
 
+/// The vault a re-key from here is making, while its journal is kept: its slot here holds
+/// a full copy, never only a staged header.
+pub(crate) fn pending(paths: &crate::paths::Paths) -> Option<wa_domain::VaultId> {
+    journal::load(paths).map(|journal| journal.vault_id)
+}
+
 /// How far a re-key running now got, and why it stopped.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Progress {
@@ -63,7 +71,7 @@ pub(crate) fn status(manager: &SessionManager) -> RekeyStatus {
     let progress = manager.lock().rekey.clone();
     let step = match &journal {
         None => RekeyStep::Idle,
-        Some(journal) if journal.words && paths.active() == Format::V3 => RekeyStep::Words,
+        Some(journal) if journal.words && journal::in_use(paths, journal) => RekeyStep::Words,
         Some(journal) if journal.switching || journal.words => RekeyStep::Finishing,
         Some(_copying) => RekeyStep::Copying,
     };
@@ -76,6 +84,6 @@ pub(crate) fn status(manager: &SessionManager) -> RekeyStatus {
         total,
         problem: progress.problem,
         rekeyed: paths.active() == Format::V3,
-        old_folder: paths.active() == Format::V3 && paths.of(Format::V2).vault().is_dir(),
+        old_folder: !paths.older().is_empty(),
     }
 }
