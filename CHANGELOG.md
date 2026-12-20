@@ -6,6 +6,10 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 
 ## Unreleased
 
+### Changed
+
+- Dependencies: pin-project-lite moves to 0.2.19 (0.2.17 was yanked) and its advisory exception is removed.
+
 ### Added
 
 - **Wiki table** (Wiki › **Table**): one kind at a time as a table, a row per page and a
