@@ -1,8 +1,18 @@
 //! Per-device preferences. Handled by the app shell; never synced.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
+use wa_domain::{KindKey, ManuscriptStyle};
 
 use crate::Call;
+
+mod hat;
+mod keyboard;
+pub(crate) mod table;
+
+pub use hat::Hat;
+pub use keyboard::KeyboardLearning;
 
 /// Color theme.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -112,17 +122,6 @@ pub struct EditorPrefs {
     pub hat: Hat,
 }
 
-/// Draft (only the text and its links) or Edit (every aid the writer turned on).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Hat {
-    /// Writing without distractions: lens, spelling, marks and cards hidden.
-    Draft,
-    /// Every aid shows, as the writer set it.
-    #[default]
-    Edit,
-}
-
 /// Whether the editor highlights reading marks.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -191,6 +190,15 @@ pub struct Settings {
     /// Pane sizes and the folded Details panel. Missing in files written before 0.5.
     #[serde(default)]
     pub layout: LayoutPrefs,
+    /// Name, contact and font for the standard manuscript. Missing in older files.
+    #[serde(default)]
+    pub manuscript: ManuscriptStyle,
+    /// The wiki table of each kind (columns and sort). Missing before 0.6.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub tables: BTreeMap<KindKey, table::TableView>,
+    /// Android: whether the keyboard is asked not to learn from what is typed in the app.
+    #[serde(default)]
+    pub keyboard_learning: KeyboardLearning,
 }
 
 impl Default for Settings {
@@ -202,6 +210,9 @@ impl Default for Settings {
             privacy_shield: true,
             quick_lock: false,
             layout: LayoutPrefs::default(),
+            manuscript: ManuscriptStyle::default(),
+            tables: BTreeMap::new(),
+            keyboard_learning: KeyboardLearning::Refused,
         }
     }
 }

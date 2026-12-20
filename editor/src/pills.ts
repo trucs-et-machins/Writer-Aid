@@ -9,7 +9,9 @@ import {
   WidgetType,
 } from "@codemirror/view";
 import { findLinks, type WikiLink } from "./links";
+import { linkTips } from "./linktip";
 import { emitFacet, titlesField } from "./state";
+import { openTip } from "./tip/state";
 import { resolveName, type Titles } from "./titles";
 
 /** A link shown as a tappable pill with the page's current title. */
@@ -137,7 +139,13 @@ const pillPlugin = ViewPlugin.fromClass(
       if (page === null || press?.pointer !== event.pointerId || press.page !== page) {
         return false;
       }
-      view.state.facet(emitFacet)("open-link", page);
+      const pill = event.target instanceof Element ? event.target.closest(".cm-wa-pill") : null;
+      const tip = event.pointerType === "touch" && pill ? linkTips.at(view, 0, pill) : null;
+      if (tip) {
+        openTip(view, tip);
+      } else {
+        view.state.facet(emitFacet)("open-link", page);
+      }
       return true;
     }
   },

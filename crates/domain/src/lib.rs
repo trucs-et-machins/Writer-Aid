@@ -38,8 +38,8 @@ pub use device::lock::{
 pub use device::{BridgeNote, DeviceState, LastOpen, WeekSummary, latest_bridge, week_summary};
 pub use export::{
     BackupMark, BackupOptions, EXPORT_FORMAT, ExportFile, ExportManifest, ExportScope,
-    MANIFEST_FILE, MARKS_FILE, compile_manuscript, export_backup, export_backup_marked,
-    export_markdown,
+    MANIFEST_FILE, MARKS_FILE, ManuscriptFont, ManuscriptStyle, compile_manuscript, export_backup,
+    export_backup_marked, export_markdown, manuscript_docx, manuscript_file_name,
 };
 pub use ids::{
     DeviceId, DeviceTag, ID_TEXT_LEN, Id, IdError, MarkId, MarkTag, PageId, PageTag, RelationId,

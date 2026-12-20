@@ -31,7 +31,7 @@ flowchart TD
 | `Workspace::open(loaded, me, device_name, store)` | Unlock: index what the vault held (`Loaded`) |
 | `Workspace::create_new(me, device_name, store, now)` | New vault: starter templates, "My Book" › "Chapter 1" › "Scene 1" |
 | `Workspace::demo(store, now)`, `demo_page_id(key)` | Feature `demo`: `fixtures/demo/demo.json` with stable FNV-1a ids |
-| `Workspace::handle(request, now)` | Answer one call (60 names, see `dispatch.rs`) |
+| `Workspace::handle(request, now)` | Answer one call (61 names, see `dispatch.rs`) |
 | `add_conflict_copy(id, version, now)` | Keeps a version as page `id` after the original, tagged `conflict`; false if `id` was ever used |
 | `is_copy_of`, `take_copies()` | Whether a copy still holds a version; copies made by saves |
 | `bury(id, now)` | Writes the tombstone again for a purged page that came back |
@@ -50,7 +50,7 @@ flowchart TD
 |---|---|
 | `workspace.rs` | `Workspace`, `Loaded`; the single inherent `impl` |
 | `dispatch.rs` | Call name → handler; decode args, encode reply |
-| `calls/*.rs` | Handlers, one file per `wa-api` family (`pages/wiki.rs` for the wiki; `backup.rs`: `export.backup`, `import.files`; `backup/marks.rs` their reading marks) |
+| `calls/*.rs` | Handlers, one file per `wa-api` family (`pages/wiki.rs` for the wiki, `pages/table.rs` for its table with scene counts in one pass; `backup.rs`: `export.backup`, `import.files`; `backup/marks.rs` their reading marks) |
 | `ctx.rs` | `Ctx`: store first, then memory; `update_device` stamps `build` and `seen` |
 | `devices.rs` | `devices.list`, `devices.lock_others`, and the methods above; writes only this device's file |
 | `state.rs`, `state/derived.rs` | Pages, snapshots, devices, index; words, links, titles, kinds |

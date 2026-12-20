@@ -55,6 +55,7 @@ function pageTip(link: WikiLink, page: string): Tip {
     from: link.from,
     to: link.to,
     key: `link:${link.from}:${page}`,
+    sheet: true,
     render: (view) => pageCard(view, page),
     stale: (update) =>
       update.startState.field(peekField) !== update.state.field(peekField) ||
@@ -84,6 +85,7 @@ export const linkTips: TipSource = {
       from: link.from,
       to: link.to,
       key: `link:${link.from}:${link.target}`,
+      sheet: true,
       render: () => nowhere("No such page", `Nothing is called “${link.target.trim()}” yet.`),
     };
   },

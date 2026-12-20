@@ -38,7 +38,7 @@ fallback) and rebuilds the view.
 |---|---|---|
 | `change` | full text | 400 ms after typing pauses, at least every 2 s, at once on blur or page hide |
 | `cursor` | UTF-8 byte offset, as a string | 250 ms after the cursor settles |
-| `open-link` | page id | tap or click on a pill |
+| `open-link` | page id | click on a pill, or Open on its card (a touch tap opens the card: a bottom sheet under 600 px) |
 | `create-link` | title | writer picked `Create “…”`; `[[Title]]` is already inserted |
 | `open-url` | web or mail address | "Open link" in the link menu (right-click or long press on a link; also Copy link) |
 | `add-word` | the word as written | "Add to dictionary" on a misspelled word; already accepted in this editor |

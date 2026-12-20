@@ -34,7 +34,7 @@ which Tauri always injects. That object is still reachable by any script in the 
 | Tampering or rollback at the remote | yes | AEAD with AAD (vault, page, version); failure is closed; a missing file is restored, a missing or foreign `vault.json` stops sync | rollback, same-vault clones, replaced keyslots, races on dumb remotes ([limits](../architecture/sync.md#what-is-not-guaranteed)): keep backups |
 | Phone assistants, screenshots, recents | yes | `FLAG_SECURE`, autofill and content capture off | accessibility services, root |
 | Google backup, device transfer | yes | no backup, `dataExtractionRules` for both modes | none known |
-| Keyboard learning, clipboard history | partly | v0.2: no-learning IME flag, secure copy | Gboard may ignore the flag |
+| Keyboard learning, clipboard history | partly | Android: `IME_FLAG_NO_PERSONALIZED_LEARNING` on every input connection of the WebView, a setting on by default (`KeyboardPrivacy.kt`); later: secure copy | a keyboard may ignore the flag, or send what is typed to its maker; clipboard history |
 | Coding agents and same-user processes | partly | dev-vault fence, key never in files or env, agents denied vault path, no core dumps, auto-lock | a determined same-user process can read RAM |
 | Lost or stolen phone | yes | auto-lock, key wiped on lock, revoke Dropbox token | unlocked and seized device |
 | Fingerprint unlock (Android, opt-in) | yes | Keystore key (StrongBox if present) needed for each unlock, dropped when a finger is enrolled; slot bound to the passphrase ([ADR 0023](../adr/0023-fingerprint-unlock.md)); passphrase to turn it on | a finger the phone accepts; a rooted phone |

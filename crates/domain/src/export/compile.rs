@@ -13,6 +13,17 @@ use crate::sizes::strip_sizes;
 /// Line between two scenes that no heading separates.
 const SCENE_BREAK: &str = "* * *";
 
+/// One piece of a compiled manuscript.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Block {
+    /// A book (1), part (2) or chapter (3) title.
+    Heading(usize, String),
+    /// A page's text: comments removed, links as their text, trimmed, never empty.
+    Text(String),
+    /// Between two scenes that no heading separates.
+    SceneBreak,
+}
+
 /// The manuscript under `root` as one Markdown document, in binder order.
 ///
 /// Books, parts and chapters become `#`, `##` and `###` headings; other pages
@@ -22,36 +33,45 @@ const SCENE_BREAK: &str = "* * *";
 /// A rule (`---`, `***`, `___`) right under a line of text gets a blank line before it, so
 /// Markdown tools show a rule there, not a heading.
 pub fn compile_manuscript(root: PageId, pages: &BTreeMap<PageId, Page>) -> String {
+    let blocks: Vec<String> = manuscript_blocks(root, pages)
+        .into_iter()
+        .map(|block| match block {
+            Block::Heading(level, title) => format!("{} {title}", "#".repeat(level)),
+            Block::Text(text) => text,
+            Block::SceneBreak => SCENE_BREAK.to_owned(),
+        })
+        .collect();
+    let mut document = blocks.join("\n\n");
+    if !document.is_empty() {
+        document.push('\n');
+    }
+    document
+}
+
+/// The manuscript under `root` in binder order, as headings, texts and scene breaks.
+pub(super) fn manuscript_blocks(root: PageId, pages: &BTreeMap<PageId, Page>) -> Vec<Block> {
     let vault = Vault::new(pages);
-    let mut blocks: Vec<String> = Vec::new();
+    let mut blocks = Vec::new();
     let mut after_scene = false;
     let mut stack: Vec<&Page> = vault.live_page(root).into_iter().collect();
     while let Some(page) = stack.pop() {
         stack.extend(vault.manuscript_children(page.id).into_iter().rev());
         let text = plain_text(&page.body, pages);
         if let Some(level) = heading_level(page) {
-            blocks.push(format!(
-                "{} {}",
-                "#".repeat(level),
-                heading(&page.meta.title)
-            ));
+            blocks.push(Block::Heading(level, heading(&page.meta.title)));
             after_scene = false;
             if !text.is_empty() {
-                blocks.push(text);
+                blocks.push(Block::Text(text));
             }
         } else if !text.is_empty() {
             if after_scene {
-                blocks.push(SCENE_BREAK.to_owned());
+                blocks.push(Block::SceneBreak);
             }
-            blocks.push(text);
+            blocks.push(Block::Text(text));
             after_scene = true;
         }
     }
-    let mut document = blocks.join("\n\n");
-    if !document.is_empty() {
-        document.push('\n');
-    }
-    document
+    blocks
 }
 
 fn heading_level(page: &Page) -> Option<usize> {
@@ -63,7 +83,8 @@ fn heading_level(page: &Page) -> Option<usize> {
     }
 }
 
-fn heading(title: &str) -> String {
+/// `title` on one line, or "Untitled".
+pub(super) fn heading(title: &str) -> String {
     let title = title.split_whitespace().collect::<Vec<_>>().join(" ");
     if title.is_empty() {
         "Untitled".to_owned()

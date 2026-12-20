@@ -162,6 +162,7 @@ fn engine<'m>(
         .as_ref()
         .is_some_and(|inner| inner.remote.fresh);
     let mut guarded = Guarded::new(remote, &manager.inner, held);
+    rekeyed::stop_if_lost(&manager.paths, &mut guarded, held)?;
     if rekeyed::blocked(&manager.paths, &mut guarded, manager.fence, seen(held))? {
         return Err(VaultError::Moved.into());
     }

@@ -1,0 +1,67 @@
+//! Following a re-key that won over this device's own (ADR 0026): the winner holds no key
+//! of the generation here, only of one both came from. What was written here is sealed
+//! again under that older key first, into its slot's `local/conflicts/`, so the import
+//! after following brings it back as copies.
+
+use wa_vault::{Vault, fsx, open_previous};
+
+use super::carry_copy;
+use crate::error::AppError;
+use crate::paths::Paths;
+use crate::sync::rekeyed;
+
+/// In the losing slot's `local/`: the older generation its writes were sealed under.
+pub(super) const LOST: &str = "lost.json";
+
+/// Why a device cannot follow a rival re-key yet.
+pub(super) const UNSAVED: &str = "another device's re-key won over the one made here. Unlock \
+     once with the passphrase this device used, so what it wrote is kept, then with the new one";
+
+/// While the vault in use is open and a rival re-key is staged: sets aside every version
+/// written in this generation for it, once.
+///
+/// # Errors
+/// The disk's, or an older key that does not open.
+pub(crate) fn stash_lost(paths: &Paths, vault: &Vault) -> Result<(), AppError> {
+    let active = paths.at(paths.slot());
+    let note = active.local().join(LOST);
+    if note.is_file() {
+        return Ok(());
+    }
+    let Some((_slot, winner)) = rekeyed::staged(paths) else {
+        return Ok(());
+    };
+    let ours = Vault::read_header(&active.vault())?;
+    if !rekeyed::rival(&ours, &winner) {
+        return Ok(());
+    }
+    let Some(base) = base(paths, &winner) else {
+        return Ok(());
+    };
+    let id = Vault::read_header(&base.vault())?.vault_id();
+    let older = open_previous(vault, &base.vault(), id)?;
+    let count = carry_copy(vault, &older, &base, &active)?;
+    let bytes = serde_json::to_vec(&id).map_err(|_err| AppError::Malformed)?;
+    fsx::write_atomic(&note, &bytes)?;
+    log::info!("{count} versions of a re-key that lost are set aside for the winner");
+    Ok(())
+}
+
+/// The slot that [`stash_lost`] filled for the losing slot `active`.
+///
+/// # Errors
+/// [`UNSAVED`] before it ran.
+pub(super) fn stashed(paths: &Paths, active: &Paths) -> Result<Paths, AppError> {
+    let bytes = fsx::read_optional(&active.local().join(LOST))?;
+    let bytes = bytes.ok_or_else(|| AppError::invalid(UNSAVED))?;
+    let id = serde_json::from_slice(&bytes).map_err(|_err| AppError::Malformed)?;
+    paths.holding(id).ok_or(AppError::Malformed)
+}
+
+/// The newest older slot whose key `winner` holds.
+fn base(paths: &Paths, winner: &wa_vault::Header) -> Option<Paths> {
+    paths.older().into_iter().find(|older| {
+        Vault::read_header(&older.vault())
+            .is_ok_and(|header| winner.follows(header.vault_id(), header.key_check()))
+    })
+}

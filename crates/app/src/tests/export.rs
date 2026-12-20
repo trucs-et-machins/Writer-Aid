@@ -128,3 +128,30 @@ fn a_part_never_replaces_a_whole_backup_or_the_other_way() {
     part(other).unwrap();
     assert!(export(&device, other).is_err(), "nor a whole over a part");
 }
+
+#[test]
+fn a_manuscript_saves_as_a_docx_outside_the_app_folder() {
+    let (device, _words) = Device::created();
+    let root = device
+        .ask(&wa_api::Binder)
+        .unwrap()
+        .first()
+        .unwrap()
+        .page
+        .id;
+    let save = |path: String| {
+        device.ask(&wa_api::SaveManuscript {
+            root,
+            style: wa_domain::ManuscriptStyle::default(),
+            path,
+            name: String::new(),
+        })
+    };
+    let out = tempfile::tempdir().unwrap();
+    save(out.path().join("book").to_str().unwrap().to_owned()).unwrap();
+    let bytes = fs::read(out.path().join("book.docx")).unwrap();
+    assert_eq!(bytes.get(..2), Some(&b"PK"[..]), "a zip");
+    let inside = device.manager.paths.root().join("book.docx");
+    let refused = save(inside.to_str().unwrap().to_owned());
+    assert!(matches!(refused, Err(ApiError::Invalid(_))), "{refused:?}");
+}

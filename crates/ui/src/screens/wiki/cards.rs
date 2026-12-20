@@ -50,6 +50,7 @@ pub fn WikiScreen() -> impl IntoView {
     });
     view! {
         <TopBar title="Story bible" overline="Wiki">
+            <a class="wa-btn wa-btn--tonal" href=super::table::HREF><Icon name="calendar_view_week" />"Table"</a>
             <a class="wa-btn wa-btn--tonal" href="/graph"><Icon name="link" />"Graph"</a>
             <a class="wa-btn wa-btn--tonal" href="/relationships"><Icon name="account_tree" />"Relationships"</a>
         </TopBar>

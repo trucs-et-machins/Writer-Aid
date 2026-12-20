@@ -68,9 +68,10 @@ features outside the author's own writing needs may be declined.
 
 | Desktop | Phone |
 |---|---|
-| ![A scene open in the editor, with the binder and details](docs/tour/img/page-light-desktop.png) | ![The desk in dark mode: bridge note, week, inbox](docs/tour/img/desk-dark-phone.png) |
+| ![A scene open in the editor, with the binder and details](docs/gallery/page-light-desktop.webp) | ![A writing sprint on a phone, in dark mode](docs/gallery/sprint-running-dark-phone.webp) |
 
-The full tour, with every screen: [docs/tour/index.html](docs/tour/index.html). All text shown is demo data.
+More screens, from the desk to the graph and the visual timeline: the
+[screenshot gallery](docs/gallery/README.md). All text shown is demo data.
 
 ## Docs
 

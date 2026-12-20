@@ -31,6 +31,7 @@ has `extra`, and `tests/round_trip.rs` covers every type.
 | `snapshot.rs` | `Snapshot`; `SnapshotRecord` (live without `state`, or `"state": "gone"`), `SnapshotTombstone` ([ADR 0016](../../docs/adr/0016-snapshot-tombstones.md)) |
 | `starter.rs` | `starter_templates`: the nine built-in template pages (tests in `starter/tests.rs`) |
 | `export.rs`, `export/` | `export_markdown`, `export_backup` / `export_backup_marked` (`tree` scopes, `paths`, `front`, `snapshots`, `manifest`, `data`, `yaml`, `marks`: `writer-aid-marks.json`) and `compile_manuscript` (no comments or size tags) |
+| `export/docx.rs`, `export/docx/` | `manuscript_docx` (standard manuscript, Shunn): `body` (document.xml), `inline` (emphasis runs), `text` (escaping, TK), `parts` (styles, headers, rels), `style` (`ManuscriptStyle`, rounded count, keyword), `zip` (stored entries, CRC-32) |
 | `import.rs`, `import/` | `read_backup` (`front` parser, `read`; the manifest's format number on its own; the marks file) and `rebind` (`links`: names back to id links, new ids; `cycles`: parent cycles cut), `rebind_marks` |
 | `calendar.rs`, `story_date.rs` | `StoryCalendar` (day number ↔ `CalendarDate`, names, ages; tests in `calendar/tests.rs`), `StoryDate`/`StoryMoment`, `minutes` ([ADR 0017](../../docs/adr/0017-story-dates-and-calendar.md)) |
 | `time/iso.rs` | `Timestamp::to_iso` / `parse_iso` (UTC, years 0–9999) |
@@ -64,6 +65,9 @@ has `extra`, and `tests/round_trip.rs` covers every type.
 - `export_markdown`: layout is documented at the top of `export.rs`; links point at
   file names, which are unique across the export. `compile_manuscript`: book `#`,
   part `##`, chapter `###`, `* * *` between scenes, comments dropped, links as text.
+- `manuscript_docx`: same blocks as the compile, minus the book page's own text; same bytes
+  for the same input (no clock). Parts and chapters on new pages, `#` between scenes, `END`;
+  TK dropped, `*italic*`/`**bold**` as runs. Counts round to 100 below 17,500 words, else 1,000.
 
 ## Rules for editing
 
@@ -85,6 +89,8 @@ has `extra`, and `tests/round_trip.rs` covers every type.
 ## Tests
 
 - Unit tests next to the code; proptest for ranks, links and markers.
+- `tests/docx.rs` reads the `.docx` back (its own zip reader, CRCs checked) and checks every
+  part is well-formed XML.
 - Export snapshots: `tests/export.rs` on a synthetic vault, snapshots in `tests/snapshots/`.
   After an intended change run `INSTA_UPDATE=always cargo test -p wa-domain --test export`
   and review the snapshot diff before committing.

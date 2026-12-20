@@ -1,18 +1,14 @@
-//! Export: the plain-text backup out and back in (after a warning), and the compiled manuscript.
+//! Export: the plain-text backup out and back in (after a warning), and the manuscript.
 
-use leptos::prelude::{
-    AddAnyAttr, AriaAttributes, ClassAttribute, ElementChild, Get, GetUntracked, IntoView,
-    PropAttribute, RwSignal, Set, component, view,
-};
+use leptos::prelude::{AddAnyAttr, IntoView, RwSignal, Set, component, view};
 use leptos::task::spawn_local;
-use wa_api::{Binder, CompileManuscript};
 use wa_domain::PageId;
 
 use super::backup::{Ask, BackupDialog};
+use super::manuscript::{ManuscriptDialog, first_book, start_format};
 use super::row::{Row, Section};
-use crate::backend::LocalFuture;
-use crate::components::{Button, ButtonStyle, Dialog};
-use crate::state::{AppState, use_app};
+use crate::components::{Button, ButtonStyle};
+use crate::state::use_app;
 use crate::{platform, start};
 
 /// The export section.
@@ -54,58 +50,31 @@ fn start_ask() -> Option<Ask> {
     }
 }
 
-/// The first book as one Markdown document, shown in a dialog with Copy.
+/// The first book as Markdown or a standard manuscript `.docx`.
+///
+/// `?manuscript=markdown|docx` opens the dialog at start (for screenshots).
 #[component]
 fn Compile() -> impl IntoView {
     let app = use_app();
-    let text = RwSignal::new(String::new());
-    let open = RwSignal::new(false);
-    let busy = RwSignal::new(false);
-    let compile = move |_| {
-        if busy.get_untracked() {
-            return;
-        }
-        busy.set(true);
+    let root = RwSignal::new(None::<PageId>);
+    let start = start_format();
+    let pick = move || {
         spawn_local(async move {
-            match compile_first_book(app).await {
-                Some(manuscript) => {
-                    text.set(manuscript);
-                    open.set(true);
-                },
-                None => app.toasts.show("There is no book to compile yet."),
+            match first_book(app).await {
+                Some(book) => root.set(Some(book)),
+                None => app.toasts.show("There is no book to export yet."),
             }
-            busy.set(false);
         });
     };
+    if start.is_some() {
+        pick();
+    }
     view! {
-        <Row title="Compile manuscript" detail="Your book as one Markdown document, to read through or send.">
-            <Button variant=ButtonStyle::Tonal icon="article" on:click=compile attr:disabled=move || busy.get()>
-                "Compile"
+        <Row title="Export manuscript" detail="Your book as Markdown to read through, or as a standard manuscript .docx for agents and publishers.">
+            <Button variant=ButtonStyle::Tonal icon="article" on:click=move |_| pick()>
+                "Export…"
             </Button>
         </Row>
-        <Dialog open=open headline="Manuscript" icon="article">
-            <textarea class="wa-compiled" readonly rows="12" aria-label="Manuscript" prop:value=move || text.get()></textarea>
-            <div class="wa-dialog__actions">
-                <Button variant=ButtonStyle::Text on:click=move |_| platform::copy_text(app, &text.get_untracked())>
-                    "Copy"
-                </Button>
-                <Button variant=ButtonStyle::Text on:click=move |_| open.set(false)>"Close"</Button>
-            </div>
-        </Dialog>
+        <ManuscriptDialog root=root start=start.unwrap_or_default() />
     }
-}
-
-/// Compiles the first book of the binder; `None` when there is none.
-fn compile_first_book(app: AppState) -> LocalFuture<Option<String>> {
-    Box::pin(async move {
-        let tree = app.call(&Binder).await.ok()?;
-        let root: PageId = tree.first()?.page.id;
-        match app.call(&CompileManuscript { root }).await {
-            Ok(manuscript) => Some(manuscript),
-            Err(error) => {
-                app.toasts.error(&error);
-                None
-            },
-        }
-    })
 }

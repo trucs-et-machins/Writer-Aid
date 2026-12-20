@@ -2,7 +2,8 @@
 //! stored: `WA_NEW_GOLDEN=<name> cargo test -p wa-app --lib golden::add -- --ignored`, with
 //! `WA_GOLDEN_REAL=1` for a vault of the real profile, `WA_GOLDEN_REKEYS=1` for the place
 //! after a re-key (its moved `v2/` included), `=2` for the `v3/` of a vault re-keyed
-//! twice. Then pin it in `RELEASED`.
+//! twice; with `WA_GOLDEN_NESTED=1`, the place a second re-key leaves (both stubs, the
+//! first generation's objects, the second in `v3/<id>/`). Then pin it in `RELEASED`.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -12,7 +13,7 @@ use std::sync::Arc;
 use wa_domain::Id;
 use wa_vault::{
     HEADER_FILE, HeaderMerge, KdfParams, ObjectKind, Profile, RecoveryPhrase, SecretString, Vault,
-    fsx, merge_headers, moved_stub, rekey,
+    fsx, merge_header, merge_headers, moved_stub, moved_stub_onward, rekey,
 };
 
 use super::super::files_under;
@@ -31,14 +32,29 @@ const REKEYED: [&str; 2] = [
 ];
 const SECRET: &str = "TEST ONLY sealed secret";
 
-/// A vault opening with both `passphrases`: two keyslots, merged as sync merges them.
+/// A vault opening with both `passphrases`: two keyslots, merged as sync merges them. In
+/// format 3, as two devices changing at once leave it: each its new slot, the first retired.
 fn second_keyslot(mut vault: Vault, passphrases: [&str; 2], kdf: KdfParams) -> Arc<Vault> {
     let [first, second] = passphrases.map(SecretString::from);
     let header = vault.dir().join(HEADER_FILE);
+    let format_3 = vault.format() == wa_vault::Format::V3;
+    let zero = std::fs::read(&header).unwrap();
+    if format_3 {
+        vault.change_passphrase(&first, kdf).unwrap();
+    }
     let one = std::fs::read(&header).unwrap();
+    if format_3 {
+        fsx::write_atomic(&header, &zero).unwrap();
+        vault = Vault::unlock(vault.dir(), &first).unwrap();
+    }
     vault.change_passphrase(&second, kdf).unwrap();
     let other = std::fs::read(&header).unwrap();
-    let HeaderMerge::Both(merged) = merge_headers(&one, &other).unwrap() else {
+    let merged = if format_3 {
+        merge_header(&vault, &one, &other)
+    } else {
+        merge_headers(&one, &other)
+    };
+    let HeaderMerge::Both(merged) = merged.unwrap() else {
         panic!("two different keyslots merge into both");
     };
     fsx::write_atomic(&header, &merged).unwrap();
@@ -58,11 +74,18 @@ fn rekeyed(
     (kdf, scratch): (KdfParams, &Path),
 ) -> (Arc<Vault>, Vec<String>) {
     let (mut vault, mut phrase) = (Arc::clone(old), None);
+    let mut generations = Vec::new();
     for round in 0..rekeys {
         let dir = scratch.join(round.to_string());
         let (new, new_phrase) = rekey(&vault, &dir, &SecretString::from(REKEYED[0]), kdf).unwrap();
         vault = second_keyslot(new, REKEYED, kdf);
+        generations.push(Arc::clone(&vault));
         phrase = Some(new_phrase);
+    }
+    if std::env::var("WA_GOLDEN_NESTED").is_ok_and(|it| it == "1") {
+        assert_eq!(rekeys, 2, "a nested place is a second re-key's");
+        nested(old, &generations, folder);
+        return (vault, words(&phrase.unwrap()));
     }
     let v3 = folder.join(wa_sync::FORMAT3_DIR);
     let objects = v3.join(generation(vault.vault_id()));
@@ -82,6 +105,30 @@ fn rekeyed(
         std::fs::remove_dir_all(old.dir()).unwrap();
     }
     (vault, words(&phrase.unwrap()))
+}
+
+/// Lays out in `folder` the place after a second re-key of `old`: `v2/` with its stub, the
+/// first generation's objects in `v3/<id>/` and its stub in `v3/vault.json`, the second
+/// generation whole in `v3/<id>/`.
+fn nested(old: &Vault, generations: &[Arc<Vault>], folder: &Path) {
+    let v3 = folder.join(wa_sync::FORMAT3_DIR);
+    let [first, second] = generations else {
+        panic!("two generations");
+    };
+    for (vault, keep_header) in [(first, false), (second, true)] {
+        let objects = v3.join(generation(vault.vault_id()));
+        for (path, bytes) in files_under(vault.dir()) {
+            let name = path.strip_prefix(vault.dir()).unwrap();
+            if keep_header || name != Path::new(HEADER_FILE) {
+                fsx::write_atomic(&objects.join(name), &bytes).unwrap();
+            }
+        }
+    }
+    let first_header = Vault::read_header(first.dir()).unwrap();
+    let onward = moved_stub_onward(&first_header, second.vault_id()).unwrap();
+    fsx::write_atomic(&v3.join(HEADER_FILE), &onward).unwrap();
+    let stub = moved_stub(old).unwrap();
+    fsx::write_atomic(&old.dir().join(HEADER_FILE), &stub).unwrap();
 }
 
 /// Every record of `vault` by vault path.
