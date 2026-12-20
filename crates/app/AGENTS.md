@@ -46,8 +46,8 @@ Empty folder path on desktop: native picker (cancel = `Invalid`). Android: folde
 as activity except `page.refresh` (after a sync round), so the UI must not poll. `auto_lock_minutes` is 1–60.
 
 `tauri.conf.json` keeps `withGlobalTauri` off. `capabilities/default.json` grants exactly `allow-call`,
-`core:event:allow-listen`, the app plugin's register/remove listener and `exit`; `tests/no_global.rs`
-pins both and scans the UI and editor sources for the API global (WA-F6).
+`core:event:allow-listen`, the app plugin's register/remove listener and `exit`; `src/tests/no_global.rs`
+pins both and scans the UI and editor sources, and `editor/demo.html`, for the API global (WA-F6).
 
 ```mermaid
 stateDiagram-v2
