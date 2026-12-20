@@ -19,6 +19,8 @@ mod depage_index;
 mod editor;
 mod failure;
 mod fixtures;
+mod gallery;
+mod gallery_check;
 mod gate;
 mod gates;
 mod help;
@@ -56,6 +58,7 @@ fn main() -> ExitCode {
         "dep-age" => depage::run(rest),
         "editor" => editor::run(rest),
         "fixtures" => fixtures::run(rest),
+        "gallery" => gallery::run(rest),
         "licenses" => licenses::run(rest),
         "quick" => quick::run(rest),
         "setup" => setup::run(rest),

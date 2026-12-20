@@ -49,6 +49,7 @@ Rust everywhere, except one small TypeScript module wrapping the CodeMirror edit
 | UI in a browser with demo data | `cargo xtask demo` |
 | Desktop app in dev mode | `cargo tauri dev` (run inside `crates/app`) |
 | Screenshots for review | `cargo xtask shots` |
+| Refresh the screenshot gallery (`docs/gallery/`) after UI changes | `cargo xtask gallery` (`--check`: which are stale) |
 | Android debug APK / install | `cargo xtask android build` / `install` |
 | Android APK for real vaults / install | `cargo xtask android release --ks PATH` / `install-release` |
 | Release a version (then open the PR) | `cargo xtask bump X.Y.Z` — [releases](docs/guides/releases.md) |

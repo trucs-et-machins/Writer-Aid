@@ -53,6 +53,10 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
   remove one with its ×. Update every device: an older version that saves the dictionary
   again can bring a removed word back from another device's copy.
 
+- A **screenshot gallery** in [docs/gallery](docs/gallery/README.md), to see the app before
+  installing it: 18 screens of the demo vault, desktop and phone, light and dark, taken by
+  `cargo xtask gallery` (`--check` lists the pictures older than their screen).
+
 ### Fixed
 
 - A **Fix** mark now has a line above and below its words, in the editor and the reading

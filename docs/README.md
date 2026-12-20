@@ -64,4 +64,4 @@ flowchart LR
 ## Doc rules
 
 Docs at most 150 lines (ADRs 40). One diagram plus a table beats paragraphs. Mermaid labels with special characters are quoted. Mark v0.2 items clearly.
-| Tour | [v0.1 slide deck](tour/index.html) (open in a browser, arrow keys) | What the app looks like, desktop and phone |
+| Tour | [screenshot gallery](gallery/README.md), [v0.1 slide deck](tour/index.html) (open in a browser, arrow keys) | What the app looks like, desktop and phone |
