@@ -109,7 +109,8 @@ fn in_comment(spans: &[Span], at: usize) -> bool {
         .is_some_and(|span| at < span.end)
 }
 
-fn is_whole_word(body: &str, at: usize) -> bool {
+/// Whether the two bytes at `at` (`TK`) stand alone, not inside a longer word.
+pub(crate) fn is_whole_word(body: &str, at: usize) -> bool {
     let before = body.get(..at).and_then(|text| text.chars().next_back());
     let after = body.get(at + 2..).and_then(|text| text.chars().next());
     !(before.is_some_and(is_word_char) || after.is_some_and(is_word_char))

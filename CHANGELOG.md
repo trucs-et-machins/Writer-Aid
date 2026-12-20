@@ -25,6 +25,15 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
   older key's folder once all your devices followed. Still vault format 3
   ([ADR 0026](docs/adr/0026-second-rekey.md)); devices on 0.5.2 or older stop syncing with
   "update the app" and change nothing, so update every device before a second re-key.
+- **Standard manuscript DOCX**: Settings › Export › **Export manuscript…**, or **Export
+  manuscript…** in a book, part or chapter's binder menu, then **Markdown** (to copy, as
+  before) or **DOCX (standard manuscript)**: the format agents and publishers ask for. Times
+  New Roman (or Courier New) 12 pt, double-spaced, one-inch margins; your name, contact and a
+  rounded word count on the first page, the title a third down with your byline; "Surname /
+  KEYWORD / page" at the top of later pages; each part and chapter on a new page, `#` between
+  scenes, END at the close. Italics stay italics (or underlined, if you prefer); links show
+  their text; comments and TK are left out. Your details are remembered on this device only.
+  Desktop for now: the file is saved where you choose and is not encrypted.
 
 - **Visual timeline** (Timeline › **List | Visual**; the binder's Timeline opens the one you
   used last): story time as an axis in your own calendar, years down to hours. Scenes are

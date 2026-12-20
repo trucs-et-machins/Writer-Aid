@@ -1,16 +1,16 @@
-//! Status, settings, activity and auto-lock, and the calls that go to the workspace.
+//! Status, settings, activity, auto-lock, file calls, and the calls that go to the workspace.
 
 use std::path::PathBuf;
 
 use serde_json::Value;
 use wa_api::{
-    ApiError, ExportBackup, ExportToFolder, ExportedFiles, ImportFiles, ImportFromFolder,
-    ImportReport, Request, SessionStatus, Settings,
+    ApiError, Call as _, ExportBackup, ExportToFolder, ExportedFiles, ImportFiles,
+    ImportFromFolder, ImportReport, Request, SaveManuscript, SessionStatus, Settings,
 };
 use wa_domain::Timestamp;
 use wa_vault::{Profile, Vault};
 
-use super::{Event, Inner, Session, SessionManager, vault};
+use super::{Event, Inner, Session, SessionManager, manuscript, reply, vault};
 use crate::error::AppError;
 use crate::export;
 use crate::files;
@@ -138,6 +138,25 @@ pub(crate) fn workspace_call(
         inner.sync.last_write = Some(now);
     }
     reply
+}
+
+/// Answers the calls that write or read plain files; hands the others to the workspace.
+pub(crate) fn file_or_workspace_call(
+    manager: &SessionManager,
+    request: &Request,
+) -> Result<Value, ApiError> {
+    match request.name.as_str() {
+        ExportToFolder::NAME => reply(request, |call: ExportToFolder| {
+            export_to_folder(manager, &call)
+        }),
+        SaveManuscript::NAME => reply(request, |call: SaveManuscript| {
+            manuscript::save_docx(manager, &call)
+        }),
+        ImportFromFolder::NAME => reply(request, |call: ImportFromFolder| {
+            import_from_folder(manager, &call)
+        }),
+        _ => workspace_call(manager, request),
+    }
 }
 
 /// `export.to_folder`: writes the backup export as plain files; answers the file count.

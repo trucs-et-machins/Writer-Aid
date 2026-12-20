@@ -1,7 +1,9 @@
-//! Folder calls: a native picker on desktop for an empty path; unsupported on mobile.
+//! Folder and file calls: a native picker on desktop for an empty path; unsupported on mobile.
 
 use tauri::AppHandle;
-use wa_api::{ApiError, Call as _, ConnectFolder, ExportToFolder, ImportFromFolder, Request};
+use wa_api::{
+    ApiError, Call as _, ConnectFolder, ExportToFolder, ImportFromFolder, Request, SaveManuscript,
+};
 
 /// The request with an empty folder path replaced by the folder the writer picks.
 #[cfg(desktop)]
@@ -30,6 +32,14 @@ pub(super) fn prepare(app: &AppHandle, request: Request) -> Result<Request, ApiE
             call.path = pick(app)?;
             Request::new(&call)
         },
+        SaveManuscript::NAME => {
+            let mut call = wa_api::decode_args::<SaveManuscript>(&request)?;
+            if !call.path.is_empty() {
+                return Ok(request);
+            }
+            call.path = save_as(app, &call.name)?;
+            Request::new(&call)
+        },
         _ => Ok(request),
     }
 }
@@ -41,6 +51,7 @@ pub(super) fn prepare(_app: &AppHandle, request: Request) -> Result<Request, Api
         ConnectFolder::NAME,
         ExportToFolder::NAME,
         ImportFromFolder::NAME,
+        SaveManuscript::NAME,
     ];
     if folder_calls.contains(&request.name.as_str()) {
         return Err(ApiError::Unsupported(
@@ -55,6 +66,27 @@ pub(super) fn prepare(_app: &AppHandle, request: Request) -> Result<Request, Api
 fn pick(app: &AppHandle) -> Result<String, ApiError> {
     choose(app, "Choose a folder")?
         .ok_or_else(|| ApiError::Invalid("no folder was chosen".to_owned()))
+}
+
+/// A `.docx` path from the native save dialog, suggesting `name`; an error when cancelled.
+#[cfg(desktop)]
+fn save_as(app: &AppHandle, name: &str) -> Result<String, ApiError> {
+    use tauri_plugin_dialog::DialogExt as _;
+    let invalid = |reason: &str| ApiError::Invalid(reason.to_owned());
+    let picked = app
+        .dialog()
+        .file()
+        .set_title("Save the manuscript")
+        .set_file_name(name)
+        .add_filter("Word document", &["docx"])
+        .blocking_save_file()
+        .ok_or_else(|| invalid("no file was chosen"))?;
+    let path = picked
+        .into_path()
+        .map_err(|_err| invalid("that place cannot be used"))?;
+    path.to_str()
+        .map(str::to_owned)
+        .ok_or_else(|| invalid("that file name cannot be used"))
 }
 
 /// Shows the native folder picker; `None` when cancelled. Blocks this worker thread,

@@ -1,4 +1,5 @@
-//! The actions of one binder row: read from here, new pages, moves, status, plain-text backup, trash.
+//! The actions of one binder row: read from here, new pages, moves, status, manuscript export,
+//! plain-text backup, trash.
 //!
 //! The menu sits next to its button and opens upward near the bottom of the window; Escape,
 //! a tap outside and the Android back button close it.
@@ -16,14 +17,16 @@ use leptos::prelude::{
 };
 use leptos_router::NavigateOptions;
 use leptos_router::hooks::use_navigate;
+use wa_domain::PageId;
 use wasm_bindgen::{JsCast as _, JsValue};
 use web_sys::{DomRect, HtmlElement};
 
-use self::items::{StatusPick, backups, creations, moves};
+use self::items::{StatusPick, backups, creations, manuscript, moves};
 use super::actions::{self, Go};
 use super::tree::{Outline, Row};
 use crate::components::Icon;
 use crate::screens::settings::backup::{Ask, BackupDialog};
+use crate::screens::settings::manuscript::ManuscriptDialog;
 use crate::state::{AppState, use_app};
 
 /// An open row menu: the row, and where the menu sits.
@@ -84,6 +87,7 @@ pub fn RowActions(
         }
     });
     let backup = RwSignal::new(None::<Ask>);
+    let export = RwSignal::new(None::<PageId>);
     let navigate = use_navigate();
     let go: StoredValue<Go, LocalStorage> = StoredValue::new_local(Rc::new(move |path: &str| {
         navigate(path, NavigateOptions::default());
@@ -91,9 +95,10 @@ pub fn RowActions(
     view! {
         <Show when=move || menu.with(Option::is_some)>
             <div class="wa-menu-scrim" on:click=move |_| menu.set(None)></div>
-            {move || menu.get().map(|shown| view! { <Body shown=shown menu=menu outline=outline go=go backup=backup /> })}
+            {move || menu.get().map(|shown| view! { <Body shown=shown menu=menu outline=outline go=go saving=(backup, export) /> })}
         </Show>
         <BackupDialog ask=backup />
+        <ManuscriptDialog root=export />
     }
 }
 
@@ -103,7 +108,7 @@ fn Body(
     menu: RwSignal<Option<RowMenu>>,
     outline: RwSignal<Option<Outline>>,
     go: StoredValue<Go, LocalStorage>,
-    backup: RwSignal<Option<Ask>>,
+    saving: (RwSignal<Option<Ask>>, RwSignal<Option<PageId>>),
 ) -> impl IntoView {
     let app = use_app();
     let node = NodeRef::<html::Div>::new();
@@ -129,7 +134,8 @@ fn Body(
     };
     let created = creations(app, &row, menu, go);
     let moved = moves(app, &row, menu);
-    let saved = backups(&row, menu, backup);
+    let exported = manuscript(&row, menu, saving.1);
+    let saved = backups(&row, menu, saving.0);
     let read_id = row.page.id;
     let read = move |_| {
         close();
@@ -147,6 +153,7 @@ fn Body(
             {moved}
             <hr class="wa-menu__divider" />
             <StatusPick app=app id=row.page.id current=row.page.status menu=menu />
+            {exported}
             {saved}
             <hr class="wa-menu__divider" />
             <button type="button" role="menuitem" class="wa-menu__item wa-menu__item--danger" on:click=trash>

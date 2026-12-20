@@ -4,6 +4,7 @@
 # `?join=code` waits for the Dropbox code. `?join=lost` starts unlocked with Dropbox needing a
 # new sign-in, `?join=paused` with sync stopped at an empty location (`?join=gone`: during a join).
 # `/settings?backup=export|import` opens the plain-text backup dialog.
+# `/settings?manuscript=markdown|docx` opens the manuscript export dialog on the first book.
 # `/settings?forget` opens "Forget this vault on this device"; `?forget=unsynced` with 3 changes waiting.
 # `?dropbox=builtin` previews a build with the shared Dropbox app (`WA_DROPBOX_APP_KEY`).
 # `?sprint=running` shows a writing sprint 312 words in, `?sprint=over` its closing snackbar.
@@ -210,6 +211,30 @@ viewport = "desktop"
 [[shot]]
 name = "settings-dark-phone"
 route = "/settings"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "manuscript-docx-light-desktop"
+route = "/settings?manuscript=docx"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "manuscript-docx-light-phone"
+route = "/settings?manuscript=docx"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "manuscript-docx-dark-desktop"
+route = "/settings?manuscript=docx"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "manuscript-docx-dark-phone"
+route = "/settings?manuscript=docx"
 theme = "dark"
 viewport = "phone"
 

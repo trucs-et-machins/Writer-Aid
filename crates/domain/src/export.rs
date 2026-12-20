@@ -1,4 +1,5 @@
-//! Plain-text export: Obsidian-compatible Markdown files, the backup, and the compiled manuscript.
+//! Plain-text export: Obsidian-compatible Markdown files, the backup, the compiled manuscript
+//! and the standard manuscript `.docx`.
 //!
 //! Layout of [`export_markdown`] (format 1, ADR 0015):
 //! - binder pages go under `Manuscript/` as `NN Title.md`, numbered by rank among
@@ -17,6 +18,7 @@
 
 mod compile;
 mod data;
+mod docx;
 mod front;
 mod manifest;
 mod marks;
@@ -29,6 +31,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub use self::compile::compile_manuscript;
 pub(crate) use self::data::{CALENDAR, KEY as DATA_KEY, PageData, STORY_DATE, SnapshotData};
+pub use self::docx::{ManuscriptFont, ManuscriptStyle, manuscript_docx, manuscript_file_name};
 pub(crate) use self::front::clean as link_text;
 pub(crate) use self::manifest::FORMAT_KEY;
 pub use self::manifest::{EXPORT_FORMAT, ExportManifest, ExportScope, MANIFEST_FILE};
