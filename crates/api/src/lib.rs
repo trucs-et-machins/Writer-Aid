@@ -83,8 +83,8 @@ pub use session::{
     LockVault, RecoverVault, SessionState, SessionStatus, UnlockVault,
 };
 pub use settings::{
-    EditorFont, EditorPrefs, GetSettings, Hat, LayoutPrefs, LensLanguage, MarksInEditor, Markup,
-    SetSettings, Settings, Spelling, Theme, Typography,
+    EditorFont, EditorPrefs, GetSettings, Hat, KeyboardLearning, LayoutPrefs, LensLanguage,
+    MarksInEditor, Markup, SetSettings, Settings, Spelling, Theme, Typography,
 };
 pub use share::{SharedReport, TakeShared};
 pub use story::{
