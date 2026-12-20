@@ -14,6 +14,7 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 ### Changed
 
 - Dependencies: pin-project-lite moves to 0.2.19 (0.2.17 was yanked) and its advisory exception is removed.
+- Dependencies: serde_json moves to 1.0.157 (fixes three advisories) once it is 14 days old on 2026-12-21, and its three advisory exceptions are removed.
 
 ### Added
 
