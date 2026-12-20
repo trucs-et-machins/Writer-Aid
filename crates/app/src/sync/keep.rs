@@ -218,6 +218,7 @@ pub(super) fn stash(paths: &Paths, object: Object, sealed: &[u8]) -> Result<(), 
     Ok(())
 }
 
+pub(super) mod header;
 mod relation;
 #[cfg(test)]
 mod tests;

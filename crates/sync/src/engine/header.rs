@@ -106,6 +106,7 @@ fn both(round: &mut Round<'_>, ours: &[u8], theirs: &[u8], rev: String) -> Resul
         };
     }
     if round.sink.inspect(HEADER, ours) == Content::Unreadable {
+        round.sink.keep_header(ours)?;
         return install(round, theirs, rev);
     }
     if !edited && !same_rev {
