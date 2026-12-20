@@ -22,6 +22,7 @@ pub mod rekey_words;
 pub mod row;
 pub mod security;
 pub mod spelling;
+pub mod spelling_words;
 pub mod sync;
 pub mod writing;
 

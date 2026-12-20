@@ -4,18 +4,18 @@ use serde_json::Value;
 use wa_api::{
     AddMark, AddWord, AllRelations, AllTitles, ApiError, Appearances, Binder, Call, Capture,
     ClearDictionary, CompileManuscript, Continuity, CreatePage, DeleteMark, EditMark, ExportBackup,
-    ExportMarkdown, FileCapture, FreezeDraft, GetBridge, GetCalendar, GetDictionary, GetLens,
-    GetPage, GetTimeline, HarvestNames, ImportFiles, LinkMentions, ListDevices, ListInbox,
-    ListMarks, ListRelations, ListSnapshots, LockOthers, LooseEnds, MovePage, PageMarks, PeekPage,
-    PurgePage, ReadPages, RefreshPage, RemoveRelation, Request, RestorePage, RestoreSnapshot,
-    SaveBody, SaveMeta, SaveRelation, SearchText, SearchTitles, SetBridge, SetCalendar,
-    SetLastOpen, SetMarkDone, TakeSnapshot, TrashPage, UseCalendar, WeekStats, Wiki, WordTotal,
-    decode_args, encode_reply,
+    ExportMarkdown, FileCapture, FreezeDraft, GetBridge, GetCalendar, GetDictionary, GetGraph,
+    GetLens, GetPage, GetStoryBoard, GetTimeline, HarvestNames, ImportFiles, LinkMentions,
+    ListDevices, ListInbox, ListLedger, ListMarks, ListRelations, ListSnapshots, LockOthers,
+    LooseEnds, MovePage, PageMarks, PeekPage, PurgePage, ReadPages, RefreshPage, RemoveRelation,
+    RemoveWord, Request, RestorePage, RestoreSnapshot, SaveBody, SaveMeta, SaveRelation,
+    SearchText, SearchTitles, SetBridge, SetCalendar, SetLastOpen, SetMarkDone, TakeSnapshot,
+    TrashPage, UseCalendar, WeekStats, Wiki, WordTotal, decode_args, encode_reply,
 };
 
 use crate::calls::{
-    backup, continuity, dictionary, find, history, inbox, marks, mentions, names, organize, pages,
-    peek, progress, reading, relations, story,
+    backup, continuity, dictionary, find, graph, history, inbox, ledger, marks, mentions, names,
+    organize, pages, peek, progress, reading, relations, story,
 };
 use crate::ctx::Ctx;
 use crate::devices;
@@ -78,11 +78,13 @@ fn story_call(cx: &mut Ctx<'_>, request: &Request) -> Result<Value, ApiError> {
         GetCalendar::NAME => run(request, |GetCalendar| Ok(story::get(cx.state))),
         GetDictionary::NAME => run(request, |GetDictionary| Ok(dictionary::get(cx.state))),
         AddWord::NAME => run(request, |c: AddWord| dictionary::add(cx, &c.word)),
+        RemoveWord::NAME => run(request, |c: RemoveWord| dictionary::remove(cx, &c.word)),
         ClearDictionary::NAME => run(request, |ClearDictionary| dictionary::clear(cx)),
         SetCalendar::NAME => run(request, |c: SetCalendar| story::set(cx, c)),
         UseCalendar::NAME => run(request, |c: UseCalendar| story::use_version(cx, c.page)),
         GetTimeline::NAME => run(request, |GetTimeline| Ok(story::timeline(cx.state))),
         GetLens::NAME => run(request, |c: GetLens| story::lens(cx.state, c.id)),
+        GetStoryBoard::NAME => run(request, |GetStoryBoard| Ok(story::board(cx.state))),
         _ => relation_calls(cx, request),
     }
 }
@@ -100,7 +102,7 @@ fn relation_calls(cx: &mut Ctx<'_>, request: &Request) -> Result<Value, ApiError
     }
 }
 
-/// Mentions, the name harvester and the continuity lint; anything else goes on to the mark calls.
+/// Mentions, the name harvester, the continuity lint and the graph; anything else goes on to the mark calls.
 fn mentions_call(cx: &mut Ctx<'_>, request: &Request) -> Result<Value, ApiError> {
     match request.name.as_str() {
         Appearances::NAME => run(request, |c: Appearances| {
@@ -109,6 +111,7 @@ fn mentions_call(cx: &mut Ctx<'_>, request: &Request) -> Result<Value, ApiError>
         LinkMentions::NAME => run(request, |c: LinkMentions| mentions::link(cx, &c)),
         HarvestNames::NAME => run(request, |c: HarvestNames| Ok(names::harvest(cx.state, &c))),
         Continuity::NAME => run(request, |Continuity| Ok(continuity::list(cx.state))),
+        GetGraph::NAME => run(request, |c: GetGraph| Ok(graph::get(cx.state, &c))),
         _ => mark_calls(cx, request),
     }
 }
@@ -118,6 +121,7 @@ fn mark_calls(cx: &mut Ctx<'_>, request: &Request) -> Result<Value, ApiError> {
     match request.name.as_str() {
         ReadPages::NAME => run(request, |c: ReadPages| reading::pages(cx.state, c.root)),
         ListMarks::NAME => run(request, |ListMarks| Ok(reading::queue(cx.state))),
+        ListLedger::NAME => run(request, |ListLedger| Ok(ledger::list(cx.state))),
         PageMarks::NAME => run(request, |c: PageMarks| marks::spans(cx.state, c.id)),
         AddMark::NAME => run(request, |c: AddMark| marks::add(cx, &c)),
         EditMark::NAME => run(request, |c: EditMark| marks::edit(cx, &c)),

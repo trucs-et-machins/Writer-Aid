@@ -26,11 +26,23 @@ pub enum MarkKind {
     Idea,
     /// Works well; keep it.
     Good,
+    /// A story promise (a Chekhov's gun); its note is its short label (ADR 0025).
+    Setup,
+    /// Where a promise is kept; names its setup in [`Mark::pays_off`] (ADR 0025).
+    Payoff,
 }
 
 impl MarkKind {
-    /// Every kind, in the order the UI offers them.
+    /// The reading kinds, in the order the UI offers them.
     pub const ALL: [Self; 5] = [Self::Fix, Self::Cut, Self::Check, Self::Idea, Self::Good];
+
+    /// The story kinds of the setup/payoff ledger, in the order the UI offers them.
+    pub const STORY: [Self; 2] = [Self::Setup, Self::Payoff];
+
+    /// Whether this kind belongs to the ledger rather than the revision queue.
+    pub const fn is_story(self) -> bool {
+        matches!(self, Self::Setup | Self::Payoff)
+    }
 }
 
 /// A mark on a passage of one page.
@@ -58,6 +70,10 @@ pub struct Mark {
     /// purged its page meanwhile. Listed as a conflict until done or deleted; never swept.
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
     pub conflict: bool,
+    /// For a payoff: the id of the setup mark it pays off. The setup's file is never
+    /// changed by a payoff; a payoff whose setup is gone is an orphan.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pays_off: Option<MarkId>,
     /// Keys this version does not know; written back untouched.
     #[serde(flatten)]
     pub extra: Extra,

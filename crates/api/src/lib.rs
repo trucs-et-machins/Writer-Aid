@@ -7,15 +7,18 @@
 //! for vault/sync/settings), call it from `wa-ui`.
 
 mod biometric;
+mod board;
 mod continuity;
 mod devices;
 mod dictionary;
 mod export;
 mod find;
 mod folder;
+mod graph;
 mod history;
 mod import;
 mod inbox;
+mod ledger;
 mod marks;
 mod mentions;
 mod organize;
@@ -37,15 +40,20 @@ pub use biometric::{
     BiometricOutcome, Biometrics, DisableBiometrics, EnableBiometrics, GetBiometrics,
     UnlockBiometrics,
 };
+pub use board::{
+    BoardCharacter, BoardFinding, BoardGroup, BoardRelation, BoardScene, GetStoryBoard, StoryBoard,
+};
 pub use continuity::{Continuity, Finding, FindingKind, Severity, Why};
 pub use devices::{DeviceList, DeviceRow, ListDevices, LockAnswer, LockOthers};
-pub use dictionary::{AddWord, ClearDictionary, GetDictionary};
+pub use dictionary::{AddWord, ClearDictionary, GetDictionary, RemoveWord};
 pub use export::{CompileManuscript, ExportBackup, ExportMarkdown, ExportToFolder, ExportedFiles};
 pub use find::{LooseEndRow, LooseEnds, SearchText, SearchTitles, TextHit, TitleHit};
 pub use folder::{OpenLink, PickFolder};
+pub use graph::{GetGraph, Graph, GraphEdge, GraphKind, GraphNode};
 pub use history::{FreezeDraft, ListSnapshots, RestoreSnapshot, SnapshotInfo, TakeSnapshot};
 pub use import::{ImportFiles, ImportFromFolder, ImportReport};
 pub use inbox::{Capture, FileCapture, FileMode, ListInbox};
+pub use ledger::{Ledger, LedgerEnd, LedgerSetup, ListLedger};
 pub use marks::{
     AddMark, DeleteMark, EditMark, ListMarks, MarkRow, MarkSpan, PageMarks, ReadPage, ReadPages,
     SetMarkDone,

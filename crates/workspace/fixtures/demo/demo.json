@@ -792,7 +792,8 @@
       "to": "iris",
       "label": "friend of",
       "back": "friend of",
-      "note": ""
+      "note": "",
+      "start": 3063
     },
     {
       "key": "thessaly_maren",
@@ -800,7 +801,8 @@
       "to": "maren",
       "label": "former teacher of",
       "back": "former student of",
-      "note": "They have not spoken since the flood year."
+      "note": "They have not spoken since the flood year.",
+      "end": 3080
     },
     {
       "key": "corvin_pell",

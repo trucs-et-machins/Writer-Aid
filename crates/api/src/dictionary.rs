@@ -26,6 +26,18 @@ impl Call for AddWord {
     type Reply = Vec<String>;
 }
 
+/// Removes one added word, on every device once synced; answers every added word, sorted.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RemoveWord {
+    /// The word exactly as listed.
+    pub word: String,
+}
+
+impl Call for RemoveWord {
+    const NAME: &'static str = "dictionary.remove";
+    type Reply = Vec<String>;
+}
+
 /// Removes every added word, on every copy of the dictionary page.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ClearDictionary;

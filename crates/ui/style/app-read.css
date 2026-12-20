@@ -29,6 +29,17 @@
   --wa-mark-line: underline solid;
   --wa-mark-dot: polygon(20% 0, 80% 0, 100% 20%, 100% 80%, 80% 100%, 20% 100%, 0 80%, 0 20%);
 }
+/* Story promises (ADR 0025): a setup's dot points ahead, a payoff's back at it. */
+.wa-markkind--setup {
+  --wa-mark-ink: var(--wa-color-revised);
+  --wa-mark-line: overline double;
+  --wa-mark-dot: polygon(0 0, 100% 50%, 0 100%);
+}
+.wa-markkind--payoff {
+  --wa-mark-ink: var(--wa-color-revised);
+  --wa-mark-line: underline overline double;
+  --wa-mark-dot: polygon(100% 0, 0 50%, 100% 100%);
+}
 
 .wa-pane__body.wa-read-body {
   display: flex;
@@ -149,6 +160,11 @@
 .wa-markkind__dot { width: 10px; height: 10px; clip-path: var(--wa-mark-dot); background: var(--wa-mark-ink); }
 
 .wa-markkind--tag { min-height: 24px; padding: 0 var(--wa-space-2); cursor: inherit; justify-self: start; }
+
+.wa-markdialog__setup { display: grid; gap: var(--wa-space-1); margin-block-end: var(--wa-space-3); }
+.wa-markdialog__setup .wa-select { width: 100%; }
+.wa-markdialog__label { color: var(--md-sys-color-on-surface-variant); font: var(--wa-type-label-large); }
+.wa-markdialog__hint { color: var(--md-sys-color-on-surface-variant); font: var(--wa-type-body-medium); }
 
 .wa-markdialog__quote {
   max-height: 8em;

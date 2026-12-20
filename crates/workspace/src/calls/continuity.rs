@@ -1,10 +1,11 @@
 //! `continuity.list`: possible continuity problems, worked out in memory from the pages,
-//! their story dates and the relationships. One rule per module; nothing is stored.
+//! their story dates, the relationships and the setup/payoff ledger. One rule per module; nothing is stored.
 
 mod dates;
 mod links;
 mod lives;
 mod relations;
+mod setups;
 
 use wa_api::saving::CONFLICT_TAG;
 use wa_api::{Finding, FindingKind};
@@ -27,22 +28,33 @@ pub(super) struct Scan<'a> {
 
 /// Every finding, by kind, each kind in binder (or title) order.
 pub(crate) fn list(state: &State) -> Vec<Finding> {
-    let mut order = Vec::new();
-    tree::flatten(&tree::binder(state), &mut order);
-    let scan = Scan {
-        state,
-        binder: order.iter().filter_map(|id| state.pages.get(id)).collect(),
-        calendar: calendar(state),
-    };
+    let scan = Scan::new(state);
     let mut found = links::dangling(&scan);
     found.extend(dates::undated(&scan));
     found.extend(lives::outside_lives(&scan));
     found.extend(dates::out_of_order(&scan));
     found.extend(relations::odd(&scan));
+    found.extend(setups::promises(&scan));
     found
 }
 
-impl Scan<'_> {
+/// Characters named in scenes dated after their death or before their birth.
+pub(crate) fn lives(state: &State) -> Vec<Finding> {
+    lives::outside_lives(&Scan::new(state))
+}
+
+impl<'a> Scan<'a> {
+    /// Binder order and the calendar of `state`.
+    fn new(state: &'a State) -> Self {
+        let mut order = Vec::new();
+        tree::flatten(&tree::binder(state), &mut order);
+        Self {
+            state,
+            binder: order.iter().filter_map(|id| state.pages.get(id)).collect(),
+            calendar: calendar(state),
+        }
+    }
+
     /// Binder scenes holding a story date, in binder order.
     fn dated_scenes(&self) -> impl Iterator<Item = &Page> {
         self.binder

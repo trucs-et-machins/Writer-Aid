@@ -17,7 +17,8 @@
 # (`&section=devices`) and offers to remove the old folder (`&section=security`);
 # `?rekey=remove` asks to remove the old folder.
 # `/page/1pj6se48sc43j6kvzvt5g08jrt` is `wa_workspace::demo_page_id("s_arrival")`, and
-# `04gevj4wy51zrem2mxz5zj5r6v` is chapter 1 (`ch1`). `/read?…&mark` opens the mark dialog.
+# `04gevj4wy51zrem2mxz5zj5r6v` is chapter 1 (`ch1`). `/read?…&mark` opens the mark dialog,
+# `&mark=payoff` on a Payoff with its setup menu. `/ledger` lists the demo's setups and payoffs.
 
 # `/page/1pj6se48sc43j6kvzvt5g08jrt` is `wa_workspace::demo_page_id("s_arrival")`; the demo
 # also opens `/page/demo:<key>`. `?details` opens the details sheet on phones.
@@ -31,6 +32,9 @@
 # `/page/demo:s_pane` has a Cut mark, `s_arrival` a Fix mark (reading marks in the editor).
 
 # `/settings?section=spelling` scrolls to that section.
+
+# `/page/demo:maren/interview` interviews Maren's sheet; `?step=N` opens at question N,
+# `?step=done` at the finish screen.
 
 [[shot]]
 name = "home-light-desktop"
@@ -906,6 +910,42 @@ theme = "dark"
 viewport = "phone"
 
 [[shot]]
+name = "ledger-light-desktop"
+route = "/ledger"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "ledger-light-phone"
+route = "/ledger"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "ledger-dark-desktop"
+route = "/ledger"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "ledger-dark-phone"
+route = "/ledger"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "payoffdialog-light-phone"
+route = "/read?from=04gevj4wy51zrem2mxz5zj5r6v&mark=payoff"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "payoffdialog-dark-desktop"
+route = "/read?from=04gevj4wy51zrem2mxz5zj5r6v&mark=payoff"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
 name = "lens-light-phone"
 route = "/page/1pj6se48sc43j6kvzvt5g08jrt?lens"
 theme = "light"
@@ -1096,6 +1136,102 @@ name = "calendar-dark-desktop"
 route = "/timeline/calendar"
 theme = "dark"
 viewport = "desktop"
+
+# `/graph?of=demo:iris` is the graph around Iris (two links away); `/graph` the whole vault.
+
+[[shot]]
+name = "graph-light-desktop"
+route = "/graph?of=demo:iris"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "graph-light-phone"
+route = "/graph?of=demo:iris"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "graph-dark-desktop"
+route = "/graph?of=demo:iris"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "graph-dark-phone"
+route = "/graph?of=demo:iris"
+theme = "dark"
+viewport = "phone"
+
+# `&hops=all` around Iris: the whole vault, Iris ringed, with the "Centred on Iris ×" chip.
+
+[[shot]]
+name = "graph-centred-light-desktop"
+route = "/graph?of=demo:iris&hops=all"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "graph-all-light-desktop"
+route = "/graph"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "graph-all-light-phone"
+route = "/graph"
+theme = "light"
+viewport = "phone"
+
+# `&open=demo:maren` opens Maren in the side panel; `&card=demo:corvin` shows Corvin's card.
+
+[[shot]]
+name = "graph-panel-light-desktop"
+route = "/graph?of=demo:iris&open=demo:maren"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "graph-panel-light-phone"
+route = "/graph?of=demo:iris&open=demo:maren"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "graph-panel-dark-desktop"
+route = "/graph?of=demo:iris&open=demo:maren"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "graph-panel-dark-phone"
+route = "/graph?of=demo:iris&open=demo:maren"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "graph-card-light-desktop"
+route = "/graph?of=demo:iris&card=demo:corvin"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "graph-card-light-phone"
+route = "/graph?of=demo:iris&card=demo:corvin"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "graph-card-dark-desktop"
+route = "/graph?of=demo:iris&card=demo:corvin"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "graph-card-dark-phone"
+route = "/graph?of=demo:iris&card=demo:corvin"
+theme = "dark"
+viewport = "phone"
 
 [[shot]]
 name = "continuity-light-desktop"
@@ -1636,3 +1772,96 @@ name = "settings-writing-light-phone"
 route = "/settings?section=writing"
 theme = "light"
 viewport = "phone"
+
+[[shot]]
+name = "interview-light-desktop"
+route = "/page/demo:maren/interview?step=5"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "interview-light-phone"
+route = "/page/demo:maren/interview?step=5"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "interview-dark-desktop"
+route = "/page/demo:maren/interview?step=5"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "interview-dark-phone"
+route = "/page/demo:maren/interview?step=5"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "interview-done-light-desktop"
+route = "/page/demo:maren/interview?step=done"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "interview-done-light-phone"
+route = "/page/demo:maren/interview?step=done"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "interview-done-dark-desktop"
+route = "/page/demo:maren/interview?step=done"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "interview-done-dark-phone"
+route = "/page/demo:maren/interview?step=done"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "interview-choice-light-phone"
+route = "/page/demo:maren/interview?step=1"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "interview-links-dark-phone"
+route = "/page/demo:maren/interview?step=4"
+theme = "dark"
+viewport = "phone"
+
+# `/timeline/visual` is the visual timeline (fit to every dated scene); `?from=` puts the
+# "Today in the story" cursor on a scene, `?open=` opens a scene or character beside.
+
+[[shot]]
+name = "timeline-visual-light-desktop"
+route = "/timeline/visual"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "timeline-visual-dark-desktop"
+route = "/timeline/visual"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "timeline-visual-light-phone"
+route = "/timeline/visual?from=demo:s_flats"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "timeline-visual-dark-phone"
+route = "/timeline/visual"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "timeline-visual-panel-light-desktop"
+route = "/timeline/visual?from=demo:s_flats&open=demo:s_fifth"
+theme = "light"
+viewport = "desktop"

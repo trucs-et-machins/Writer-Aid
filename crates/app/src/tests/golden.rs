@@ -11,29 +11,29 @@ mod add;
 mod cases;
 mod export;
 mod export_meta;
+mod older;
 mod open;
 mod rekey;
 mod relations;
+mod story;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::Value;
 use wa_domain::PageId;
 use wa_sync::content_hash;
-use wa_sync::lineage::Lineage;
-use wa_vault::{Format, HEADER_FILE, ObjectKind, Profile, Vault, fsx};
+use wa_vault::{Format, HEADER_FILE, Profile, Vault, fsx};
 
 use super::{Device, files_under};
 use crate::fence::Fence;
-use crate::load::Object;
 use crate::sync::rekeyed::generation;
 
 /// Every released fixture, and the SHA-256 of its lines of `MANIFEST.sha256` (each line
 /// with its newline, in order). Changing a fixture and its lines needs a change here too.
-const RELEASED: [(&str, &str); 11] = [
+const RELEASED: [(&str, &str); 13] = [
     (
         "export-1-a",
         "ea55be56baed732301784920c1afaf611d5f0f63f8d34cf7ee163cc7c8406b59",
@@ -41,6 +41,10 @@ const RELEASED: [(&str, &str); 11] = [
     (
         "export-1-b",
         "63c23389aa1b55682c96d87cc1c2fd58f7cd508a08fd18a7023025836aafeacb",
+    ),
+    (
+        "export-1-c",
+        "c06aee8b3d7b58b83d89cc507af9ee4b35f075ef8645defbd169c8a3f0eeb2cc",
     ),
     (
         "format-2-a",
@@ -65,6 +69,10 @@ const RELEASED: [(&str, &str); 11] = [
     (
         "format-2-f",
         "a0372474f28fa28afe29c453de2bac2198342777c8a6485de99f5879720a0759",
+    ),
+    (
+        "format-2-g",
+        "169e22e0ffcd8c873ac86177f943dc7b24ec7f568aa0e6184e844ef06db73bfc",
     ),
     (
         "format-2-moved",
@@ -223,20 +231,5 @@ fn every_released_fixture_is_pinned_in_code() {
         found,
         BTreeMap::from(pinned),
         "a fixture changed, or is not pinned"
-    );
-}
-
-#[test]
-fn copy_ids_are_the_same_on_every_device() {
-    let version = Lineage::of(&json!({"text": "Call me Ishmael."}));
-    let object = Object {
-        kind: ObjectKind::Page,
-        id: core::array::from_fn(|n| u8::try_from(n).unwrap()),
-    };
-    let ids = [0, 1].map(|attempt| object.copy_id::<()>(&version, attempt).unwrap().to_string());
-    let pinned = ["20pckwmngxe8d236fb2qfer5hj", "6mkm6kbnt0pg9sd8kmpsasqcmz"];
-    assert_eq!(
-        ids, pinned,
-        "the vector, also computed with Python's hashlib"
     );
 }

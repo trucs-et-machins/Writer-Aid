@@ -42,7 +42,7 @@ test("the draft hat hides marks and cards; edit brings back the same settings", 
     doc: "Fog on the glass.",
     extensions: [baseExtensions(ignore, ignore), configured.of(configExtensions(edit))],
   });
-  const fix = { from: 0, to: 3, kind: "fix", note: "" } as const;
+  const fix = { from: 0, to: 3, kind: "fix", note: "", setup: "" } as const;
   state = state.update({ effects: setMarksEffect.of([fix]) }).state;
   const cards = state.facet(tipSources).map((source) => source.name);
   assert.equal(marked(state), 1, "marks in edit");

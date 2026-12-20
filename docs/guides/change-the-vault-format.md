@@ -22,7 +22,7 @@ flowchart TD
 |---|---|
 | New key with `#[serde(default)]` | additive |
 | New struct | additive, if it has `extra` and hangs under a new key |
-| New `Status`, `FieldValue`, `FieldType`, `Behavior` or record `state` | additive, but older apps cannot open records that use it |
+| New `Status`, `FieldValue`, `FieldType`, `Behavior`, `MarkKind` or record `state` | additive, but older apps cannot open records that use it |
 | New key next to `type` in a `FieldValue` or `FieldType` | same as a new variant |
 | Rename, remove, require, or change the type or meaning of a key | new format |
 | Keys, ciphers, padding, the envelope, `vault.json`, file names, the stamp's `of`/`dots` | new format |

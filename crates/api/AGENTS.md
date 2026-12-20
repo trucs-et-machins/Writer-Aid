@@ -28,7 +28,8 @@ sequenceDiagram
 | `mentions.rs` | `page.appearances` (manuscript pages naming a page, binder order, at most `SPOTS` spots each, counts complete), `mentions.link` (plain mentions → links through `page.save_text`; `at: None` = all; `NotFound` when that spot moved), `names.harvest` (at most `LIMIT`) | workspace |
 | `inbox.rs` | `inbox.capture/list/file` | workspace |
 | `history.rs` | `snapshot.take/list/restore`, `draft.freeze` | workspace |
-| `marks.rs` | `read.pages`, `mark.add/edit/done/delete/page/list`: byte ranges of the body; marks never change it | workspace |
+| `marks.rs` | `read.pages`, `mark.add/edit/done/delete/page/list`: byte ranges of the body; marks never change it; a setup needs a label, a payoff its setup (`pays_off`); `mark.list` holds reading kinds only | workspace |
+| `ledger.rs` | `ledger.list`: open setups, paid ones with their payoffs, orphan payoffs ([ADR 0025](../../docs/adr/0025-setup-payoff-ledger.md)) | workspace |
 | `relations.rs` | `relation.list` (one page, both ways), `relation.all` (grouped by page, characters first), `relation.save` (a change carries `base`; changed since → `Invalid`), `relation.remove` | workspace |
 | `progress.rs` | `stats.week`, `stats.words` (words outside the trash, read-only), `bridge.get/set/last_open` | workspace |
 | `devices.rs` | `devices.list` (this device first; `build`, `seen`, how each answered this device's last request), `devices.lock_others` (cooperative; ADR 0020) | workspace |
@@ -38,9 +39,10 @@ sequenceDiagram
 | `biometric.rs` | `biometric.status/enable/disable/unlock` (Android fingerprint, [ADR 0023](../../docs/adr/0023-fingerprint-unlock.md)); `enable` carries the passphrase; prompts answer a `BiometricOutcome`, never an error for cancel or lockout | app (shell) |
 | `export.rs` | `export.markdown`, `export.backup`, `export.compile` (workspace), `export.to_folder` (app; optional `scope`) | both |
 | `folder.rs` | `folder.pick` (shell: native picker on desktop, reply `None` when cancelled; `Unsupported` on Android), `link.open` (http, https, mailto only) | app |
-| `story.rs` | `calendar.get/set/use` (`set` carries `base`, the calendar it was edited from), `timeline.list`, `timeline.lens` ([ADR 0017](../../docs/adr/0017-story-dates-and-calendar.md)) | workspace |
-| `dictionary.rs` | `dictionary.get/add/clear`: added spelling words, on a hidden page of kind `dictionary`; copies merge as a union, a Clear never undone ([ADR 0022](../../docs/adr/0022-offline-spelling.md)) | workspace |
-| `continuity.rs` | `continuity.list`: findings (dangling links, undated scenes, named after death or before birth, out of order, odd relationships), each `info` or `check`, never an error; `key` is ids only | workspace |
+| `story.rs` | `calendar.get/set/use` (`set` carries `base`, the calendar it was edited from), `timeline.list`, `timeline.lens`, `timeline.board` (dated scenes with chapter, part and characters, lanes with lives, dated relationships, after-death/before-birth findings) ([ADR 0017](../../docs/adr/0017-story-dates-and-calendar.md)) | workspace |
+| `dictionary.rs` | `dictionary.get/add/remove/clear`: added spelling words, on a hidden page of kind `dictionary`; copies merge as a union, a Clear or removal never undone ([ADR 0022](../../docs/adr/0022-offline-spelling.md)) | workspace |
+| `graph.rs` | `graph.get`: dots (pages) and lines (links, link fields, relationships) around a page or for the whole vault, laid out; `hops`, hidden kinds; `total` before the cap | workspace |
+| `continuity.rs` | `continuity.list`: findings (dangling links, undated scenes, named after death or before birth, out of order, odd relationships, open setups late in the manuscript, orphan payoffs), each `info` or `check`, never an error; `key` is ids only | workspace |
 | `import.rs` | `import.files` (workspace), `import.from_folder` (app); reply `ImportReport` with skipped files by name | both |
 
 `saving.rs` is the save queue, shared by the UI and the app's tests. **A base moves only when

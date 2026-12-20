@@ -31,7 +31,7 @@ flowchart TD
 | `Workspace::open(loaded, me, device_name, store)` | Unlock: index what the vault held (`Loaded`) |
 | `Workspace::create_new(me, device_name, store, now)` | New vault: starter templates, "My Book" › "Chapter 1" › "Scene 1" |
 | `Workspace::demo(store, now)`, `demo_page_id(key)` | Feature `demo`: `fixtures/demo/demo.json` with stable FNV-1a ids |
-| `Workspace::handle(request, now)` | Answer one call (56 names, see `dispatch.rs`) |
+| `Workspace::handle(request, now)` | Answer one call (60 names, see `dispatch.rs`) |
 | `add_conflict_copy(id, version, now)` | Keeps a version as page `id` after the original, tagged `conflict`; false if `id` was ever used |
 | `is_copy_of`, `take_copies()` | Whether a copy still holds a version; copies made by saves |
 | `bury(id, now)` | Writes the tombstone again for a purged page that came back |
@@ -56,9 +56,11 @@ flowchart TD
 | `state.rs`, `state/derived.rs` | Pages, snapshots, devices, index; words, links, titles, kinds |
 | `tree.rs`, `backlinks.rs`, `text.rs` | Ranks and the binder; backlink context and `excerpt`; text helpers |
 | `calls/mentions.rs`, `calls/names.rs` | Appearances and linking mentions; the name harvester (manuscript bodies only, names of live pages known) |
-| `seed.rs`, `demo.rs`, `demo/fixture.rs`, `demo/relations.rs`, `demo/marks.rs`, `hooks.rs` | New vault, demo world (with relationships and marks), conflict copies |
-| `calls/continuity.rs` + `continuity/` | `continuity.list`: `links`, `dates` (undated, out of order), `lives` (after death, before birth), `relations` |
+| `seed.rs`, `demo.rs`, `demo/fixture.rs`, `demo/relations.rs`, `demo/marks.rs`, `demo/ledger.rs`, `hooks.rs` | New vault, demo world (with relationships, marks, setups and payoffs), conflict copies |
+| `calls/continuity.rs` + `continuity/` | `continuity.list`: `links`, `dates` (undated, out of order), `lives` (after death, before birth), `relations`, `setups` (open in the last fifth, orphan payoffs) |
+| `calls/ledger.rs` | `ledger.list`; `check` (a setup's label, a payoff's live setup); `Places` (binder order, chapter numbers) ([ADR 0025](../../docs/adr/0025-setup-payoff-ledger.md)) |
 | `relations.rs`, `calls/relations.rs` | `Relations` for the app around sync; the `relation.*` calls |
+| `calls/graph.rs` + `graph/` | `graph.get`: `whole` (dots, lines, hops by breadth-first search), `layout` (force layout) |
 | `marks.rs`, `calls/marks.rs`, `calls/reading.rs` | `Marks` for the app around sync; `mark.*` (never change the text); `read.pages` in binder order, `mark.list` (the queue, detached marks included) |
 
 ## Rules and semantics
@@ -91,10 +93,14 @@ flowchart TD
   tagged (`demote`); only `calendar.use` switches it, keeping the replaced one.
   `calendar.set` makes that page on first save and keeps a calendar it was not edited from
   as a copy. Timeline: binder pages with a date by start, untimed first, then binder order;
-  undated scenes after. The lens ages only bible pages the page links to.
+  undated scenes after. The lens ages only bible pages the page links to. `timeline.board`
+  (`story/board.rs`, `board/cast.rs`): nearest chapter and part, characters (live, no copies)
+  matched once per scene as `page.appearances` does, lanes by first appearance; relationships
+  with a day touching a lane; `continuity::lives` findings.
 - Spelling dictionary (`calls/dictionary.rs`): words on live pages of kind `dictionary`, read
-  as a union of all of them less words older than the newest Clear stamp (`dictionary/list.rs`);
-  `add` writes the oldest non-copy, made on first add; `clear` stamps it and trashes copies.
+  as a union of all of them less words older than the newest Clear stamp or than their newest
+  removal line (`dictionary/list.rs`); `add` and `remove` write the oldest non-copy, made on
+  first add; `clear` stamps it and trashes copies. The demo has one, `demo_page_id("dictionary")`.
   `is_hidden_kind` pages skip the index and `Derived`, and the wiki and loose ends filter them.
 - Continuity (`continuity.list`, read-only, in memory): links in live pages but templates and
   conflict copies; scenes are binder pages of kind `scene`. Undated only once a scene is dated.
@@ -102,6 +108,13 @@ flowchart TD
   only when both have a time. A character's date runs birth → death (`end`); scenes are matched
   as `page.appearances` does, each scanned once for the characters outside their lives.
   Relationships: same page, or one end trashed or gone (both gone: none). Keys are ids only.
+- Graph (`graph.get`, read-only, in memory): dots are live pages but templates, captures, the
+  calendar, hidden kinds and conflict copies; a line joins two dots that link (by id, title or
+  alias, or a link field) or share a relationship, both ways as one. Hops count on every line;
+  hidden kinds drop after (never the centre); an unknown centre gives the whole vault. At most
+  `MAX_DOTS` (200): nearest, then most linked, then title order. Layout: sunflower start with a
+  seeded jitter, 160 rounds, pushes only between dots in touching grid bins (no float casts:
+  bins come from sorted positions), the centre pinned at the origin; same input, same picture.
 - An empty `bridge.set` hides older notes from other devices.
 - `import.files` never changes an existing page: new ids (same order as the old ones), top
   pages last under the parent (manuscript) or at the top level, templates for kinds the vault
@@ -118,5 +131,8 @@ create/move/trash/restore sequences (acyclic, sibling order, binder complete); `
 snapshots the demo binder with insta; `perf.rs` is ignored: run
 `cargo test -p wa-workspace --release --locked -- --ignored --nocapture`
 (1,000 pages: `page.get` about 30 µs, a hub with 999 backlinks about 6 ms);
-`continuity_perf.rs`: 150,000 words, 750 after-death findings, about 16 ms in release.
+`continuity_perf.rs`: 150,000 words, 750 after-death findings, about 16 ms in release;
+`graph_perf.rs`: 1,000 pages and 5,000 links, `graph.get` about 60 ms and a layout of all
+1,000 dots about 1 s in release (loose bounds so debug builds pass);
+`board.rs`: 500 dated scenes and 40 characters, `timeline.board` about 40 ms in debug.
 Snapshot changes: `INSTA_UPDATE=always cargo test -p wa-workspace --all-features --locked`, then review the diff.

@@ -146,6 +146,8 @@ pub fn rebind(
 
 /// The marks of pages `ids` maps, with those new page ids and the new mark ids of
 /// `mark_ids`; other marks are left out. Missing times become `now`.
+///
+/// A payoff whose setup was not imported loses its link, so it shows as an orphan.
 pub fn rebind_marks(
     marks: Vec<BackupMark>,
     ids: &BTreeMap<PageId, PageId>,
@@ -155,9 +157,13 @@ pub fn rebind_marks(
     let rebound = marks.into_iter().filter_map(|mark| {
         let page = *ids.get(&mark.page)?;
         let id = *mark_ids.get(&mark.id)?;
+        let pays_off = mark
+            .pays_off
+            .and_then(|setup| mark_ids.get(&setup).copied());
         Some(Mark {
             id,
             page,
+            pays_off,
             ..mark.into_mark(now)
         })
     });

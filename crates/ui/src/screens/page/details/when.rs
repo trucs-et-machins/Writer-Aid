@@ -9,7 +9,7 @@ use leptos::prelude::{
 };
 use leptos::task::spawn_local;
 use wa_api::GetCalendar;
-use wa_domain::{DAY_PARTS, StoryCalendar, StoryDate, StoryMoment, builtin};
+use wa_domain::{DAY_PARTS, PageId, StoryCalendar, StoryDate, StoryMoment, builtin};
 
 use self::moment::{End, MomentPicker};
 use super::super::session::PageState;
@@ -143,9 +143,17 @@ fn Dated(state: PageState, calendar: RwSignal<StoryCalendar>, shown: Memo<Words>
         >
             <MomentPicker state=state calendar=calendar end=End::End label=Memo::new(move |_| shown.get().end) />
         </Show>
-        <a class="wa-when__link" href="/timeline">"Open the timeline"</a>
+        <a class="wa-when__link" href=move || on_timeline(state.id.get())>"Show on the timeline"</a>
         <datalist id=moment::DAY_PARTS_LIST>
             {DAY_PARTS.iter().map(|(part, _)| view! { <option value=*part></option> }).collect_view()}
         </datalist>
     }
+}
+
+/// The visual timeline with its "today in the story" cursor on page `id`.
+fn on_timeline(id: Option<PageId>) -> String {
+    id.map_or_else(
+        || "/timeline/visual".to_owned(),
+        |id| format!("/timeline/visual?from={id}"),
+    )
 }

@@ -17,7 +17,10 @@ use crate::screens::continuity::{self, ContinuityScreen};
 use crate::screens::desk::Desk;
 use crate::screens::desk::sync::SyncScreen;
 use crate::screens::gallery::Gallery;
+use crate::screens::graph::{self, GraphScreen};
 use crate::screens::inbox::Inbox;
+use crate::screens::interview::InterviewScreen;
+use crate::screens::ledger::LedgerScreen;
 use crate::screens::marks::MarksScreen;
 use crate::screens::page::{PageScreen, saver};
 use crate::screens::read::ReadScreen;
@@ -25,8 +28,9 @@ use crate::screens::relations::RelationsScreen;
 use crate::screens::search::Search;
 use crate::screens::settings::SettingsScreen;
 use crate::screens::settings::licenses::LicensesScreen;
-use crate::screens::timeline::TimelineScreen;
 use crate::screens::timeline::calendar::CalendarScreen;
+use crate::screens::timeline::visual::VisualScreen;
+use crate::screens::timeline::{self, TimelineScreen};
 use crate::screens::unlock::Unlock;
 use crate::screens::wiki::WikiScreen;
 use crate::screens::wiki::names::{self, NameHarvest};
@@ -63,11 +67,14 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("wiki") view=WikiScreen />
                     <Route path=path!("wiki/names") view=NameHarvest />
                     <Route path=path!("page/:id") view=PageScreen />
+                    <Route path=path!("page/:id/interview") view=InterviewScreen />
                     <Route path=path!("relationships") view=RelationsScreen />
+                    <Route path=path!("graph") view=GraphScreen />
                     <Route path=path!("search") view=Search />
                     <Route path=path!("inbox") view=Inbox />
                     <Route path=path!("read") view=ReadScreen />
                     <Route path=path!("marks") view=MarksScreen />
+                    <Route path=path!("ledger") view=LedgerScreen />
                     <Route path=path!("capture") view=CaptureScreen />
                     <Route path=path!("settings") view=SettingsScreen />
                     <Route path=path!("settings/licenses") view=LicensesScreen />
@@ -75,6 +82,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("timeline") view=TimelineScreen />
                     <Route path=path!("continuity") view=ContinuityScreen />
                     <Route path=path!("timeline/calendar") view=CalendarScreen />
+                    <Route path=path!("timeline/visual") view=VisualScreen />
                     <Route path=path!("gallery") view=Gallery />
                 </ParentRoute>
             </Routes>
@@ -98,6 +106,8 @@ fn SessionGuard() -> impl IntoView {
         if !unlocked {
             names::forget();
             continuity::forget();
+            graph::memory::forget();
+            timeline::memory::forget();
         }
         unlocked
     });

@@ -10,8 +10,10 @@ page shows how the pieces fit.
 | `/page/:id` | `screens/page.rs` | Top bar (`bar`), sheet (`sheet/`), editor, details (`details/`), thumb bar (`thumbs`) |
 | list pane, `/binder` | `screens/binder.rs` | `BinderPane` tree (`tree`, `row`, `menu/`, `actions`); `BinderScreen` outline on wide windows |
 | list pane, `/wiki` | `screens/wiki.rs` | `WikiPane` by kind; `WikiScreen` card grid (`cards`) on wide windows |
-| `/read?from=<id>`, `/read` | `screens/read.rs` | Reading view: `text` (pieces tied to body bytes), `pager` (CSS columns, page per session), `select` (DOM selection → byte range), `dialog`; demo `&mark` opens the dialog |
-| `/marks` | `screens/marks.rs` | Revision queue: filters by kind, chapter, open/done; a row opens `/page/:id?at=` |
+| `/read?from=<id>`, `/read` | `screens/read.rs` | Reading view: `text` (pieces tied to body bytes), `pager` (CSS columns, page per session), `select` (DOM selection → byte range), `dialog` (reading kinds, then Setup and Payoff; `story` picks a payoff's setup); demo `&mark` opens the dialog, `&mark=payoff` on a Payoff |
+| `/marks` | `screens/marks.rs` | Revision queue (reading kinds): filters by kind, chapter, open/done; a row opens `/page/:id?at=` |
+| `/ledger` | `screens/ledger.rs` | Setups and payoffs: open, paid off ("Ch. 2 → Ch. 5"), payoffs without a setup; words in `text`; each end opens `/page/:id?at=`; from the Desk menu and the queue's bar |
+| `/page/:id/interview` | `screens/interview.rs` | Interview mode: the sheet one question per screen (`flow`: questions and Back/Skip/Next; `prompts`: EN/FR wording; `answer`; `finish`); from the page menu on sheet pages; `?step=N\|done` |
 | `/wiki/names` | `screens/wiki/names.rs` | Name harvester (`names.harvest`): rows (`row`) with examples, Create page (kind chips), Ignore |
 
 - `page/session.rs` (`PageState`) holds the loaded page and its edited metadata; `open` flushes
@@ -39,7 +41,8 @@ page shows how the pieces fit.
 - Spelling: `EditorPrefs.spelling` (Settings → Spelling, `settings/spelling.rs`), sent as
   `spelling`; added words come from the vault (`dictionary.*` calls, `state/dictionary.rs`,
   `use_dictionary()`), sent as `spellWords`; the editor's `add-word` event calls
-  `dictionary.add`. Dictionaries: `assets/dict/` (licences beside them).
+  `dictionary.add`. Settings › Spelling › Your words (`settings/spelling_words.rs`) searches
+  them and calls `dictionary.remove`. Dictionaries: `assets/dict/` (licences beside them).
 - Reading marks in the editor (`page/highlights.rs`): `mark.page` after each load or newer
   version, each sync round and each time they are turned on, once saves settle, sent only if
   the editor still holds the stored text; the page menu's "Reading marks" toggles
@@ -65,6 +68,12 @@ page shows how the pieces fit.
   `details/lens.rs` shows the scenes before and after it and ages of linked characters.
 - Wide windows show the details in the inspector (`InspectorPane`), whose top bar folds it to
   a strip (`layout/fold.rs`, Ctrl/Cmd+Shift+D); phones keep the bottom sheet.
+- Interview mode reuses `PageState` and the sheet's fields (`sheet/field.rs`, `links.rs`):
+  answers save as typed, and what waits is saved as soon as the address changes (the next
+  screen is up before this one goes). Questions are asked in the edit lens language
+  (`EditorPrefs.lens_language`; Auto guesses from the page's synopsis and text); the rest of
+  the screen stays English, like the app. Enter is Next in a text or number answer
+  (Shift+Enter: new line). Built-in fields have their own wording, others a fallback.
 - `page/changes.rs` counters tell the binder, wiki, snapshot and relationship lists to reload.
 - Styles: `style/app-writing.css` (imports `app-writing-*.css`), linked by `index.html`.
 
@@ -78,12 +87,24 @@ page shows how the pieces fit.
 | `/inbox` | `screens/inbox.rs` | Captures newest first; "File into…" (`inbox/file.rs`) |
 | `/capture` | `screens/capture.rs` | One box; after saving goes back (or to the desk) |
 | `/relationships` | `screens/relations.rs` | Every page with relationships, characters first (from the wiki pane and board, which stay current: `Place::Relationships`); read-only |
-| `/timeline` | `screens/timeline.rs` | Dated pages in story order with gaps, then undated scenes; from the binder bar |
+| `/timeline` | `screens/timeline.rs` | Dated pages in story order with gaps, then undated scenes; from the binder bar, which opens the view last used (`memory.rs`, `switch.rs`: List \| Visual) |
+| `/timeline/visual` | `screens/timeline/visual.rs` | `timeline.board` drawn on an axis in the story calendar (`ticks`, `axis`): blocks (`model`, `rows`), character lanes, markers (`marks`), undated `tray`; card, side panel (`side.rs`), `lanes.rs` (Characters dialog, phone picker); `?from=` today cursor, `?open=` |
+| `/graph`, `/graph?of=<id>` | `screens/graph.rs` | Pages as dots, links and relationships as lines; hops (1, 2, 3, All: the whole vault) and a "Centred on … ×" chip back to `/graph` (centre only from `?of=`, `address.rs`), lines and kind chips, search (`bar.rs`); a card on hover or long press, a tap opens the side panel (`side.rs`); drag dot to dot to relate; `?open=`/`?card=`/`?hops=` for shots |
 | `/continuity` | `screens/continuity.rs` | Findings of `continuity.list` as cards (`card`); filter chips and sentences in `text`; Hide keeps keys (ids only) in memory, forgotten on lock; from the Desk menu and the Timeline bar |
 | `/timeline/calendar` | `screens/timeline/calendar.rs` | Story calendar form (`form`, `months`), other versions sync kept (`others`) |
 
 - `QuickSwitcher` (`search/switcher.rs`) is mounted once in `AppShell`: Ctrl/Cmd+K opens it,
   on `/search` the keys focus the field instead.
+- Graph: `canvas.rs` draws an SVG on a stage (`stage.rs`: camera, glides). `pointer.rs` and
+  pure `gesture.rs`: hover, tap, drag, pinch, long press, drag-to-link (opens the relationship
+  `Editor`, `ties.rs` adds the line at once). `listen.rs` takes wheel and `gesture*` events
+  (not passive, prevented: only the graph zooms, `wheel.rs`) and keys (`keys.rs`). `scene.rs`
+  is shared state; previews (`preview.rs`, from `page.get`) stay in memory. `labels.rs` sizes
+  and places labels; `memory.rs` keeps the view until lock. Demo: `/graph?of=demo:iris`.
+- Visual timeline: pure `model`, `place` (lanes, culling to what is on screen, `For` keyed
+  items), `input` (wheel, keys; the graph's `Pointers` and wheel rules) are tested; `stage`,
+  `listen`, `pointer` mirror the graph's. "Along" is time, "across" the lanes, so phones
+  (`.wa-vtl--down`) swap axes only. Lanes, colours and zoom stay in memory until lock.
 - The sync chip links to `/sync`.
 - `search/kit.rs`: page addresses (`page_href`, `page_at`), kind icons, query parameters,
   highlighted snippets.

@@ -1,0 +1,22 @@
+/* "Your words" in Settings › Spelling: the added words, each with a remove button. */
+
+.wa-dict-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wa-space-2);
+  max-height: 16rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wa-dict-words__word {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wa-space-1);
+  padding-inline-start: var(--wa-space-3);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-small);
+  font: var(--wa-type-body-medium);
+}

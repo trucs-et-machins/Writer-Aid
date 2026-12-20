@@ -14,7 +14,7 @@ loads it with a classic `<script>` before the wasm calls it. No logging anywhere
 | `getDoc(h) → string` | Full text (`""` for an unknown handle) |
 | `setConfig(h, partialJson)` | Merges settings; invalid values are ignored |
 | `setTitles(h, titlesJson)` | `[{id, title, kind, aliases}]`; order = suggestion order for an empty `[[` |
-| `setMarks(h, marksJson)` | Reading marks `[{from, to, kind, note}]`, UTF-8 byte offsets of the current text |
+| `setMarks(h, marksJson)` | Marks `[{from, to, kind, note, setup_label}]`, UTF-8 byte offsets of the current text; kinds `fix cut check idea good setup payoff` |
 | `setPeek(h, peekJson)` | Answers `peek`: `{id, title, kind, trashed, summary, excerpt}` (`PagePeek`) or `{id, gone: true}` |
 | `showTip(h, source)` | Opens the first card of `spell`, `mark`, `lens` or `link` once one shows (demo screenshots) |
 | `exec(h, name) → bool` | `undo redo emDash quotes italic bold tk link heading sceneBreak` |
