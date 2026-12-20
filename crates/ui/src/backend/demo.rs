@@ -21,7 +21,7 @@ use core::future::ready;
 use std::cell::RefCell;
 
 use serde_json::Value;
-use wa_api::{ApiError, DropboxStart, Request, SessionState, Settings, SyncStatus};
+use wa_api::{ApiError, DropboxStart, Markup, Request, SessionState, Settings, SyncStatus};
 use wa_domain::Timestamp;
 use wa_workspace::{MemoryStore, Workspace};
 
@@ -97,13 +97,20 @@ pub fn preview_app_key() -> Option<&'static str> {
 }
 
 /// Settings of the demo device: `?folded` folds the Details panel, `?panes=wide` widens
-/// the page list and the Details panel.
+/// the page list and the Details panel, `?markdown=everywhere|plain` shows Markdown symbols.
 fn demo_settings() -> Settings {
     let mut settings = Settings::default();
     settings.layout.details_folded = flag("folded");
     if crate::start::pairs(&crate::start::search()).any(|pair| pair == ("panes", "wide")) {
         settings.layout.list_width = 400;
         settings.layout.details_width = 420;
+    }
+    for (key, value) in crate::start::pairs(&crate::start::search()) {
+        match (key, value) {
+            ("markdown", "everywhere") => settings.editor.markup = Markup::Everywhere,
+            ("markdown", "plain") => settings.editor.markup = Markup::Plain,
+            _ => {},
+        }
     }
     settings
 }

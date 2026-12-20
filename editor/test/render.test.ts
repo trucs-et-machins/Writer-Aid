@@ -15,7 +15,7 @@ function render(doc: string, cursor = doc.length, anchor = cursor): Found {
   });
   ensureSyntaxTree(state, doc.length, 5000);
   const found = findRendering(state);
-  return { ...found, text: found.hidden.map(([from, to]) => doc.slice(from, to)) };
+  return { ...found, text: found.markup.map(([from, to]) => doc.slice(from, to)) };
 }
 
 const tail = "\n\nEnd.";
@@ -34,7 +34,7 @@ test("without focus every line is rendered", () => {
   const doc = "She *ran*.";
   const state = EditorState.create({ doc, selection: { anchor: 3 }, extensions: proseMarkdown });
   ensureSyntaxTree(state, doc.length, 5000);
-  assert.equal(findRendering(state, 0, doc.length, false).hidden.length, 2);
+  assert.equal(findRendering(state, 0, doc.length, false).markup.length, 2);
 });
 
 test("a selection reveals every line it touches", () => {

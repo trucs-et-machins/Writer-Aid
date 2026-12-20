@@ -23,12 +23,13 @@ loads it with a classic `<script>` before the wasm calls it. No logging anywhere
 | `destroy(h)` | Removes the editor; pending events are dropped |
 
 Config: `{theme: "light"|"dark", font: "serif"|"sans"|"mono", fontSize: 10–48 px, focusMode,
-typewriter, typography: "en"|"fr"|"none", lens, lensLanguage: "auto"|"en"|"fr", rendered,
-marks, draft, spelling: "off"|"en"|"fr"|"both", spellWords: [string], dictionaries: "/path/",
-placeholder, editContext}`; defaults light, serif, 19, off, off, en, off, auto, on, on, off,
+typewriter, typography: "en"|"fr"|"none", lens, lensLanguage: "auto"|"en"|"fr",
+markdown: "hidden"|"everywhere"|"plain", marks, draft, spelling: "off"|"en"|"fr"|"both", spellWords: [string], dictionaries: "/path/",
+placeholder, editContext}`; defaults light, serif, 19, off, off, en, off, auto, hidden, on, off,
 off, [], "/assets/dict/", "", true. `draft: true` (the Draft hat) drops the lens, spelling,
 reading marks and every card (`aids` in `extensions.ts`) and keeps the WebView's checker off;
-the other settings are kept, so `draft: false` brings back exactly what was set. `dictionaries` must be a path on the app's own origin; anything
+the other settings are kept, so `draft: false` brings back exactly what was set. The older
+`rendered` switch is still read when `markdown` is missing: on is `hidden`, off is `plain`. `dictionaries` must be a path on the app's own origin; anything
 else is ignored. `editContext: false` sets `EditorView.EDIT_CONTEXT = false` (Android IME
 fallback) and rebuilds the view.
 
@@ -91,9 +92,11 @@ Keep the `Closure` alive until `destroy`. Exceptions it throws are reported, not
 - Focus mode treats each line as a paragraph. `TK` and `%%comments%%` match `wa-domain` markers.
 - Markdown is GFM without setext headings (`language.ts`): `---` under a line is a rule.
   Rules (`---`, `***`, `___`) are drawn as a line (`hr.ts`); the text shows with the cursor on it.
-- Rendered Markdown (`src/render/`, `rendered: true`): `*`, `_`, `**`, `~~`, `#`, `>` and the
-  brackets and address of `[text](url)` are hidden by empty replace decorations, except on
-  every line a selection touches. Never inside `[[links]]` or on rules. Decorations only
+- Markdown (`src/render/`): `hidden` and `everywhere` style the text (`highlight.ts`: italic,
+  bold, heading sizes) and draw quote bars; `plain` has neither. With `hidden`, `*`, `_`,
+  `**`, `~~`, `#`, `>` and the brackets and address of `[text](url)` are hidden by empty
+  replace decorations, except on every line a selection touches; with `everywhere` the same
+  ranges are dimmed (`cm-wa-mdsym`) on every line. Never inside `[[links]]` or on rules. Decorations only
   ([ADR 0021](../docs/adr/0021-rendered-markdown.md)): each layer is its own plugin and claims
   its own replaced ranges, so mark layers (lens, spelling, reading marks) stack freely.
 - Spelling (`src/spell/`, [ADR 0022](../docs/adr/0022-offline-spelling.md)): bundled Hunspell

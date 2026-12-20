@@ -1,10 +1,12 @@
 //! The page's overflow menu.
 //!
 //! Read, interview (sheets), graph of links, snapshot now, freeze the draft, writing sprint,
-//! focus mode, typewriter scrolling, edit lens, reading marks, plain-text export, stop for
+//! focus mode, typewriter scrolling, edit lens, reading marks, Markdown symbols, plain-text
+//! export, stop for
 //! today, trash.
 
 pub mod freeze;
+pub mod modes;
 pub mod stop;
 
 use leptos::prelude::{
@@ -14,19 +16,19 @@ use leptos::prelude::{
 use leptos::task::spawn_local;
 use leptos_router::NavigateOptions;
 use leptos_router::hooks::use_navigate;
-use wa_api::{MarksInEditor, RestorePage, TrashPage};
+use wa_api::{RestorePage, TrashPage};
 use wa_domain::{Behavior, PageId};
 
 use self::freeze::FreezeDialog;
+use self::modes::ModeItems;
 use self::stop::StopDialog;
 use super::details::snapshots;
 use super::editor::EditorRef;
 use super::session::PageState;
 use super::sprint::SprintDialog;
 use super::text::behavior;
-use super::{changes, hat, saver};
+use super::{changes, saver};
 use crate::components::{Menu, MenuItem};
-use crate::layout::use_shell;
 use crate::platform;
 use crate::screens::interview::flow::can_interview;
 use crate::screens::settings::backup::{Ask, BackupDialog};
@@ -98,72 +100,6 @@ fn export(app: AppState, state: PageState, editor: EditorRef, backup: RwSignal<O
     };
     state.flush(app, editor);
     backup.set(Some(Ask::Export(Some(id))));
-}
-
-/// Focus mode (only the text, dimmed around the current paragraph), typewriter scrolling,
-/// the edit lens (Ctrl+Shift+E) and the reading marks on the text.
-#[component]
-fn ModeItems() -> impl IntoView {
-    let app = use_app();
-    let shell = use_shell();
-    let focus = move || {
-        let on = shell.focus.get();
-        view! {
-            <MenuItem
-                icon=if on { "visibility" } else { "visibility_off" }
-                label=if on { "Leave focus mode" } else { "Focus mode" }
-                on:click=move |_| shell.focus.set(!on)
-            />
-        }
-    };
-    let typewriter = move || {
-        let on = app.settings.with(|settings| settings.editor.typewriter);
-        view! {
-            <MenuItem
-                icon=if on { "check" } else { "text_fields" }
-                label="Typewriter scrolling"
-                on:click=move |_| app.edit_settings(|settings| settings.editor.typewriter = !on)
-            />
-        }
-    };
-    let lens = move || {
-        let on = shell.lens.get();
-        view! {
-            <MenuItem
-                icon=if on { "check" } else { "segment" }
-                label="Edit lens"
-                on:click=move |_| {
-                    shell.lens.set(!on);
-                    if !on {
-                        hat::edit(shell);
-                    }
-                }
-            />
-        }
-    };
-    let marks = move || {
-        let on = app
-            .settings
-            .with(|s| s.editor.marks == MarksInEditor::Shown);
-        let next = if on {
-            MarksInEditor::Hidden
-        } else {
-            MarksInEditor::Shown
-        };
-        view! {
-            <MenuItem
-                icon=if on { "check" } else { "bookmark" }
-                label="Reading marks"
-                on:click=move |_| {
-                    app.edit_settings(|settings| settings.editor.marks = next);
-                    if !on {
-                        hat::edit(shell);
-                    }
-                }
-            />
-        }
-    };
-    view! { {focus} {typewriter} {lens} {marks} }
 }
 
 /// Saves, then opens the reading view at this page (and what lies under it).

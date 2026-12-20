@@ -32,6 +32,7 @@
 # `/page/demo:s_pane` has a Cut mark, `s_arrival` a Fix mark (reading marks in the editor).
 
 # `/settings?section=spelling` scrolls to that section.
+# `?markdown=everywhere|plain` shows Markdown symbols on every line, or plain text.
 
 # `/page/demo:maren/interview` interviews Maren's sheet; `?step=N` opens at question N,
 # `?step=done` at the finish screen.
@@ -1863,5 +1864,47 @@ viewport = "phone"
 [[shot]]
 name = "timeline-visual-panel-light-desktop"
 route = "/timeline/visual?from=demo:s_flats&open=demo:s_fifth"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "markdown-hidden-light-desktop"
+route = "/page/demo:s_pane?hat=draft"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "markdown-hidden-dark-desktop"
+route = "/page/demo:s_pane?hat=draft"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "markdown-everywhere-light-desktop"
+route = "/page/demo:s_pane?hat=draft&markdown=everywhere"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "markdown-everywhere-dark-desktop"
+route = "/page/demo:s_pane?hat=draft&markdown=everywhere"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "markdown-plain-light-desktop"
+route = "/page/demo:s_pane?hat=draft&markdown=plain"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "markdown-plain-dark-desktop"
+route = "/page/demo:s_pane?hat=draft&markdown=plain"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "settings-writing-light-desktop"
+route = "/settings?section=writing&markdown=everywhere"
 theme = "light"
 viewport = "desktop"
