@@ -119,6 +119,12 @@ pub fn is_other_format(bytes: &[u8], format: Format) -> bool {
     bytes.starts_with(FAMILY) && !bytes.starts_with(&format.magic())
 }
 
+/// The format of the envelope `bytes`, or `None` if it is not one this build reads.
+pub(crate) fn peek_format(bytes: &[u8]) -> Option<Format> {
+    let (header, _) = bytes.split_first_chunk::<HEADER_LEN>()?;
+    parse_header(header).map(|(_, format, _)| format)
+}
+
 /// Whether `bytes` are an envelope of a format this build does not read at all.
 pub(crate) fn is_unknown_format(bytes: &[u8]) -> bool {
     let magic = bytes.first_chunk::<4>().copied();
