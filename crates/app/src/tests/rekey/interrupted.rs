@@ -170,3 +170,25 @@ fn a_switch_is_known_by_its_vault_even_once_the_header_changed() {
         "stub written"
     );
 }
+
+#[test]
+fn a_resume_after_the_switch_keeps_what_followers_wrote_there() {
+    let cloud = Cloud::default();
+    let (laptop, phone) = pair(&cloud);
+    settle(&[&laptop, &phone]);
+    switched_then_cut(&cloud, &laptop);
+    cloud.heal();
+    sync(&phone, &cloud);
+    relock(&phone, NEW).unwrap();
+    sync(&phone, &cloud);
+    let edit = "Written on the phone after it followed, before the re-key finished.";
+    save(&phone, PAGE, edit);
+    sync(&phone, &cloud);
+    let done = laptop.ask(&ResumeRekey {
+        new: NEW.to_owned(),
+    });
+    assert_eq!(done.unwrap().step, RekeyStep::Words, "not damaged");
+    confirm(&laptop);
+    sync(&laptop, &cloud);
+    assert_eq!(body(&laptop, PAGE), edit, "the follower's write stays");
+}

@@ -18,7 +18,8 @@ pub(super) const LOST: &str = "another device re-keyed this vault first. Nothing
      was lost: lock, then unlock with the passphrase set there";
 
 /// Sends the stage, then switches; the files a crash already sent are kept. `old` is the
-/// header of the generation re-keyed.
+/// header of the generation re-keyed. Once the place switched, a file there that differs
+/// was written by a device that followed: it stays, and so do files they added.
 ///
 /// # Errors
 /// [`LOST`] when another re-key switched first, and the remote's errors, which a resume
@@ -31,12 +32,20 @@ pub(super) fn publish(
 ) -> Result<(), AppError> {
     let place = format!("{FORMAT3_DIR}/{}", generation(journal.vault_id));
     let files = files(stage)?;
+    let mut since: Option<bool> = None;
     for (done, (path, bytes)) in files.iter().enumerate() {
         if path == HEADER_FILE {
             continue;
         }
         if !put_once(remote, &format!("{place}/{path}"), bytes)? {
-            return Err(VaultError::Damaged.into());
+            let switched = match since {
+                Some(known) => known,
+                None => journal.switching && switched(remote, stage)?,
+            };
+            since = Some(switched);
+            if !switched {
+                return Err(VaultError::Damaged.into());
+            }
         }
         manager.lock().rekey.done = u32::try_from(done + 1).unwrap_or(u32::MAX);
     }
