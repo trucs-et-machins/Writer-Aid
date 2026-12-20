@@ -29,7 +29,7 @@ placeholder, editContext}`; defaults light, serif, 19, off, off, en, off, auto, 
 off, [], "/assets/dict/", "", true. `draft: true` (the Draft hat) drops the lens, spelling,
 reading marks and every card (`aids` in `extensions.ts`) and keeps the WebView's checker off;
 the other settings are kept, so `draft: false` brings back exactly what was set. The older
-`rendered` switch is still read when `markdown` is missing: on is `hidden`, off is `plain`. `dictionaries` must be a path on the app's own origin; anything
+`rendered` switch is still read when `markdown` is missing: on is `hidden`, off is `everywhere`. `dictionaries` must be a path on the app's own origin; anything
 else is ignored. `editContext: false` sets `EditorView.EDIT_CONTEXT = false` (Android IME
 fallback) and rebuilds the view.
 

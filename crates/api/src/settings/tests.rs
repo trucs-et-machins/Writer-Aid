@@ -86,13 +86,13 @@ fn starting_hat_round_trips() {
 }
 
 #[test]
-fn the_old_markdown_switch_becomes_hidden_or_plain() {
+fn the_old_markdown_switch_becomes_hidden_or_shown_everywhere() {
     let on: Markup = serde_json::from_str("\"rendered\"").unwrap();
     let off: Markup = serde_json::from_str("\"shown\"").unwrap();
-    assert_eq!((on, off), (Markup::Hidden, Markup::Plain), "on, off");
+    assert_eq!((on, off), (Markup::Hidden, Markup::Everywhere), "on, off");
     let mut settings = Settings::default();
-    settings.editor.markup = Markup::Everywhere;
+    settings.editor.markup = Markup::Plain;
     let json = serde_json::to_string(&settings).unwrap();
-    assert!(json.contains("\"markup\":\"everywhere\""), "{json}");
+    assert!(json.contains("\"markup\":\"plain\""), "{json}");
     assert_eq!(serde_json::from_str::<Settings>(&json).unwrap(), settings);
 }

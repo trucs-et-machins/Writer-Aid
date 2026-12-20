@@ -42,10 +42,11 @@ test("shown everywhere, no symbol is hidden on any line, focused or not", () => 
   }
 });
 
-test("the old rendered switch becomes hidden or plain", () => {
+test("the old rendered switch becomes hidden or shown everywhere", () => {
   assert.equal(DEFAULT_CONFIG.markdown, "hidden");
   assert.equal(parseConfig('{"rendered":true}', DEFAULT_CONFIG).markdown, "hidden");
-  assert.equal(parseConfig('{"rendered":false}', DEFAULT_CONFIG).markdown, "plain");
+  assert.equal(parseConfig('{"rendered":false}', DEFAULT_CONFIG).markdown, "everywhere");
+  assert.equal(parseConfig('{"markdown":"plain"}', DEFAULT_CONFIG).markdown, "plain");
   assert.equal(parseConfig('{"markdown":"everywhere"}', DEFAULT_CONFIG).markdown, "everywhere");
   assert.equal(parseConfig('{"markdown":"loud"}', DEFAULT_CONFIG).markdown, "hidden");
   const everywhere = parseConfig('{"markdown":"everywhere"}', DEFAULT_CONFIG);

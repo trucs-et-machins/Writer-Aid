@@ -55,7 +55,8 @@ pub enum LensLanguage {
 }
 
 /// How Markdown markup (`*`, `_`, `#`, `>`, link brackets) shows in the editor. Stored under
-/// the names of the old on/off switch: `rendered` (on) is `Hidden`, `shown` (off) is `Plain`.
+/// the names of the old on/off switch: `rendered` (on) is `Hidden`, `shown` (off, which kept
+/// the styling) is `Everywhere`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Markup {
@@ -64,9 +65,9 @@ pub enum Markup {
     #[serde(rename = "rendered")]
     Hidden,
     /// Styled, with markup dimmed but shown on every line.
+    #[serde(rename = "shown")]
     Everywhere,
     /// Shown as typed, without styling.
-    #[serde(rename = "shown")]
     Plain,
 }
 

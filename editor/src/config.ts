@@ -81,10 +81,10 @@ export function parseConfig(json: string, base: Readonly<Config>): Config {
   };
 }
 
-/** `markdown`, or the older `rendered` switch: on is `hidden`, off is `plain`. */
+/** `markdown`, or the older `rendered` switch: on is `hidden`, off (which kept the styling) is `everywhere`. */
 function markdownMode(raw: object, fallback: MarkdownMode): MarkdownMode {
   const legacy = field(raw, "rendered");
-  const old = typeof legacy === "boolean" ? (legacy ? "hidden" : "plain") : fallback;
+  const old = typeof legacy === "boolean" ? (legacy ? "hidden" : "everywhere") : fallback;
   return oneOf(field(raw, "markdown"), ["hidden", "everywhere", "plain"], old);
 }
 

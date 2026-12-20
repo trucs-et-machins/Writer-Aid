@@ -22,10 +22,11 @@
 - **Addendum (2026-12-20): three choices.** Writers wanted the symbols visible on every line
   while keeping the styling. `EditorPrefs.markup` is now **Hidden** (the live preview above),
   **Shown everywhere** (the same ranges dimmed with mark decorations, nothing replaced) or
-  **Plain** (no styling at all, as typed). The old switch's stored names stay: `rendered` is
-  Hidden, `shown` is Plain, so files keep loading. The old "off" kept heading sizes and italics,
-  so it already showed symbols everywhere, but under a switch named "Rendered Markdown" few
-  would find it; the page menu's "Show Markdown symbols" makes the choice one tap away.
+  **Plain** (no styling at all, as typed). The old switch's stored names stay, so files keep
+  loading: `rendered` is Hidden, and `shown` is Shown everywhere, because the old "off" kept
+  heading sizes and italics and already showed symbols on every line; nobody loses styling, and
+  Plain is only ever an explicit new choice (stored as `plain`). Under a switch named "Rendered
+  Markdown" few found that "off"; the page menu's "Show Markdown symbols" is one tap away.
 - **Alternatives:** a rich-text model such as ProseMirror (a second format, ADR 0002 rejected
   it); hiding markup with CSS only (cannot reveal per line); rendering a read-only preview pane
   (two views to keep in sync, poor on phones).
