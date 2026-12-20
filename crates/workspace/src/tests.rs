@@ -37,6 +37,7 @@ mod relations_edges;
 mod stale;
 mod story;
 mod story_versions;
+mod table;
 mod ties;
 
 use serde_json::{Value, json};

@@ -30,3 +30,26 @@
 - **Alternatives:** a rich-text model such as ProseMirror (a second format, ADR 0002 rejected
   it); hiding markup with CSS only (cannot reveal per line); rendering a read-only preview pane
   (two views to keep in sync, poor on phones).
+
+## Addendum (2026-12-20): text size and formatting commands
+
+- **Context:** writers asked for larger or smaller words inside a paragraph (a shout, a sign,
+  a whisper) and for formatting without remembering Markdown (WB-51). The body must stay
+  Markdown that older versions and other tools read.
+- **Decision:** a sized span is inline HTML: `<big>…</big>` and `<small>…</small>`.
+  - Every CommonMark tool (Obsidian, Pandoc, GitHub-style previews) already shows it, so the
+    file means the same thing outside Writer Aid. No new parser rule: Lezer sees the tags.
+  - Older versions show the tags as text and keep them untouched: no vault-format change.
+  - Pairing: a tag closes with the first unused closing tag of its name on the same line; a
+    lone tag is text. `editor/src/format/sizes.ts` and `wa_domain::strip_sizes` share it.
+  - Rendered Markdown hides the tags like other markup (shown on the selection's lines) and
+    claims those ranges; the text between gets a mark (1.25em, 0.82em), so the lens,
+    spelling and reading marks still work inside. Spelling and the lens already skip HTML.
+  - The Markdown export keeps the tags; the manuscript compile drops them and keeps the
+    text; the DOCX sizes the text (14 pt, 10 pt); word counts skip them.
+  - Formatting commands (`editor/src/format/`) only add or remove Markdown markers; one
+    size replaces the other rather than nesting.
+- **Alternatives:** `^^big^^` / `,,small,,` (unknown to every other tool, and `^^` is a
+  common French smiley); headings for large text (a whole line only, and they change the
+  outline); CSS classes or `{.big}` attributes (Pandoc only).
+

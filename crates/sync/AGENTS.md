@@ -32,7 +32,7 @@ flowchart LR
 | `local.rs`, `state.rs` | Working-copy access; the persisted three-way base; `SyncState::unsent` (files not sent yet) |
 | `remote.rs`, `error.rs` | `Remote`, `RemoteEntry`, `Expect`; `SyncError` (alias `RemoteError`, names files, never their folders) |
 | `versioned.rs` | `Versioned`, `FORMAT_DIR`: the place seen through this format's folder `v2/`; `other_folder`/`other_header`: the one rule for other formats |
-| `folder.rs`, `memory.rs` | Folder remote (SHA-256 revisions); in-memory remote with `Fault` injection |
+| `folder.rs`, `folder/listing.rs`, `memory.rs` | Folder remote (SHA-256 revisions; listing `v2/`, `v3/` with each generation's `vault.json`, other formats' headers); in-memory remote with `Fault` injection |
 | `http.rs` | `Http` trait, `HttpResponse`, `UreqHttp` (HTTPS only, timeouts, no gzip) |
 | `dropbox.rs`, `dropbox/` | Dropbox remote, API shapes, PKCE sign-in, wiped and redacted tokens; `fake/` server for tests |
 | `testkit.rs` | Test-only: recording sink, replica helper, the shared remote contract |
@@ -43,7 +43,8 @@ flowchart LR
   "Remove the old folder" after a re-key (ADR 0020), `Remote::delete` is only
   called for sync-tool conflict files, after their content is stored. Never add another caller.
 - **Only this format's folder of a place** (`Versioned::scoped`: `Scope::V2` is `v2/`,
-  `Scope::V3(id)` is `v3/vault.json` and `v3/<id>/`) is listed, read or written; the
+  `Scope::V3(id)` is `v3/vault.json` and `v3/<id>/`, `Scope::Later(id)` is `v3/<id>/` alone,
+  its `vault.json` included: ADR 0026) is listed, read or written; the
   app wraps every remote it syncs or checks in it. `FolderRemote` and `DropboxRemote` list `v2/` and `v3/`: elsewhere they only look for other
   formats' headers (`vault.json` at the root; `vN/vault.json`, `N` from 1 without leading
   zeros, `v`/`V`, not 2), never read them and never follow a link. So they cannot stop us.

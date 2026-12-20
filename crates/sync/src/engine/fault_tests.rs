@@ -99,6 +99,10 @@ impl ConflictSink for Refuse {
         Err(SyncError::Protocol("disk full".to_owned()))
     }
 
+    fn keep_header(&mut self, _bytes: &[u8]) -> Result<(), SyncError> {
+        Err(SyncError::Protocol("disk full".to_owned()))
+    }
+
     fn merge_header(&self, _ours: &[u8], _theirs: &[u8]) -> Result<HeaderMerge, SyncError> {
         Err(SyncError::Refused)
     }

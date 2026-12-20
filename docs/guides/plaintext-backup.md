@@ -12,6 +12,7 @@ and snapshot as Markdown, readable in any editor, and importable back into a vau
 | Binder › row menu › Export as plain text… | That page and everything under it |
 | Settings › Export › Import a backup | A backup folder's pages added as new pages, at the top level |
 | Binder › row menu › Import a backup here… | The same, with the top pages placed last inside that page |
+| Settings › Export › Export manuscript, or Binder › book, part or chapter menu › Export manuscript… | Markdown to copy, or a standard manuscript `.docx` saved where you pick (desktop) |
 
 Restoring a whole vault: create a new vault, then import the backup at the top level. The
 new vault's own templates win over the backup's (named in the list of files left out).
@@ -20,6 +21,10 @@ Desktop only for now; Android needs folder access first (see below).
 An export goes into a new or empty folder, or replaces an earlier export **of the same
 scope** (whole vault over whole vault, the same part over itself). A part is never written
 over a whole backup, nor the other way round: "this folder holds a different backup".
+
+The `.docx` (Shunn format, `wa_domain::manuscript_docx`, a stored zip written without a
+dependency) is not a backup: one file, never imported, written outside the app's data and
+the sync folder. Name, contact and font stay in this device's settings file (plain JSON).
 
 ## Layout (format 1)
 

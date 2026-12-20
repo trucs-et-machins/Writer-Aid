@@ -6,6 +6,15 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 
 ## Unreleased
 
+### Fixed
+
+- Forgetting a vault on this device counts unsynced changes again just before it runs, and a failed move of its folders is rolled back, so the device is never left half-forgotten.
+- Recovery words now rebuild a missing `vault.json` of a re-keyed vault; before, they were refused as belonging to another vault.
+
+### Changed
+
+- Dependencies: pin-project-lite moves to 0.2.19 (0.2.17 was yanked) and its advisory exception is removed.
+
 ### Added
 
 - **Markdown symbols, shown everywhere**: Settings › Writing › **Markdown symbols** is now
@@ -14,6 +23,41 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
   headings keep their look) or **Plain** (the text as typed, without styling). The page menu's
   **Show Markdown symbols** switches between Hidden and Shown everywhere. Draft and Edit keep
   your choice. The old "Rendered Markdown" switch carries over: on is Hidden, off is Shown everywhere.
+- **Wiki table** (Wiki › **Table**): one kind at a time as a table, a row per page and a
+  column per sheet field (Age, Home, Role…) plus tags, how many scenes name it and when it
+  last changed. Click a heading to sort; **Columns** hides and reorders them, remembered on
+  this device for each kind. Click a row to open the page, or turn on **Edit cells** to change
+  text, numbers and choices in place, saved like the sheet. Chips above narrow it down: a
+  tag, "has Age", in the manuscript or never mentioned, not in the trash; each shows how many
+  pages it would leave, and **Clear** resets them. Phones get a compact list with the first
+  two columns under each title.
+- **Link cards on phones**: tapping a `[[link]]` now opens its card as a sheet along the
+  bottom (kind, title, summary, **Open**) instead of leaving the scene.
+- **Re-key again**: Change passphrase › **Also protect against old copies (re-key)** now works
+  on a vault re-keyed before, as often as you like. Same steps: lock the other devices, the
+  copy (resumable), new recovery words. Devices behind by one re-key or more follow with the
+  newest passphrase and keep what they never sent. **Remove the old folder** removes every
+  older key's folder once all your devices followed. Still vault format 3
+  ([ADR 0026](docs/adr/0026-second-rekey.md)); devices on 0.5.2 or older stop syncing with
+  "update the app" and change nothing, so update every device before a second re-key.
+- **Standard manuscript DOCX**: Settings › Export › **Export manuscript…**, or **Export
+  manuscript…** in a book, part or chapter's binder menu, then **Markdown** (to copy, as
+  before) or **DOCX (standard manuscript)**: the format agents and publishers ask for. Times
+  New Roman (or Courier New) 12 pt, double-spaced, one-inch margins; your name, contact and a
+  rounded word count on the first page, the title a third down with your byline; "Surname /
+  KEYWORD / page" at the top of later pages; each part and chapter on a new page, `#` between
+  scenes, END at the close. Italics stay italics (or underlined, if you prefer); links show
+  their text; comments are left out. Your details are remembered on this device only.
+  Desktop for now: the file is saved where you choose and is not encrypted.
+- **Formatting without Markdown**: select text and a small toolbar offers bold, italic,
+  strikethrough, larger and smaller text, headings, quote, list, link and clear formatting
+  (on phones it sits above the keyboard, clear of the system's own menu). A right-click in
+  the text opens the same formats with their shortcuts, plus numbered list, scene break and
+  Cut / Copy / Paste. New keys: Ctrl+Shift+X strikethrough, Ctrl+1, 2, 3 headings (Cmd on a
+  Mac). Each command toggles the Markdown markers, so the text stays plain Markdown.
+- **Larger and smaller text** inside a paragraph, saved as `<big>…</big>` and
+  `<small>…</small>`: other Markdown apps show the size, the compiled manuscript keeps just
+  the words, and word counts ignore the tags.
 
 - **Visual timeline** (Timeline › **List | Visual**; the binder's Timeline opens the one you
   used last): story time as an axis in your own calendar, years down to hours. Scenes are
@@ -66,18 +110,34 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 
 ### Fixed
 
+- Sync: folder places and the local scan skip symbolic links instead of reading the files they point to.
 - A **Fix** mark now has a line above and below its words, in the editor and the reading
   view, so it no longer looks like a misspelling's wavy underline on the same word.
 - A link pill at the end of a line moves whole to the next line instead of leaving an empty
   piece of pill behind.
 - The phone **Details** sheet opens without a blue focus box on its drag handle; the ring
   still shows when Tab reaches it.
+- The manuscript **DOCX** turns every formatting mark into Word formatting: larger and
+  smaller text get real sizes (14 pt and 10 pt), strikethrough is struck, headings inside a
+  scene are bold, quotes indented, lists keep their "•" or number; no `**`, `~~`, `#`, `>` or
+  `<big>` left in the text. A forgotten **TK** now stays in the file, highlighted yellow, so
+  you see it in Word (it used to vanish, leaving "-coloured" from "TK-coloured"), and the
+  export dialog says how many are left.
+- The manuscript **DOCX** keeps `***bold italic***` and mixed runs such as `**bold *italic***`
+  as real formatting, and a `#` not followed by a space stays text ("#1 bestseller").
+- A damaged local `vault.json` is set aside in `local/conflicts/` before sync installs the
+  remote header, so a keyslot that only it held is no longer lost.
 
 ### Security
 
 - The app's programming interface is no longer a global that every script in the window can
   reach (`withGlobalTauri` is off), and the window may now only listen to app events, never
   stop listening or send its own. Nothing changes for you.
+- **Android: the keyboard is asked not to learn from your writing.** Every field you type in
+  (the editor, titles, notes, captures) asks keyboards like Gboard not to save your words to
+  their personal dictionary. Suggestions and autocorrect still work. On by default; switch it
+  off in Settings › Security › **Ask the keyboard not to learn from my writing**. This is a
+  request: some keyboards ignore it.
 
 ## Older versions
 

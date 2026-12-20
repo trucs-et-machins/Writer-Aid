@@ -32,6 +32,7 @@ mod settings;
 mod share;
 mod story;
 mod sync;
+mod table;
 
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -46,7 +47,10 @@ pub use board::{
 pub use continuity::{Continuity, Finding, FindingKind, Severity, Why};
 pub use devices::{DeviceList, DeviceRow, ListDevices, LockAnswer, LockOthers};
 pub use dictionary::{AddWord, ClearDictionary, GetDictionary, RemoveWord};
-pub use export::{CompileManuscript, ExportBackup, ExportMarkdown, ExportToFolder, ExportedFiles};
+pub use export::{
+    CompileManuscript, ExportBackup, ExportMarkdown, ExportToFolder, ExportedFiles, ManuscriptDocx,
+    SaveManuscript,
+};
 pub use find::{LooseEndRow, LooseEnds, SearchText, SearchTitles, TextHit, TitleHit};
 pub use folder::{OpenLink, PickFolder};
 pub use graph::{GetGraph, Graph, GraphEdge, GraphKind, GraphNode};
@@ -82,9 +86,10 @@ pub use session::{
     CheckForget, CreateVault, CreatedVault, FORGET_WORD, ForgetCheck, ForgetVault, GetSession,
     LockVault, RecoverVault, SessionState, SessionStatus, UnlockVault,
 };
+pub use settings::table::{Column, TableSort, TableView};
 pub use settings::{
-    EditorFont, EditorPrefs, GetSettings, Hat, LayoutPrefs, LensLanguage, MarksInEditor, Markup,
-    SetSettings, Settings, Spelling, Theme, Typography,
+    EditorFont, EditorPrefs, GetSettings, Hat, KeyboardLearning, LayoutPrefs, LensLanguage,
+    MarksInEditor, Markup, SetSettings, Settings, Spelling, Theme, Typography,
 };
 pub use share::{SharedReport, TakeShared};
 pub use story::{
@@ -96,6 +101,7 @@ pub use sync::{
     OpenDropboxConsole, RemoteKind, SyncNow, SyncPhase, SyncProblem, SyncStatus,
     UnreadableVersions, is_app_key,
 };
+pub use table::{KindTable, TableRow, WikiTable};
 
 /// A typed request from the UI to the backend.
 pub trait Call: Serialize + DeserializeOwned {

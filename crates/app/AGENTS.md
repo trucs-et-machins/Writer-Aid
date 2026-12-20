@@ -8,16 +8,16 @@ folder export and import calls and hands every other call to `Workspace::handle`
 |---|---|
 | `shell/web.rs` | Opens the windows (only the app's origin, no new windows); Dropbox pages and `link.open` (http, https with no user name, mailto) in the system browser |
 | `shell.rs` | Tauri glue: plugins (log; opener and dialog from Rust only), `call` on `spawn_blocking`, folder pickers, events, exit and mobile background hooks |
-| `session.rs`, `session/` | `SessionManager` (one `impl`), dispatch; `inner.rs` `Inner`, `Session`; `reply.rs` typed replies, secret calls wiped; `vault.rs` create/unlock/recover/lock; `forget.rs` forget this device's copy; `state.rs` status, settings, idle, workspace calls, export, import; `unlocked.rs` the open workspace (`opened`); `obey.rs` another device's request to lock (ADR 0020) |
+| `session.rs`, `session/` | `SessionManager` (one `impl`), dispatch; `inner.rs` `Inner`, `Session`; `reply.rs` typed replies, secret calls wiped; `vault.rs` create/unlock/recover/lock; `forget.rs` forget this device's copy; `state.rs` status, settings, idle, workspace calls, export, import (`file_or_workspace_call`); `manuscript.rs` the `.docx` save; `unlocked.rs` the open workspace (`opened`); `obey.rs` another device's request to lock (ADR 0020) |
 | `sync.rs`, `sync/` | `RemoteConfig`, status; `calls.rs` connect (`adopt_during`), disconnect; `dropbox.rs` sign-in; `join.rs` header checks, joining rules; `round.rs`; `outcome.rs` pending count, header refresh; `guard.rs` lock hand-off; `sink.rs` answers the engine; `keep.rs` conflict copies (`keep/relation.rs`: a relationship that lost is kept as one flagged `conflict`; `keep_mark.rs`: another mark); `import.rs` `local/conflicts/` to pages, then markers for snapshots, relationships and marks of purged pages (ADR 0016, 0018, 0019); `peek.rs` decrypting; `token.rs` sealed Dropbox token |
 | `store.rs`, `load.rs` | `VaultStore` (encrypting `Store`: stamps lineage, counts pending writes); reading objects, skipping unreadable ones |
-| `settings.rs` | `settings.json` with this build's defaults (Android debug: privacy shield off, as `PrivacyShield.kt`); auto-lock clamped to 1–60 min on read; `quick_lock` (30 s, background at once) in `session/state.rs` |
+| `settings.rs` | `settings.json` with this build's defaults (Android debug: privacy shield off, as `PrivacyShield.kt`; `keyboard_learning` refused, read by `KeyboardPrivacy.kt`); auto-lock clamped to 1–60 min on read; `quick_lock` (30 s, background at once) in `session/state.rs` |
 | `shared.rs`, `shared/` | Text shared from other apps ([ADR 0024](../../docs/adr/0024-shared-text-in-memory.md)): filed as captures when unlocked, else held in `Inner.shared` (`Zeroizing`, ≤ 50, ≤ 100 000 chars) and filed by `open`; dropped by forget |
 | `biometric.rs`, `biometric/` | Fingerprint unlock without Tauri ([ADR 0023](../../docs/adr/0023-fingerprint-unlock.md)): `local/biometric.json` (stamp, sealed key, wrapped secret; 0600), `enable`/`unlock` with the key store as closures, `Refusal`; `hex.rs`; tests with a fake key store |
 | `shell/biometric.rs`, `shell/keystore.rs`, `shell/share.rs`, `shell/folders.rs` | `biometric.*` calls; the `keystore` and `share` plugins (Android; desktop: none), called from Rust only; folder pickers |
 | `hardening.rs` | ADR 0011: `RLIMIT_CORE` 0 and not dumpable at startup (Linux, Android; Android debug stays dumpable) |
 | `typed_path.rs` | Typed folder paths: `~`, `~/`, `~\` (Windows), full paths; `is_within` ignores case on Windows and macOS |
-| `fence.rs`, `paths.rs`, `files.rs`, `export.rs`, `import.rs`, `timers.rs`, `clock.rs`, `error.rs` | Dev-vault fence; folders; local JSON and device id; plain-text export; reading a backup folder (`.md`, manifest and marks file, no hidden entries or links, 16 MiB a file, 512 MiB in all); auto-lock and sync threads; time; `AppError` |
+| `fence.rs`, `paths.rs` (`paths/slot.rs`: one slot per key generation, `older`, `holding`, `next`), `files.rs`, `export.rs`, `import.rs`, `timers.rs`, `clock.rs`, `error.rs` | Dev-vault fence; folders; local JSON and device id; plain-text export; reading a backup folder (`.md`, manifest and marks file, no hidden entries or links, 16 MiB a file, 512 MiB in all); auto-lock and sync threads; time; `AppError` |
 
 Folders under `app_data_dir()` (Windows: `app_local_data_dir()`, `%LOCALAPPDATA%`, never the
 roaming profile; `dev/` inside it in debug builds), all in the format folder
@@ -35,6 +35,7 @@ encrypted working copy; `v2/local/` holds `device.json`, `settings.json`, `remot
 | `sync.now/connect_folder/dropbox_begin/dropbox_pending/dropbox_finish/disconnect/unreadable_versions` (`sync.dropbox_console`: shell) | sync works in any state: a new device joins by connecting to a remote that holds a vault, then unlocks |
 | `biometric.status/enable/disable/unlock` (shell) | `enable`: open vault + passphrase (Argon2id) + fingerprint; `unlock` refuses a stale stamp before any prompt; a stale slot or an invalidated key is deleted (`Retired`); `vault.recover` and `vault.forget` drop the slot and the key |
 | `settings.get/set`, `export.to_folder` | export (`export.backup` of the call's scope): new, empty or earlier-export folder of the same scope (marker `.writer-aid-export` lists the files; stale ones are removed), never in the app data or sync folder; 0600/0700 |
+| `export.save_docx` | `session/manuscript.rs`: `export.docx` written as one file (`.docx` added), never in the app data or sync folder; 0600. Desktop: an empty path opens the save dialog (`shell/folders.rs`); Android: Unsupported |
 | `folder.pick` (shell) | native folder picker, before the session manager, so it works while locked; the UI has no dialog permission |
 | `import.from_folder` | reads a backup folder outside the app data into memory, then `import.files`; files it cannot read join the report's skipped list |
 | every folder path | full path (Windows: `C:\…` or `\\server\share\…`), or `~` / `~/…` (`~\…` on Windows) from the home folder; other relative paths are refused |
@@ -45,8 +46,8 @@ Empty folder path on desktop: native picker (cancel = `Invalid`). Android: folde
 as activity except `page.refresh` (after a sync round), so the UI must not poll. `auto_lock_minutes` is 1–60.
 
 `tauri.conf.json` keeps `withGlobalTauri` off. `capabilities/default.json` grants exactly `allow-call`,
-`core:event:allow-listen`, the app plugin's register/remove listener and `exit`; `tests/no_global.rs`
-pins both and scans the UI and editor sources for the API global (WA-F6).
+`core:event:allow-listen`, the app plugin's register/remove listener and `exit`; `src/tests/no_global.rs`
+pins both and scans the UI and editor sources, and `editor/demo.html`, for the API global (WA-F6).
 
 ```mermaid
 stateDiagram-v2
@@ -91,19 +92,25 @@ sequenceDiagram
   `lock_asked_by`; `vault.lock` syncs, and the round that leaves nothing pending writes the answer
   (`owed`, kept across locks), then it locks, also offline. Without the UI, the timer's
   `check_idle` obeys after `GRACE_MS` (30 s); `foregrounded` never syncs on the main thread.
-- **A re-key elsewhere** (ADR 0020, `sync/rekeyed.rs`, `session/follow.rs`): `paths.active()` is
-  format 3 once `v3/local/active` exists (written last); `device`, `settings`, `remote` stay in
-  `v2/local`. A `v3/vault.json` claiming this vault (stub or not) is staged in `v3/vault/`; v2
-  rounds stop (`rekeyed::blocked`), never the unlock: the old passphrase opens `v2/`. The new one
-  follows once `open_previous` proves the chain: token re-sealed, then `active`; `v2/` is never
-  changed. After a full round every old version is imported (`stale.json`). Empty devices join `v3/`.
-- **Change and re-key from here** (`rekey/`, ADR 0020): `rekey.change_passphrase` (format 3
-  only) retires every other slot, then syncs. `rekey.start` (format 2 only) holds `rounds`, sends
-  what waits, stages in `v3/local/rekey/`, journals (`rekey.json`, no key), sends with
-  `Expect::Absent`, switches, writes the stub, then renames the stage and writes `active` last;
-  `rekey.resume` needs the new passphrase. Both turn fingerprint unlock off. After each format 3
-  round `after_round` rewrites a lost stub and counts late v2 writes; `rekey.remove_old` is
-  refused until every listed device followed.
+- **A re-key elsewhere** (ADR 0020, 0026, `sync/rekeyed.rs`, `session/follow.rs`): each key
+  generation has a slot, `v2/`, `v3/` or `v3/<id>/`; `v3/local/active` names the one in use
+  (empty: `v3/`; written last). `device`, `settings`, `remote` stay in `v2/local`. The place's
+  current header (stubs followed from `v3/vault.json`), if it holds this vault's key, is
+  staged in its slot (`v3/vault/`, or `v3/<id>/vault/` when found in its own folder); rounds
+  stop (`rekeyed::blocked`), never the unlock: the old passphrase opens the old slot. The new
+  one follows once `open_previous` proves the chain: token re-sealed, then `active`; old slots
+  never change. After a full round every old version is imported (`stale.json`, chained
+  through every older slot owed). Empty devices join the vault in use. Before each format 3
+  round `rekeyed::outrun` reads the chain from `v3/vault.json`: a generation that lost to
+  another re-key stops, stages the winner, and sets its writes aside (`follow/lost.rs`).
+- **Change and re-key from here** (`rekey/`, ADR 0020, 0026): `rekey.change_passphrase` (format 3
+  only) retires every other slot, then syncs. `rekey.start` holds `rounds`, sends what waits,
+  stages in `v3/local/rekey/`, journals (`rekey.json`, no key), sends with `Expect::Absent`,
+  switches (format 2: `v3/vault.json`, then the `v2/` stub; format 3: `v3/<id>/vault.json`, then
+  the stub over the old header, `Expect::Rev`), renames the stage into the new slot and writes
+  `active` last; `rekey.resume` needs the new passphrase. Both turn fingerprint unlock off.
+  After each format 3 round `after_round` rewrites lost stubs and counts late writes in older
+  generations; `rekey.remove_old` removes them all, refused until every listed device followed.
 - `vault.create` takes `creating`, then `rounds`, so it never overlaps a join; it is refused
   with a remote set or objects without `vault.json`. Joining rules: [sync](../../docs/architecture/sync.md).
 - `VaultStore` stamps each write with the version in memory as its parent, except stale saves

@@ -23,6 +23,9 @@ pub enum Scope {
     V2,
     /// Format 3: `v3/vault.json` and the objects of one key generation, `v3/<generation>/`.
     V3(String),
+    /// A later format 3 generation: everything in its own folder, `v3/<generation>/`,
+    /// `vault.json` included.
+    Later(String),
 }
 
 impl Scope {
@@ -31,7 +34,9 @@ impl Scope {
         match self {
             Self::V2 => format!("{FORMAT_DIR}/{path}"),
             Self::V3(_) if path == HEADER => format!("{FORMAT3_DIR}/{HEADER}"),
-            Self::V3(generation) => format!("{FORMAT3_DIR}/{generation}/{path}"),
+            Self::V3(generation) | Self::Later(generation) => {
+                format!("{FORMAT3_DIR}/{generation}/{path}")
+            },
         }
     }
 
@@ -50,6 +55,11 @@ impl Scope {
                 let rest = rest.strip_prefix(generation.as_str())?.strip_prefix('/')?;
                 (rest != HEADER).then(|| rest.to_owned())
             },
+            Self::Later(generation) => {
+                let rest = path.strip_prefix(FORMAT3_DIR)?.strip_prefix('/')?;
+                let rest = rest.strip_prefix(generation.as_str())?.strip_prefix('/')?;
+                Some(rest.to_owned())
+            },
         }
     }
 
@@ -57,7 +67,7 @@ impl Scope {
     const fn dir(&self) -> &'static str {
         match self {
             Self::V2 => FORMAT_DIR,
-            Self::V3(_) => FORMAT3_DIR,
+            Self::V3(_) | Self::Later(_) => FORMAT3_DIR,
         }
     }
 }

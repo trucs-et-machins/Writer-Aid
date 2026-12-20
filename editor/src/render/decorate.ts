@@ -9,6 +9,10 @@ const hide = Decoration.replace({});
 const dim = Decoration.mark({ class: "cm-wa-mdsym" });
 const quoteLine = Decoration.line({ class: "cm-wa-quote" });
 const linkText = Decoration.mark({ class: "cm-wa-mdlink" });
+const sized = {
+  big: Decoration.mark({ class: "cm-wa-big" }),
+  small: Decoration.mark({ class: "cm-wa-small" }),
+};
 
 /**
  * Decorations of rendered Markdown between `from` and `to`. With `hidden` symbols, markup is
@@ -36,6 +40,11 @@ export function renderDecorations(
   }
   for (const [start, end] of found.linkTexts) {
     ranges.push(linkText.range(start, end));
+  }
+  for (const [start, end, size] of found.sizes) {
+    if (end > start) {
+      ranges.push(sized[size].range(start, end));
+    }
   }
   return ranges;
 }

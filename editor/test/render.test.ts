@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { ensureSyntaxTree } from "@codemirror/language";
 import { EditorSelection, EditorState } from "@codemirror/state";
 import { proseMarkdown } from "../src/language";
+import { renderDecorations } from "../src/render/decorate";
 import { findRendering, type Rendering } from "../src/render/find";
 
 type Found = Rendering & { text: string[] };
@@ -73,4 +74,27 @@ test("the text itself is never changed", () => {
   ensureSyntaxTree(state, doc.length, 5000);
   findRendering(state);
   assert.equal(state.doc.toString(), doc);
+});
+
+test("size tags become big and small marks in both symbol modes", () => {
+  const doc = `A <big>loud</big> and <small>quiet</small>.${tail}`;
+  const state = EditorState.create({
+    doc,
+    selection: { anchor: doc.length },
+    extensions: proseMarkdown,
+  });
+  ensureSyntaxTree(state, doc.length, 5000);
+  for (const symbols of ["hidden", "everywhere"] as const) {
+    const classes = renderDecorations(state, symbols).map((r) => [
+      (r.value.spec as { class?: string }).class,
+      doc.slice(r.from, r.to),
+    ]);
+    assert.deepEqual(
+      classes.filter(([c]) => c === "cm-wa-big" || c === "cm-wa-small"),
+      [
+        ["cm-wa-big", "loud"],
+        ["cm-wa-small", "quiet"],
+      ],
+    );
+  }
 });

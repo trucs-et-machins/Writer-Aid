@@ -15,6 +15,8 @@ pub mod fingerprint;
 pub mod folder;
 pub mod forget;
 pub mod licenses;
+pub mod manuscript;
+pub mod manuscript_docx;
 pub mod passphrase;
 pub mod rekey;
 pub mod rekey_lock;

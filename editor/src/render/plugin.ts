@@ -45,6 +45,8 @@ const renderTheme = EditorView.theme({
     paddingLeft: "0.9em",
     color: onSurfaceVariant,
   },
+  ".cm-wa-big": { fontSize: "1.25em" },
+  ".cm-wa-small": { fontSize: "0.82em" },
   ".cm-wa-mdlink": { color: primary, textDecoration: "underline", textUnderlineOffset: "0.2em" },
   ".cm-wa-mdsym": { color: onSurfaceVariant, opacity: "0.6" },
 });
@@ -53,10 +55,11 @@ const hiddenSymbols = [renderPlugin("hidden"), renderTheme];
 const symbolsEverywhere = [renderPlugin("everywhere"), renderTheme];
 
 /**
- * Rendered Markdown (live preview): styled text with `*`, `_`, `**`, `~~`, `#`, `>` and link
- * brackets either hidden except on the lines a selection touches while focused, or dimmed on
- * every line. Decorations only: the text stays as written, and other layers (pills, rules,
- * lens, spelling, marks) stack on top.
+ * Rendered Markdown (live preview): styled text with `*`, `_`, `**`, `~~`, `#`, `>`, link
+ * brackets and size tags either hidden except on the lines a selection touches while focused, or
+ * dimmed on every line. Decorations only: the text stays as written, and other layers (pills,
+ * rules, lens, spelling, marks) stack on top. `<big>`/`<small>` text shows larger or smaller,
+ * tags shown or not.
  */
 export function renderedMarkdown(symbols: Symbols) {
   return symbols === "hidden" ? hiddenSymbols : symbolsEverywhere;

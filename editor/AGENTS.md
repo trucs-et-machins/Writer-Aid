@@ -16,22 +16,20 @@ loads it with a classic `<script>` before the wasm calls it. No logging anywhere
 | `setTitles(h, titlesJson)` | `[{id, title, kind, aliases}]`; order = suggestion order for an empty `[[` |
 | `setMarks(h, marksJson)` | Marks `[{from, to, kind, note, setup_label}]`, UTF-8 byte offsets of the current text; kinds `fix cut check idea good setup payoff` |
 | `setPeek(h, peekJson)` | Answers `peek`: `{id, title, kind, trashed, summary, excerpt}` (`PagePeek`) or `{id, gone: true}` |
-| `showTip(h, source)` | Opens the first card of `spell`, `mark`, `lens` or `link` once one shows (demo screenshots) |
-| `exec(h, name) → bool` | `undo redo emDash quotes italic bold tk link heading sceneBreak` |
+| `showTip(h, source)` | Opens the first card of `spell`, `mark`, `lens` or `link` once one shows; `format` selects a few words (toolbar), `formatmenu` also right-clicks (demo screenshots) |
+| `exec(h, name) → bool` | `undo redo emDash quotes tk heading`, and every format: `bold italic strike big small h1 h2 h3 quote bullets numbers sceneBreak link clear` |
 | `focus(h)` | Focuses the text (opens the phone keyboard) |
 | `setCursor(h, offset)` | Cursor to a UTF-8 byte offset, centered |
 | `destroy(h)` | Removes the editor; pending events are dropped |
 
 Config: `{theme: "light"|"dark", font: "serif"|"sans"|"mono", fontSize: 10–48 px, focusMode,
 typewriter, typography: "en"|"fr"|"none", lens, lensLanguage: "auto"|"en"|"fr",
-markdown: "hidden"|"everywhere"|"plain", marks, draft, spelling: "off"|"en"|"fr"|"both", spellWords: [string], dictionaries: "/path/",
-placeholder, editContext}`; defaults light, serif, 19, off, off, en, off, auto, hidden, on, off,
-off, [], "/assets/dict/", "", true. `draft: true` (the Draft hat) drops the lens, spelling,
-reading marks and every card (`aids` in `extensions.ts`) and keeps the WebView's checker off;
-the other settings are kept, so `draft: false` brings back exactly what was set. The older
-`rendered` switch is still read when `markdown` is missing: on is `hidden`, off is `everywhere`. `dictionaries` must be a path on the app's own origin; anything
-else is ignored. `editContext: false` sets `EditorView.EDIT_CONTEXT = false` (Android IME
-fallback) and rebuilds the view.
+markdown: "hidden"|"everywhere"|"plain", marks, draft, spelling: "off"|"en"|"fr"|"both",
+spellWords: [string], dictionaries: "/path/", placeholder, editContext}`; defaults light, serif,
+19, off, off, en, off, auto, hidden, on, off, off, [], "/assets/dict/", "", true. `draft: true` (the
+Draft hat) drops the lens, spelling, reading marks and every card (`aids` in `extensions.ts`)
+and keeps the WebView's checker off; other settings are kept, so `draft: false` restores them. `rendered` is still read when `markdown` is missing (on: `hidden`,
+off: `everywhere`). `dictionaries` must be a path on the app's own origin; else ignored. `editContext: false` sets `EditorView.EDIT_CONTEXT = false` (Android IME fallback), rebuilding the view.
 
 ## Events: `onEvent(type, data)`
 
@@ -39,7 +37,7 @@ fallback) and rebuilds the view.
 |---|---|---|
 | `change` | full text | 400 ms after typing pauses, at least every 2 s, at once on blur or page hide |
 | `cursor` | UTF-8 byte offset, as a string | 250 ms after the cursor settles |
-| `open-link` | page id | tap or click on a pill |
+| `open-link` | page id | click on a pill, or Open on its card (a touch tap opens the card: a bottom sheet under 600 px) |
 | `create-link` | title | writer picked `Create “…”`; `[[Title]]` is already inserted |
 | `open-url` | web or mail address | "Open link" in the link menu (right-click or long press on a link; also Copy link) |
 | `add-word` | the word as written | "Add to dictionary" on a misspelled word; already accepted in this editor |
@@ -90,13 +88,19 @@ Keep the `Closure` alive until `destroy`. Exceptions it throws are reported, not
   `lens/en.json`, `lens/fr.json` (`stop`, `filter`; phrases allowed). `auto` guesses from
   function words in the first 20 000 characters.
 - Focus mode treats each line as a paragraph. `TK` and `%%comments%%` match `wa-domain` markers.
+- Formatting (`src/format/`, ADR 0021): `actions.ts` lists each format (label, glyph, key:
+  Ctrl+B/I, Ctrl+Shift+X, Ctrl+1/2/3, Ctrl+K). Inline formats toggle per selected line (bare
+  cursor: its word), `<big>`/`<small>` swap; line formats replace any block marker, never on
+  rules; Clear keeps links. Right-click off links and misspellings: the formatting menu (long
+  press keeps the system's). The selection toolbar floats above the selection (`place.ts`),
+  or docks on touch screens and windows under 600 px at `--wa-formatbar-bottom` (UI-set).
 - Markdown is GFM without setext headings (`language.ts`): `---` under a line is a rule.
   Rules (`---`, `***`, `___`) are drawn as a line (`hr.ts`); the text shows with the cursor on it.
-- Markdown (`src/render/`): `hidden` and `everywhere` style the text (`highlight.ts`: italic,
-  bold, heading sizes) and draw quote bars; `plain` has neither. With `hidden`, `*`, `_`,
-  `**`, `~~`, `#`, `>` and the brackets and address of `[text](url)` are hidden by empty
-  replace decorations, except on every line a selection touches; with `everywhere` the same
-  ranges are dimmed (`cm-wa-mdsym`) on every line. Never inside `[[links]]` or on rules. Decorations only
+- Markdown (`src/render/`): `hidden`/`everywhere` style the text (`highlight.ts`) and draw quote
+  bars; `plain` neither. `hidden` hides `*`, `_`, `**`, `~~`, `#`, `>`, the brackets and address
+  of `[text](url)` and paired `<big>`/`<small>` tags (their text larger or smaller) with empty
+  replace decorations, except on lines a selection touches; `everywhere` dims them
+  (`cm-wa-mdsym`) on every line. Never inside `[[links]]` or on rules. Decorations only
   ([ADR 0021](../docs/adr/0021-rendered-markdown.md)): each layer is its own plugin and claims
   its own replaced ranges, so mark layers (lens, spelling, reading marks) stack freely.
 - Spelling (`src/spell/`, [ADR 0022](../docs/adr/0022-offline-spelling.md)): bundled Hunspell

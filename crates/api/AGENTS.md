@@ -22,6 +22,7 @@ sequenceDiagram
 | File | Calls | Handled by |
 |---|---|---|
 | `session.rs` | `session.status`, `vault.create/unlock/recover/lock`, `vault.forget_check/forget` (this device only; typed `FORGET_WORD`) | app |
+| `table.rs` | `wiki.table`: one kind's pages (trash included) with their editable meta and how many manuscript pages name each | workspace |
 | `pages.rs` | `binder.tree`, `wiki.list`, `page.get/refresh/create/save_text/save_details`; saves carry `base`, the exact value the writer saw; `page.refresh` is not activity | workspace |
 | `organize.rs` | `page.move/trash/restore/purge`, `pages.titles`, `page.peek` (a link card: title, kind, trashed, synopsis or first lines; `NotFound` when gone) | workspace |
 | `find.rs` | `search.titles`, `search.text`, `loose_ends.list` | workspace |
@@ -34,10 +35,10 @@ sequenceDiagram
 | `progress.rs` | `stats.week`, `stats.words` (words outside the trash, read-only), `bridge.get/set/last_open` | workspace |
 | `devices.rs` | `devices.list` (this device first; `build`, `seen`, how each answered this device's last request), `devices.lock_others` (cooperative; ADR 0020) | workspace |
 | `sync.rs` | `sync.now/connect_folder/dropbox_begin/dropbox_pending/dropbox_finish/dropbox_console/disconnect/unreadable_versions` | app |
-| `settings.rs` | `settings.get/set` (`quick_lock`: 30 s idle, lock in the background) | app |
+| `settings.rs` | `settings.get/set` (`quick_lock`: 30 s idle, lock in the background; `tables`: wiki table columns and sort per kind, keys only; `keyboard_learning`: Android IME flag, `refused` when missing; `manuscript`: the writer's name, contact and font for the `.docx`, this device only) | app |
 | `share.rs` | `share.take` → `SharedReport` (counts only: filed, held, open the capture screen); Android share sheet, [ADR 0024](../../docs/adr/0024-shared-text-in-memory.md) | app (shell) |
 | `biometric.rs` | `biometric.status/enable/disable/unlock` (Android fingerprint, [ADR 0023](../../docs/adr/0023-fingerprint-unlock.md)); `enable` carries the passphrase; prompts answer a `BiometricOutcome`, never an error for cancel or lockout | app (shell) |
-| `export.rs` | `export.markdown`, `export.backup`, `export.compile` (workspace), `export.to_folder` (app; optional `scope`) | both |
+| `export.rs` | `export.markdown`, `export.backup`, `export.compile`, `export.docx` (bytes) (workspace), `export.to_folder` (app; optional `scope`), `export.save_docx` (app; empty `path` = save dialog suggesting `name`) | both |
 | `folder.rs` | `folder.pick` (shell: native picker on desktop, reply `None` when cancelled; `Unsupported` on Android), `link.open` (http, https, mailto only) | app |
 | `story.rs` | `calendar.get/set/use` (`set` carries `base`, the calendar it was edited from), `timeline.list`, `timeline.lens`, `timeline.board` (dated scenes with chapter, part and characters, lanes with lives, dated relationships, after-death/before-birth findings) ([ADR 0017](../../docs/adr/0017-story-dates-and-calendar.md)) | workspace |
 | `dictionary.rs` | `dictionary.get/add/remove/clear`: added spelling words, on a hidden page of kind `dictionary`; copies merge as a union, a Clear or removal never undone ([ADR 0022](../../docs/adr/0022-offline-spelling.md)) | workspace |
