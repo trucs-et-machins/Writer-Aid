@@ -21,7 +21,7 @@ has `extra`, and `tests/round_trip.rs` covers every type.
 | `links.rs` | `find_links`, `link_markup` |
 | `markers.rs` | `loose_ends` (TK, `%%comments%%`), `strip_comments` |
 | `words.rs` | `count_words` (comments and size tags are not words) |
-| `sizes.rs` | `strip_sizes`: drops paired `<big>`/`<small>` tags on a line, keeps the text ([ADR 0021](../../docs/adr/0021-rendered-markdown.md)) |
+| `sizes.rs` | `strip_sizes`: drops paired `<big>`/`<small>` tags on a line, keeps the text; `size_tags` finds them for the `.docx` ([ADR 0021](../../docs/adr/0021-rendered-markdown.md)) |
 | `mentions.rs` | `find_mentions` (names as plain text), `link_spans` (turn them into id links) |
 | `names.rs`, `names/` | `harvest_names`: recurring capitalised names (`scan` reads runs, `stop` the EN/FR stop lists) |
 | `device.rs`, `stats.rs` | `DeviceState` (`build`, `seen`), `latest_bridge`, `week_summary` |
@@ -31,7 +31,7 @@ has `extra`, and `tests/round_trip.rs` covers every type.
 | `snapshot.rs` | `Snapshot`; `SnapshotRecord` (live without `state`, or `"state": "gone"`), `SnapshotTombstone` ([ADR 0016](../../docs/adr/0016-snapshot-tombstones.md)) |
 | `starter.rs` | `starter_templates`: the nine built-in template pages (tests in `starter/tests.rs`) |
 | `export.rs`, `export/` | `export_markdown`, `export_backup` / `export_backup_marked` (`tree` scopes, `paths`, `front`, `snapshots`, `manifest`, `data`, `yaml`, `marks`: `writer-aid-marks.json`) and `compile_manuscript` (no comments or size tags) |
-| `export/docx.rs`, `export/docx/` | `manuscript_docx` (standard manuscript, Shunn): `body` (document.xml), `inline` (emphasis runs), `text` (escaping, TK), `parts` (styles, headers, rels), `style` (`ManuscriptStyle`, rounded count, keyword), `zip` (stored entries, CRC-32) |
+| `export/docx.rs`, `export/docx/` | `manuscript_docx` (standard manuscript, Shunn): `body` (document.xml), `lines` (block markers: heading, quote, list, rule), `inline` (runs and their properties), `marks` (where the look changes: strike, sizes, TK), `emphasis` (`*`/`_` pairing), `text` (escaping, spaces), `parts` (styles, headers, rels), `style` (`ManuscriptStyle`, rounded count, keyword), `zip` (stored entries, CRC-32) |
 | `import.rs`, `import/` | `read_backup` (`front` parser, `read`; the manifest's format number on its own; the marks file) and `rebind` (`links`: names back to id links, new ids; `cycles`: parent cycles cut), `rebind_marks` |
 | `calendar.rs`, `story_date.rs` | `StoryCalendar` (day number ↔ `CalendarDate`, names, ages; tests in `calendar/tests.rs`), `StoryDate`/`StoryMoment`, `minutes` ([ADR 0017](../../docs/adr/0017-story-dates-and-calendar.md)) |
 | `time/iso.rs` | `Timestamp::to_iso` / `parse_iso` (UTC, years 0–9999) |
@@ -66,8 +66,11 @@ has `extra`, and `tests/round_trip.rs` covers every type.
   file names, which are unique across the export. `compile_manuscript`: book `#`,
   part `##`, chapter `###`, `* * *` between scenes, comments dropped, links as text.
 - `manuscript_docx`: same blocks as the compile, minus the book page's own text; same bytes
-  for the same input (no clock). Parts and chapters on new pages, `#` between scenes, `END`;
-  TK dropped, `*italic*`/`**bold**` as runs. Counts round to 100 below 17,500 words, else 1,000.
+  for the same input (no clock). Parts and chapters on new pages, `#` between scenes, `END`.
+  Every mark becomes Word formatting, never marker text: italic, bold, `~~strike~~`,
+  `<big>` 14 pt / `<small>` 10 pt (nesting), TK kept with a yellow highlight, `#` headings
+  bold, `>` quotes indented, `-`/`1.` lists as "•"/"1." and a tab. Counts round to 100 below
+  17,500 words, else 1,000.
 
 ## Rules for editing
 

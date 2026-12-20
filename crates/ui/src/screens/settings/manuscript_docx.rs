@@ -1,12 +1,14 @@
 //! The DOCX side of the manuscript dialog: the writer's details, kept on this device, and Save.
 
 use leptos::prelude::{
-    AddAnyAttr, ClassAttribute, ElementChild, Get, GetUntracked, IntoView, RwSignal, Set,
+    AddAnyAttr, ClassAttribute, Effect, ElementChild, Get, GetUntracked, IntoView, RwSignal, Set,
     WithUntracked, component, view,
 };
 use leptos::task::spawn_local;
-use wa_api::SaveManuscript;
-use wa_domain::{ManuscriptFont, ManuscriptStyle, PageId, manuscript_file_name};
+use wa_api::{CompileManuscript, SaveManuscript};
+use wa_domain::{
+    LooseEndKind, ManuscriptFont, ManuscriptStyle, PageId, loose_ends, manuscript_file_name,
+};
 
 use crate::components::{Button, ButtonStyle, FieldKind, Icon, Segmented, Switch, TextField};
 use crate::state::{AppState, use_app};
@@ -53,6 +55,12 @@ pub fn DocxForm(
 ) -> impl IntoView {
     let app = use_app();
     let fields = Fields::new(app.settings.with_untracked(|s| s.manuscript.clone()));
+    let tks = RwSignal::new(0_usize);
+    Effect::new(move |_| {
+        if let Some(id) = root.get() {
+            count_tks(app, id, tks);
+        }
+    });
     let on_save = move |_| {
         if let Some(id) = root.get_untracked() {
             open.set(false);
@@ -72,6 +80,12 @@ pub fn DocxForm(
         <p class="wa-dialog__body wa-manuscript__note">
             "Your name, contact and these choices are kept on this device only, in its settings file, which is not encrypted."
         </p>
+        {move || (tks.get() > 0).then(|| view! {
+            <p class="wa-dialog__body wa-backup__warning">
+                <Icon name="edit_note" />
+                <span>{tk_warning(tks.get())}</span>
+            </p>
+        })}
         <p class="wa-dialog__body wa-backup__warning">
             <Icon name="visibility" />
             <span>"The .docx file is not encrypted: anyone who can open it can read it."</span>
@@ -99,6 +113,30 @@ fn Look(fields: Fields) -> impl IntoView {
             <span>"Underline instead of italics (the typewriter convention)"</span>
             <Switch checked=move || underline.get() on_toggle=move |on| underline.set(on) />
         </label>
+    }
+}
+
+/// Counts the `TK`s left in the manuscript under `root` into `tks`.
+fn count_tks(app: AppState, root: PageId, tks: RwSignal<usize>) {
+    spawn_local(async move {
+        if let Ok(text) = app.call(&CompileManuscript { root }).await {
+            let found = loose_ends(&text)
+                .iter()
+                .filter(|found| found.kind == LooseEndKind::Tk)
+                .count();
+            tks.set(found);
+        }
+    });
+}
+
+/// The warning for `count` placeholders left in the manuscript.
+fn tk_warning(count: usize) -> String {
+    if count == 1 {
+        "This manuscript still has 1 TK placeholder; it's highlighted in the file.".to_owned()
+    } else {
+        format!(
+            "This manuscript still has {count} TK placeholders; they're highlighted in the file."
+        )
     }
 }
 

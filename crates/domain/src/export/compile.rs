@@ -6,7 +6,7 @@ use super::tree::Vault;
 use crate::ids::PageId;
 use crate::kind::builtin;
 use crate::links::{LinkTarget, find_links};
-use crate::markers::strip_comments;
+use crate::markers::comment_spans;
 use crate::page::Page;
 use crate::sizes::strip_sizes;
 
@@ -18,7 +18,8 @@ const SCENE_BREAK: &str = "* * *";
 pub(super) enum Block {
     /// A book (1), part (2) or chapter (3) title.
     Heading(usize, String),
-    /// A page's text: comments removed, links as their text, trimmed, never empty.
+    /// A page's text: comments removed, links as their text, trimmed, never empty; size
+    /// tags kept (the `.docx` sizes the text, the Markdown compile drops them).
     Text(String),
     /// Between two scenes that no heading separates.
     SceneBreak,
@@ -37,7 +38,7 @@ pub fn compile_manuscript(root: PageId, pages: &BTreeMap<PageId, Page>) -> Strin
         .into_iter()
         .map(|block| match block {
             Block::Heading(level, title) => format!("{} {title}", "#".repeat(level)),
-            Block::Text(text) => text,
+            Block::Text(text) => strip_sizes(&text),
             Block::SceneBreak => SCENE_BREAK.to_owned(),
         })
         .collect();
@@ -93,9 +94,9 @@ pub(super) fn heading(title: &str) -> String {
     }
 }
 
-/// `body` without comments or size tags and with links shown as their text, trimmed.
+/// `body` without comments and with links shown as their text, trimmed.
 fn plain_text(body: &str, pages: &BTreeMap<PageId, Page>) -> String {
-    let body = strip_sizes(&strip_comments(body));
+    let body = without_comments(body);
     let mut out = String::with_capacity(body.len());
     let mut from = 0;
     for link in find_links(&body) {
@@ -111,6 +112,26 @@ fn plain_text(body: &str, pages: &BTreeMap<PageId, Page>) -> String {
     }
     out.push_str(body.get(from..).unwrap_or_default());
     rules_apart(out.trim())
+}
+
+/// `body` with its comments removed; a space that a removed comment leaves doubled is dropped.
+fn without_comments(body: &str) -> String {
+    let mut pieces = Vec::new();
+    let mut from = 0;
+    for span in comment_spans(body) {
+        pieces.push(body.get(from..span.start).unwrap_or_default());
+        from = span.end;
+    }
+    pieces.push(body.get(from..).unwrap_or_default());
+    let mut out = String::with_capacity(body.len());
+    for (index, piece) in pieces.iter().enumerate() {
+        let piece = match piece.strip_prefix(' ') {
+            Some(rest) if index > 0 && out.ends_with(' ') => rest,
+            _ => piece,
+        };
+        out.push_str(piece);
+    }
+    out
 }
 
 /// `text` with a blank line before every horizontal rule that follows a line of text.
@@ -143,7 +164,13 @@ fn is_rule(line: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_rule, rules_apart};
+    use super::{is_rule, rules_apart, without_comments};
+
+    #[test]
+    fn a_removed_comment_leaves_one_space() {
+        assert_eq!(without_comments("a %%note%% b"), "a b", "doubled space");
+        assert_eq!(without_comments("a  b %%x%%"), "a  b ", "kept as typed");
+    }
 
     #[test]
     fn rules_are_the_commonmark_thematic_breaks() {

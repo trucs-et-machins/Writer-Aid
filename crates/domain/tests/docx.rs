@@ -1,5 +1,5 @@
 //! The standard manuscript `.docx`: the zip opens, every part is well-formed XML, and the
-//! text is what a submission needs (italics, scene breaks, plain links, no comments).
+//! text is what a submission needs (italics, scene breaks, plain links, no comments, TK marked).
 
 #[cfg(test)]
 mod tests {
@@ -227,17 +227,15 @@ mod tests {
                 "<w:b/></w:rPr><w:t xml:space=\"preserve\">salt<",
                 "bold kept",
             ),
-            (
-                ">Mira asked the captain at <",
-                "links as text, comments gone",
-            ),
+            (">Mira asked the captain at <", "links as text, no comments"),
             (">Of smoke, <", "title links flattened"),
-            ("She &amp; he &lt;waited&gt;.<", "escaped, TK dropped"),
+            ("She &amp; he &lt;waited&gt; <", "escaped"),
+            ("\"yellow\"/></w:rPr><w:t xml:space=\"preserve\">TK<", "TK"),
             (">END<", "END"),
         ] {
             assert!(xml.contains(needle), "{what}: {needle}");
         }
-        for gone in ["[[", "gate?", "open on", "TK", "blurb"] {
+        for gone in ["[[", "gate?", "open on", "blurb"] {
             assert!(!xml.contains(gone), "{gone} left out");
         }
         assert_eq!(xml.matches(">#<").count(), 1, "one scene break");
