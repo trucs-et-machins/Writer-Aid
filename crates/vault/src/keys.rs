@@ -40,7 +40,7 @@ impl MasterKey {
 
     /// The envelope key of the vault `vault`. The profile is part of every subkey, so no
     /// key of a real vault ever opens a synthetic one, or the other way round.
-    #[cfg(test)]
+    #[cfg(any(test, fuzzing))]
     pub(crate) fn object_key(
         &self,
         vault: &VaultId,
