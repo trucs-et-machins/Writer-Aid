@@ -173,4 +173,22 @@ mod tests {
             "a scene alone, unknown link dropped"
         );
     }
+
+    #[test]
+    fn size_tags_stay_in_markdown_and_leave_the_manuscript() {
+        let mut pages = Pages::new();
+        add(&mut pages, 1, "book", "Tide", None);
+        add(&mut pages, 2, "scene", "Arrival", Some(1)).body =
+            "A <big>loud</big> and <small>quiet</small> word.".to_owned();
+        assert_eq!(
+            compile_manuscript(id(1), &pages),
+            "# Tide\n\nA loud and quiet word.\n",
+            "text kept, tags dropped"
+        );
+        let kept = export_markdown(&pages).iter().any(|file| {
+            file.content
+                .contains("<big>loud</big> and <small>quiet</small>")
+        });
+        assert!(kept, "the Markdown export keeps the tags");
+    }
 }

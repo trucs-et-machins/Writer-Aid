@@ -1,4 +1,6 @@
 import { EditorView, ViewPlugin } from "@codemirror/view";
+import { coarsePointer } from "./format/bar";
+import { showFormatMenu } from "./format/menu";
 import { type LinkTarget, linkAt, openable } from "./linkat";
 import { closeMenu, type MenuItem, showMenu } from "./menu";
 import { type Misspelling, misspellingAt } from "./spell/plugin";
@@ -41,10 +43,15 @@ function pillAt(target: EventTarget | null): LinkTarget | null {
   return page ? { kind: "page", page, text: `[[@${page}]]` } : null;
 }
 
+function isTouch(event: MouseEvent): boolean {
+  return Reflect.get(event, "pointerType") === "touch" || coarsePointer();
+}
+
 /**
  * Right-click (or long press) on a link: our own Open link / Copy link instead of the
  * WebView's items, which cannot work here. On a misspelled word: suggestions and Add to
- * dictionary. Elsewhere the WebView's menu stays.
+ * dictionary. Elsewhere a right-click shows the formatting menu (`format/menu.ts`); a long
+ * press keeps the system's selection menu.
  */
 export const linkMenu = [
   EditorView.domEventHandlers({
@@ -54,7 +61,12 @@ export const linkMenu = [
       const word = link ? null : misspellingAt(view, pos);
       if (!link && !word) {
         closeMenu(view);
-        return false;
+        if (isTouch(event)) {
+          return false;
+        }
+        event.preventDefault();
+        showFormatMenu(view, event.clientX, event.clientY);
+        return true;
       }
       event.preventDefault();
       if (link) {

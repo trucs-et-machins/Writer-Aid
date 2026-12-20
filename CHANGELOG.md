@@ -8,6 +8,15 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 
 ### Added
 
+- **Formatting without Markdown**: select text and a small toolbar offers bold, italic,
+  strikethrough, larger and smaller text, headings, quote, list, link and clear formatting
+  (on phones it sits above the keyboard, clear of the system's own menu). A right-click in
+  the text opens the same formats with their shortcuts, plus numbered list, scene break and
+  Cut / Copy / Paste. New keys: Ctrl+Shift+X strikethrough, Ctrl+1, 2, 3 headings (Cmd on a
+  Mac). Each command toggles the Markdown markers, so the text stays plain Markdown.
+- **Larger and smaller text** inside a paragraph, saved as `<big>…</big>` and
+  `<small>…</small>`: other Markdown apps show the size, the compiled manuscript keeps just
+  the words, and word counts ignore the tags.
 - **Visual timeline** (Timeline › **List | Visual**; the binder's Timeline opens the one you
   used last): story time as an axis in your own calendar, years down to hours. Scenes are
   blocks on their days (ranges as long blocks), coloured by chapter or part; scenes without a

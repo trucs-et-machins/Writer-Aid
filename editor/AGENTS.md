@@ -16,8 +16,8 @@ loads it with a classic `<script>` before the wasm calls it. No logging anywhere
 | `setTitles(h, titlesJson)` | `[{id, title, kind, aliases}]`; order = suggestion order for an empty `[[` |
 | `setMarks(h, marksJson)` | Marks `[{from, to, kind, note, setup_label}]`, UTF-8 byte offsets of the current text; kinds `fix cut check idea good setup payoff` |
 | `setPeek(h, peekJson)` | Answers `peek`: `{id, title, kind, trashed, summary, excerpt}` (`PagePeek`) or `{id, gone: true}` |
-| `showTip(h, source)` | Opens the first card of `spell`, `mark`, `lens` or `link` once one shows (demo screenshots) |
-| `exec(h, name) → bool` | `undo redo emDash quotes italic bold tk link heading sceneBreak` |
+| `showTip(h, source)` | Opens the first card of `spell`, `mark`, `lens` or `link` once one shows; `format` selects a few words (toolbar), `formatmenu` also right-clicks (demo screenshots) |
+| `exec(h, name) → bool` | `undo redo emDash quotes tk heading`, and every format: `bold italic strike big small h1 h2 h3 quote bullets numbers sceneBreak link clear` |
 | `focus(h)` | Focuses the text (opens the phone keyboard) |
 | `setCursor(h, offset)` | Cursor to a UTF-8 byte offset, centered |
 | `destroy(h)` | Removes the editor; pending events are dropped |
@@ -89,10 +89,17 @@ Keep the `Closure` alive until `destroy`. Exceptions it throws are reported, not
   `lens/en.json`, `lens/fr.json` (`stop`, `filter`; phrases allowed). `auto` guesses from
   function words in the first 20 000 characters.
 - Focus mode treats each line as a paragraph. `TK` and `%%comments%%` match `wa-domain` markers.
+- Formatting (`src/format/`, ADR 0021): `actions.ts` lists each format (label, glyph, key:
+  Ctrl+B/I, Ctrl+Shift+X, Ctrl+1/2/3, Ctrl+K). Inline formats toggle per selected line (bare
+  cursor: its word), `<big>`/`<small>` swap; line formats replace any block marker, never on
+  rules; Clear keeps links. Right-click off links and misspellings: the formatting menu (long
+  press keeps the system's). The selection toolbar floats above the selection (`place.ts`),
+  or docks on touch screens and windows under 600 px at `--wa-formatbar-bottom` (UI-set).
 - Markdown is GFM without setext headings (`language.ts`): `---` under a line is a rule.
   Rules (`---`, `***`, `___`) are drawn as a line (`hr.ts`); the text shows with the cursor on it.
-- Rendered Markdown (`src/render/`, `rendered: true`): `*`, `_`, `**`, `~~`, `#`, `>` and the
-  brackets and address of `[text](url)` are hidden by empty replace decorations, except on
+- Rendered Markdown (`src/render/`, `rendered: true`): `*`, `_`, `**`, `~~`, `#`, `>`, the
+  brackets and address of `[text](url)` and paired `<big>`/`<small>` tags (their text
+  larger or smaller) are hidden by empty replace decorations, except on
   every line a selection touches. Never inside `[[links]]` or on rules. Decorations only
   ([ADR 0021](../docs/adr/0021-rendered-markdown.md)): each layer is its own plugin and claims
   its own replaced ranges, so mark layers (lens, spelling, reading marks) stack freely.

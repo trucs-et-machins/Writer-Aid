@@ -5,6 +5,7 @@ import { type Config, parseConfig } from "./config";
 import { Debouncer } from "./debounce";
 import { changeBetween } from "./diff";
 import { baseExtensions, configExtensions } from "./extensions";
+import { showFormatDemo } from "./format/demo";
 import { parseMarks } from "./markspans";
 import { indexAtByte, utf8Length } from "./offsets";
 import { parsePeek, setPeekEffect } from "./peek";
@@ -114,10 +115,16 @@ export class Instance {
     }
   }
 
-  /** Opens the first card of `source` (spell, mark, lens, link) once one shows: for screenshots. */
+  /**
+   * Opens the first card of `source` (spell, mark, lens, link) once one shows, or the
+   * formatting toolbar (`format`) or menu (`formatmenu`) on a few words: for screenshots.
+   */
   showTip(source: string, tries = TIP_TRIES): void {
     const attempt = (): void => {
-      if (!showFirstTip(this.view, source) && tries > 1) {
+      const shown = source.startsWith("format")
+        ? showFormatDemo(this.view, source)
+        : showFirstTip(this.view, source);
+      if (!shown && tries > 1) {
         setTimeout(() => this.showTip(source, tries - 1), TIP_RETRY);
       }
     };

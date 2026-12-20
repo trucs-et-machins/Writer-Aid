@@ -13,6 +13,10 @@ import { findRendering } from "./find";
 const hide = Decoration.replace({});
 const quoteLine = Decoration.line({ class: "cm-wa-quote" });
 const linkText = Decoration.mark({ class: "cm-wa-mdlink" });
+const sized = {
+  big: Decoration.mark({ class: "cm-wa-big" }),
+  small: Decoration.mark({ class: "cm-wa-small" }),
+};
 
 function build(view: EditorView): DecorationSet {
   const ranges: Array<Range<Decoration>> = [];
@@ -28,6 +32,11 @@ function build(view: EditorView): DecorationSet {
     }
     for (const [from, to] of found.linkTexts) {
       ranges.push(linkText.range(from, to));
+    }
+    for (const [from, to, size] of found.sizes) {
+      if (to > from) {
+        ranges.push(sized[size].range(from, to));
+      }
     }
   }
   return RangeSet.of(ranges, true);
@@ -58,12 +67,15 @@ const renderTheme = EditorView.theme({
     paddingLeft: "0.9em",
     color: onSurfaceVariant,
   },
+  ".cm-wa-big": { fontSize: "1.25em" },
+  ".cm-wa-small": { fontSize: "0.82em" },
   ".cm-wa-mdlink": { color: primary, textDecoration: "underline", textUnderlineOffset: "0.2em" },
 });
 
 /**
- * Rendered Markdown (live preview): `*`, `_`, `**`, `~~`, `#`, `>` and link brackets are
+ * Rendered Markdown (live preview): `*`, `_`, `**`, `~~`, `#`, `>`, link brackets and size tags are
  * hidden except on the lines a selection touches while focused. Decorations only: the text
  * stays as written, and other layers (pills, rules, lens, spelling, marks) stack on top.
+ * `<big>`/`<small>` text shows larger or smaller, tags shown or not.
  */
 export const renderedMarkdown = [renderPlugin, renderTheme];

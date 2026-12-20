@@ -71,3 +71,14 @@
     display: none;
   }
 }
+
+/* The editor's formatting bar docks on touch screens, right above the thumb bar (or the
+   keyboard), never where the system's own selection menu floats. */
+:root {
+  --wa-formatbar-bottom: calc(var(--wa-keyboard-inset, 0px) + var(--wa-inset-bottom));
+}
+
+:root:has(.wa-page-thumbs) {
+  --wa-formatbar-bottom: calc(var(--wa-size-thumbbar) + var(--wa-keyboard-inset, 0px)
+    + var(--wa-inset-bottom));
+}

@@ -1,5 +1,6 @@
 import { syntaxTree } from "@codemirror/language";
 import type { EditorState } from "@codemirror/state";
+import { type Size, sizeSpans } from "../format/sizes";
 import { findLinks } from "../links";
 
 /** What rendered Markdown does to a document range. */
@@ -10,6 +11,8 @@ export interface Rendering {
   quoteLines: number[];
   /** `[from, to)` of each Markdown link's visible text. */
   linkTexts: Array<[number, number]>;
+  /** `[from, to, size]` of the text between each pair of `<big>` or `<small>` tags. */
+  sizes: Array<[number, number, Size]>;
 }
 
 /** Marks hidden with the space after them: `#`, `>`. */
@@ -96,7 +99,7 @@ function hideNode(state: EditorState, node: Node, result: Rendering): void {
 }
 
 /**
- * Markup rendered Markdown hides between `from` and `to`, except inside `[[wiki links]]`
+ * Markup rendered Markdown hides between `from` and `to` (size tags too), except inside `[[wiki links]]`
  * (shown as pills) and, while the editor has focus, on lines a selection touches. The text
  * itself never changes.
  */
@@ -109,7 +112,7 @@ export function findRendering(
   const active = focused ? activeSpans(state) : [];
   const wiki = wikiSpans(state, from, to);
   const shown = (a: number, b: number): boolean => touches(active, a, b) || touches(wiki, a, b);
-  const result: Rendering = { hidden: [], quoteLines: [], linkTexts: [] };
+  const result: Rendering = { hidden: [], quoteLines: [], linkTexts: [], sizes: [] };
   syntaxTree(state).iterate({
     from,
     to,
@@ -121,6 +124,14 @@ export function findRendering(
       }
     },
   });
+  for (const span of sizeSpans(state, from, to)) {
+    if (!touches(wiki, span.open[0], span.close[1])) {
+      result.sizes.push([span.open[1], span.close[0], span.size]);
+      if (!touches(active, span.open[0], span.close[1])) {
+        result.hidden.push(span.open, span.close);
+      }
+    }
+  }
   result.hidden.sort((a, b) => a[0] - b[0]);
   result.quoteLines = [...new Set(result.quoteLines)].sort((a, b) => a - b);
   return result;
