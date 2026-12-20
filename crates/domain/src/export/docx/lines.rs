@@ -165,4 +165,29 @@ mod tests {
             assert!(!text_only.contains(marker), "{marker} left in {text_only}");
         }
     }
+
+    #[test]
+    fn a_hash_needs_a_space_to_be_a_heading() {
+        assert_eq!(
+            classify("#1 bestseller"),
+            Line::Plain("#1 bestseller"),
+            "digit"
+        );
+        assert_eq!(classify("#"), Line::Rule, "lone hash is a scene break");
+    }
+
+    #[test]
+    fn triple_markers_close_bold_and_italic() {
+        let mut xml = String::new();
+        text_paragraphs(&mut xml, "**bold *italic***", false);
+        assert!(!xml.contains('*'), "{xml}");
+        assert!(
+            xml.contains("<w:rPr><w:b/></w:rPr><w:t xml:space=\"preserve\">bold <"),
+            "{xml}"
+        );
+        assert!(
+            xml.contains("<w:b/><w:i/></w:rPr><w:t xml:space=\"preserve\">italic<"),
+            "{xml}"
+        );
+    }
 }

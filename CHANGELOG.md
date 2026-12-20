@@ -107,6 +107,8 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
   `<big>` left in the text. A forgotten **TK** now stays in the file, highlighted yellow, so
   you see it in Word (it used to vanish, leaving "-coloured" from "TK-coloured"), and the
   export dialog says how many are left.
+- The manuscript **DOCX** keeps `***bold italic***` and mixed runs such as `**bold *italic***`
+  as real formatting, and a `#` not followed by a space stays text ("#1 bestseller").
 
 ### Security
 
