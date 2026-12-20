@@ -82,3 +82,33 @@ fn a_version_that_cannot_be_imported_yet_stays_set_aside() {
     assert!(!file.exists(), "imported");
     assert_eq!(copies(&device, &device.ask(&Binder).unwrap()), 1, "kept");
 }
+
+#[test]
+fn a_kept_header_copy_is_neither_imported_nor_removed() {
+    let (device, file, _bytes) = set_aside();
+    let header = device
+        .manager
+        .paths
+        .kept()
+        .join("vault-header-0123abcd.json");
+    fsx::write_atomic(&header, b"damaged header").unwrap();
+    unlock(&device, PASSPHRASE).unwrap();
+    assert!(!file.exists(), "the page version imported as usual");
+    device.ask(&LockVault).unwrap();
+    unlock(&device, PASSPHRASE).unwrap();
+    assert_eq!(
+        fs::read(&header).unwrap(),
+        b"damaged header",
+        "left as it was"
+    );
+    assert_eq!(
+        copies(&device, &device.ask(&Binder).unwrap()),
+        1,
+        "not a page"
+    );
+    assert_eq!(
+        device.ask(&UnreadableVersions).unwrap(),
+        0,
+        "not unreadable"
+    );
+}
