@@ -8,6 +8,7 @@ use crate::kind::builtin;
 use crate::links::{LinkTarget, find_links};
 use crate::markers::strip_comments;
 use crate::page::Page;
+use crate::sizes::strip_sizes;
 
 /// Line between two scenes that no heading separates.
 const SCENE_BREAK: &str = "* * *";
@@ -26,8 +27,9 @@ pub(super) enum Block {
 /// The manuscript under `root` as one Markdown document, in binder order.
 ///
 /// Books, parts and chapters become `#`, `##` and `###` headings; other pages
-/// add their text, with `* * *` between consecutive scenes. Comments are removed,
-/// links become their visible text (label, else title) and trashed pages are skipped.
+/// add their text, with `* * *` between consecutive scenes. Comments and size tags
+/// (`<big>`, `<small>`) are removed, links become their visible text (label, else title)
+/// and trashed pages are skipped.
 /// A rule (`---`, `***`, `___`) right under a line of text gets a blank line before it, so
 /// Markdown tools show a rule there, not a heading.
 pub fn compile_manuscript(root: PageId, pages: &BTreeMap<PageId, Page>) -> String {
@@ -91,9 +93,9 @@ pub(super) fn heading(title: &str) -> String {
     }
 }
 
-/// `body` without comments and with links shown as their text, trimmed.
+/// `body` without comments or size tags and with links shown as their text, trimmed.
 fn plain_text(body: &str, pages: &BTreeMap<PageId, Page>) -> String {
-    let body = strip_comments(body);
+    let body = strip_sizes(&strip_comments(body));
     let mut out = String::with_capacity(body.len());
     let mut from = 0;
     for link in find_links(&body) {

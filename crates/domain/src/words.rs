@@ -4,13 +4,15 @@ use unicode_segmentation::UnicodeSegmentation;
 
 use crate::links::{LinkTarget, find_links};
 use crate::markers::strip_comments;
+use crate::sizes::strip_sizes;
 
 /// Number of words in `body`.
 ///
 /// Comments are skipped, links count their visible text (label, or nothing for
-/// id links without a label), and Markdown symbols (`#`, `*`, `>`, `-`) are not words.
+/// id links without a label), and Markdown symbols (`#`, `*`, `>`, `-`) and size tags
+/// (`<big>`, `<small>`) are not words.
 pub fn count_words(body: &str) -> u32 {
-    let text = strip_comments(body);
+    let text = strip_sizes(&strip_comments(body));
     let mut total = 0_u32;
     let mut from = 0;
     for link in find_links(&text) {
@@ -62,6 +64,11 @@ mod tests {
     fn markdown_symbols_are_not_words() {
         let body = "# Title\n\n> **Bold** move\n\n- one\n* two\n\n---\n";
         assert_eq!(count_words(body), 5, "only the words count");
+    }
+
+    #[test]
+    fn size_tags_are_not_words() {
+        assert_eq!(count_words("A <big>loud</big> <small>hush</small>"), 3);
     }
 
     #[test]
