@@ -62,6 +62,12 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 - The phone **Details** sheet opens without a blue focus box on its drag handle; the ring
   still shows when Tab reaches it.
 
+### Security
+
+- The app's programming interface is no longer a global that every script in the window can
+  reach (`withGlobalTauri` is off), and the window may now only listen to app events, never
+  stop listening or send its own. Nothing changes for you.
+
 ## Older versions
 
 0.5.0 to 0.5.2: [docs/changelog/0.5.md](docs/changelog/0.5.md). 0.4.1: [docs/changelog/0.4.md](docs/changelog/0.4.md). 0.3.0: [docs/changelog/0.3.md](docs/changelog/0.3.md). 0.1.0 to 0.2.1:

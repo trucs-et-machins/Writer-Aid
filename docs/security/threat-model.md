@@ -22,6 +22,9 @@ flowchart LR
 Plaintext exists only in the WebView and backend RAM. The WebView has no network access; only the backend talks to the remote.
 It may load only the app's own origin (plus the dev server in debug builds), and every new window is refused. Rust opens two Dropbox
 pages in the system browser: the sign-in and the fixed App Console. The UI can open nothing and has no opener permission.
+The Tauri API is not a page global (`withGlobalTauri` off, WA-F6): the UI calls `window.__TAURI_INTERNALS__.invoke`,
+which Tauri always injects. That object is still reachable by any script in the page, so the real fence is the CSP
+(own scripts only) and the `default` capability: `call`, listening to events, the back-button listener and exit, pinned by a test.
 
 ## Threats
 

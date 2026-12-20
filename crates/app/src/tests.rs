@@ -27,6 +27,7 @@ mod marks;
 mod missing;
 mod moved;
 mod newer;
+mod no_global;
 mod own_key;
 mod prefix;
 mod purge;

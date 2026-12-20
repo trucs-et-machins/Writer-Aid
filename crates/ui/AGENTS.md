@@ -2,6 +2,9 @@
 
 Leptos 0.8 (CSR) compiled to wasm by Trunk. Talks only through `wa-api` calls: to the Tauri app
 (`invoke("call", { request })`), or with feature `demo` to `wa-workspace` in the tab.
+`withGlobalTauri` is off: `tauri.rs` uses `window.__TAURI_INTERNALS__` (`invoke`, `transformCallback`)
+for calls, events (`plugin:event|listen`), the Android back button (an IPC channel) and exit.
+Never use the API global; `wa-app`'s `tests/no_global.rs` fails if any UI or editor source does.
 
 ## Module map
 
