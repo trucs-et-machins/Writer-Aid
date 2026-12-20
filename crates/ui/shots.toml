@@ -11,6 +11,7 @@
 # `?tip=spell|mark|lens|link` opens the first card of that kind in the editor; `?tip=format`
 # selects a few words (selection toolbar), `?tip=formatmenu` also opens the formatting menu.
 # `?hat=draft|edit` wears that hat on the page.
+# `?markdown=everywhere|plain` shows Markdown symbols on every line, or plain text.
 # `?lens` opens the page with the edit lens on; `/page/demo:fr_essai` is a short French note.
 # `?fingerprint` offers fingerprint unlock (Android), `?fingerprint=on` with it turned on;
 # `?shared` holds two shared texts while locked.
@@ -1983,4 +1984,46 @@ viewport = "phone"
 name = "format-menu-dark-desktop"
 route = "/page/1pj6se48sc43j6kvzvt5g08jrt?tip=formatmenu"
 theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "markdown-hidden-light-desktop"
+route = "/page/demo:s_pane?hat=draft"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "markdown-hidden-dark-desktop"
+route = "/page/demo:s_pane?hat=draft"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "markdown-everywhere-light-desktop"
+route = "/page/demo:s_pane?hat=draft&markdown=everywhere"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "markdown-everywhere-dark-desktop"
+route = "/page/demo:s_pane?hat=draft&markdown=everywhere"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "markdown-plain-light-desktop"
+route = "/page/demo:s_pane?hat=draft&markdown=plain"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "markdown-plain-dark-desktop"
+route = "/page/demo:s_pane?hat=draft&markdown=plain"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "settings-writing-light-desktop"
+route = "/settings?section=writing&markdown=everywhere"
+theme = "light"
 viewport = "desktop"

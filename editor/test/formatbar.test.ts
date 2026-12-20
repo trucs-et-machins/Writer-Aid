@@ -65,7 +65,7 @@ test("rendered Markdown hides size tags and sizes the text", () => {
   ensureSyntaxTree(state, doc.length, 5000);
   const found = findRendering(state);
   assert.deepEqual(
-    found.hidden.map(([from, to]) => doc.slice(from, to)),
+    found.markup.map(([from, to]) => doc.slice(from, to)),
     ["<big>", "</big>", "<small>", "</small>"],
   );
   assert.deepEqual(

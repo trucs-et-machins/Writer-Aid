@@ -39,7 +39,7 @@ fn lens_language_round_trips_and_defaults_to_auto() {
     assert_eq!(loaded.editor.lens_language, LensLanguage::Auto, "guessed");
     assert_eq!(
         loaded.editor.markup,
-        Markup::Rendered,
+        Markup::Hidden,
         "rendered Markdown starts on"
     );
     assert_eq!(
@@ -82,6 +82,18 @@ fn starting_hat_round_trips() {
     settings.editor.hat = Hat::Draft;
     let json = serde_json::to_string(&settings).unwrap();
     assert!(json.contains("\"hat\":\"draft\""), "{json}");
+    assert_eq!(serde_json::from_str::<Settings>(&json).unwrap(), settings);
+}
+
+#[test]
+fn the_old_markdown_switch_becomes_hidden_or_shown_everywhere() {
+    let on: Markup = serde_json::from_str("\"rendered\"").unwrap();
+    let off: Markup = serde_json::from_str("\"shown\"").unwrap();
+    assert_eq!((on, off), (Markup::Hidden, Markup::Everywhere), "on, off");
+    let mut settings = Settings::default();
+    settings.editor.markup = Markup::Plain;
+    let json = serde_json::to_string(&settings).unwrap();
+    assert!(json.contains("\"markup\":\"plain\""), "{json}");
     assert_eq!(serde_json::from_str::<Settings>(&json).unwrap(), settings);
 }
 

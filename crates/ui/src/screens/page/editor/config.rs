@@ -24,22 +24,6 @@ impl From<Lens> for bool {
     }
 }
 
-/// Whether rendered Markdown is on; sent as a JSON boolean.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(into = "bool")]
-pub enum Rendered {
-    /// Markup always shows.
-    Off,
-    /// Markup hides except on the lines being edited.
-    On,
-}
-
-impl From<Rendered> for bool {
-    fn from(rendered: Rendered) -> Self {
-        rendered == Rendered::On
-    }
-}
-
 /// Whether reading marks show on the text; sent as a JSON boolean.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(into = "bool")]
@@ -93,8 +77,9 @@ pub struct EditorConfig {
     pub lens: Lens,
     /// Edit lens word lists: `auto`, `en` or `fr`.
     pub lens_language: &'static str,
-    /// Rendered Markdown: markup hidden except on the lines being edited.
-    pub rendered: Rendered,
+    /// Markdown markup: `hidden` except on the lines being edited, dimmed `everywhere`, or
+    /// `plain` text without styling.
+    pub markdown: &'static str,
     /// Spelling dictionaries: `off`, `en`, `fr` or `both`.
     pub spelling: &'static str,
     /// Words added to the spelling dictionary (kept in the vault).
@@ -130,9 +115,10 @@ impl EditorConfig {
                 LensLanguage::English => "en",
                 LensLanguage::French => "fr",
             },
-            rendered: match prefs.markup {
-                Markup::Rendered => Rendered::On,
-                Markup::Shown => Rendered::Off,
+            markdown: match prefs.markup {
+                Markup::Hidden => "hidden",
+                Markup::Everywhere => "everywhere",
+                Markup::Plain => "plain",
             },
             spelling: match prefs.spelling {
                 Spelling::Off => "off",

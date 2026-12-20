@@ -38,8 +38,10 @@ page shows how the pieces fit.
 - Editor cards (spelling, reading mark, lens, link): drawn by the editor; a link card's
   `peek` event is answered with `page.peek` (`page/events.rs`); a touch tap on a link opens
   its card, a bottom sheet under 600 px. Demo: `?tip=spell|mark|lens|link`.
-- Rendered Markdown: `EditorPrefs.markup` (Settings → Writing, `settings/writing.rs`), sent
-  as `rendered`; on unless the writer turns it off.
+- Markdown symbols: `EditorPrefs.markup` (Settings → Writing → Hidden | Shown everywhere |
+  Plain, `settings/writing.rs`), sent as `markdown`; the page menu's "Show Markdown symbols"
+  (`page/menu/modes.rs`) switches Hidden ↔ Shown everywhere. Hats never change it.
+  Demo: `?markdown=everywhere|plain`.
 - Spelling: `EditorPrefs.spelling` (Settings → Spelling, `settings/spelling.rs`), sent as
   `spelling`; added words come from the vault (`dictionary.*` calls, `state/dictionary.rs`,
   `use_dictionary()`), sent as `spellWords`; the editor's `add-word` event calls

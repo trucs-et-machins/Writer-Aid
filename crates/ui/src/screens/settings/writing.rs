@@ -1,4 +1,4 @@
-//! Writing: the starting hat, focus mode, typewriter, rendered Markdown, French typography, edit lens language.
+//! Writing: the starting hat, focus mode, typewriter, Markdown symbols, French typography, edit lens language.
 
 use leptos::prelude::{IntoView, Signal, With, component, view};
 use wa_api::{Hat, LensLanguage, Markup, Typography};
@@ -7,7 +7,7 @@ use super::row::{Row, Section, SwitchRow};
 use crate::components::Segmented;
 use crate::state::use_app;
 
-/// The starting hat, focus mode, typewriter scrolling, rendered Markdown, French typography and the edit lens
+/// The starting hat, focus mode, typewriter scrolling, Markdown symbols, French typography and the edit lens
 /// language.
 #[component]
 pub fn Writing() -> impl IntoView {
@@ -27,7 +27,7 @@ pub fn Writing() -> impl IntoView {
                 checked=Signal::derive(move || app.settings.with(|s| s.editor.typewriter))
                 on_toggle=move |on| app.edit_settings(|s| s.editor.typewriter = on)
             />
-            <RenderedRow />
+            <MarkdownRow />
             <SwitchRow
                 title="French typography"
                 detail="As you type: «\u{202f}guillemets\u{202f}» and no-break spaces before ;\u{a0}:\u{a0}!\u{a0}?"
@@ -56,21 +56,28 @@ pub fn Writing() -> impl IntoView {
     }
 }
 
-/// Rendered Markdown on or off (on by default).
+/// How Markdown symbols show: hidden but on the line being edited (the default), shown
+/// dimmed on every line, or plain text without styling.
 #[component]
-fn RenderedRow() -> impl IntoView {
+fn MarkdownRow() -> impl IntoView {
     let app = use_app();
     view! {
-        <SwitchRow
-            title="Rendered Markdown"
-            detail="Hide * _ # > and link brackets, except on the line you are editing."
-            checked=Signal::derive(move || app.settings.with(|s| s.editor.markup == Markup::Rendered))
-            on_toggle=move |on| {
-                app.edit_settings(|s| {
-                    s.editor.markup = if on { Markup::Rendered } else { Markup::Shown };
-                });
-            }
-        />
+        <Row
+            title="Markdown symbols"
+            detail="The * _ # > and link brackets. Hidden shows them only on the line you are editing; the page menu switches too."
+            stack=true
+        >
+            <Segmented
+                label="Markdown symbols"
+                options=vec![
+                    (Markup::Hidden, "Hidden"),
+                    (Markup::Everywhere, "Shown everywhere"),
+                    (Markup::Plain, "Plain"),
+                ]
+                selected=Signal::derive(move || app.settings.with(|s| s.editor.markup))
+                on_select=move |chosen| app.edit_settings(|s| s.editor.markup = chosen)
+            />
+        </Row>
     }
 }
 

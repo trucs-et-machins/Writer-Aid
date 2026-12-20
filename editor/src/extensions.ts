@@ -44,7 +44,6 @@ export function baseExtensions(emit: Emit, onUpdate: (update: ViewUpdate) => voi
   return [
     emitFacet.of(emit),
     proseMarkdown,
-    markdownHighlighting,
     horizontalRules,
     history(),
     EditorView.lineWrapping,
@@ -80,7 +79,7 @@ export function configExtensions(config: Config): Extension {
     config.focusMode ? focusMode : [],
     config.typewriter ? typewriter : [],
     typography(config),
-    config.rendered ? renderedMarkdown : [],
+    markdown(config),
     config.draft ? quiet : aids(config),
   ];
 }
@@ -101,6 +100,14 @@ function aids(config: Config): Extension {
     config.spelling === "off" ? [] : tipSources.of(spellTips),
     config.marks ? showReadMarks : [],
   ];
+}
+
+/** Markdown styling with symbols hidden or shown everywhere; plain text has neither. */
+function markdown(config: Config): Extension {
+  if (config.markdown === "plain") {
+    return [];
+  }
+  return [markdownHighlighting, renderedMarkdown(config.markdown)];
 }
 
 function typography(config: Config): Extension {

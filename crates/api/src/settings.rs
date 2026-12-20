@@ -64,15 +64,21 @@ pub enum LensLanguage {
     French,
 }
 
-/// How Markdown markup (`*`, `_`, `#`, `>`, link brackets) shows in the editor.
+/// How Markdown markup (`*`, `_`, `#`, `>`, link brackets) shows in the editor. Stored under
+/// the names of the old on/off switch: `rendered` (on) is `Hidden`, `shown` (off, which kept
+/// the styling) is `Everywhere`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Markup {
-    /// Hidden except on the lines being edited (live preview).
+    /// Styled, with markup hidden except on the lines being edited (live preview).
     #[default]
-    Rendered,
-    /// Always shown, as typed.
-    Shown,
+    #[serde(rename = "rendered")]
+    Hidden,
+    /// Styled, with markup dimmed but shown on every line.
+    #[serde(rename = "shown")]
+    Everywhere,
+    /// Shown as typed, without styling.
+    Plain,
 }
 
 /// Which bundled dictionaries check spelling. Kept per device, and so per vault: a device
@@ -108,7 +114,7 @@ pub struct EditorPrefs {
     /// Edit lens word lists. Missing in files written before 0.4: guessed per page.
     #[serde(default)]
     pub lens_language: LensLanguage,
-    /// How Markdown markup shows. Missing in files written before 0.5: rendered.
+    /// How Markdown markup shows. Missing in files written before 0.5: hidden.
     #[serde(default)]
     pub markup: Markup,
     /// Spelling dictionaries. Missing in files written before 0.5: English.
@@ -142,7 +148,7 @@ impl Default for EditorPrefs {
             typewriter: false,
             typography: Typography::English,
             lens_language: LensLanguage::Auto,
-            markup: Markup::Rendered,
+            markup: Markup::Hidden,
             spelling: Spelling::English,
             marks: MarksInEditor::Shown,
             hat: Hat::Edit,

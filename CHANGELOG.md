@@ -17,6 +17,12 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 
 ### Added
 
+- **Markdown symbols, shown everywhere**: Settings › Writing › **Markdown symbols** is now
+  **Hidden** (shown only on the line you are editing, as before), **Shown everywhere** (the
+  `*`, `_`, `#`, `>` and link brackets stay on every line, dimmed, while italics, bold and
+  headings keep their look) or **Plain** (the text as typed, without styling). The page menu's
+  **Show Markdown symbols** switches between Hidden and Shown everywhere. Draft and Edit keep
+  your choice. The old "Rendered Markdown" switch carries over: on is Hidden, off is Shown everywhere.
 - **Wiki table** (Wiki › **Table**): one kind at a time as a table, a row per page and a
   column per sheet field (Age, Home, Role…) plus tags, how many scenes name it and when it
   last changed. Click a heading to sort; **Columns** hides and reorders them, remembered on
