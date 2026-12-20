@@ -6,6 +6,7 @@ use wa_domain::VaultId;
 
 use crate::envelope::{self, Address, MAX_ENVELOPE, ObjectKind};
 use crate::error::VaultError;
+use crate::format::Format;
 use crate::header::{Header, Profile};
 use crate::keys::MasterKey;
 use crate::layout;
@@ -16,8 +17,8 @@ pub(super) fn header_for(dir: &Path, master: &MasterKey) -> Result<Header, Vault
         Ok(header) if header.accepts(master)? => Ok(header),
         Ok(_) => Err(VaultError::BadSecret),
         Err(VaultError::NotFound | VaultError::BadHeader) => {
-            let (vault_id, profile) = told_by_objects(dir, master)?;
-            Header::fresh(vault_id, profile, master)
+            let (vault_id, profile, format) = told_by_objects(dir, master)?;
+            Header::fresh_in(format, vault_id, profile, master)
         },
         Err(other) => Err(other),
     }
@@ -49,8 +50,11 @@ pub(super) fn save_new(dir: &Path, header: &Header) -> Result<(), VaultError> {
     })
 }
 
-/// The vault id and profile of the first object that `master` decrypts.
-fn told_by_objects(dir: &Path, master: &MasterKey) -> Result<(VaultId, Profile), VaultError> {
+/// The vault id, profile and format of the first object that `master` decrypts.
+fn told_by_objects(
+    dir: &Path,
+    master: &MasterKey,
+) -> Result<(VaultId, Profile, Format), VaultError> {
     let mut seen_any = false;
     for kind in ObjectKind::SYNCED {
         for id in layout::list(dir, kind)? {
@@ -58,15 +62,17 @@ fn told_by_objects(dir: &Path, master: &MasterKey) -> Result<(VaultId, Profile),
             let Some(bytes) = layout::read_limited(&path, MAX_ENVELOPE)? else {
                 continue;
             };
-            let Some(address) = Address::peek(&bytes) else {
+            let (Some(address), Some(format)) =
+                (Address::peek(&bytes), envelope::peek_format(&bytes))
+            else {
                 continue;
             };
             seen_any = true;
             let vault_id = VaultId::from_bytes(address.vault);
             for profile in [Profile::Real, Profile::Synthetic] {
-                let key = master.object_key(&vault_id, profile)?;
+                let key = master.object_key_in(format, &vault_id, profile)?;
                 if envelope::open(&key, &address, &bytes).is_ok() {
-                    return Ok((vault_id, profile));
+                    return Ok((vault_id, profile, format));
                 }
             }
         }

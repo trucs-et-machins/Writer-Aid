@@ -6,6 +6,10 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 
 ## Unreleased
 
+### Fixed
+
+- Recovery words now rebuild a missing `vault.json` of a re-keyed vault; before, they were refused as belonging to another vault.
+
 ### Added
 
 - **Wiki table** (Wiki › **Table**): one kind at a time as a table, a row per page and a
