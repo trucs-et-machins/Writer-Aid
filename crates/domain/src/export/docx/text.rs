@@ -1,4 +1,4 @@
-//! Text as Word wants it: XML-escaped, single-spaced.
+//! Text as Word wants it: XML-escaped.
 
 /// `text` safe inside an XML element or attribute: `& < > "` escaped, tabs as spaces, and
 /// the characters XML 1.0 forbids left out.
@@ -18,15 +18,9 @@ pub(super) fn escape(text: &str) -> String {
     out
 }
 
-/// `line` with single spaces: a dropped comment leaves two.
-pub(super) fn single_spaces(line: &str) -> String {
-    let words: Vec<&str> = line.split(' ').filter(|word| !word.is_empty()).collect();
-    words.join(" ")
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{escape, single_spaces};
+    use super::escape;
 
     #[test]
     fn text_is_escaped() {
@@ -35,10 +29,5 @@ mod tests {
             "a&lt;b &amp; &quot;c&quot; d",
             "escaped"
         );
-    }
-
-    #[test]
-    fn spaces_are_single() {
-        assert_eq!(single_spaces(" asked  the captain "), "asked the captain");
     }
 }

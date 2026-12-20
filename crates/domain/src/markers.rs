@@ -26,11 +26,11 @@ pub struct LooseEnd {
 }
 
 /// Byte ranges of one comment: markers included (`start..end`) and text only.
-struct Span {
-    start: usize,
+pub(crate) struct Span {
+    pub(crate) start: usize,
     text_start: usize,
     text_end: usize,
-    end: usize,
+    pub(crate) end: usize,
 }
 
 /// Every loose end in `body`, in order. An unclosed `%%` runs to the end of the body.
@@ -78,7 +78,7 @@ pub fn strip_comments(body: &str) -> String {
     kept
 }
 
-fn comment_spans(body: &str) -> Vec<Span> {
+pub(crate) fn comment_spans(body: &str) -> Vec<Span> {
     let mut spans = Vec::new();
     let mut from = 0;
     while let Some(found) = body.get(from..).and_then(|rest| rest.find("%%")) {

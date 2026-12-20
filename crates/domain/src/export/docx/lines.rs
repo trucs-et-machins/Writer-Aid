@@ -2,7 +2,7 @@
 
 use super::body::paragraph;
 use super::inline::{Base, runs, styled};
-use super::text::{escape, single_spaces};
+use super::text::escape;
 
 /// What a line of scene text is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,11 +24,11 @@ enum Line<'a> {
 /// Each non-blank line of `text` as a paragraph, without its Markdown markers.
 pub(super) fn text_paragraphs(xml: &mut String, text: &str, underline: bool) {
     for line in text.lines() {
-        let line = single_spaces(line.trim());
+        let line = line.trim();
         if line.is_empty() {
             continue;
         }
-        match classify(&line) {
+        match classify(line) {
             Line::Rule => paragraph(xml, "WaCentered", &runs("#", false)),
             Line::Heading("") => {},
             Line::Heading(words) => {
@@ -189,5 +189,19 @@ mod tests {
             xml.contains("<w:b/><w:i/></w:rPr><w:t xml:space=\"preserve\">italic<"),
             "{xml}"
         );
+    }
+
+    #[test]
+    fn deliberate_spaces_survive() {
+        let mut xml = String::new();
+        text_paragraphs(&mut xml, "Roses    are red", false);
+        assert!(xml.contains("Roses    are red"), "{xml}");
+    }
+
+    #[test]
+    fn an_unclosed_half_run_keeps_its_markers() {
+        let mut xml = String::new();
+        text_paragraphs(&mut xml, "***a** b", false);
+        assert!(xml.contains("***a** b"), "{xml}");
     }
 }
