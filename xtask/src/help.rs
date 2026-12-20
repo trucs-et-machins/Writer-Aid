@@ -2,7 +2,7 @@
 
 use crate::util::say;
 
-const COMMANDS: [(&str, &str); 21] = [
+const COMMANDS: [(&str, &str); 23] = [
     ("help", "list commands"),
     (
         "quick",
@@ -32,6 +32,14 @@ const COMMANDS: [(&str, &str); 21] = [
     (
         "shots [--only NAME]",
         "headless screenshots from crates/ui/shots.toml",
+    ),
+    (
+        "gallery",
+        "screenshot gallery in docs/gallery from its screens.toml",
+    ),
+    (
+        "gallery --check",
+        "list gallery images older than their screen's code",
     ),
     ("android build", "debug APK for x86_64 and aarch64"),
     ("android install", "adb install the debug APK"),
