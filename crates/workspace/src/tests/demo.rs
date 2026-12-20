@@ -143,3 +143,36 @@ fn demo_shows_every_kind_of_continuity_finding() {
         );
     }
 }
+
+#[test]
+fn the_demo_board_has_lanes_a_death_and_dated_relationships() {
+    let mut ws = demo();
+    let board = ok(&mut ws, "timeline.board", Value::Null);
+    let lanes: Vec<&str> = board["characters"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["page"]["title"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        lanes,
+        [
+            "Iris Vantongeren",
+            "Maren Oyelaran",
+            "Corvin Ashdown",
+            "Thessaly Brandt"
+        ],
+        "by first appearance"
+    );
+    assert_eq!(board["findings"][0]["kind"], "after_death");
+    assert_eq!(
+        board["findings"][0]["character"],
+        json!(demo_page_id("thessaly"))
+    );
+    assert_eq!(board["relations"].as_array().unwrap().len(), 2, "two dated");
+    assert_eq!(
+        board["groups"].as_array().unwrap().len(),
+        7,
+        "five chapters, two parts"
+    );
+}

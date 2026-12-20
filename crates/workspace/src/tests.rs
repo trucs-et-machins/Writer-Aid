@@ -6,6 +6,7 @@ mod backup_edges;
 mod backup_meta_gen;
 mod backup_meta_props;
 mod backup_props;
+mod board;
 mod continuity;
 mod continuity_perf;
 mod continuity_relations;

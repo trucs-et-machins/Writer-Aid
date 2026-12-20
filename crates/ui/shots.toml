@@ -1832,3 +1832,36 @@ name = "interview-links-dark-phone"
 route = "/page/demo:maren/interview?step=4"
 theme = "dark"
 viewport = "phone"
+
+# `/timeline/visual` is the visual timeline (fit to every dated scene); `?from=` puts the
+# "Today in the story" cursor on a scene, `?open=` opens a scene or character beside.
+
+[[shot]]
+name = "timeline-visual-light-desktop"
+route = "/timeline/visual"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "timeline-visual-dark-desktop"
+route = "/timeline/visual"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "timeline-visual-light-phone"
+route = "/timeline/visual?from=demo:s_flats"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "timeline-visual-dark-phone"
+route = "/timeline/visual"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "timeline-visual-panel-light-desktop"
+route = "/timeline/visual?from=demo:s_flats&open=demo:s_fifth"
+theme = "light"
+viewport = "desktop"

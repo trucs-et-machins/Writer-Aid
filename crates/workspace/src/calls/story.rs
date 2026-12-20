@@ -3,6 +3,7 @@
 //! The calendar is a page of kind `calendar` holding `meta.calendar`, so it syncs, keeps
 //! conflict copies and survives older builds like any page (ADR 0017).
 
+mod board;
 mod lens;
 mod timeline;
 
@@ -10,6 +11,7 @@ use wa_api::saving::CONFLICT_TAG;
 use wa_api::{ApiError, CalendarView, OtherCalendar, SetCalendar};
 use wa_domain::{Page, PageId, StoryCalendar, builtin};
 
+pub(crate) use self::board::board;
 pub(crate) use self::lens::lens;
 pub(crate) use self::timeline::timeline;
 use super::pages::save;

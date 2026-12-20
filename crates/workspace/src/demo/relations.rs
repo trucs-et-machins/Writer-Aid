@@ -20,6 +20,10 @@ struct Entry {
     label: String,
     back: String,
     note: String,
+    #[serde(default)]
+    start: Option<i64>,
+    #[serde(default)]
+    end: Option<i64>,
 }
 
 /// Every relationship of the fixture, made at `now`.
@@ -36,8 +40,8 @@ pub(super) fn build(now: Timestamp) -> Result<Vec<Relation>, ApiError> {
             label: entry.label,
             back: entry.back,
             note: entry.note,
-            start: None,
-            end: None,
+            start: entry.start,
+            end: entry.end,
             conflict: false,
             created: now,
             updated: now,
