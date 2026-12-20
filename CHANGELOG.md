@@ -32,7 +32,7 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
   rounded word count on the first page, the title a third down with your byline; "Surname /
   KEYWORD / page" at the top of later pages; each part and chapter on a new page, `#` between
   scenes, END at the close. Italics stay italics (or underlined, if you prefer); links show
-  their text; comments and TK are left out. Your details are remembered on this device only.
+  their text; comments are left out. Your details are remembered on this device only.
   Desktop for now: the file is saved where you choose and is not encrypted.
 - **Formatting without Markdown**: select text and a small toolbar offers bold, italic,
   strikethrough, larger and smaller text, headings, quote, list, link and clear formatting
@@ -101,6 +101,12 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
   piece of pill behind.
 - The phone **Details** sheet opens without a blue focus box on its drag handle; the ring
   still shows when Tab reaches it.
+- The manuscript **DOCX** turns every formatting mark into Word formatting: larger and
+  smaller text get real sizes (14 pt and 10 pt), strikethrough is struck, headings inside a
+  scene are bold, quotes indented, lists keep their "•" or number; no `**`, `~~`, `#`, `>` or
+  `<big>` left in the text. A forgotten **TK** now stays in the file, highlighted yellow, so
+  you see it in Word (it used to vanish, leaving "-coloured" from "TK-coloured"), and the
+  export dialog says how many are left.
 
 ### Security
 

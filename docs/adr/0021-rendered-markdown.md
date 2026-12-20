@@ -37,8 +37,8 @@
   - Rendered Markdown hides the tags like other markup (shown on the selection's lines) and
     claims those ranges; the text between gets a mark (1.25em, 0.82em), so the lens,
     spelling and reading marks still work inside. Spelling and the lens already skip HTML.
-  - The Markdown export keeps the tags; the manuscript compile (and so DOCX) drops them and
-    keeps the text; word counts skip them.
+  - The Markdown export keeps the tags; the manuscript compile drops them and keeps the
+    text; the DOCX sizes the text (14 pt, 10 pt); word counts skip them.
   - Formatting commands (`editor/src/format/`) only add or remove Markdown markers; one
     size replaces the other rather than nesting.
 - **Alternatives:** `^^big^^` / `,,small,,` (unknown to every other tool, and `^^` is a

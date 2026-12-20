@@ -1,8 +1,9 @@
 //! `word/document.xml`: the first page, then each part and chapter on a new page, then END.
 
 use super::inline::runs;
+use super::lines::text_paragraphs;
 use super::style::{ManuscriptStyle, rounded_count};
-use super::text::{drop_tk, escape};
+use super::text::escape;
 use crate::export::compile::Block;
 
 const OPEN: &str = concat!(
@@ -78,35 +79,8 @@ fn first_page(xml: &mut String, title: &str, words: u32, style: &ManuscriptStyle
     }
 }
 
-/// Each non-blank line of `text` as an indented paragraph; a Markdown rule is a scene
-/// break, heading and quote marks are dropped.
-fn text_paragraphs(xml: &mut String, text: &str, underline: bool) {
-    for line in text.lines() {
-        let line = drop_tk(line.trim());
-        if line.is_empty() {
-            continue;
-        }
-        if is_rule(&line) {
-            paragraph(xml, "WaCentered", &runs("#", false));
-            continue;
-        }
-        let line = line.trim_start_matches('#').trim_start();
-        let line = line.strip_prefix('>').unwrap_or(line).trim_start();
-        paragraph(xml, "Normal", &runs(line, underline));
-    }
-}
-
-/// Whether `line` is a Markdown rule: three or more `-`, `*` or `_` and spaces, alone.
-fn is_rule(line: &str) -> bool {
-    let marks: Vec<char> = line.chars().filter(|c| *c != ' ').collect();
-    marks.len() >= 3
-        && marks
-            .first()
-            .is_some_and(|first| matches!(first, '-' | '*' | '_'))
-        && marks.windows(2).all(|pair| pair.first() == pair.last())
-}
-
-fn paragraph(xml: &mut String, style: &str, runs: &str) {
+/// One `<w:p>` in paragraph style `style`, holding `runs`.
+pub(super) fn paragraph(xml: &mut String, style: &str, runs: &str) {
     xml.push_str("<w:p><w:pPr><w:pStyle w:val=\"");
     xml.push_str(style);
     xml.push_str("\"/></w:pPr>");
@@ -116,7 +90,7 @@ fn paragraph(xml: &mut String, style: &str, runs: &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::{document, is_rule};
+    use super::document;
     use crate::export::compile::Block;
     use crate::export::docx::ManuscriptStyle;
 
@@ -126,18 +100,6 @@ mod tests {
             contact: "1 Salt Lane\n\nana@example.com".into(),
             ..ManuscriptStyle::default()
         }
-    }
-
-    #[test]
-    fn rules_are_scene_breaks() {
-        assert!(
-            is_rule("* * *") && is_rule("---") && is_rule("___"),
-            "rules"
-        );
-        assert!(
-            !is_rule("--") && !is_rule("-*-") && !is_rule("**bold**"),
-            "not rules"
-        );
     }
 
     #[test]
@@ -160,8 +122,8 @@ mod tests {
         );
         assert_eq!(xml.matches(">#<").count(), 2, "scene breaks");
         assert!(
-            xml.contains(">One.<") && xml.contains(">Two<"),
-            "TK and quote marks gone"
+            xml.contains(">One <") && xml.contains(">TK<") && xml.contains(">Two<"),
+            "TK kept, quote marks gone"
         );
         assert!(xml.contains(">END<"), "END");
     }

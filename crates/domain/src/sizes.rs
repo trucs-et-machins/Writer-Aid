@@ -12,27 +12,40 @@ pub fn strip_sizes(text: &str) -> String {
     text.split_inclusive('\n').map(strip_line).collect()
 }
 
+/// One paired size tag on a line.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct SizeTag {
+    /// Byte offset of the `<`.
+    pub start: usize,
+    /// Byte offset just past the `>`.
+    pub end: usize,
+    /// `<big>` rather than `<small>`.
+    pub big: bool,
+    /// An opening tag rather than a closing one.
+    pub open: bool,
+}
+
 /// One line without its paired size tags.
 fn strip_line(line: &str) -> String {
-    let mut cuts = tag_spans(line);
+    let cuts = size_tags(line);
     if cuts.is_empty() {
         return line.to_owned();
     }
-    cuts.sort_unstable();
     let mut out = String::with_capacity(line.len());
     let mut from = 0;
-    for (start, end) in cuts {
-        out.push_str(line.get(from..start).unwrap_or_default());
-        from = end;
+    for tag in cuts {
+        out.push_str(line.get(from..tag.start).unwrap_or_default());
+        from = tag.end;
     }
     out.push_str(line.get(from..).unwrap_or_default());
     out
 }
 
-/// Byte ranges of every paired opening and closing size tag on `line`.
-fn tag_spans(line: &str) -> Vec<(usize, usize)> {
+/// Every paired opening and closing size tag on `line`, in order.
+pub(crate) fn size_tags(line: &str) -> Vec<SizeTag> {
     let mut cuts = Vec::new();
     for name in SIZES {
+        let big = name == "big";
         let open = format!("<{name}>");
         let close = format!("</{name}>");
         let mut used: Vec<usize> = Vec::new();
@@ -44,11 +57,22 @@ fn tag_spans(line: &str) -> Vec<(usize, usize)> {
                 .find(|at| *at >= after && !used.contains(at));
             if let Some(at) = found {
                 used.push(at);
-                cuts.push((start, after));
-                cuts.push((at, at + close.len()));
+                cuts.push(SizeTag {
+                    start,
+                    end: after,
+                    big,
+                    open: true,
+                });
+                cuts.push(SizeTag {
+                    start: at,
+                    end: at + close.len(),
+                    big,
+                    open: false,
+                });
             }
         }
     }
+    cuts.sort_unstable_by_key(|tag| tag.start);
     cuts
 }
 

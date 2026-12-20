@@ -18,7 +18,8 @@ const SCENE_BREAK: &str = "* * *";
 pub(super) enum Block {
     /// A book (1), part (2) or chapter (3) title.
     Heading(usize, String),
-    /// A page's text: comments removed, links as their text, trimmed, never empty.
+    /// A page's text: comments removed, links as their text, trimmed, never empty; size
+    /// tags kept (the `.docx` sizes the text, the Markdown compile drops them).
     Text(String),
     /// Between two scenes that no heading separates.
     SceneBreak,
@@ -37,7 +38,7 @@ pub fn compile_manuscript(root: PageId, pages: &BTreeMap<PageId, Page>) -> Strin
         .into_iter()
         .map(|block| match block {
             Block::Heading(level, title) => format!("{} {title}", "#".repeat(level)),
-            Block::Text(text) => text,
+            Block::Text(text) => strip_sizes(&text),
             Block::SceneBreak => SCENE_BREAK.to_owned(),
         })
         .collect();
@@ -93,9 +94,9 @@ pub(super) fn heading(title: &str) -> String {
     }
 }
 
-/// `body` without comments or size tags and with links shown as their text, trimmed.
+/// `body` without comments and with links shown as their text, trimmed.
 fn plain_text(body: &str, pages: &BTreeMap<PageId, Page>) -> String {
-    let body = strip_sizes(&strip_comments(body));
+    let body = strip_comments(body);
     let mut out = String::with_capacity(body.len());
     let mut from = 0;
     for link in find_links(&body) {

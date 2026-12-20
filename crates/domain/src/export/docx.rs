@@ -5,7 +5,10 @@
 //! entries, no compression) rather than adding a dependency.
 
 mod body;
+mod emphasis;
 mod inline;
+mod lines;
+mod marks;
 mod parts;
 mod style;
 mod text;
@@ -24,8 +27,10 @@ use crate::words::count_words;
 /// The first page holds the writer's name and contact, the rounded word count and the
 /// title with its byline; later pages carry `Surname / KEYWORD / page`. Parts and chapters
 /// start new pages, scenes are separated by a centred `#`, and `END` closes the text.
-/// Comments and `TK` are left out, links show their text, `*italic*` and `**bold**` are
-/// kept. The book page's own text (a blurb, notes) is left out: the title page stands
+/// Comments are left out and links show their text. Markdown marks become Word formatting
+/// (italic, bold, strikethrough, `<big>`/`<small>` sizes, `TK` highlighted yellow, headings
+/// bold, quotes indented, lists with "•" or their number), never marker characters. The book
+/// page's own text (a blurb, notes) is left out: the title page stands
 /// for it. A trashed or missing `root` gives the first page and `END` only.
 pub fn manuscript_docx(
     root: PageId,

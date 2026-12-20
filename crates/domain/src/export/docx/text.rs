@@ -1,6 +1,4 @@
-//! Text as Word wants it: XML-escaped, without `TK` placeholders.
-
-use crate::markers::is_whole_word;
+//! Text as Word wants it: XML-escaped, single-spaced.
 
 /// `text` safe inside an XML element or attribute: `& < > "` escaped, tabs as spaces, and
 /// the characters XML 1.0 forbids left out.
@@ -20,38 +18,15 @@ pub(super) fn escape(text: &str) -> String {
     out
 }
 
-/// `line` without its `TK` placeholders and with single spaces (a dropped comment leaves
-/// two); no space before punctuation where a `TK` was.
-pub(super) fn drop_tk(line: &str) -> String {
-    let marks: Vec<usize> = line
-        .match_indices("TK")
-        .map(|(at, _)| at)
-        .filter(|at| is_whole_word(line, *at))
-        .collect();
-    let single = |text: &str| {
-        let words: Vec<&str> = text.split(' ').filter(|word| !word.is_empty()).collect();
-        words.join(" ")
-    };
-    if marks.is_empty() {
-        return single(line);
-    }
-    let mut kept = String::with_capacity(line.len());
-    let mut from = 0;
-    for at in marks {
-        kept.push_str(line.get(from..at).unwrap_or_default());
-        from = at + 2;
-    }
-    kept.push_str(line.get(from..).unwrap_or_default());
-    let mut out = single(&kept);
-    for mark in [" ,", " .", " ;", " :", " !", " ?", " )"] {
-        out = out.replace(mark, mark.trim_start());
-    }
-    out
+/// `line` with single spaces: a dropped comment leaves two.
+pub(super) fn single_spaces(line: &str) -> String {
+    let words: Vec<&str> = line.split(' ').filter(|word| !word.is_empty()).collect();
+    words.join(" ")
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{drop_tk, escape};
+    use super::{escape, single_spaces};
 
     #[test]
     fn text_is_escaped() {
@@ -63,26 +38,7 @@ mod tests {
     }
 
     #[test]
-    fn tk_is_dropped() {
-        assert_eq!(
-            drop_tk("She reached TK at dusk."),
-            "She reached at dusk.",
-            "middle"
-        );
-        assert_eq!(
-            drop_tk("She asked, TK."),
-            "She asked,.",
-            "before a full stop"
-        );
-        assert_eq!(
-            drop_tk("TKO and ATK stay"),
-            "TKO and ATK stay",
-            "whole words only"
-        );
-        assert_eq!(
-            drop_tk("asked  the captain"),
-            "asked the captain",
-            "single spaces"
-        );
+    fn spaces_are_single() {
+        assert_eq!(single_spaces(" asked  the captain "), "asked the captain");
     }
 }

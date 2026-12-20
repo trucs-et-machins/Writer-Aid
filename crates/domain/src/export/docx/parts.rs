@@ -80,7 +80,7 @@ fn header_part(runs: &str) -> String {
 }
 
 /// The paragraph styles: id, the style it builds on, and its paragraph properties.
-const STYLES: [(&str, &str, &str); 6] = [
+const STYLES: [(&str, &str, &str); 9] = [
     (
         "Normal",
         "",
@@ -109,6 +109,24 @@ const STYLES: [(&str, &str, &str); 6] = [
         ),
     ),
     (
+        "WaSubhead",
+        "Normal",
+        r#"<w:keepNext/><w:ind w:firstLine="0"/>"#,
+    ),
+    (
+        "WaQuote",
+        "Normal",
+        r#"<w:ind w:left="720" w:right="720" w:firstLine="0"/>"#,
+    ),
+    (
+        "WaList",
+        "Normal",
+        concat!(
+            r#"<w:tabs><w:tab w:val="left" w:pos="1080"/></w:tabs>"#,
+            r#"<w:ind w:left="1080" w:hanging="360"/>"#,
+        ),
+    ),
+    (
         "WaHeader",
         "Normal",
         concat!(
@@ -119,7 +137,8 @@ const STYLES: [(&str, &str, &str); 6] = [
 ];
 
 /// `word/styles.xml`: 12 pt, double-spaced, half-inch first-line indent, left-aligned;
-/// chapters on a new page a third down, centred.
+/// chapters on a new page a third down, centred; headings inside a scene flush left, quotes
+/// indented both sides, list lines hanging after their "•" or number.
 pub(super) fn styles(font: ManuscriptFont) -> String {
     let mut xml = format!(
         concat!(
