@@ -133,6 +133,38 @@ route = "/wiki"
 theme = "dark"
 viewport = "phone"
 
+# `/wiki/table?kind=` shows one kind as a table (a compact list on phones); `&edit` starts
+# with "Edit cells" on.
+[[shot]]
+name = "wiki-table-light-desktop"
+route = "/wiki/table?kind=character"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "wiki-table-light-phone"
+route = "/wiki/table?kind=character"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "wiki-table-edit-light-desktop"
+route = "/wiki/table?kind=character&edit"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "wiki-table-dark-desktop"
+route = "/wiki/table?kind=place"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "wiki-table-dark-phone"
+route = "/wiki/table?kind=place"
+theme = "dark"
+viewport = "phone"
+
 [[shot]]
 name = "search-light-desktop"
 route = "/search"

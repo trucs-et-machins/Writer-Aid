@@ -8,6 +8,16 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 
 ### Added
 
+- **Wiki table** (Wiki › **Table**): one kind at a time as a table, a row per page and a
+  column per sheet field (Age, Home, Role…) plus tags, how many scenes name it and when it
+  last changed. Click a heading to sort; **Columns** hides and reorders them, remembered on
+  this device for each kind. Click a row to open the page, or turn on **Edit cells** to change
+  text, numbers and choices in place, saved like the sheet. Chips above narrow it down: a
+  tag, "has Age", in the manuscript or never mentioned, not in the trash; each shows how many
+  pages it would leave, and **Clear** resets them. Phones get a compact list with the first
+  two columns under each title.
+- **Link cards on phones**: tapping a `[[link]]` now opens its card as a sheet along the
+  bottom (kind, title, summary, **Open**) instead of leaving the scene.
 - **Re-key again**: Change passphrase › **Also protect against old copies (re-key)** now works
   on a vault re-keyed before, as often as you like. Same steps: lock the other devices, the
   copy (resumable), new recovery words. Devices behind by one re-key or more follow with the

@@ -103,3 +103,31 @@ fn keyboard_learning_starts_refused_and_round_trips() {
     assert!(json.contains("\"keyboard_learning\":\"allowed\""), "{json}");
     assert_eq!(serde_json::from_str::<Settings>(&json).unwrap(), settings);
 }
+
+#[test]
+fn wiki_tables_round_trip_and_stay_out_of_old_files() {
+    use wa_domain::{FieldKey, KindKey};
+
+    use super::table::{Column, TableSort, TableView};
+
+    let mut settings = Settings::default();
+    let plain = serde_json::to_string(&settings).unwrap();
+    assert!(!plain.contains("tables"), "{plain}");
+    let age = Column::Field(FieldKey::new("age").unwrap());
+    let view = TableView {
+        order: vec![Column::Edited, age.clone()],
+        hidden: vec![Column::Tags],
+        sort: Some(TableSort {
+            column: age,
+            descending: true,
+        }),
+    };
+    settings
+        .tables
+        .insert(KindKey::new("character").unwrap(), view);
+    let json = serde_json::to_string(&settings).unwrap();
+    assert!(json.contains(r#"{"column":"field","key":"age"}"#), "{json}");
+    assert_eq!(serde_json::from_str::<Settings>(&json).unwrap(), settings);
+    let old: Settings = serde_json::from_str(&plain).unwrap();
+    assert!(old.tables.is_empty(), "missing reads as no tables");
+}
