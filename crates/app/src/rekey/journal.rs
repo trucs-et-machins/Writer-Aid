@@ -3,7 +3,7 @@
 //! It holds no key: until the switch the new vault opens only with the new passphrase,
 //! and after it the new words come from the new vault.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use wa_domain::VaultId;
@@ -68,4 +68,27 @@ pub(super) fn drop_stage(paths: &Paths) -> Result<(), AppError> {
 pub(super) fn in_use(paths: &Paths, journal: &Journal) -> bool {
     crate::sync::rekeyed::local_header(paths)
         .is_ok_and(|header| header.vault_id() == journal.vault_id)
+}
+
+/// Files by `/`-separated path, with their bytes.
+pub(super) type Files = Vec<(String, Vec<u8>)>;
+
+/// Every file under `dir`, sorted.
+pub(super) fn files(dir: &Path) -> Result<Files, AppError> {
+    let mut found = Vec::new();
+    let mut folders = vec![dir.to_path_buf()];
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(&folder)? {
+            let path = entry?.path();
+            if path.is_dir() {
+                folders.push(path);
+                continue;
+            }
+            let inside = path.strip_prefix(dir).map_err(|_err| AppError::Malformed)?;
+            let names: Vec<_> = inside.iter().filter_map(|name| name.to_str()).collect();
+            found.push((names.join("/"), std::fs::read(&path)?));
+        }
+    }
+    found.sort();
+    Ok(found)
 }

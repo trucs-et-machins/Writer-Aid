@@ -76,6 +76,15 @@ alone cannot tell: fixture `format-3-a` holds a twice re-keyed header at `v3/vau
   older key. Its unsent work, and work it synced into an old generation after the copy
   (catch-up), come back as conflict copies; `stale.json` chains through every older slot
   still owed, tagged per generation so copies never collide.
+- **Two offline re-keys in one synced folder** (Syncthing, Dropbox desktop) can both
+  switch in their own copy; the folder keeps one stub. A device on the other generation
+  syncs only `v3/<id>/`, so before every round it also follows the chain from
+  `v3/vault.json`: if that never reaches its vault it stops ("another device re-keyed this
+  vault first"), stages the winner when the winner holds the key of an older generation
+  kept here, and while open seals what it wrote again under that older key (`lost.json`)
+  so following brings it back as copies. A stub there counts as kept only if its chain
+  reaches the vault in use. The header of the copy a pending re-key moves in is never
+  dropped, and a resume after the switch keeps what followers wrote there.
 - **Forged header:** a forged stub or later header stops sync (anyone who can write the
   place can) and never the unlock: the passphrase that opens the copy here still does.
 - **Remove the old folder:** removes every older generation, here and in the place, once

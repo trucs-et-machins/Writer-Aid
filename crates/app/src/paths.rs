@@ -95,8 +95,8 @@ impl Paths {
         fsx::write_atomic(&self.active_marker(), text.as_bytes())
     }
 
-    /// The slots other than the one in use that hold an older generation here, newest
-    /// first; none on format 2. A re-key noticed and not followed yet is newer: not listed.
+    /// The slots holding a generation the one in use was re-keyed from, newest first; none
+    /// on format 2. A re-key noticed and not followed yet, or one that lost, is not listed.
     pub(crate) fn older(&self) -> Vec<Self> {
         slot::older(self)
     }
@@ -106,7 +106,8 @@ impl Paths {
         slot::holding(self, id)
     }
 
-    /// The later slot staging the format 3 generation that follows the one in use, if any.
+    /// The later slot staging a re-key to follow, if any: one of the generation in use, or
+    /// one that won over it from a generation both came from (ADR 0026).
     pub(crate) fn next(&self) -> Option<(Self, wa_vault::Header)> {
         slot::next(self)
     }

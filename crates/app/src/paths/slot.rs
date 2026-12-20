@@ -29,12 +29,12 @@ pub(super) fn older(paths: &Paths) -> Vec<Paths> {
     }
     let mut slots: Vec<Slot> = later_slots(&paths.root().join(wa_sync::FORMAT3_DIR));
     slots.extend([Slot::V3, Slot::V2]);
-    let newer = |h: &Header| h.follows(ours.vault_id(), ours.key_check());
+    let before = |h: &Header| ours.follows(h.vault_id(), h.key_check());
     slots
         .into_iter()
         .filter(|slot| *slot != current)
         .map(|slot| paths.at(slot))
-        .filter(|older| header(older).is_some_and(|h| !newer(&h)))
+        .filter(|older| header(older).is_some_and(|h| before(&h)))
         .collect()
 }
 
@@ -49,15 +49,24 @@ pub(super) fn holding(paths: &Paths, id: VaultId) -> Option<Paths> {
 /// [`Paths::next`] of `paths`.
 pub(super) fn next(paths: &Paths) -> Option<(Paths, Header)> {
     let ours = Vault::read_header(&paths.vault()).ok()?;
+    let ancestors: Vec<Header> = older(paths).iter().filter_map(header).collect();
+    let after = |theirs: &Header| {
+        let line = |h: &Header| theirs.follows(h.vault_id(), h.key_check());
+        let newer = theirs.vault_id() != ours.vault_id() && !line_of(&ours, theirs);
+        newer && (line(&ours) || ancestors.iter().any(line))
+    };
     later_slots(&paths.root().join(wa_sync::FORMAT3_DIR))
         .into_iter()
         .map(|slot| paths.at(slot))
         .find_map(|slot| {
             let theirs = header(&slot)?;
-            let follows =
-                theirs.format() == Format::V3 && theirs.follows(ours.vault_id(), ours.key_check());
-            follows.then_some((slot, theirs))
+            (theirs.format() == Format::V3 && after(&theirs)).then_some((slot, theirs))
         })
+}
+
+/// Whether `theirs` is an older generation of `ours`.
+fn line_of(ours: &Header, theirs: &Header) -> bool {
+    ours.follows(theirs.vault_id(), theirs.key_check())
 }
 
 /// The header of the vault in `paths`' slot, if one is readable there.

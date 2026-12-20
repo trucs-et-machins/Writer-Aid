@@ -99,7 +99,9 @@ sequenceDiagram
   stop (`rekeyed::blocked`), never the unlock: the old passphrase opens the old slot. The new
   one follows once `open_previous` proves the chain: token re-sealed, then `active`; old slots
   never change. After a full round every old version is imported (`stale.json`, chained
-  through every older slot owed). Empty devices join the vault in use.
+  through every older slot owed). Empty devices join the vault in use. Before each format 3
+  round `rekeyed::outrun` reads the chain from `v3/vault.json`: a generation that lost to
+  another re-key stops, stages the winner, and sets its writes aside (`follow/lost.rs`).
 - **Change and re-key from here** (`rekey/`, ADR 0020, 0026): `rekey.change_passphrase` (format 3
   only) retires every other slot, then syncs. `rekey.start` holds `rounds`, sends what waits,
   stages in `v3/local/rekey/`, journals (`rekey.json`, no key), sends with `Expect::Absent`,

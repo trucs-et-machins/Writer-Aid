@@ -18,6 +18,10 @@ use crate::load::Object;
 use crate::paths::Paths;
 use crate::sync::rekeyed;
 
+mod lost;
+
+pub(crate) use lost::stash_lost;
+
 /// In the new slot's `local/`: the old vault whose unsent writes still have to be carried
 /// over.
 pub(crate) const STALE: &str = "stale.json";
@@ -34,15 +38,19 @@ pub(crate) fn unlock(
     fence: Fence,
     passphrase: &SecretString,
 ) -> Result<Option<Vault>, AppError> {
-    let Some((new_paths, _staged)) = rekeyed::staged(paths) else {
+    let Some((new_paths, staged)) = rekeyed::staged(paths) else {
         return Ok(None);
     };
-    let old_paths = paths.at(paths.slot());
+    let mut old_paths = paths.at(paths.slot());
     let Ok(new) = Vault::unlock(&new_paths.vault(), passphrase) else {
         return Ok(None);
     };
     fence.check(new.profile())?;
-    let before = Vault::read_header(&old_paths.vault())?;
+    let mut before = Vault::read_header(&old_paths.vault())?;
+    if rekeyed::rival(&before, &staged) {
+        old_paths = lost::stashed(paths, &old_paths)?;
+        before = Vault::read_header(&old_paths.vault())?;
+    }
     let Ok(old) = open_previous(&new, &old_paths.vault(), before.vault_id()) else {
         log::warn!("the staged re-key does not hold this vault's key: not followed");
         return Ok(None);
@@ -126,7 +134,7 @@ fn carry_stale(vault: &Vault, paths: &Paths, file: &Path) -> Result<usize, AppEr
 const HOPS: usize = 64;
 
 /// Seals again every version the older copy in `old_paths` holds, its conflicts too.
-fn carry_copy(
+pub(super) fn carry_copy(
     old: &Vault,
     vault: &Vault,
     paths: &Paths,

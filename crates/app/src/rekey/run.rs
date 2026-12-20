@@ -42,7 +42,7 @@ pub(crate) fn start(manager: &SessionManager, call: StartRekey) -> Result<RekeyS
     journal::drop_stage(paths)?;
     let kdf = manager.fence.kdf()?;
     let (staged, _words) = rekey(&old, &journal::stage(paths), &new, kdf)?;
-    let total = place::files(&journal::stage(paths))?
+    let total = journal::files(&journal::stage(paths))?
         .len()
         .saturating_sub(1);
     let total = u32::try_from(total).unwrap_or(u32::MAX);

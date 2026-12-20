@@ -4,14 +4,21 @@
 use core::cmp::Ordering;
 
 use wa_domain::{Id, VaultId};
-use wa_sync::{FORMAT3_DIR, Remote, Scope, SyncError};
+use wa_sync::{Remote, Scope};
 use wa_vault::{
-    Format, HEADER_FILE, Header, Moved, Vault, VaultError, fsx, has_foreign_objects, has_objects,
+    Format, HEADER_FILE, Header, Vault, VaultError, fsx, has_foreign_objects, has_objects,
 };
 
 use crate::error::AppError;
 use crate::fence::Fence;
 use crate::paths::{Paths, Slot};
+
+mod chain;
+mod lost;
+
+use chain::HOPS;
+pub(crate) use chain::{current, leads_to};
+pub(crate) use lost::{rival, stop_if_lost};
 
 /// The part of the place the slot in use syncs.
 pub(crate) fn scope(paths: &Paths) -> Scope {
@@ -185,41 +192,4 @@ pub(crate) fn adopt(
     paths.activate(&slot.slot())?;
     log::info!("joining a re-keyed vault: this device uses format 3");
     Ok(true)
-}
-
-/// The bytes of the current header in `v3/` of a place, what they say, and whether it is
-/// in its generation's own folder.
-pub(crate) type Fetched = (Vec<u8>, Header, bool);
-
-/// How many stubs a place may chain before its current header: generations, bounded.
-const HOPS: usize = 64;
-
-/// The current header in `v3/` of a place, if there is a readable one: `v3/vault.json`,
-/// or the later generation its stubs lead to, `v3/<id>/vault.json`.
-pub(crate) fn current(remote: &mut dyn Remote) -> Result<Option<Fetched>, AppError> {
-    let mut at: Option<VaultId> = None;
-    for _hop in 0..HOPS {
-        let path = at.map_or_else(
-            || format!("{FORMAT3_DIR}/{HEADER_FILE}"),
-            |id| format!("{FORMAT3_DIR}/{}/{HEADER_FILE}", generation(id)),
-        );
-        let bytes = match remote.get(&path) {
-            Ok((bytes, _rev)) => bytes,
-            Err(SyncError::NotFound(_)) => return Ok(None),
-            Err(err) => return Err(err.into()),
-        };
-        if let Some(stub) = Moved::parse(&bytes) {
-            at = stub.onward_id();
-            if at.is_none() {
-                return Ok(None);
-            }
-            continue;
-        }
-        let Ok(header) = Header::parse_in(&bytes, Format::V3) else {
-            return Ok(None);
-        };
-        let placed = at.is_none_or(|id| header.vault_id() == id);
-        return Ok(placed.then_some((bytes, header, at.is_some())));
-    }
-    Ok(None)
 }

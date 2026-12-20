@@ -24,6 +24,7 @@ use wa_vault::Format;
 
 pub(crate) use self::change::change_passphrase;
 pub(crate) use self::old::{after_round, remove_old};
+pub(crate) use self::place::LOST;
 pub(crate) use self::run::{cancel, resume, start};
 pub(crate) use self::words::{confirm, words};
 use crate::session::{SessionManager, reply, secret};

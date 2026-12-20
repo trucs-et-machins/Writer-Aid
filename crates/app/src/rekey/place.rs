@@ -4,17 +4,18 @@
 
 use std::path::Path;
 
+use wa_domain::VaultId;
 use wa_sync::{Expect, FORMAT_DIR, FORMAT3_DIR, Remote, SyncError};
 use wa_vault::{Format, HEADER_FILE, Header, Moved, VaultError, moved_stub_of, moved_stub_onward};
 
-use super::journal::Journal;
+use super::journal::{Journal, files};
 use crate::error::AppError;
 use crate::paths::Slot;
 use crate::session::SessionManager;
-use crate::sync::rekeyed::generation;
+use crate::sync::rekeyed::{self, generation};
 
 /// Why a re-key stops when another one switched first.
-pub(super) const LOST: &str = "another device re-keyed this vault first. Nothing of yours \
+pub(crate) const LOST: &str = "another device re-keyed this vault first. Nothing of yours \
      was lost: lock, then unlock with the passphrase set there";
 
 /// Sends the stage, then switches; the files a crash already sent are kept. `old` is the
@@ -144,7 +145,7 @@ fn names_stage(there: &[u8], staged: &[u8]) -> bool {
 /// The remote's errors: then nobody can tell, and the re-key must not be cancelled.
 pub(super) fn switched(remote: &mut dyn Remote, stage: &Path) -> Result<bool, AppError> {
     let staged = Header::parse_in(&std::fs::read(stage.join(HEADER_FILE))?, Format::V3)?;
-    let current = crate::sync::rekeyed::current(remote)?;
+    let current = rekeyed::current(remote)?;
     Ok(current.is_some_and(|(_bytes, there, _nested)| {
         let same = there.vault_id() == staged.vault_id() && there.key_check() == staged.key_check();
         same || there.follows(staged.vault_id(), staged.key_check())
@@ -185,18 +186,34 @@ pub(crate) fn keep_stub(remote: &mut dyn Remote, old: &Header) -> Result<bool, A
     Ok(true)
 }
 
+/// Refuses with [`LOST`] when the chain from the header place of `start` never reaches
+/// `current`: another re-key won there.
+fn leads(
+    remote: &mut dyn Remote,
+    start: Option<VaultId>,
+    current: &Header,
+) -> Result<(), AppError> {
+    let reached = rekeyed::leads_to(remote, start, current.vault_id())?;
+    if reached == Some(false) {
+        return Err(AppError::invalid(LOST));
+    }
+    Ok(())
+}
+
 /// Makes the header place of `old` (kept here in `slot`), an older generation of
 /// `current` (in the slot `now`), its stub again if the place lost it or holds `old`'s own
 /// header there. True if it wrote.
 ///
 /// # Errors
-/// The remote's errors.
+/// [`LOST`] when a stub there leads past `current`: another re-key won; the remote's errors.
 pub(crate) fn keep_stub_of(
     remote: &mut dyn Remote,
     (slot, old): (&Slot, &Header),
     (now, current): (&Slot, &Header),
 ) -> Result<bool, AppError> {
+    let start = matches!(slot, Slot::Later(_)).then(|| old.vault_id());
     if old.format() == Format::V2 {
+        leads(remote, None, current)?;
         return keep_stub(remote, old);
     }
     if !matches!(now, Slot::Later(_)) {
@@ -206,7 +223,9 @@ pub(crate) fn keep_stub_of(
     let expect = match remote.get(&path) {
         Err(SyncError::NotFound(_)) => Expect::Absent,
         Err(err) => return Err(err.into()),
-        Ok((bytes, _rev)) if Moved::parse(&bytes).is_some() => return Ok(false),
+        Ok((bytes, _rev)) if Moved::parse(&bytes).is_some() => {
+            return leads(remote, start, current).map(|()| false);
+        },
         Ok((bytes, rev)) => match Header::parse_in(&bytes, Format::V3) {
             Ok(there) if there.vault_id() == old.vault_id() => Expect::Rev(rev),
             Ok(_) | Err(_) => return Ok(false),
@@ -217,25 +236,5 @@ pub(crate) fn keep_stub_of(
     Ok(true)
 }
 
-/// Files by `/`-separated path, with their bytes.
-pub(super) type Files = Vec<(String, Vec<u8>)>;
-
-/// Every file under `dir`, sorted.
-pub(super) fn files(dir: &Path) -> Result<Files, AppError> {
-    let mut found = Vec::new();
-    let mut folders = vec![dir.to_path_buf()];
-    while let Some(folder) = folders.pop() {
-        for entry in std::fs::read_dir(&folder)? {
-            let path = entry?.path();
-            if path.is_dir() {
-                folders.push(path);
-                continue;
-            }
-            let inside = path.strip_prefix(dir).map_err(|_err| AppError::Malformed)?;
-            let names: Vec<_> = inside.iter().filter_map(|name| name.to_str()).collect();
-            found.push((names.join("/"), std::fs::read(&path)?));
-        }
-    }
-    found.sort();
-    Ok(found)
-}
+#[cfg(test)]
+mod tests;
