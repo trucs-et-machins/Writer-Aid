@@ -58,11 +58,23 @@ impl FolderRemote {
     fn file(&self, path: &str) -> Result<PathBuf, SyncError> {
         self.present()?;
         let safe = path.split('/').all(plain_name);
-        if safe {
-            Ok(layout::local_file(&self.root, path))
-        } else {
-            Err(SyncError::Protocol(format!("invalid path {path:?}")))
+        if !safe {
+            return Err(SyncError::Protocol(format!("invalid path {path:?}")));
         }
+        let file = layout::local_file(&self.root, path);
+        if path
+            .split('/')
+            .scan(self.root.clone(), |here, part| {
+                here.push(part);
+                Some(here.clone())
+            })
+            .any(|here| crate::local::is_link(&here))
+        {
+            return Err(SyncError::Protocol(
+                "a symbolic link is not followed".to_owned(),
+            ));
+        }
+        Ok(file)
     }
 }
 
@@ -148,6 +160,9 @@ impl Remote for FolderRemote {
     }
 }
 
+#[cfg(test)]
+#[cfg(unix)]
+mod link_tests;
 mod listing;
 #[cfg(test)]
 mod tests;

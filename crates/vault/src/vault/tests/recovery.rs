@@ -5,10 +5,12 @@ use wa_domain::{DeviceId, PageId, SnapshotId};
 use super::{CANARY, FAST, PASS, pass, read, synthetic, tempdir};
 use crate::envelope::ObjectKind;
 use crate::error::VaultError;
+use crate::format::Format;
 use crate::header::Profile;
 use crate::kdf::KdfParams;
 use crate::recovery::RecoveryPhrase;
 use crate::vault::Vault;
+use crate::vault::rekey::rekey;
 
 #[test]
 fn recovery_replaces_a_forgotten_passphrase() {
@@ -59,6 +61,7 @@ fn recovery_rebuilds_a_deleted_header() {
         Profile::Synthetic,
         "rebuilt headers keep their profile"
     );
+    assert_eq!(recovered.format(), Format::V2, "format 2 from the objects");
     let bytes = recovered
         .read(ObjectKind::Snapshot, &snapshot)
         .unwrap()
@@ -119,4 +122,26 @@ fn reread_header_follows_a_passphrase_changed_elsewhere() {
         matches!(here.reread_header(), Err(VaultError::BadSecret)),
         "another vault's header is refused"
     );
+}
+
+#[test]
+fn recovery_rebuilds_a_deleted_format_3_header() {
+    let dir = tempfile::tempdir().unwrap();
+    let (old, _) = synthetic(dir.path());
+    let page = PageId::from_bytes([5; 16]);
+    old.write(ObjectKind::Page, &page, CANARY).unwrap();
+    let root = dir.path().join("v3");
+    let (new, phrase) = rekey(&old, &root, &pass("rekeyed"), FAST).unwrap();
+    assert_eq!(new.format(), Format::V3);
+    fs::remove_file(root.join(crate::HEADER_FILE)).unwrap();
+    let recovered = Vault::recover(&root, &phrase, &pass("rebuilt"), FAST).unwrap();
+    assert_eq!(recovered.format(), Format::V3, "format 3 from the objects");
+    assert_eq!(recovered.vault_id(), new.vault_id(), "id from the objects");
+    assert_eq!(
+        read(&recovered, ObjectKind::Page, &page),
+        CANARY,
+        "readable"
+    );
+    let unlocked = Vault::unlock(&root, &pass("rebuilt")).unwrap();
+    assert_eq!(unlocked.format(), Format::V3, "the new header unlocks");
 }

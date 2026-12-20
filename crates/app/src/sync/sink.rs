@@ -12,7 +12,7 @@ use wa_vault::{
 
 use super::guard::Held;
 use super::join::{self, OTHER_FORMAT, OTHER_VAULT};
-use super::keep::{self, Version};
+use super::keep::{self, Version, header};
 use crate::error::AppError;
 use crate::load::Object;
 use crate::session::{Session, SessionManager};
@@ -193,6 +193,10 @@ impl ConflictSink for Sink<'_, '_> {
                 Err(refused(path))
             },
         }
+    }
+
+    fn keep_header(&mut self, bytes: &[u8]) -> Result<(), SyncError> {
+        header::keep(&self.manager.paths, bytes)
     }
 
     fn merge_header(&self, ours: &[u8], theirs: &[u8]) -> Result<HeaderMerge, SyncError> {

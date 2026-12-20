@@ -170,6 +170,11 @@ impl ConflictSink for Kept {
         self.key == Key::Joining
     }
 
+    fn keep_header(&mut self, bytes: &[u8]) -> Result<(), SyncError> {
+        let file = self.aside().join(content_hash(bytes)).join(HEADER);
+        write_atomic(&file, bytes).map_err(|err| SyncError::io(&file, err))
+    }
+
     fn merge_header(&self, ours: &[u8], theirs: &[u8]) -> Result<HeaderMerge, SyncError> {
         let (mine, other) = (passphrases(ours), passphrases(theirs));
         let all: BTreeSet<Vec<u8>> = mine.union(&other).cloned().collect();

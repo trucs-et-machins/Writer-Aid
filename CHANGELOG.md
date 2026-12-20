@@ -6,6 +6,14 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 
 ## Unreleased
 
+### Fixed
+
+- Recovery words now rebuild a missing `vault.json` of a re-keyed vault; before, they were refused as belonging to another vault.
+
+### Changed
+
+- Dependencies: pin-project-lite moves to 0.2.19 (0.2.17 was yanked) and its advisory exception is removed.
+
 ### Added
 
 - **Wiki table** (Wiki › **Table**): one kind at a time as a table, a row per page and a
@@ -95,6 +103,7 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 
 ### Fixed
 
+- Sync: folder places and the local scan skip symbolic links instead of reading the files they point to.
 - A **Fix** mark now has a line above and below its words, in the editor and the reading
   view, so it no longer looks like a misspelling's wavy underline on the same word.
 - A link pill at the end of a line moves whole to the next line instead of leaving an empty
@@ -109,6 +118,8 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
   export dialog says how many are left.
 - The manuscript **DOCX** keeps `***bold italic***` and mixed runs such as `**bold *italic***`
   as real formatting, and a `#` not followed by a space stays text ("#1 bestseller").
+- A damaged local `vault.json` is set aside in `local/conflicts/` before sync installs the
+  remote header, so a keyslot that only it held is no longer lost.
 
 ### Security
 
