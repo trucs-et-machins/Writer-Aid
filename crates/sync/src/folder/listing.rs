@@ -20,7 +20,7 @@ pub(super) fn collect(
     prefix: &str,
     out: &mut Vec<RemoteEntry>,
 ) -> Result<(), SyncError> {
-    if is_link(folder) {
+    if crate::local::is_link(folder) {
         return Ok(());
     }
     let entries = match fs::read_dir(folder) {
@@ -42,11 +42,6 @@ pub(super) fn collect(
         listed(is_dir.and_then(|_| read_optional(&entry.path())), path, out);
     }
     Ok(())
-}
-
-/// Whether `path` is a symbolic link, which is never followed.
-pub(super) fn is_link(path: &Path) -> bool {
-    fs::symlink_metadata(path).is_ok_and(|meta| meta.is_symlink())
 }
 
 /// Lists the file at `path` read as `read`: one that cannot be read as unreadable.

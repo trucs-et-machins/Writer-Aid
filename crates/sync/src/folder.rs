@@ -68,7 +68,7 @@ impl FolderRemote {
                 here.push(part);
                 Some(here.clone())
             })
-            .any(|here| listing::is_link(&here))
+            .any(|here| crate::local::is_link(&here))
         {
             return Err(SyncError::Protocol(
                 "a symbolic link is not followed".to_owned(),
