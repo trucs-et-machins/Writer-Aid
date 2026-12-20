@@ -10,7 +10,7 @@ use wa_api::{
     LooseEnds, MovePage, PageMarks, PeekPage, PurgePage, ReadPages, RefreshPage, RemoveRelation,
     RemoveWord, Request, RestorePage, RestoreSnapshot, SaveBody, SaveMeta, SaveRelation,
     SearchText, SearchTitles, SetBridge, SetCalendar, SetLastOpen, SetMarkDone, TakeSnapshot,
-    TrashPage, UseCalendar, WeekStats, Wiki, WordTotal, decode_args, encode_reply,
+    TrashPage, UseCalendar, WeekStats, Wiki, WikiTable, WordTotal, decode_args, encode_reply,
 };
 
 use crate::calls::{
@@ -26,6 +26,7 @@ pub(crate) fn handle(cx: &mut Ctx<'_>, request: &Request) -> Result<Value, ApiEr
     match request.name.as_str() {
         Binder::NAME => run(request, |Binder| Ok(tree::binder(cx.state))),
         Wiki::NAME => run(request, |Wiki| Ok(pages::wiki(cx.state))),
+        WikiTable::NAME => run(request, |c: WikiTable| Ok(pages::table(cx.state, &c.kind))),
         GetPage::NAME => run(request, |c: GetPage| pages::get(cx.state, c.id)),
         CreatePage::NAME => run(request, |c: CreatePage| pages::create(cx, &c)),
         RefreshPage::NAME => run(request, |c: RefreshPage| pages::get(cx.state, c.id)),

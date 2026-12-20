@@ -34,6 +34,7 @@ use crate::screens::timeline::{self, TimelineScreen};
 use crate::screens::unlock::Unlock;
 use crate::screens::wiki::WikiScreen;
 use crate::screens::wiki::names::{self, NameHarvest};
+use crate::screens::wiki::table::WikiTableScreen;
 use crate::shared::SharedText;
 use crate::state::{AppState, BackHook, Linking, Sprints, use_app, use_dictionary};
 use crate::{platform, start, theme};
@@ -66,6 +67,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("binder") view=BinderScreen />
                     <Route path=path!("wiki") view=WikiScreen />
                     <Route path=path!("wiki/names") view=NameHarvest />
+                    <Route path=path!("wiki/table") view=WikiTableScreen />
                     <Route path=path!("page/:id") view=PageScreen />
                     <Route path=path!("page/:id/interview") view=InterviewScreen />
                     <Route path=path!("relationships") view=RelationsScreen />

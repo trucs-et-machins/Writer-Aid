@@ -16,6 +16,8 @@ export interface Tip {
   key: string;
   /** Below the text instead of above it. */
   below?: boolean;
+  /** On narrow screens, a sheet along the bottom edge instead of a card by the text. */
+  sheet?: boolean;
   render: (view: EditorView) => TipContent;
   /** Whether an update changes what the card shows (a link's peek arrived). */
   stale?: (update: ViewUpdate) => boolean;
@@ -80,7 +82,7 @@ export function openTip(view: EditorView, tip: Tip): void {
 
 function card(tip: Tip, view: EditorView): TooltipView {
   const dom = document.createElement("div");
-  dom.className = "cm-wa-tip";
+  dom.className = tip.sheet ? "cm-wa-tip cm-wa-tip--sheet" : "cm-wa-tip";
   dom.setAttribute("role", "tooltip");
   const draw = (): void => dom.replaceChildren(...drawCard(tip.render(view), () => closeTip(view)));
   draw();

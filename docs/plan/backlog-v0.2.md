@@ -8,7 +8,7 @@
 | WB-04 | Darlings jar: cuts > 40 words kept in device-owned monthly logs, 90-day prune | Cut boldly | M |
 | WB-05 | Paragraph three-way merge for conflicts | Fewer conflict copies | L |
 | WB-06 | Corkboard of synopsis cards; split/merge scenes at cursor | Structural revision | L |
-| WB-07 | Peek sheet on `[[links]]`; list views by kind; filter chips | Facts without leaving the scene | M |
+| WB-07 | ✓ Peek sheet on `[[links]]` (a tap on a phone opens the card as a bottom sheet); list views by kind (`/wiki/table`: sortable, hideable, reorderable columns kept per device and kind; compact list on phones; cells edit in place); filter chips with counts | Facts without leaving the scene |  |
 | WB-08 | Ask the keyboard not to learn (IME no-personalized-learning, via wry) | Gboard never learns the manuscript | M |
 | WB-09 | WebDAV remote (Koofr, Nextcloud) and S3 (Backblaze B2) | Free alternatives to Dropbox | XL |
 | WB-10 | Import old Markdown/Obsidian drafts; EPUB reader copy | Bring past work in; reread on an e-reader | L |

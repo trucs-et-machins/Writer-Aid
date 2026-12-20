@@ -1,8 +1,13 @@
 //! Per-device preferences. Handled by the app shell; never synced.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
+use wa_domain::KindKey;
 
 use crate::Call;
+
+pub(crate) mod table;
 
 /// Color theme.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -191,6 +196,9 @@ pub struct Settings {
     /// Pane sizes and the folded Details panel. Missing in files written before 0.5.
     #[serde(default)]
     pub layout: LayoutPrefs,
+    /// The wiki table of each kind (columns and sort). Missing before 0.6.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub tables: BTreeMap<KindKey, table::TableView>,
 }
 
 impl Default for Settings {
@@ -202,6 +210,7 @@ impl Default for Settings {
             privacy_shield: true,
             quick_lock: false,
             layout: LayoutPrefs::default(),
+            tables: BTreeMap::new(),
         }
     }
 }

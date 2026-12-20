@@ -88,6 +88,32 @@ export const tipTheme = EditorView.theme({
   },
   ".cm-wa-tip-chip:hover, .cm-wa-tip-chip:focus-visible, .cm-wa-tip-action:hover, .cm-wa-tip-action:focus-visible":
     { backgroundColor: primaryContainer, color: onPrimaryContainer, outline: "none" },
+  "@media (max-width: 599px)": {
+    ".cm-tooltip.cm-wa-tip.cm-wa-tip--sheet": {
+      position: "fixed !important",
+      top: "auto !important",
+      left: "0 !important",
+      right: "0 !important",
+      bottom: "var(--wa-keyboard-inset, 0px) !important",
+      width: "auto",
+      maxWidth: "none",
+      maxHeight: "60vh",
+      overflowY: "auto",
+      padding: "8px 20px calc(16px + var(--wa-inset-bottom, 0px))",
+      borderRadius: "28px 28px 0 0",
+      borderWidth: "1px 0 0",
+      fontSize: "15px",
+    },
+    ".cm-wa-tip--sheet::before": {
+      content: '""',
+      display: "block",
+      width: "32px",
+      height: "4px",
+      margin: "0 auto 12px",
+      borderRadius: "2px",
+      backgroundColor: outlineVariant,
+    },
+  },
   "@media (pointer: coarse)": {
     ".cm-wa-tip-chip, .cm-wa-tip-action": { minHeight: "40px" },
   },

@@ -1,9 +1,12 @@
-//! The wiki: the story bible by kind in the list pane ([`WikiPane`]) and, on wide windows,
-//! as cards in the main pane of `/wiki` ([`WikiScreen`]). One search box filters both.
+//! The wiki: the story bible by kind, in the list pane ([`WikiPane`]) and on wide windows.
+//!
+//! Wide windows show cards in the main pane of `/wiki` ([`WikiScreen`]); `/wiki/table`
+//! ([`table`]) shows one kind as a table. One search box filters them all.
 
 pub mod cards;
 pub mod names;
 pub mod state;
+pub mod table;
 pub mod text;
 
 use leptos::prelude::{
@@ -86,6 +89,7 @@ pub fn WikiPane() -> impl IntoView {
         move || !(shell.place.get() == Place::Wiki && app.window.get() != WindowClass::Compact);
     view! {
         <TopBar title="Wiki">
+            <IconButton icon="calendar_view_week" label="Table" href=table::HREF />
             <IconButton icon="person" label="Names to look at" href=names::HREF />
         </TopBar>
         <div class="wa-pane__body wa-wiki">
