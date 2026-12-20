@@ -1,6 +1,7 @@
 //! Per-device preferences. Handled by the app shell; never synced.
 
 use serde::{Deserialize, Serialize};
+use wa_domain::ManuscriptStyle;
 
 use crate::Call;
 
@@ -191,6 +192,9 @@ pub struct Settings {
     /// Pane sizes and the folded Details panel. Missing in files written before 0.5.
     #[serde(default)]
     pub layout: LayoutPrefs,
+    /// Name, contact and font for the standard manuscript. Missing in older files.
+    #[serde(default)]
+    pub manuscript: ManuscriptStyle,
 }
 
 impl Default for Settings {
@@ -202,6 +206,7 @@ impl Default for Settings {
             privacy_shield: true,
             quick_lock: false,
             layout: LayoutPrefs::default(),
+            manuscript: ManuscriptStyle::default(),
         }
     }
 }

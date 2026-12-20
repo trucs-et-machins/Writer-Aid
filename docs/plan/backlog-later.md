@@ -2,7 +2,6 @@
 
 | Item | Note | Effort |
 |---|---|---|
-| Standard manuscript DOCX | For submissions | M |
 | Watermarked beta-reader copies | Attribute leaks | M |
 | QR pairing | One-time key for an expiring encrypted blob, never the Dropbox token | L |
 | Richer formatting | Text size within the text; a right-click menu with formatting shortcuts | M |

@@ -1,9 +1,10 @@
-//! `stats.week`, `stats.words`, `bridge.get`, `bridge.set`, `bridge.last_open`, `export.markdown`, `export.compile`.
+//! `stats.week`, `stats.words`, `bridge.get`, `bridge.set`, `bridge.last_open`,
+//! `export.markdown`, `export.compile`, `export.docx`.
 
 use wa_api::{ApiError, ExportedFiles};
 use wa_domain::{
-    BridgeNote, DeviceState, LastOpen, PageId, WeekSummary, compile_manuscript, export_markdown,
-    latest_bridge, week_summary,
+    BridgeNote, DeviceState, LastOpen, ManuscriptStyle, PageId, WeekSummary, compile_manuscript,
+    export_markdown, latest_bridge, manuscript_docx, week_summary,
 };
 
 use crate::ctx::Ctx;
@@ -88,4 +89,14 @@ pub(crate) fn markdown(state: &State) -> ExportedFiles {
 pub(crate) fn compile(state: &State, root: PageId) -> Result<String, ApiError> {
     state.page(root)?;
     Ok(compile_manuscript(root, &state.pages))
+}
+
+/// The manuscript under `root` as a standard manuscript `.docx`.
+pub(crate) fn docx(
+    state: &State,
+    root: PageId,
+    style: &ManuscriptStyle,
+) -> Result<Vec<u8>, ApiError> {
+    state.page(root)?;
+    Ok(manuscript_docx(root, &state.pages, style))
 }

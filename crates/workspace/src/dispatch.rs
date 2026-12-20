@@ -7,10 +7,10 @@ use wa_api::{
     ExportMarkdown, FileCapture, FreezeDraft, GetBridge, GetCalendar, GetDictionary, GetGraph,
     GetLens, GetPage, GetStoryBoard, GetTimeline, HarvestNames, ImportFiles, LinkMentions,
     ListDevices, ListInbox, ListLedger, ListMarks, ListRelations, ListSnapshots, LockOthers,
-    LooseEnds, MovePage, PageMarks, PeekPage, PurgePage, ReadPages, RefreshPage, RemoveRelation,
-    RemoveWord, Request, RestorePage, RestoreSnapshot, SaveBody, SaveMeta, SaveRelation,
-    SearchText, SearchTitles, SetBridge, SetCalendar, SetLastOpen, SetMarkDone, TakeSnapshot,
-    TrashPage, UseCalendar, WeekStats, Wiki, WordTotal, decode_args, encode_reply,
+    LooseEnds, ManuscriptDocx, MovePage, PageMarks, PeekPage, PurgePage, ReadPages, RefreshPage,
+    RemoveRelation, RemoveWord, Request, RestorePage, RestoreSnapshot, SaveBody, SaveMeta,
+    SaveRelation, SearchText, SearchTitles, SetBridge, SetCalendar, SetLastOpen, SetMarkDone,
+    TakeSnapshot, TrashPage, UseCalendar, WeekStats, Wiki, WordTotal, decode_args, encode_reply,
 };
 
 use crate::calls::{
@@ -63,6 +63,9 @@ pub(crate) fn handle(cx: &mut Ctx<'_>, request: &Request) -> Result<Value, ApiEr
         ExportMarkdown::NAME => run(request, |ExportMarkdown| Ok(progress::markdown(cx.state))),
         CompileManuscript::NAME => run(request, |c: CompileManuscript| {
             progress::compile(cx.state, c.root)
+        }),
+        ManuscriptDocx::NAME => run(request, |c: ManuscriptDocx| {
+            progress::docx(cx.state, c.root, &c.style)
         }),
         ExportBackup::NAME => run(request, |c: ExportBackup| {
             backup::export(cx.state, &c.scope, cx.now)

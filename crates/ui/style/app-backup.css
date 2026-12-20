@@ -1,5 +1,6 @@
-/* The plain-text backup dialog (crates/ui/src/screens/settings/backup.rs) and the warning
-   dialogs that reuse its look (settings/device.rs). Linked by index.html. */
+/* The plain-text backup dialog (crates/ui/src/screens/settings/backup.rs), the warning
+   dialogs that reuse its look (settings/device.rs) and the manuscript export dialog
+   (settings/manuscript.rs). Linked by index.html. */
 
 .wa-btn--danger {
   color: var(--md-sys-color-error);
@@ -33,4 +34,29 @@ ul.wa-backup__skipped {
 .wa-backup__file {
   overflow-wrap: anywhere;
   font-family: var(--wa-font-mono);
+}
+
+/* The manuscript export dialog: format and typeface pickers, the writer's details. */
+.wa-manuscript__format {
+  display: flex;
+  flex-wrap: wrap;
+  margin-block: var(--wa-space-1);
+}
+
+.wa-manuscript__fields {
+  display: grid;
+  gap: var(--wa-space-2);
+}
+
+.wa-manuscript__switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wa-space-3);
+  color: var(--md-sys-color-on-surface);
+  font: var(--wa-type-body-medium);
+}
+
+.wa-manuscript__note {
+  font: var(--wa-type-body-small);
 }

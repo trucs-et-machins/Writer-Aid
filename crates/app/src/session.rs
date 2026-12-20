@@ -6,6 +6,7 @@
 pub(crate) mod follow;
 pub(crate) mod forget;
 mod inner;
+mod manuscript;
 pub(crate) mod obey;
 mod reply;
 mod state;
@@ -18,9 +19,9 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use serde_json::Value;
 use wa_api::{
     ApiError, Call, CheckForget, ConnectFolder, CreateVault, DisconnectRemote, DropboxBegin,
-    DropboxFinish, DropboxPending, ExportToFolder, ForgetVault, GetSession, GetSettings,
-    ImportFromFolder, LockVault, RecoverVault, RefreshPage, Request, SessionStatus, SetSettings,
-    SyncNow, SyncStatus, UnlockVault, UnreadableVersions,
+    DropboxFinish, DropboxPending, ForgetVault, GetSession, GetSettings, LockVault, RecoverVault,
+    RefreshPage, Request, SessionStatus, SetSettings, SyncNow, SyncStatus, UnlockVault,
+    UnreadableVersions,
 };
 use wa_vault::Vault;
 
@@ -155,13 +156,7 @@ impl SessionManager {
             SetSettings::NAME => reply(request, |call: SetSettings| {
                 state::set_settings(self, call.settings)
             }),
-            ExportToFolder::NAME => reply(request, |call: ExportToFolder| {
-                state::export_to_folder(self, &call)
-            }),
-            ImportFromFolder::NAME => reply(request, |call: ImportFromFolder| {
-                state::import_from_folder(self, &call)
-            }),
-            _ => state::workspace_call(self, request),
+            _ => state::file_or_workspace_call(self, request),
         }
     }
 
