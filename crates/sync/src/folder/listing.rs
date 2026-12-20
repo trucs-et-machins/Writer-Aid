@@ -13,12 +13,16 @@ use crate::layout;
 use crate::remote::RemoteEntry;
 use crate::versioned::{FORMAT3_DIR, other_folder};
 
-/// Lists the files of `folder`. One that cannot be read is listed as unreadable.
+/// Lists the files of `folder`. One that cannot be read is listed as unreadable; a symbolic
+/// link, or a `folder` that is one, is skipped.
 pub(super) fn collect(
     folder: &Path,
     prefix: &str,
     out: &mut Vec<RemoteEntry>,
 ) -> Result<(), SyncError> {
+    if is_link(folder) {
+        return Ok(());
+    }
     let entries = match fs::read_dir(folder) {
         Ok(entries) => entries,
         Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(()),
@@ -30,13 +34,19 @@ pub(super) fn collect(
             continue;
         };
         let is_dir = entry.file_type().map(|kind| kind.is_dir());
-        if name.starts_with('.') || matches!(is_dir, Ok(true)) {
+        let is_link = entry.file_type().is_ok_and(|kind| kind.is_symlink());
+        if name.starts_with('.') || matches!(is_dir, Ok(true)) || is_link {
             continue;
         }
         let path = format!("{prefix}{name}");
         listed(is_dir.and_then(|_| read_optional(&entry.path())), path, out);
     }
     Ok(())
+}
+
+/// Whether `path` is a symbolic link, which is never followed.
+pub(super) fn is_link(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok_and(|meta| meta.is_symlink())
 }
 
 /// Lists the file at `path` read as `read`: one that cannot be read as unreadable.

@@ -21,7 +21,7 @@ pub(crate) struct Scan {
 }
 
 /// Hashes every synced file under `root`. A file that cannot be read is listed in
-/// `failed`, except `vault.json`, which stops the scan.
+/// `failed`, except `vault.json`, which stops the scan. Symbolic links are never followed.
 pub(crate) fn scan(root: &Path) -> Result<Scan, SyncError> {
     let mut found = Scan::default();
     if let Some(bytes) = read(root, layout::HEADER)? {
@@ -43,7 +43,8 @@ pub(crate) fn scan(root: &Path) -> Result<Scan, SyncError> {
             };
             let path = format!("{dir}/{name}");
             let is_dir = entry.file_type().map(|kind| kind.is_dir());
-            if !layout::is_synced(&path) || matches!(is_dir, Ok(true)) {
+            let is_link = entry.file_type().is_ok_and(|kind| kind.is_symlink());
+            if !layout::is_synced(&path) || matches!(is_dir, Ok(true)) || is_link {
                 continue;
             }
             match is_dir.and_then(|_| read_optional(&entry.path())) {
@@ -68,4 +69,25 @@ pub(crate) fn read(root: &Path, path: &str) -> Result<Option<Vec<u8>>, SyncError
 pub(crate) fn write(root: &Path, path: &str, bytes: &[u8]) -> Result<(), SyncError> {
     let file = layout::local_file(root, path);
     write_atomic(&file, bytes).map_err(|err| SyncError::io(&file, err))
+}
+
+#[cfg(test)]
+#[cfg(unix)]
+mod tests {
+    use std::fs;
+    use std::os::unix::fs::symlink;
+
+    #[test]
+    fn a_link_to_a_file_outside_is_not_scanned() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("vault");
+        let outside = dir.path().join("outside.wa");
+        wa_vault::fsx::write_atomic(&outside, b"outside").unwrap();
+        fs::create_dir_all(root.join("pages")).unwrap();
+        let link = "pages/0123456789abcdefghjkmnpqrs.wa";
+        symlink(&outside, root.join(link)).unwrap();
+        let scan = super::scan(&root).unwrap();
+        assert!(scan.hashes.is_empty(), "link not hashed");
+        assert!(scan.failed.is_empty(), "link not failed");
+    }
 }
