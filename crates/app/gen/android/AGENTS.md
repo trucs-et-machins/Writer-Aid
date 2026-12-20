@@ -11,7 +11,9 @@ Human guide: [docs/guides/android.md](../../../../docs/guides/android.md).
 | `app/src/main/AndroidManifest.xml` | ours | No backup or device transfer, WebView metrics opt-out, `INTERNET` only, `adjustResize` |
 | `app/src/main/res/xml/data_extraction_rules.xml` | ours | Excludes every domain from cloud backup and device transfer |
 | `MainActivity.kt` | ours | Edge to edge, WebView hardening, privacy shield in `onResume`/`onPause`, shared intents to `SharedText` |
-| `PrivacyShield.kt` | ours | `FLAG_SECURE` from `privacy_shield` in `<dataDir>/[dev/]local/settings.json` |
+| `LocalSettings.kt` | ours | Reads `<dataDir>/[dev/]v2/local/settings.json` (Rust writes it); `SETTINGS` pinned by `paths.rs` |
+| `PrivacyShield.kt` | ours | `FLAG_SECURE` from `privacy_shield` |
+| `KeyboardPrivacy.kt` | ours | WB-08: `IME_FLAG_NO_PERSONALIZED_LEARNING` from `keyboard_learning` (set unless `"allowed"`); called by wry's `RustWebView.onCreateInputConnection`, which `.cargo/config.toml` adds (`WRY_RUSTWEBVIEW_CLASS_EXTENSION`; pinned by `src/tests/keyboard.rs`) |
 | `KeystorePlugin.kt`, `UnlockKey.kt` | ours | Tauri plugin `keystore` for fingerprint unlock ([ADR 0023](../../../../docs/adr/0023-fingerprint-unlock.md)): `status`, `wrap`, `unwrap` behind BiometricPrompt + `CryptoObject`, `forget`; AES-GCM Keystore key, StrongBox if present, invalidated by enrolment; framework APIs only |
 | `SharePlugin.kt`, `res/xml/shortcuts.xml` | ours | Share sheet (`ACTION_SEND`, `text/*`) and the *New capture* shortcut: `SharedText` keeps them in memory; Tauri plugin `share` (`take`) hands them to Rust ([ADR 0024](../../../../docs/adr/0024-shared-text-in-memory.md)) |
 | `InsetBridge.kt` | ours | Content view padded by the keyboard height; `--wa-safe-*` and `--wa-keyboard-inset` on `<html>` |
@@ -36,6 +38,8 @@ flowchart LR
   shrinks above the keyboard; the UI's own keyboard watcher sees the height drop.
 - The insets listener is on the content view, not on the WebView: a listener on the WebView replaces
   Chromium's own handling and `env(safe-area-inset-top)` drops to 0.
+- The keyboard flag is ORed in after `super.onCreateInputConnection` (Chromium fills `EditorInfo` first).
+  Never log `EditorInfo` itself: `initialSurroundingText` holds writing. Debug logs carry the flags only.
 - System back belongs to Tauri's app plugin, which forwards it to the UI. Add no `OnBackPressedCallback`.
 - The `keystore` plugin is for Rust only (`shell/keystore.rs`): never add a capability for it.
   Rejections carry codes (`cancelled`, `unavailable`, `invalidated`), never secrets or logs.

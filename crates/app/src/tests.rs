@@ -19,6 +19,7 @@ mod import;
 pub(crate) mod join;
 mod join_interrupted;
 mod kept;
+mod keyboard;
 mod lineage;
 mod lineage_bad;
 mod lock;

@@ -79,6 +79,11 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 - The app's programming interface is no longer a global that every script in the window can
   reach (`withGlobalTauri` is off), and the window may now only listen to app events, never
   stop listening or send its own. Nothing changes for you.
+- **Android: the keyboard is asked not to learn from your writing.** Every field you type in
+  (the editor, titles, notes, captures) asks keyboards like Gboard not to save your words to
+  their personal dictionary. Suggestions and autocorrect still work. On by default; switch it
+  off in Settings › Security › **Ask the keyboard not to learn from my writing**. This is a
+  request: some keyboards ignore it.
 
 ## Older versions
 

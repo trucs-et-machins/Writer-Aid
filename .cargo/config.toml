@@ -6,3 +6,14 @@ incompatible-publish-age = "deny"
 
 [alias]
 xtask = "run --quiet --package xtask --"
+
+# Android (WB-08): wry pastes this into its generated `RustWebView`, so every input connection
+# the WebView opens asks the keyboard not to learn (`KeyboardPrivacy.kt`). Unused elsewhere.
+[env]
+WRY_RUSTWEBVIEW_CLASS_EXTENSION = """
+    override fun onCreateInputConnection(outAttrs: android.view.inputmethod.EditorInfo): android.view.inputmethod.InputConnection? {
+        val connection = super.onCreateInputConnection(outAttrs)
+        KeyboardPrivacy.apply(context, outAttrs)
+        return connection
+    }
+"""

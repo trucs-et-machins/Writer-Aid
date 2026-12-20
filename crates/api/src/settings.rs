@@ -41,6 +41,17 @@ pub enum Typography {
     French,
 }
 
+/// What the Android keyboard is asked about learning from what is typed in the app.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum KeyboardLearning {
+    /// Asked not to learn (`IME_FLAG_NO_PERSONALIZED_LEARNING`); also when missing.
+    #[default]
+    Refused,
+    /// Left to learn as it does in other apps.
+    Allowed,
+}
+
 /// Which language's word lists the edit lens uses.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -191,6 +202,9 @@ pub struct Settings {
     /// Pane sizes and the folded Details panel. Missing in files written before 0.5.
     #[serde(default)]
     pub layout: LayoutPrefs,
+    /// Android: whether the keyboard is asked not to learn from what is typed in the app.
+    #[serde(default)]
+    pub keyboard_learning: KeyboardLearning,
 }
 
 impl Default for Settings {
@@ -202,6 +216,7 @@ impl Default for Settings {
             privacy_shield: true,
             quick_lock: false,
             layout: LayoutPrefs::default(),
+            keyboard_learning: KeyboardLearning::Refused,
         }
     }
 }

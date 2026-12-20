@@ -195,12 +195,12 @@ mod tests {
 
     use super::Paths;
 
-    /// The Android privacy shield reads the settings before Rust runs, from its own copy of
-    /// their path (`SETTINGS` in `PrivacyShield.kt`): both must name the same file.
+    /// The Android privacy shield and keyboard request read the settings from their own copy of
+    /// their path (`SETTINGS` in `LocalSettings.kt`): both must name the same file.
     #[test]
-    fn the_privacy_shield_reads_the_settings_file_rust_writes() {
+    fn kotlin_reads_the_settings_file_rust_writes() {
         let file = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("gen/android/app/src/main/java/dev/writeraid/app/PrivacyShield.kt");
+            .join("gen/android/app/src/main/java/dev/writeraid/app/LocalSettings.kt");
         let source = std::fs::read_to_string(file).unwrap();
         let (_, list) = source
             .split_once("SETTINGS = listOf(")
@@ -215,6 +215,6 @@ mod tests {
             .iter()
             .map(|part| part.to_str().unwrap().to_owned())
             .collect();
-        assert_eq!(kotlin, rust, "PrivacyShield.kt and Paths::settings differ");
+        assert_eq!(kotlin, rust, "LocalSettings.kt and Paths::settings differ");
     }
 }
