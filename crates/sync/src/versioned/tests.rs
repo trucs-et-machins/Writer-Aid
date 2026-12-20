@@ -116,3 +116,32 @@ fn format_3_sees_its_header_and_one_generation() {
     assert_eq!(stub, ["vault.json"], "format 2 sees only its stub");
     assert!(old.others(), "and notices format 3");
 }
+
+#[test]
+fn a_later_generation_keeps_everything_in_its_own_folder() {
+    let generation = "0123456789abcdefghjkmnpqrs";
+    let mut place = MemoryRemote::default();
+    place.store("v2/vault.json", b"the stub");
+    place.store("v3/vault.json", b"the first generation's stub");
+    place.store("v3/zzzzzzzzzzzzzzzzzzzzzzzzzz/pages/a.wa", b"older");
+    place.store(&format!("v3/{generation}/vault.json"), b"format 3, later");
+    place.store(&format!("v3/{generation}/pages/a.wa"), b"ours");
+    let mut ours = Versioned::scoped(&mut place, Scope::Later(generation.to_owned()));
+    let paths: Vec<_> = ours.list().unwrap().into_iter().map(|e| e.path).collect();
+    assert_eq!(paths, ["pages/a.wa", "vault.json"], "its folder only");
+    assert!(!ours.others(), "neither stub is another vault");
+    assert_eq!(ours.get("vault.json").unwrap().0, b"format 3, later");
+    ours.put("vault.json", b"joined", &Expect::Absent)
+        .unwrap_err();
+    let mut first = Versioned::scoped(
+        &mut place,
+        Scope::V3("zzzzzzzzzzzzzzzzzzzzzzzzzz".to_owned()),
+    );
+    let mut firsts: Vec<_> = first.list().unwrap().into_iter().map(|e| e.path).collect();
+    firsts.sort();
+    assert_eq!(firsts, ["pages/a.wa", "vault.json"], "never a later header");
+    assert_eq!(
+        first.get("vault.json").unwrap().0,
+        b"the first generation's stub"
+    );
+}

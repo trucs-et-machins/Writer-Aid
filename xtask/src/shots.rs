@@ -8,12 +8,15 @@ use crate::failure::Failure;
 use crate::shots_server::serve;
 use crate::util::{cmd, read, root, run as run_cmd, say};
 
+/// One screen in `shots.toml`.
 #[derive(Deserialize)]
-struct Shot {
-    name: String,
+pub(crate) struct Shot {
+    /// File stem of the screenshot.
+    pub(crate) name: String,
     route: String,
     theme: String,
-    viewport: String,
+    /// `desktop` or `phone`.
+    pub(crate) viewport: String,
 }
 
 #[derive(Deserialize)]
@@ -53,18 +56,15 @@ fn capture(shot: &Shot, port: u16) -> Result<String, Failure> {
     Ok(out.display().to_string())
 }
 
-/// Runs the command.
-pub(crate) fn run(args: &[String]) -> Result<(), Failure> {
-    let only = args
-        .iter()
-        .position(|arg| arg == "--only")
-        .and_then(|at| args.get(at + 1));
+/// Builds the demo UI and captures every shot `keep` accepts into `target/shots/`.
+/// Returns the shots taken, with the PNG path of each.
+pub(crate) fn take(keep: &dyn Fn(&str) -> bool) -> Result<Vec<(Shot, String)>, Failure> {
     let config: Shots = toml::from_str(&read("shots", "crates/ui/shots.toml")?)
         .map_err(|error| Failure::new("shots", &format!("shots.toml: {error}")))?;
-    let selected: Vec<&Shot> = config
+    let selected: Vec<Shot> = config
         .shot
-        .iter()
-        .filter(|shot| only.is_none_or(|name| shot.name.starts_with(name.as_str())))
+        .into_iter()
+        .filter(|shot| keep(&shot.name))
         .collect();
     if selected.is_empty() {
         return Err(Failure::new("shots", "no matching shot"));
@@ -91,8 +91,20 @@ pub(crate) fn run(args: &[String]) -> Result<(), Failure> {
     std::fs::create_dir_all(root().join("target/shots"))
         .map_err(|error| Failure::new("shots", &format!("output dir: {error}")))?;
     let port = serve(dist).map_err(|error| Failure::new("shots", &format!("server: {error}")))?;
+    let mut taken = Vec::with_capacity(selected.len());
     for shot in selected {
-        say(&format!("✓ {}", capture(shot, port)?));
+        let path = capture(&shot, port)?;
+        say(&format!("✓ {path}"));
+        taken.push((shot, path));
     }
-    Ok(())
+    Ok(taken)
+}
+
+/// Runs the command.
+pub(crate) fn run(args: &[String]) -> Result<(), Failure> {
+    let only = args
+        .iter()
+        .position(|arg| arg == "--only")
+        .and_then(|at| args.get(at + 1));
+    take(&|name| only.is_none_or(|prefix| name.starts_with(prefix.as_str()))).map(drop)
 }

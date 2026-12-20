@@ -25,7 +25,10 @@ pub fn PassphraseRows() -> impl IntoView {
         if let Ok(found) = app.call(&GetRekey).await {
             status.set(found);
             match preview() {
-                Some(Ok(stage)) => flow.show(stage),
+                Some(Ok(stage)) => {
+                    flow.rekey.set(found_again());
+                    flow.show(stage);
+                },
                 Some(Err(Removing)) => removing.set(true),
                 None => {},
             }
@@ -110,7 +113,7 @@ fn preview() -> Option<Result<Stage, Removing>> {
     let search = crate::start::search();
     let (_key, value) = crate::start::pairs(&search).find(|(key, _value)| *key == "rekey")?;
     match value {
-        "form" => Some(Ok(Stage::Form)),
+        "form" | "again" => Some(Ok(Stage::Form)),
         "lock" => Some(Ok(Stage::Lock)),
         "copying" => Some(Ok(Stage::Copying)),
         "stopped" => Some(Ok(Stage::Resume)),
@@ -119,4 +122,10 @@ fn preview() -> Option<Result<Stage, Removing>> {
         "remove" => Some(Err(Removing)),
         _ => None,
     }
+}
+
+/// `?rekey=again`: the form of a vault re-keyed before, with a new re-key ticked.
+fn found_again() -> bool {
+    let search = crate::start::search();
+    crate::start::pairs(&search).any(|pair| pair == ("rekey", "again"))
 }

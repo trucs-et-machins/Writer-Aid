@@ -73,13 +73,14 @@ certified phones, but installs over `adb` stay allowed ([ADR 0010](../adr/0010-a
 | Back | Tauri's app plugin sends system back to the UI. It closes the top dialog, sheet or menu first. While unlocking or joining it goes to the previous step (from the Dropbox code to the App key; the sign-in is kept), and leaves the app only from Welcome or the locked vault. It stays on the 24 recovery words, during a running create, recover or connect, and on an unfinished join. Elsewhere: go back, else leave the app |
 | Lock | The vault locks after 60 s in the background (Rust side); with **Lock sooner**, at once and after 30 s idle |
 | Fingerprint | Settings → Security → *Unlock with fingerprint* (passphrase, then a finger). A Keystore key, StrongBox when present, wraps a device secret ([ADR 0023](../adr/0023-fingerprint-unlock.md)). The emulator: enrol a finger in its Settings, then `adb -e emu finger touch 1` |
+| Keyboard | Every input connection the WebView opens carries `IME_FLAG_NO_PERSONALIZED_LEARNING`: keyboards are asked not to learn typed words; suggestions and autocorrect stay. Wry's `RustWebView` gets an `onCreateInputConnection` override from `WRY_RUSTWEBVIEW_CLASS_EXTENSION` in `.cargo/config.toml`; it calls `KeyboardPrivacy.kt`, which follows `keyboard_learning` (Settings → Security; only `"allowed"` drops the flag), read each time a field takes the keyboard. Debug builds log the flags (`adb logcat -s WaKeyboard`, `0x1000000` set), never text |
 | Share and shortcut | Share text or a link to *Writer Aid*: it becomes a capture; locked, it waits in memory until the unlock ([ADR 0024](../adr/0024-shared-text-in-memory.md)). Long-press the icon → *New capture*. Emulator: `adb shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT hello dev.writeraid.app` |
 
 ## Privacy shield
 
 `FLAG_SECURE` hides the app from screenshots, screen recordings, the recent-apps preview and on-screen
 assistants. It follows Settings → Security → *Privacy shield* (`privacy_shield` in
-`<data>/[dev/]v2/local/settings.json`; `SETTINGS` in `PrivacyShield.kt`, kept equal to `Paths::settings` by a
+`<data>/[dev/]v2/local/settings.json`; `SETTINGS` in `LocalSettings.kt`, kept equal to `Paths::settings` by a
 test in `paths.rs`). With no settings file yet it is on in release builds and off in debug builds; an
 unreadable file turns it on. The activity reads the setting when it comes to the foreground
 (and when it leaves), so **a change applies when the app comes back to the foreground**: switch to another
@@ -92,7 +93,7 @@ Gradle builds Tauri's Android library and the plugins' Android projects straight
 The root `build.gradle.kts` sends their build output to `crates/app/gen/android/build/<module>` and compiles
 every module for Java 17. Check after a build: `find ~/.cargo/registry/src -path '*android/build' -type d`
 prints nothing. Files under `gen/android` that Tauri regenerates (`generated/`, `tauri.*.gradle*`, jniLibs)
-and all build folders are git-ignored; `MainActivity.kt`, `PrivacyShield.kt`, `InsetBridge.kt`, the
+and all build folders are git-ignored; `MainActivity.kt`, `PrivacyShield.kt`, `LocalSettings.kt`, `KeyboardPrivacy.kt`, `InsetBridge.kt`, the
 manifest, `KeystorePlugin.kt`, `UnlockKey.kt` and `res/xml/data_extraction_rules.xml` are ours and committed.
 
 ## Troubleshooting

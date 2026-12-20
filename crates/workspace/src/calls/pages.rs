@@ -1,12 +1,14 @@
-//! `binder.tree`, `wiki.list`, `page.get`, `page.create`, `page.save_text`, `page.save_details`.
+//! `binder.tree`, `wiki.list`, `wiki.table`, `page.get`, `page.create`, `page.save_text`, `page.save_details`.
 
 mod details;
 mod rescue;
+mod table;
 mod wiki;
 
 use wa_api::{ApiError, CreatePage, Crumb, EditableMeta, PageView, SaveBody, SaveMeta, Saved};
 use wa_domain::{Page, PageId, PageMeta, Status, Timestamp, builtin};
 
+pub(crate) use self::table::table;
 pub(crate) use self::wiki::wiki;
 use crate::backlinks;
 use crate::ctx::Ctx;

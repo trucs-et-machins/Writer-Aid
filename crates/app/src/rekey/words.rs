@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 use serde_json::Value;
 use wa_api::{ApiError, ConfirmNewWords, GetNewWords, RekeyStatus, encode_reply};
-use wa_vault::{Format, recovery_phrase};
+use wa_vault::recovery_phrase;
 use zeroize::{Zeroize, Zeroizing};
 
 use super::{Progress, journal, status};
@@ -68,8 +68,10 @@ fn check(manager: &SessionManager, typed: &[(u8, String)]) -> Result<(), AppErro
 
 /// The new words, from the open vault.
 fn phrase(manager: &SessionManager) -> Result<Zeroizing<String>, AppError> {
-    let waiting = journal::load(&manager.paths).is_some_and(|journal| journal.words);
-    if !waiting || manager.paths.active() != Format::V3 {
+    let journal = journal::load(&manager.paths);
+    let waiting =
+        journal.is_some_and(|journal| journal.words && journal::in_use(&manager.paths, &journal));
+    if !waiting {
         return Err(AppError::invalid(
             "no new recovery words wait to be confirmed",
         ));

@@ -2,7 +2,7 @@
 //! re-key, the other devices locked, the copy with its progress, and the new words.
 //!
 //! One dialog walks the steps. `?rekey=form|lock|copying|stopped|words|confirm` opens it at
-//! a step in the demo.
+//! a step in the demo; `?rekey=again` at the form of a vault re-keyed before, re-key ticked.
 
 use leptos::prelude::{
     AddAnyAttr, ClassAttribute, ElementChild, Get, GetUntracked, GlobalAttributes, IntoAny,
@@ -208,9 +208,18 @@ fn Limits(flow: Flow) -> impl IntoView {
             <ul class="wa-rekey__limits">
                 <li>"The vault gets a new key and 24 new recovery words. The old passphrase and the old words stop opening it."</li>
                 <li>"Copies taken before, such as an old backup or a lost laptop, stay readable with the old passphrase. Nothing can change that."</li>
-                <li>"Devices on version 0.4.1 or older must update before they can open the vault again."</li>
+                <li>{move || older_versions(flow.status.get().rekeyed)}</li>
                 <li>"The vault takes twice the space until you remove the old folder."</li>
             </ul>
         </Show>
+    }
+}
+
+/// Which versions must update after this re-key: a vault re-keyed before moves past 0.5.
+const fn older_versions(rekeyed: bool) -> &'static str {
+    if rekeyed {
+        "This vault was re-keyed before. Devices on version 0.5.2 or older must update before they can open it again."
+    } else {
+        "Devices on version 0.4.1 or older must update before they can open the vault again."
     }
 }

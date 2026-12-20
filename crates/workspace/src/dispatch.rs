@@ -10,7 +10,8 @@ use wa_api::{
     LooseEnds, ManuscriptDocx, MovePage, PageMarks, PeekPage, PurgePage, ReadPages, RefreshPage,
     RemoveRelation, RemoveWord, Request, RestorePage, RestoreSnapshot, SaveBody, SaveMeta,
     SaveRelation, SearchText, SearchTitles, SetBridge, SetCalendar, SetLastOpen, SetMarkDone,
-    TakeSnapshot, TrashPage, UseCalendar, WeekStats, Wiki, WordTotal, decode_args, encode_reply,
+    TakeSnapshot, TrashPage, UseCalendar, WeekStats, Wiki, WikiTable, WordTotal, decode_args,
+    encode_reply,
 };
 
 use crate::calls::{
@@ -26,6 +27,7 @@ pub(crate) fn handle(cx: &mut Ctx<'_>, request: &Request) -> Result<Value, ApiEr
     match request.name.as_str() {
         Binder::NAME => run(request, |Binder| Ok(tree::binder(cx.state))),
         Wiki::NAME => run(request, |Wiki| Ok(pages::wiki(cx.state))),
+        WikiTable::NAME => run(request, |c: WikiTable| Ok(pages::table(cx.state, &c.kind))),
         GetPage::NAME => run(request, |c: GetPage| pages::get(cx.state, c.id)),
         CreatePage::NAME => run(request, |c: CreatePage| pages::create(cx, &c)),
         RefreshPage::NAME => run(request, |c: RefreshPage| pages::get(cx.state, c.id)),
@@ -64,13 +66,6 @@ pub(crate) fn handle(cx: &mut Ctx<'_>, request: &Request) -> Result<Value, ApiEr
         CompileManuscript::NAME => run(request, |c: CompileManuscript| {
             progress::compile(cx.state, c.root)
         }),
-        ManuscriptDocx::NAME => run(request, |c: ManuscriptDocx| {
-            progress::docx(cx.state, c.root, &c.style)
-        }),
-        ExportBackup::NAME => run(request, |c: ExportBackup| {
-            backup::export(cx.state, &c.scope, cx.now)
-        }),
-        ImportFiles::NAME => run(request, |c: ImportFiles| backup::import(cx, &c)),
         _ => story_call(cx, request),
     }
 }
@@ -88,6 +83,13 @@ fn story_call(cx: &mut Ctx<'_>, request: &Request) -> Result<Value, ApiError> {
         GetTimeline::NAME => run(request, |GetTimeline| Ok(story::timeline(cx.state))),
         GetLens::NAME => run(request, |c: GetLens| story::lens(cx.state, c.id)),
         GetStoryBoard::NAME => run(request, |GetStoryBoard| Ok(story::board(cx.state))),
+        ManuscriptDocx::NAME => run(request, |c: ManuscriptDocx| {
+            progress::docx(cx.state, c.root, &c.style)
+        }),
+        ExportBackup::NAME => run(request, |c: ExportBackup| {
+            backup::export(cx.state, &c.scope, cx.now)
+        }),
+        ImportFiles::NAME => run(request, |c: ImportFiles| backup::import(cx, &c)),
         _ => relation_calls(cx, request),
     }
 }
