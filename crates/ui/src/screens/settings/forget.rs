@@ -3,7 +3,7 @@
 
 use leptos::prelude::{
     AddAnyAttr, ClassAttribute, Effect, ElementChild, Get, GetUntracked, IntoView, RwSignal, Set,
-    component, view,
+    Update, component, view,
 };
 use leptos::task::spawn_local;
 use wa_api::{CheckForget, FORGET_WORD, ForgetCheck, ForgetVault, RemoteKind, SyncNow};
@@ -51,10 +51,11 @@ pub fn ForgetDialog(
     let app = use_app();
     let check = RwSignal::new(None::<ForgetCheck>);
     let typed = RwSignal::new(String::new());
+    let asked = RwSignal::new(0_u32);
     Effect::new(move |_| {
         if open.get() {
             typed.set(String::new());
-            recheck(app, check);
+            recheck(app, check, asked);
         }
     });
     let locked = move || !app.unlocked();
@@ -77,7 +78,7 @@ pub fn ForgetDialog(
             if let Err(error) = app.call(&SyncNow).await {
                 app.toasts.error(&error);
             }
-            recheck(app, check);
+            recheck(app, check, asked);
         });
     };
     view! {
@@ -90,37 +91,76 @@ pub fn ForgetDialog(
             <div class="wa-dialog__actions">
                 {move || can_sync().then(|| view! { <Button variant=ButtonStyle::Text on:click=sync>"Sync now"</Button> })}
                 <Button variant=ButtonStyle::Text on:click=move |_| open.set(false)>"Cancel"</Button>
-                <Button variant=ButtonStyle::Text class="wa-btn--danger" attr:disabled=move || !ready() on:click=move |_| forget(app, open, check, typed)>"Forget"</Button>
+                <Button variant=ButtonStyle::Text class="wa-btn--danger" attr:disabled=move || !ready() on:click=move |_| forget(app, open, check, typed, asked)>"Forget"</Button>
             </div>
         </Dialog>
     }
 }
 
-fn recheck(app: AppState, check: RwSignal<Option<ForgetCheck>>) {
+/// Whether no newer check started since `request` (the one whose reply is about to be used).
+const fn is_latest(asked: u32, request: u32) -> bool {
+    asked == request
+}
+
+/// Whether a fresh count is the one the dialog shows: same remote and same unsynced count.
+fn same_count(shown: &ForgetCheck, fresh: &ForgetCheck) -> bool {
+    shown == fresh
+}
+
+/// Starts a new check and returns its number; replies to older checks are ignored.
+fn next_request(asked: RwSignal<u32>) -> u32 {
+    asked.update(|n| *n = n.wrapping_add(1));
+    asked.get_untracked()
+}
+
+fn recheck(app: AppState, check: RwSignal<Option<ForgetCheck>>, asked: RwSignal<u32>) {
     check.set(None);
+    let request = next_request(asked);
     spawn_local(async move {
-        match app.call(&CheckForget).await {
+        let answer = app.call(&CheckForget).await;
+        if !is_latest(asked.get_untracked(), request) {
+            return;
+        }
+        match answer {
             Ok(found) => check.set(Some(found)),
             Err(error) => app.toasts.error(&error),
         }
     });
 }
 
-/// Forgets the vault here; the session guard then shows the welcome screen.
+/// Recounts what would be lost, then forgets the vault. If the count moved since the dialog
+/// showed it, shows the new count and waits for another confirmation instead.
 fn forget(
     app: AppState,
     open: RwSignal<bool>,
     check: RwSignal<Option<ForgetCheck>>,
     typed: RwSignal<String>,
+    asked: RwSignal<u32>,
 ) {
-    let Some(found) = check.get_untracked() else {
+    let Some(shown) = check.get_untracked() else {
         return;
     };
-    let call = ForgetVault {
-        confirm: typed.get_untracked(),
-        lose_unsynced: found.unsynced > 0,
-    };
+    let request = next_request(asked);
     spawn_local(async move {
+        let answer = app.call(&CheckForget).await;
+        if !is_latest(asked.get_untracked(), request) {
+            return;
+        }
+        let fresh = match answer {
+            Ok(fresh) => fresh,
+            Err(error) => {
+                app.toasts.error(&error);
+                return;
+            },
+        };
+        if !same_count(&shown, &fresh) {
+            check.set(Some(fresh));
+            return;
+        }
+        let call = ForgetVault {
+            confirm: typed.get_untracked(),
+            lose_unsynced: fresh.unsynced > 0,
+        };
         match app.call(&call).await {
             Ok(status) => {
                 open.set(false);
@@ -132,6 +172,33 @@ fn forget(
             Err(error) => app.toasts.error(&error),
         }
     });
+}
+
+#[cfg(test)]
+mod request_tests {
+    use wa_api::{ForgetCheck, RemoteKind};
+
+    use super::{is_latest, same_count};
+
+    #[test]
+    fn only_the_newest_check_is_used() {
+        assert!(is_latest(3, 3));
+        assert!(!is_latest(4, 3), "a newer check started");
+    }
+
+    #[test]
+    fn a_moved_count_is_not_the_one_shown() {
+        let shown = ForgetCheck {
+            remote: RemoteKind::Folder,
+            unsynced: 0,
+        };
+        let more = ForgetCheck {
+            remote: RemoteKind::Folder,
+            unsynced: 2,
+        };
+        assert!(same_count(&shown, &shown.clone()));
+        assert!(!same_count(&shown, &more));
+    }
 }
 
 #[cfg(test)]

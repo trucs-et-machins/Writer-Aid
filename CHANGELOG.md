@@ -8,6 +8,7 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 
 ### Fixed
 
+- Forgetting a vault on this device counts unsynced changes again just before it runs, and a failed move of its folders is rolled back, so the device is never left half-forgotten.
 - Recovery words now rebuild a missing `vault.json` of a re-keyed vault; before, they were refused as belonging to another vault.
 
 ### Changed
