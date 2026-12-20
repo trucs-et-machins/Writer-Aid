@@ -46,6 +46,12 @@ pub(crate) fn handle(manager: &SessionManager, request: Request) -> Result<Value
     }
 }
 
+/// The vault a re-key from here is making, while its journal is kept: its slot here holds
+/// a full copy, never only a staged header.
+pub(crate) fn pending(paths: &crate::paths::Paths) -> Option<wa_domain::VaultId> {
+    journal::load(paths).map(|journal| journal.vault_id)
+}
+
 /// How far a re-key running now got, and why it stopped.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Progress {

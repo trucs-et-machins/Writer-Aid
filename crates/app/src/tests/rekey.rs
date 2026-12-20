@@ -8,6 +8,7 @@ mod passphrase;
 mod safety;
 mod second;
 mod second_safety;
+mod second_split;
 mod tombstones;
 
 use std::fs;

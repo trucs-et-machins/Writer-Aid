@@ -20,12 +20,12 @@ use crate::fence::Fence;
 use crate::paths::Slot;
 
 /// Where the first generation keeps its header in a place.
-const FIRST: &str = "v3/vault.json";
+pub(super) const FIRST: &str = "v3/vault.json";
 /// Any later generation's header in a place.
 const LATER: &str = "v3/*/vault.json";
 
 /// Laptop and phone on the first generation, both open with [`NEW`].
-fn rekeyed_once(cloud: &Cloud) -> (Device, Device) {
+pub(super) fn rekeyed_once(cloud: &Cloud) -> (Device, Device) {
     let (laptop, phone) = pair(cloud);
     save(&laptop, PAGE, "Synced before the second re-key.");
     settle(&[&laptop, &phone]);

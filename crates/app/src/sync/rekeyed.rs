@@ -95,13 +95,16 @@ pub(crate) fn notice(
     for _older in 0..HOPS {
         match staged(paths) {
             Some((there, header)) if header.vault_id() != theirs.vault_id() => {
-                fsx::remove_optional(&there.vault().join(HEADER_FILE))?;
+                if !unstage(paths, &there, &header)? {
+                    break;
+                }
             },
             Some(_) | None => break,
         }
     }
     let staged = slot.vault().join(HEADER_FILE);
-    if fsx::read_optional(&staged)?.as_deref() != Some(bytes.as_slice()) {
+    let ours_moving = crate::rekey::pending(paths) == Some(theirs.vault_id());
+    if !ours_moving && fsx::read_optional(&staged)?.as_deref() != Some(bytes.as_slice()) {
         fsx::write_atomic(&staged, &bytes)?;
         log::info!("the vault was re-keyed on another device: staged to follow it");
     }
@@ -134,11 +137,22 @@ pub(crate) fn blocked(
     if notice(paths, remote, fence)? {
         return Ok(true);
     }
-    if let Some((gone, _header)) = was {
-        fsx::remove_optional(&gone.vault().join(HEADER_FILE))?;
+    if let Some((gone, header)) = was
+        && unstage(paths, &gone, &header)?
+    {
         log::info!("the re-key staged here is no longer on the place: dropped");
     }
     Ok(false)
+}
+
+/// Drops the header staged in `slot`; true if it did. Never the header of the vault a
+/// re-key from here is moving in: after a crash its slot holds the whole new copy.
+fn unstage(paths: &Paths, slot: &Paths, header: &Header) -> Result<bool, AppError> {
+    if crate::rekey::pending(paths) == Some(header.vault_id()) {
+        return Ok(false);
+    }
+    fsx::remove_optional(&slot.vault().join(HEADER_FILE))?;
+    Ok(true)
 }
 
 /// On a device holding no vault, nothing of its own: takes the re-keyed vault of a place
