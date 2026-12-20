@@ -17,7 +17,7 @@ folder export and import calls and hands every other call to `Workspace::handle`
 | `shell/biometric.rs`, `shell/keystore.rs`, `shell/share.rs`, `shell/folders.rs` | `biometric.*` calls; the `keystore` and `share` plugins (Android; desktop: none), called from Rust only; folder pickers |
 | `hardening.rs` | ADR 0011: `RLIMIT_CORE` 0 and not dumpable at startup (Linux, Android; Android debug stays dumpable) |
 | `typed_path.rs` | Typed folder paths: `~`, `~/`, `~\` (Windows), full paths; `is_within` ignores case on Windows and macOS |
-| `fence.rs`, `paths.rs`, `files.rs`, `export.rs`, `import.rs`, `timers.rs`, `clock.rs`, `error.rs` | Dev-vault fence; folders; local JSON and device id; plain-text export; reading a backup folder (`.md`, manifest and marks file, no hidden entries or links, 16 MiB a file, 512 MiB in all); auto-lock and sync threads; time; `AppError` |
+| `fence.rs`, `paths.rs` (`paths/slot.rs`: one slot per key generation, `older`, `holding`, `next`), `files.rs`, `export.rs`, `import.rs`, `timers.rs`, `clock.rs`, `error.rs` | Dev-vault fence; folders; local JSON and device id; plain-text export; reading a backup folder (`.md`, manifest and marks file, no hidden entries or links, 16 MiB a file, 512 MiB in all); auto-lock and sync threads; time; `AppError` |
 
 Folders under `app_data_dir()` (Windows: `app_local_data_dir()`, `%LOCALAPPDATA%`, never the
 roaming profile; `dev/` inside it in debug builds), all in the format folder
@@ -91,19 +91,25 @@ sequenceDiagram
   `lock_asked_by`; `vault.lock` syncs, and the round that leaves nothing pending writes the answer
   (`owed`, kept across locks), then it locks, also offline. Without the UI, the timer's
   `check_idle` obeys after `GRACE_MS` (30 s); `foregrounded` never syncs on the main thread.
-- **A re-key elsewhere** (ADR 0020, `sync/rekeyed.rs`, `session/follow.rs`): `paths.active()` is
-  format 3 once `v3/local/active` exists (written last); `device`, `settings`, `remote` stay in
-  `v2/local`. A `v3/vault.json` claiming this vault (stub or not) is staged in `v3/vault/`; v2
-  rounds stop (`rekeyed::blocked`), never the unlock: the old passphrase opens `v2/`. The new one
-  follows once `open_previous` proves the chain: token re-sealed, then `active`; `v2/` is never
-  changed. After a full round every old version is imported (`stale.json`). Empty devices join `v3/`.
-- **Change and re-key from here** (`rekey/`, ADR 0020): `rekey.change_passphrase` (format 3
-  only) retires every other slot, then syncs. `rekey.start` (format 2 only) holds `rounds`, sends
-  what waits, stages in `v3/local/rekey/`, journals (`rekey.json`, no key), sends with
-  `Expect::Absent`, switches, writes the stub, then renames the stage and writes `active` last;
-  `rekey.resume` needs the new passphrase. Both turn fingerprint unlock off. After each format 3
-  round `after_round` rewrites a lost stub and counts late v2 writes; `rekey.remove_old` is
-  refused until every listed device followed.
+- **A re-key elsewhere** (ADR 0020, 0026, `sync/rekeyed.rs`, `session/follow.rs`): each key
+  generation has a slot, `v2/`, `v3/` or `v3/<id>/`; `v3/local/active` names the one in use
+  (empty: `v3/`; written last). `device`, `settings`, `remote` stay in `v2/local`. The place's
+  current header (stubs followed from `v3/vault.json`), if it holds this vault's key, is
+  staged in its slot (`v3/vault/`, or `v3/<id>/vault/` when found in its own folder); rounds
+  stop (`rekeyed::blocked`), never the unlock: the old passphrase opens the old slot. The new
+  one follows once `open_previous` proves the chain: token re-sealed, then `active`; old slots
+  never change. After a full round every old version is imported (`stale.json`, chained
+  through every older slot owed). Empty devices join the vault in use. Before each format 3
+  round `rekeyed::outrun` reads the chain from `v3/vault.json`: a generation that lost to
+  another re-key stops, stages the winner, and sets its writes aside (`follow/lost.rs`).
+- **Change and re-key from here** (`rekey/`, ADR 0020, 0026): `rekey.change_passphrase` (format 3
+  only) retires every other slot, then syncs. `rekey.start` holds `rounds`, sends what waits,
+  stages in `v3/local/rekey/`, journals (`rekey.json`, no key), sends with `Expect::Absent`,
+  switches (format 2: `v3/vault.json`, then the `v2/` stub; format 3: `v3/<id>/vault.json`, then
+  the stub over the old header, `Expect::Rev`), renames the stage into the new slot and writes
+  `active` last; `rekey.resume` needs the new passphrase. Both turn fingerprint unlock off.
+  After each format 3 round `after_round` rewrites lost stubs and counts late writes in older
+  generations; `rekey.remove_old` removes them all, refused until every listed device followed.
 - `vault.create` takes `creating`, then `rounds`, so it never overlaps a join; it is refused
   with a remote set or objects without `vault.json`. Joining rules: [sync](../../docs/architecture/sync.md).
 - `VaultStore` stamps each write with the version in memory as its parent, except stale saves

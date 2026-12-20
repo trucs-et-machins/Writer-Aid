@@ -69,7 +69,7 @@ pub fn Lock(
         </Show>
         {move || without().map(|names| view! {
             <p class="wa-rekey__warning" role="alert">
-                {format!("Going without {names}. It keeps the old key until you unlock it with the new passphrase, after updating it if it runs 0.4.1 or older. What it writes meanwhile waits in the old folder: keep that folder until it has followed.")}
+                {format!("Going without {names}. It keeps the old key until you unlock it with the new passphrase, after updating it if it runs {} or older. What it writes meanwhile waits in the old folder: keep that folder until it has followed.", if flow.status.get().rekeyed { "0.5.2" } else { "0.4.1" })}
             </p>
         })}
         <div class="wa-dialog__actions">

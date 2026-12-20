@@ -100,6 +100,18 @@ pub fn moved_stub_of(header: &Header) -> Result<Vec<u8>, VaultError> {
     Moved::of(header).to_json()
 }
 
+/// The stub that replaces the header of `old`, a format 3 generation, once re-keyed into
+/// `next`: it names `v3/<next>/vault.json`.
+///
+/// # Errors
+/// [`VaultError::BadHeader`] if `old` is not format 3 or cannot be serialized.
+pub fn moved_stub_onward(old: &Header, next: VaultId) -> Result<Vec<u8>, VaultError> {
+    if old.format() != Format::V3 {
+        return Err(VaultError::BadHeader);
+    }
+    Moved::onward(old, next).to_json()
+}
+
 fn previous_keys(
     old: &Vault,
     master: &MasterKey,

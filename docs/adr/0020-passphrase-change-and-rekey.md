@@ -1,6 +1,6 @@
 # ADR 0020: A real passphrase change: retired slots, locking other devices, re-key
 - **Status:** accepted (2026-12-12), WB-20: A (slot removal) **and** B (full re-key), with
-  "lock other devices". Built in three PRs (below), all done (2026-12-13).
+  "lock other devices". Built in three PRs (below), all done (2026-12-13). Later re-keys: ADR 0026.
 ## Today (v0.4.1)
 - No "change passphrase" screen exists. `change_passphrase` and `recover` write one new
   slot; the vault key never changes. Sync replaces a header changed on one side; changed on
@@ -62,8 +62,8 @@ is not listed until it writes (opening a page does).
 ### 4. Re-key (B)
 Lock others (section 3, a plain request) → wait for acks → stage → upload into
 `v3/<new id>/` → switch (`v3/vault.json`) → close the old one → show the new words.
-**From format 2 only** for now: the local layout holds one `v3` generation, so a second
-re-key waits for a later PR; a format 3 vault changes its passphrase with A.
+From format 2 here; from format 3 too since [ADR 0026](0026-second-rekey.md) (a later
+generation's header in `v3/<id>/`, the switch a stub over the old one's header).
 - **Go without a device** (warned): "Phone has not answered. What it wrote since its last
   sync comes back as copies once it unlocks with the new passphrase. Nothing is lost."
 - **Stage** (data folder `v3/local/rekey/`, never synced): envelope level, so records of

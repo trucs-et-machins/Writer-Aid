@@ -2,7 +2,8 @@
 //!
 //! `?rekey=copying` starts with a re-key sending its files, `?rekey=stopped` with one cut
 //! short, `?rekey=words` and `?rekey=confirm` with the new words waiting, `?rekey=done`
-//! after a re-key the old tablet has not followed (`?rekey=remove`: removing the old folder). `?rekey=form` keeps a format 2 vault.
+//! after a re-key the old tablet has not followed (`?rekey=remove`: removing the old folder). `?rekey=form` keeps a format 2 vault;
+//! `?rekey=again` is a vault re-keyed before, about to be re-keyed again.
 
 use serde_json::Value;
 use wa_api::{
@@ -35,7 +36,7 @@ pub fn starting() -> RekeyStatus {
             ..copying
         },
         "words" | "confirm" => finished(),
-        "done" | "remove" => RekeyStatus {
+        "done" | "remove" | "again" => RekeyStatus {
             rekeyed: true,
             old_folder: true,
             ..RekeyStatus::default()
