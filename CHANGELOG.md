@@ -9,6 +9,7 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 ### Fixed
 
 - Forgetting a vault on this device counts unsynced changes again just before it runs, and a failed move of its folders is rolled back, so the device is never left half-forgotten.
+- Recovery words now rebuild a missing `vault.json` of a re-keyed vault; before, they were refused as belonging to another vault.
 
 ### Changed
 
@@ -110,6 +111,8 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
   piece of pill behind.
 - The phone **Details** sheet opens without a blue focus box on its drag handle; the ring
   still shows when Tab reaches it.
+- A damaged local `vault.json` is set aside in `local/conflicts/` before sync installs the
+  remote header, so a keyslot that only it held is no longer lost.
 
 ### Security
 

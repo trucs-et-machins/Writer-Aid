@@ -73,7 +73,7 @@ built on it. A file goes only after that; unreadable ones stay (`sync.unreadable
 |---|---|
 | Missing on the remote | The round stops first (`Vanished`): wiped, unmounted or replaced. Only an empty location connected on purpose may start (`RemoteConfig::fresh`, cleared by the first good round); ours goes up **first**, before any object. To upload again: disconnect, then connect |
 | Another format's in the place (root or `vN/`) | Never used or changed; `SyncStatus.other_versions` tells the writer. A join there alone is refused |
-| Missing or damaged here | Restored from the remote, unless objects here name another vault |
+| Missing or damaged here | Restored from the remote, unless objects here name another vault. Damaged bytes are first set aside as `local/conflicts/vault-header-<hash>.json` (plain, never deleted) |
 | Other vault id, key check or profile, or malformed | Refused, ours stays. The round is bound to one vault id, and every object must name it |
 | Changed on one side | That change travels |
 | Changed on both sides | Format 2: keyslots merged, **both passphrases work** until the next change. Format 3: the join (retired slots stay out); a header that lost known slots or retired ids, ours unedited, is answered with the join |

@@ -107,9 +107,9 @@ The test-vector header (real vaults use m ≥ 65536 KiB and t ≥ 3):
 
 ## Recovery
 
-`Vault::recover` with the 24 words rewrites the passphrase slot. If `vault.json`
-exists, its `key_check` must match. If it is missing or malformed, the vault id is
-and the profile are taken from the first envelope the key opens.
+`Vault::recover` with the 24 words rewrites the passphrase slot. If `vault.json` exists,
+its `key_check` must match. If missing or malformed, the id, profile and format come from
+the objects; tombstones and wrapped previous keys are then lost.
 
 ## Threat notes
 
