@@ -8,6 +8,14 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 
 ### Added
 
+- **Re-key again**: Change passphrase › **Also protect against old copies (re-key)** now works
+  on a vault re-keyed before, as often as you like. Same steps: lock the other devices, the
+  copy (resumable), new recovery words. Devices behind by one re-key or more follow with the
+  newest passphrase and keep what they never sent. **Remove the old folder** removes every
+  older key's folder once all your devices followed. Still vault format 3
+  ([ADR 0026](docs/adr/0026-second-rekey.md)); devices on 0.5.2 or older stop syncing with
+  "update the app" and change nothing, so update every device before a second re-key.
+
 - **Visual timeline** (Timeline › **List | Visual**; the binder's Timeline opens the one you
   used last): story time as an axis in your own calendar, years down to hours. Scenes are
   blocks on their days (ranges as long blocks), coloured by chapter or part; scenes without a

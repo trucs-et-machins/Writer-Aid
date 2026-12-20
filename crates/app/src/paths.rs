@@ -2,23 +2,28 @@
 
 use std::path::{Path, PathBuf};
 
+use wa_domain::VaultId;
+
+pub(crate) use self::slot::Slot;
 use wa_sync::{FORMAT_DIR, FORMAT3_DIR};
-use wa_vault::Format;
+use wa_vault::{Format, fsx};
 
 /// Written in `v3/local/` once this device followed a re-key: from then on `v3/` is used.
+/// Empty, the generation in use is in `v3/vault/`; holding a vault id, in `v3/<id>/vault/`.
 const ACTIVE: &str = "active";
 
 /// The folders and files under the app's data folder (`dev/` inside it for debug builds).
 ///
 /// Everything of a vault format lives in its own folder, `v2/` or `v3/` once this device
 /// followed a re-key (ADR 0014, 0020), so a build of another format never sees it:
-/// `<format>/vault/` is the encrypted working copy that sync mirrors; `<format>/local/`
-/// never leaves the device. This device's id, settings and remote stay in `v2/local/`.
+/// `<slot>/vault/` is the encrypted working copy that sync mirrors; `<slot>/local/`
+/// never leaves the device. This device's id, settings and remote stay in `v2/local/`;
+/// the re-key journal and the `active` marker in `v3/local/`.
 #[derive(Clone, Debug)]
 pub(crate) struct Paths {
     root: PathBuf,
     app: PathBuf,
-    forced: Option<Format>,
+    forced: Option<Slot>,
 }
 
 impl Paths {
@@ -37,29 +42,73 @@ impl Paths {
         }
     }
 
-    /// The same layout, for the folder of `format` whichever is in use.
+    /// The same layout, for the slot of `format` whichever is in use: `v2/` or `v3/`.
     pub(crate) fn of(&self, format: Format) -> Self {
+        self.at(match format {
+            Format::V2 => Slot::V2,
+            Format::V3 => Slot::V3,
+        })
+    }
+
+    /// The same layout, for `slot` whichever is in use.
+    pub(crate) fn at(&self, slot: Slot) -> Self {
         Self {
-            forced: Some(format),
+            forced: Some(slot),
             ..self.clone()
+        }
+    }
+
+    /// The slot in use: `v2/` until this device followed a re-key.
+    pub(crate) fn slot(&self) -> Slot {
+        if let Some(slot) = &self.forced {
+            return slot.clone();
+        }
+        match fsx::read_optional(&self.active_marker()) {
+            Ok(Some(text)) if text.is_empty() => Slot::V3,
+            Ok(Some(text)) => std::str::from_utf8(&text)
+                .ok()
+                .and_then(|id| VaultId::parse(id.trim()).ok())
+                .map_or(Slot::V3, Slot::Later),
+            Ok(None) | Err(_) => Slot::V2,
         }
     }
 
     /// The format in use: 3 once this device followed a re-key.
     pub(crate) fn active(&self) -> Format {
-        self.forced.unwrap_or_else(|| {
-            let marker = self.root.join(FORMAT3_DIR).join("local").join(ACTIVE);
-            if marker.is_file() {
-                Format::V3
-            } else {
-                Format::V2
-            }
-        })
+        match self.slot() {
+            Slot::V2 => Format::V2,
+            Slot::V3 | Slot::Later(_) => Format::V3,
+        }
     }
 
-    /// The file whose presence makes format 3 the one in use.
+    /// The file whose presence makes format 3 the one in use, and names its slot.
     pub(crate) fn active_marker(&self) -> PathBuf {
-        self.of(Format::V3).local().join(ACTIVE)
+        self.root.join(FORMAT3_DIR).join("local").join(ACTIVE)
+    }
+
+    /// Makes `slot`, a format 3 one, the slot in use: written last when moving there.
+    pub(crate) fn activate(&self, slot: &Slot) -> std::io::Result<()> {
+        let text = match slot {
+            Slot::Later(id) => id.to_string(),
+            Slot::V2 | Slot::V3 => String::new(),
+        };
+        fsx::write_atomic(&self.active_marker(), text.as_bytes())
+    }
+
+    /// The slots other than the one in use that hold an older generation here, newest
+    /// first; none on format 2. A re-key noticed and not followed yet is newer: not listed.
+    pub(crate) fn older(&self) -> Vec<Self> {
+        slot::older(self)
+    }
+
+    /// The slot here holding the vault `id`, in use or older.
+    pub(crate) fn holding(&self, id: VaultId) -> Option<Self> {
+        slot::holding(self, id)
+    }
+
+    /// The later slot staging the format 3 generation that follows the one in use, if any.
+    pub(crate) fn next(&self) -> Option<(Self, wa_vault::Header)> {
+        slot::next(self)
     }
 
     /// The data folder itself.
@@ -77,13 +126,13 @@ impl Paths {
         self.root.join(FORMAT_DIR).join("local")
     }
 
-    /// Everything of the vault format in use.
+    /// Everything of the slot in use.
     pub(crate) fn format(&self) -> PathBuf {
-        let dir = match self.active() {
-            Format::V2 => FORMAT_DIR,
-            Format::V3 => FORMAT3_DIR,
-        };
-        self.root.join(dir)
+        match self.slot() {
+            Slot::V2 => self.root.join(FORMAT_DIR),
+            Slot::V3 => self.root.join(FORMAT3_DIR),
+            Slot::Later(id) => self.root.join(FORMAT3_DIR).join(id.to_string()),
+        }
     }
 
     /// The encrypted working copy.
@@ -136,6 +185,8 @@ impl Paths {
         self.local().join("conflicts")
     }
 }
+
+mod slot;
 
 #[cfg(test)]
 mod tests {

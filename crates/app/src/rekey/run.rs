@@ -12,6 +12,7 @@ use wa_vault::{Format, Vault, fsx, rekey};
 use super::journal::{self, Journal};
 use super::{Progress, place, status};
 use crate::error::AppError;
+use crate::paths::Slot;
 use crate::session::follow::{STALE, carry_secret};
 use crate::session::vault::{open, strong};
 use crate::session::{SessionManager, emit_session};
@@ -21,8 +22,8 @@ use crate::sync::{self, rekeyed};
 /// runs it to the end.
 ///
 /// # Errors
-/// `BadSecret` for a wrong current passphrase; refused on a vault re-keyed already, while
-/// another re-key waits to be followed or resumed, or when the last writes cannot be sent.
+/// `BadSecret` for a wrong current passphrase; refused while another re-key waits to be
+/// followed or resumed, or when the last writes cannot be sent.
 pub(crate) fn start(manager: &SessionManager, call: StartRekey) -> Result<RekeyStatus, AppError> {
     let new = strong(call.new)?;
     let current = SecretString::from(call.current);
@@ -31,11 +32,6 @@ pub(crate) fn start(manager: &SessionManager, call: StartRekey) -> Result<RekeyS
     if journal::load(paths).is_some() {
         return Err(AppError::invalid(
             "a re-key is under way: resume or cancel it",
-        ));
-    }
-    if paths.active() != Format::V2 {
-        return Err(AppError::invalid(
-            "this vault was re-keyed already: change its passphrase without a re-key",
         ));
     }
     if rekeyed::staged(paths).is_some() {
@@ -73,7 +69,7 @@ pub(crate) fn resume(manager: &SessionManager, call: ResumeRekey) -> Result<Reke
     let Some(journal) = journal::load(&manager.paths) else {
         return Err(AppError::invalid("there is no re-key to resume"));
     };
-    if journal.words && manager.paths.active() == Format::V3 {
+    if journal.words && journal::in_use(&manager.paths, &journal) {
         return Ok(status(manager));
     }
     if !journal.words {
@@ -101,7 +97,7 @@ pub(crate) fn cancel(manager: &SessionManager) -> Result<RekeyStatus, AppError> 
     let _rounds = manager.rounds();
     let paths = &manager.paths;
     let journal = journal::load(paths);
-    if journal.as_ref().is_some_and(|journal| journal.words) || paths.active() == Format::V3 {
+    if journal.as_ref().is_some_and(|journal| journal.words) {
         return Err(AppError::invalid(
             "the re-key is done: confirm the new words",
         ));
@@ -145,10 +141,12 @@ fn finish(
         problem: None,
     };
     if let Some(mut remote) = take_remote(manager)? {
-        let sent = place::publish(manager, &mut *remote, &mut journal, &stage).and_then(|()| {
-            let old_header = Vault::read_header(old.dir())?;
-            place::keep_stub(&mut *remote, &old_header).map(|_wrote| ())
-        });
+        let old_header = Vault::read_header(old.dir())?;
+        let sent = place::publish(manager, &mut *remote, &mut journal, (&stage, &old_header))
+            .and_then(|()| match old_header.format() {
+                Format::V2 => place::keep_stub(&mut *remote, &old_header).map(|_wrote| ()),
+                Format::V3 => Ok(()),
+            });
         manager.lock().live = Some(remote);
         if let Err(err) = sent {
             if err.to_string().contains(place::LOST) {
@@ -162,8 +160,9 @@ fn finish(
     activate(manager, old, new, journal)
 }
 
-/// Moves the stage to `v3/vault/`, carries the Dropbox sign-in, and opens the new vault.
-/// The journal says first that the place switched, so a crash here resumes here.
+/// Moves the stage to the new slot (`v3/vault/` from format 2, `v3/<id>/vault/` from
+/// format 3), carries the Dropbox sign-in, and opens the new vault. The journal says first
+/// that the place switched, so a crash here resumes here.
 fn activate(
     manager: &SessionManager,
     old: &Vault,
@@ -171,22 +170,29 @@ fn activate(
     mut journal: Journal,
 ) -> Result<RekeyStatus, AppError> {
     let paths = &manager.paths;
-    let (v2, v3) = (paths.of(Format::V2), paths.of(Format::V3));
+    let from = paths.at(paths.slot());
+    let to = match from.slot() {
+        Slot::V2 => paths.of(Format::V3),
+        Slot::V3 | Slot::Later(_) => paths.at(Slot::Later(journal.vault_id)),
+    };
     journal.words = true;
     journal::save(paths, &journal)?;
-    let target = v3.vault();
+    let target = to.vault();
     if journal::stage(paths).is_dir() {
         if target.exists() {
             std::fs::remove_dir_all(&target)?;
         }
+        if let Some(parent) = target.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
         std::fs::rename(journal::stage(paths), &target)?;
     }
     let vault = Vault::unlock(&target, new)?;
-    carry_secret(old, &vault, &v2, &v3)?;
-    crate::biometric::remove(&v2)?;
+    carry_secret(old, &vault, &from, &to)?;
+    crate::biometric::remove(&from)?;
     let stale = serde_json::to_vec(&old.vault_id()).map_err(|_err| AppError::Malformed)?;
-    fsx::write_atomic(&v3.local().join(STALE), &stale)?;
-    fsx::write_atomic(&paths.active_marker(), b"")?;
+    fsx::write_atomic(&to.local().join(STALE), &stale)?;
+    paths.activate(&to.slot())?;
     log::info!("re-key done: this device uses the new vault");
     open(manager, Arc::new(vault), 0)?;
     emit_session(manager);

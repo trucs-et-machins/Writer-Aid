@@ -25,15 +25,16 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use wa_domain::PageId;
 use wa_sync::content_hash;
-use wa_vault::{Format, HEADER_FILE, Profile, Vault, fsx};
+use wa_vault::{HEADER_FILE, Moved, Profile, Vault, fsx};
 
 use super::{Device, files_under};
 use crate::fence::Fence;
+use crate::paths::Slot;
 use crate::sync::rekeyed::generation;
 
 /// Every released fixture, and the SHA-256 of its lines of `MANIFEST.sha256` (each line
 /// with its newline, in order). Changing a fixture and its lines needs a change here too.
-const RELEASED: [(&str, &str); 13] = [
+const RELEASED: [(&str, &str); 14] = [
     (
         "export-1-a",
         "ea55be56baed732301784920c1afaf611d5f0f63f8d34cf7ee163cc7c8406b59",
@@ -85,6 +86,10 @@ const RELEASED: [(&str, &str); 13] = [
     (
         "format-3-a",
         "5b6c925af9f8587e69d0314e693461a2aa4faab749c8a60bf0504fb50a706c5f",
+    ),
+    (
+        "format-3-b",
+        "06e145f27e8ca60b3af2411b5d23c526fe1750fab07536335fd3ef7a522cf82d",
     ),
 ];
 
@@ -145,15 +150,22 @@ fn fixtures() -> BTreeSet<String> {
 /// Files by path, with their bytes.
 type Files = Vec<(PathBuf, Vec<u8>)>;
 
-/// The vault of fixture `name` as a device holds it: its format, and each file by its
-/// path in the vault folder. A re-keyed place keeps its objects in `v3/<vault id>/`.
-fn local(name: &str) -> (Format, Files) {
+/// The vault of fixture `name` as a device holds it: its slot, and each file by its path
+/// in the vault folder. A re-keyed place keeps its objects in `v3/<vault id>/`, and a later
+/// generation its header too, named by the stub in `v3/vault.json`.
+fn local(name: &str) -> (Slot, Files) {
     let v3 = root().join(name).join(wa_sync::FORMAT3_DIR);
-    let Ok(header) = Vault::read_header(&v3) else {
+    let onward = fs::read(v3.join(HEADER_FILE)).ok();
+    let onward = onward
+        .as_deref()
+        .and_then(Moved::parse)
+        .and_then(|m| m.onward_id());
+    let header_dir = onward.map_or_else(|| v3.clone(), |id| v3.join(generation(id)));
+    let Ok(header) = Vault::read_header(&header_dir) else {
         let v2 = root().join(name).join(wa_sync::FORMAT_DIR);
         let files = files_under(&v2).into_iter();
         return (
-            Format::V2,
+            Slot::V2,
             files
                 .map(|(path, bytes)| (inside(&path, &v2), bytes))
                 .collect(),
@@ -164,8 +176,11 @@ fn local(name: &str) -> (Format, Files) {
         .into_iter()
         .map(|(path, bytes)| (inside(&path, &objects), bytes))
         .collect();
-    files.push((HEADER_FILE.into(), fs::read(v3.join(HEADER_FILE)).unwrap()));
-    (Format::V3, files)
+    if onward.is_none() {
+        files.push((HEADER_FILE.into(), fs::read(v3.join(HEADER_FILE)).unwrap()));
+    }
+    let slot = onward.map_or(Slot::V3, Slot::Later);
+    (slot, files)
 }
 
 fn inside(path: &Path, dir: &Path) -> PathBuf {
@@ -197,10 +212,10 @@ fn expected(name: &str) -> Expected {
 /// A device behind `fence` that holds a copy of fixture `name` as its working copy.
 fn copied(name: &str, fence: Fence) -> Device {
     let device = Device::new(fence);
-    let format = local(name).0;
-    write_local(name, &device.manager.paths.of(format).vault());
-    if format == Format::V3 {
-        fsx::write_atomic(&device.manager.paths.active_marker(), b"").unwrap();
+    let slot = local(name).0;
+    write_local(name, &device.manager.paths.at(slot.clone()).vault());
+    if slot != Slot::V2 {
+        device.manager.paths.activate(&slot).unwrap();
     }
     device.restart(fence)
 }

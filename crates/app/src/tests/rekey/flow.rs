@@ -70,7 +70,7 @@ pub(super) fn confirm(device: &Device) {
     assert_eq!(status.step, RekeyStep::Idle);
 }
 
-fn answers(device: &Device) -> Vec<(String, LockAnswer, Option<bool>)> {
+pub(super) fn answers(device: &Device) -> Vec<(String, LockAnswer, Option<bool>)> {
     let list = device.ask(&ListDevices).unwrap();
     let rows = list.devices.into_iter().filter(|row| !row.this_device);
     rows.map(|row| (row.name, row.answer, row.followed))
@@ -78,7 +78,7 @@ fn answers(device: &Device) -> Vec<(String, LockAnswer, Option<bool>)> {
 }
 
 /// `laptop` asks the others to lock; they obey, and it hears every answer.
-fn lock_others(laptop: &Device, others: &[&Device]) {
+pub(super) fn lock_others(laptop: &Device, others: &[&Device]) {
     laptop.ask(&LockOthers).unwrap();
     laptop.ask(&SyncNow).unwrap();
     for device in others {

@@ -10,7 +10,7 @@ use crate::encode::content_hash;
 use crate::error::{RemoteError, SyncError};
 use crate::layout;
 use crate::remote::{Expect, Remote, RemoteEntry};
-use crate::versioned::{FORMAT_DIR, FORMAT3_DIR, other_folder};
+use crate::versioned::{FORMAT_DIR, FORMAT3_DIR};
 
 /// A [`Remote`] in a local folder. Revisions are SHA-256 content hashes.
 ///
@@ -91,102 +91,7 @@ fn make_parent(root: &Path, file: &Path) -> Result<(), SyncError> {
     Ok(())
 }
 
-/// Lists the files of `folder`. One that cannot be read is listed as unreadable.
-fn collect(folder: &Path, prefix: &str, out: &mut Vec<RemoteEntry>) -> Result<(), SyncError> {
-    let entries = match fs::read_dir(folder) {
-        Ok(entries) => entries,
-        Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(()),
-        Err(err) => return Err(SyncError::io(folder, err)),
-    };
-    for entry in entries {
-        let entry = entry.map_err(|err| SyncError::io(folder, err))?;
-        let Ok(name) = entry.file_name().into_string() else {
-            continue;
-        };
-        let is_dir = entry.file_type().map(|kind| kind.is_dir());
-        if name.starts_with('.') || matches!(is_dir, Ok(true)) {
-            continue;
-        }
-        let path = format!("{prefix}{name}");
-        match is_dir.and_then(|_| read_optional(&entry.path())) {
-            Ok(Some(bytes)) => out.push(RemoteEntry {
-                path,
-                rev: content_hash(&bytes),
-                size: u64::try_from(bytes.len()).unwrap_or(u64::MAX),
-                unreadable: false,
-            }),
-            Ok(None) => {},
-            Err(_) => out.push(RemoteEntry::unreadable(path)),
-        }
-    }
-    Ok(())
-}
-
-/// Whether `file` may be a file, without following a link to one. Only a missing file
-/// or another kind of entry rules it out: one that cannot be looked at may be there.
-fn plain_file(file: &Path) -> bool {
-    match fs::symlink_metadata(file) {
-        Ok(meta) => meta.is_file(),
-        Err(err) => !matches!(
-            err.kind(),
-            io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
-        ),
-    }
-}
-
-/// Format 3: `v3/vault.json` and the layout folders of every key generation in `v3/`.
-fn generations(folder: &Path, out: &mut Vec<RemoteEntry>) -> Result<(), SyncError> {
-    let prefix = format!("{FORMAT3_DIR}/");
-    collect(folder, &prefix, out)?;
-    let entries = match fs::read_dir(folder) {
-        Ok(entries) => entries,
-        Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(()),
-        Err(err) => return Err(SyncError::io(folder, err)),
-    };
-    for entry in entries {
-        let entry = entry.map_err(|err| SyncError::io(folder, err))?;
-        let Ok(name) = entry.file_name().into_string() else {
-            continue;
-        };
-        let real = entry.file_type().is_ok_and(|kind| kind.is_dir());
-        if !real || !layout::is_generation(&name) {
-            continue;
-        }
-        for dir in layout::DIRS {
-            let inside = entry.path().join(dir);
-            collect(&inside, &format!("{prefix}{name}/{dir}/"), out)?;
-        }
-    }
-    Ok(())
-}
-
-/// The headers of other formats: `vault.json` at the root, and in other formats' folders
-/// (`v1/`, `v3/`…). Looked for, never read; links are not followed.
-fn other_formats(root: &Path, out: &mut Vec<RemoteEntry>) -> Result<(), SyncError> {
-    if plain_file(&root.join(layout::HEADER)) {
-        out.push(RemoteEntry::unreadable(layout::HEADER.to_owned()));
-    }
-    let entries = fs::read_dir(root).map_err(|err| SyncError::io(root, err))?;
-    for entry in entries {
-        let entry = entry.map_err(|err| SyncError::io(root, err))?;
-        let Ok(name) = entry.file_name().into_string() else {
-            continue;
-        };
-        let folder = entry.file_type().is_ok_and(|kind| kind.is_dir());
-        let listed = name.eq_ignore_ascii_case(FORMAT3_DIR);
-        if folder
-            && !listed
-            && other_folder(&name)
-            && plain_file(&entry.path().join(layout::HEADER))
-        {
-            out.push(RemoteEntry::unreadable(format!(
-                "{name}/{}",
-                layout::HEADER
-            )));
-        }
-    }
-    Ok(())
-}
+use listing::{collect, generations, other_formats};
 
 impl Remote for FolderRemote {
     fn list(&mut self) -> Result<Vec<RemoteEntry>, RemoteError> {
@@ -243,5 +148,6 @@ impl Remote for FolderRemote {
     }
 }
 
+mod listing;
 #[cfg(test)]
 mod tests;

@@ -63,3 +63,9 @@ pub(super) fn drop_stage(paths: &Paths) -> Result<(), AppError> {
         _gone => Ok(()),
     }
 }
+
+/// Whether the vault `journal` makes is the one in use here.
+pub(super) fn in_use(paths: &Paths, journal: &Journal) -> bool {
+    crate::sync::rekeyed::local_header(paths)
+        .is_ok_and(|header| header.vault_id() == journal.vault_id)
+}

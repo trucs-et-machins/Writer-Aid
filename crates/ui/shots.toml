@@ -15,7 +15,8 @@
 # `/settings?rekey=form|lock|copying|stopped|words|confirm` opens Change passphrase at a step
 # (`lock` with `&asked`: the phone answered); `?rekey=done` lists a device not re-keyed yet
 # (`&section=devices`) and offers to remove the old folder (`&section=security`);
-# `?rekey=remove` asks to remove the old folder.
+# `?rekey=remove` asks to remove the old folder; `?rekey=again` opens the form of a vault
+# re-keyed before, with a second re-key ticked.
 # `/page/1pj6se48sc43j6kvzvt5g08jrt` is `wa_workspace::demo_page_id("s_arrival")`, and
 # `04gevj4wy51zrem2mxz5zj5r6v` is chapter 1 (`ch1`). `/read?…&mark` opens the mark dialog,
 # `&mark=payoff` on a Payoff with its setup menu. `/ledger` lists the demo's setups and payoffs.
@@ -1452,6 +1453,18 @@ viewport = "phone"
 [[shot]]
 name = "rekey-form-dark-desktop"
 route = "/settings?rekey=form"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "rekey-again-light-phone"
+route = "/settings?rekey=again"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "rekey-again-dark-desktop"
+route = "/settings?rekey=again"
 theme = "dark"
 viewport = "desktop"
 
