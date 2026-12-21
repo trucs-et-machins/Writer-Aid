@@ -6,6 +6,10 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 
 ## Unreleased
 
+### Changed
+
+- CI: cargo-deny 0.22.3, and a faster check that golden fixtures are only ever added.
+
 ## 0.6.1 — 2026-12-21
 
 ### Changed
