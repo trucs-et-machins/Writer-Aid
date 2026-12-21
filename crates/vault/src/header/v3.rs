@@ -152,7 +152,8 @@ pub struct Moved {
 }
 
 impl Moved {
-    /// The stub of the vault `header` describes.
+    /// The stub of the vault `header` describes, re-keyed into the first format 3
+    /// generation, whose header is `v3/vault.json`.
     pub(crate) fn of(header: &Header) -> Self {
         Self {
             format: Format::V3.number(),
@@ -162,10 +163,27 @@ impl Moved {
         }
     }
 
+    /// The stub of the format 3 generation `header` describes, re-keyed into `next`,
+    /// whose header is `v3/<next>/vault.json`.
+    pub(crate) fn onward(header: &Header, next: VaultId) -> Self {
+        Self {
+            folder: format!("v3/{next}"),
+            ..Self::of(header)
+        }
+    }
+
     /// Parses a stub; `None` for anything else, a real header included.
     pub fn parse(bytes: &[u8]) -> Option<Self> {
         let stub: Self = serde_json::from_slice(bytes).ok()?;
-        (stub.format == Format::V3.number() && stub.folder == "v3").then_some(stub)
+        let onward = stub.folder.strip_prefix("v3/");
+        let known = stub.folder == "v3" || onward.is_some_and(|id| VaultId::parse(id).is_ok());
+        (stub.format == Format::V3.number() && known).then_some(stub)
+    }
+
+    /// The generation it moved to, whose header is in its own folder `v3/<id>/`; `None`
+    /// when it moved to `v3/vault.json`, the first format 3 generation.
+    pub fn onward_id(&self) -> Option<VaultId> {
+        VaultId::parse(self.folder.strip_prefix("v3/")?).ok()
     }
 
     /// The pretty-printed JSON of the stub.

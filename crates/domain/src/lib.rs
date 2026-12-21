@@ -18,6 +18,7 @@ mod names;
 mod page;
 mod rank;
 mod relation;
+mod sizes;
 mod slug;
 mod snapshot;
 mod starter;
@@ -37,8 +38,8 @@ pub use device::lock::{
 pub use device::{BridgeNote, DeviceState, LastOpen, WeekSummary, latest_bridge, week_summary};
 pub use export::{
     BackupMark, BackupOptions, EXPORT_FORMAT, ExportFile, ExportManifest, ExportScope,
-    MANIFEST_FILE, MARKS_FILE, compile_manuscript, export_backup, export_backup_marked,
-    export_markdown,
+    MANIFEST_FILE, MARKS_FILE, ManuscriptFont, ManuscriptStyle, compile_manuscript, export_backup,
+    export_backup_marked, export_markdown, manuscript_docx, manuscript_file_name,
 };
 pub use ids::{
     DeviceId, DeviceTag, ID_TEXT_LEN, Id, IdError, MarkId, MarkTag, PageId, PageTag, RelationId,
@@ -58,6 +59,7 @@ pub use names::{Found, Harvested, harvest_names};
 pub use page::{Extra, FieldValue, Page, PageMeta, PageRecord, Status, Tombstone};
 pub use rank::{Rank, RankError};
 pub use relation::{RELATION_PAIRS, Relation, RelationRecord, RelationTombstone};
+pub use sizes::strip_sizes;
 pub use slug::{FieldKey, KEY_MAX_LEN, KeyError, KindKey};
 pub use snapshot::{Snapshot, SnapshotRecord, SnapshotTombstone};
 pub use starter::starter_templates;

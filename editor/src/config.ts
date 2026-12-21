@@ -2,6 +2,12 @@ import { field, parseObject } from "./json";
 import type { LensLanguage } from "./lens/analyze";
 import type { SpellLanguage } from "./spell/load";
 
+/**
+ * How Markdown symbols show: `hidden` except on the lines being edited, dimmed `everywhere`
+ * (both styled), or `plain` text without styling.
+ */
+export type MarkdownMode = "hidden" | "everywhere" | "plain";
+
 /** Editor appearance and behavior chosen by the app. */
 export interface Config {
   theme: "light" | "dark";
@@ -13,8 +19,8 @@ export interface Config {
   /** Edit lens: repeated words, filter words and sentence lengths. */
   lens: boolean;
   lensLanguage: LensLanguage;
-  /** Rendered Markdown: markup hidden except on the lines being edited. */
-  rendered: boolean;
+  /** Markdown symbols: hidden, shown everywhere or plain. */
+  markdown: MarkdownMode;
   /** Spelling dictionaries: off, English, French or both. */
   spelling: SpellLanguage;
   /** Words added to the spelling dictionary (kept in the vault). */
@@ -39,7 +45,7 @@ export const DEFAULT_CONFIG: Readonly<Config> = {
   typography: "en",
   lens: false,
   lensLanguage: "auto",
-  rendered: true,
+  markdown: "hidden",
   spelling: "off",
   spellWords: [],
   dictionaries: "/assets/dict/",
@@ -64,7 +70,7 @@ export function parseConfig(json: string, base: Readonly<Config>): Config {
     typography: oneOf(field(raw, "typography"), ["en", "fr", "none"], base.typography),
     lens: flag(field(raw, "lens"), base.lens),
     lensLanguage: oneOf(field(raw, "lensLanguage"), ["auto", "en", "fr"], base.lensLanguage),
-    rendered: flag(field(raw, "rendered"), base.rendered),
+    markdown: markdownMode(raw, base.markdown),
     spelling: oneOf(field(raw, "spelling"), ["off", "en", "fr", "both"], base.spelling),
     spellWords: words(field(raw, "spellWords"), base.spellWords),
     dictionaries: localPath(field(raw, "dictionaries"), base.dictionaries),
@@ -73,6 +79,13 @@ export function parseConfig(json: string, base: Readonly<Config>): Config {
     placeholder: text(field(raw, "placeholder"), base.placeholder),
     editContext: flag(field(raw, "editContext"), base.editContext),
   };
+}
+
+/** `markdown`, or the older `rendered` switch: on is `hidden`, off (which kept the styling) is `everywhere`. */
+function markdownMode(raw: object, fallback: MarkdownMode): MarkdownMode {
+  const legacy = field(raw, "rendered");
+  const old = typeof legacy === "boolean" ? (legacy ? "hidden" : "everywhere") : fallback;
+  return oneOf(field(raw, "markdown"), ["hidden", "everywhere", "plain"], old);
 }
 
 function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {

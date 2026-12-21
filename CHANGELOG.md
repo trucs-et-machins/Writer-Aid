@@ -6,63 +6,13 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 
 ## Unreleased
 
-### Added
+## 0.6.1 — 2026-12-21
 
-- **Visual timeline** (Timeline › **List | Visual**; the binder's Timeline opens the one you
-  used last): story time as an axis in your own calendar, years down to hours. Scenes are
-  blocks on their days (ranges as long blocks), coloured by chapter or part; scenes without a
-  date wait in a tray. One lane per character named in dated scenes, a line across each
-  absence; births, deaths, relationship days and continuity findings (red dots) as markers.
-  Hover for a card, click to open a scene or character beside, with **Open** and **Show in
-  graph**. Pinch, Ctrl+scroll and drag move through time; **Characters** hides or reorders
-  lanes. A page's details › **Show on the timeline** marks it "Today in the story". Phones
-  run time downwards: all scenes beside one character, picked at the foot.
-- **Graph**: your pages as dots and their links as lines (relationships dashed), from the
-  wiki or a page's menu (**Graph of links**, centred on that page). Choose how far it reaches
-  (1, 2, 3 links away or all), hide kinds with the chips, and tap a dot to open its page.
-  Each kind has its own colour and shape; the page you came from and its neighbours stand
-  out. Drag to move, pinch or scroll to zoom, **Fit** to see it all again. Big vaults show the
-  200 nearest (or most linked) pages, so it stays quick and readable on a phone.
-- **A better graph**: point at a dot for a card (what it is, its summary, its links, how it
-  relates to the page in the middle; a long press on a phone). A click opens the page beside
-  the graph (a sheet on phones) with its sheet, the start of its text and its links, plus
-  **Open page**, **Centre graph here** and **Link to…**; the graph stays put. Pinch and
-  Ctrl+scroll now zoom the graph, never the whole app. Drag from one dot to another to add a
-  relationship. Bigger dots and text, a search box, arrow keys, a key to the shapes, and a
-  choice of lines (all, relationships, links); the view is kept until the vault locks.
-  A graph centred on a page shows **Centred on <page> ×**: the × goes back to the whole
-  graph, and **All** now means every page, the centre ringed. A click on the empty graph or
-  Esc (after closing the panel) clears the highlight.
-- **Interview mode**: page menu › **Interview…** on a character, place or lore page asks
-  its sheet one question per screen ("How old is Maren?"), with Back, Skip and Next, a
-  progress bar and a finish screen leading back to the page. Answers go into the sheet as
-  you type; Enter moves on. Questions follow the edit lens language (Settings › Writing):
-  English, French, or guessed from the page.
-- **Two hats**: a **Draft | Edit** switch in the page bar (one button on phones), or
-  Ctrl+Shift+H. Draft shows only the text and its links: no edit lens, spelling underlines,
-  reading marks or cards; rendered Markdown and French typography stay. Edit shows every aid
-  as you set it; your own toggles never change. Settings › Writing › **Start in** picks the
-  hat each session opens in, per device.
-- **Setups and payoffs**: while reading, mark a passage as a **Setup** with a short label,
-  and later another as its **Payoff**, picked from your setups. **Setups and payoffs**
-  (Desk menu, or the revision queue's bar) lists open setups, those paid off with both
-  ends ("Ch. 2 → Ch. 5") and payoffs whose setup was deleted; tap an end to open it.
-  Continuity flags setups still open in the last fifth of the manuscript. Update every
-  device: 0.5.2 keeps setups and payoffs safe but does not show them.
-- Settings › Spelling › **Your words**: search the words you added to the dictionary and
-  remove one with its ×. Update every device: an older version that saves the dictionary
-  again can bring a removed word back from another device's copy.
+### Changed
 
-### Fixed
-
-- A **Fix** mark now has a line above and below its words, in the editor and the reading
-  view, so it no longer looks like a misspelling's wavy underline on the same word.
-- A link pill at the end of a line moves whole to the next line instead of leaving an empty
-  piece of pill behind.
-- The phone **Details** sheet opens without a blue focus box on its drag handle; the ring
-  still shows when Tab reaches it.
+- The same app as 0.6.0, whose release was tagged but not published: everything new since 0.5.2 is listed in the [0.6.0 notes](https://github.com/trucs-et-machins/Writer-Aid/blob/main/docs/changelog/0.6.md).
 
 ## Older versions
 
-0.5.0 to 0.5.2: [docs/changelog/0.5.md](docs/changelog/0.5.md). 0.4.1: [docs/changelog/0.4.md](docs/changelog/0.4.md). 0.3.0: [docs/changelog/0.3.md](docs/changelog/0.3.md). 0.1.0 to 0.2.1:
+0.6.0: [docs/changelog/0.6.md](docs/changelog/0.6.md). 0.5.0 to 0.5.2: [docs/changelog/0.5.md](docs/changelog/0.5.md). 0.4.1: [docs/changelog/0.4.md](docs/changelog/0.4.md). 0.3.0: [docs/changelog/0.3.md](docs/changelog/0.3.md). 0.1.0 to 0.2.1:
 [docs/changelog/0.1-0.2.md](docs/changelog/0.1-0.2.md).

@@ -57,6 +57,9 @@ pub(crate) fn unlock(manager: &SessionManager, call: UnlockVault) -> Result<(), 
         .fence
         .check(sync::rekeyed::local_header(&manager.paths)?.profile())?;
     let vault = Vault::unlock(&dir, &passphrase)?;
+    if let Err(err) = super::follow::stash_lost(&manager.paths, &vault) {
+        log::warn!("what this generation wrote could not be set aside yet: {err}");
+    }
     open(manager, Arc::new(vault), 0)
 }
 

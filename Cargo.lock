@@ -3475,9 +3475,9 @@ dependencies = [
 
 [[package]]
 name = "pin-project-lite"
-version = "0.2.17"
+version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a89322df9ebe1c1578d689c92318e070967d1042b512afbe49518723f4e6d5cd"
+checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "piper"
@@ -4281,9 +4281,9 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.154"
+version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
  "itoa",
  "memchr",
@@ -5708,7 +5708,7 @@ dependencies = [
 
 [[package]]
 name = "wa-api"
-version = "0.5.2"
+version = "0.6.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -5718,7 +5718,7 @@ dependencies = [
 
 [[package]]
 name = "wa-app"
-version = "0.5.2"
+version = "0.6.1"
 dependencies = [
  "log",
  "rustix",
@@ -5743,7 +5743,7 @@ dependencies = [
 
 [[package]]
 name = "wa-domain"
-version = "0.5.2"
+version = "0.6.1"
 dependencies = [
  "getrandom 0.4.3",
  "insta",
@@ -5756,7 +5756,7 @@ dependencies = [
 
 [[package]]
 name = "wa-search"
-version = "0.5.2"
+version = "0.6.1"
 dependencies = [
  "proptest",
  "unicode-normalization",
@@ -5766,7 +5766,7 @@ dependencies = [
 
 [[package]]
 name = "wa-sync"
-version = "0.5.2"
+version = "0.6.1"
 dependencies = [
  "getrandom 0.4.3",
  "proptest",
@@ -5782,7 +5782,7 @@ dependencies = [
 
 [[package]]
 name = "wa-ui"
-version = "0.5.2"
+version = "0.6.1"
 dependencies = [
  "console_error_panic_hook",
  "getrandom 0.4.3",
@@ -5801,7 +5801,7 @@ dependencies = [
 
 [[package]]
 name = "wa-vault"
-version = "0.5.2"
+version = "0.6.1"
 dependencies = [
  "argon2",
  "chacha20poly1305",
@@ -5820,7 +5820,7 @@ dependencies = [
 
 [[package]]
 name = "wa-workspace"
-version = "0.5.2"
+version = "0.6.1"
 dependencies = [
  "insta",
  "proptest",
@@ -6516,7 +6516,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.5.2"
+version = "0.6.1"
 dependencies = [
  "material-colors",
  "serde",

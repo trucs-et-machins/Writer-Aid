@@ -3,10 +3,12 @@ import { markdownKeymap } from "@codemirror/lang-markdown";
 import { search, searchKeymap } from "@codemirror/search";
 import type { Extension } from "@codemirror/state";
 import { EditorView, keymap, placeholder, type ViewUpdate } from "@codemirror/view";
-import { formatKeys } from "./commands";
 import { linkCompletion } from "./complete";
 import type { Config } from "./config";
 import { focusMode, typewriter } from "./focus";
+import { formatKeys } from "./format/actions";
+import { selectionBar } from "./format/bar";
+import { formatTheme } from "./format/style";
 import { markdownHighlighting } from "./highlight";
 import { horizontalRules } from "./hr";
 import { proseMarkdown } from "./language";
@@ -42,7 +44,6 @@ export function baseExtensions(emit: Emit, onUpdate: (update: ViewUpdate) => voi
   return [
     emitFacet.of(emit),
     proseMarkdown,
-    markdownHighlighting,
     horizontalRules,
     history(),
     EditorView.lineWrapping,
@@ -51,6 +52,8 @@ export function baseExtensions(emit: Emit, onUpdate: (update: ViewUpdate) => voi
     editorTheme,
     pills,
     linkMenu,
+    selectionBar,
+    formatTheme,
     editorTips(),
     peekField,
     markers,
@@ -76,7 +79,7 @@ export function configExtensions(config: Config): Extension {
     config.focusMode ? focusMode : [],
     config.typewriter ? typewriter : [],
     typography(config),
-    config.rendered ? renderedMarkdown : [],
+    markdown(config),
     config.draft ? quiet : aids(config),
   ];
 }
@@ -97,6 +100,14 @@ function aids(config: Config): Extension {
     config.spelling === "off" ? [] : tipSources.of(spellTips),
     config.marks ? showReadMarks : [],
   ];
+}
+
+/** Markdown styling with symbols hidden or shown everywhere; plain text has neither. */
+function markdown(config: Config): Extension {
+  if (config.markdown === "plain") {
+    return [];
+  }
+  return [markdownHighlighting, renderedMarkdown(config.markdown)];
 }
 
 function typography(config: Config): Extension {

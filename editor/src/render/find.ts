@@ -1,15 +1,18 @@
 import { syntaxTree } from "@codemirror/language";
 import type { EditorState } from "@codemirror/state";
+import { type Size, sizeSpans } from "../format/sizes";
 import { findLinks } from "../links";
 
 /** What rendered Markdown does to a document range. */
 export interface Rendering {
-  /** `[from, to)` of markup to hide, sorted and never overlapping. */
-  hidden: Array<[number, number]>;
+  /** `[from, to)` of markup to hide (or dim), sorted and never overlapping. */
+  markup: Array<[number, number]>;
   /** Start offset of each line inside a block quote. */
   quoteLines: number[];
   /** `[from, to)` of each Markdown link's visible text. */
   linkTexts: Array<[number, number]>;
+  /** `[from, to, size]` of the text between each pair of `<big>` or `<small>` tags. */
+  sizes: Array<[number, number, Size]>;
 }
 
 /** Marks hidden with the space after them: `#`, `>`. */
@@ -80,25 +83,25 @@ function quoteLines(state: EditorState, from: number, to: number, into: number[]
 
 function hideNode(state: EditorState, node: Node, result: Rendering): void {
   if (LINE_MARKS.has(node.name)) {
-    result.hidden.push(withSpace(state, node.from, node.to));
+    result.markup.push(withSpace(state, node.from, node.to));
   } else if (INLINE_MARKS.has(node.name)) {
-    result.hidden.push([node.from, node.to]);
+    result.markup.push([node.from, node.to]);
   } else if (node.name === "Link") {
     const marks = node.node
       .getChildren("LinkMark")
       .map((mark): [number, number] => [mark.from, mark.to]);
     const parts = linkParts(marks, node.to);
     if (parts) {
-      result.hidden.push(...parts.hide);
+      result.markup.push(...parts.hide);
       result.linkTexts.push(parts.text);
     }
   }
 }
 
 /**
- * Markup rendered Markdown hides between `from` and `to`, except inside `[[wiki links]]`
- * (shown as pills) and, while the editor has focus, on lines a selection touches. The text
- * itself never changes.
+ * Markup rendered Markdown hides between `from` and `to` (size tags too), except inside `[[wiki links]]`
+ * (shown as pills) and, while `focused`, on lines a selection touches. The text itself never
+ * changes.
  */
 export function findRendering(
   state: EditorState,
@@ -109,7 +112,7 @@ export function findRendering(
   const active = focused ? activeSpans(state) : [];
   const wiki = wikiSpans(state, from, to);
   const shown = (a: number, b: number): boolean => touches(active, a, b) || touches(wiki, a, b);
-  const result: Rendering = { hidden: [], quoteLines: [], linkTexts: [] };
+  const result: Rendering = { markup: [], quoteLines: [], linkTexts: [], sizes: [] };
   syntaxTree(state).iterate({
     from,
     to,
@@ -121,7 +124,15 @@ export function findRendering(
       }
     },
   });
-  result.hidden.sort((a, b) => a[0] - b[0]);
+  for (const span of sizeSpans(state, from, to)) {
+    if (!touches(wiki, span.open[0], span.close[1])) {
+      result.sizes.push([span.open[1], span.close[0], span.size]);
+      if (!touches(active, span.open[0], span.close[1])) {
+        result.markup.push(span.open, span.close);
+      }
+    }
+  }
+  result.markup.sort((a, b) => a[0] - b[0]);
   result.quoteLines = [...new Set(result.quoteLines)].sort((a, b) => a - b);
   return result;
 }

@@ -69,6 +69,13 @@ pub trait ConflictSink {
         instead: &[u8],
     ) -> Result<Option<String>, SyncError>;
 
+    /// Sets aside the bytes of a damaged local `vault.json` before the remote header
+    /// replaces it. Kept as they are, and never deleted by sync.
+    ///
+    /// # Errors
+    /// Any error aborts the round before the header is replaced.
+    fn keep_header(&mut self, bytes: &[u8]) -> Result<(), SyncError>;
+
     /// Combines two sound headers of this vault that both changed, losing no passphrase.
     ///
     /// # Errors

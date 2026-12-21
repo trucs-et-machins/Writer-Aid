@@ -73,7 +73,7 @@ built on it. A file goes only after that; unreadable ones stay (`sync.unreadable
 |---|---|
 | Missing on the remote | The round stops first (`Vanished`): wiped, unmounted or replaced. Only an empty location connected on purpose may start (`RemoteConfig::fresh`, cleared by the first good round); ours goes up **first**, before any object. To upload again: disconnect, then connect |
 | Another format's in the place (root or `vN/`) | Never used or changed; `SyncStatus.other_versions` tells the writer. A join there alone is refused |
-| Missing or damaged here | Restored from the remote, unless objects here name another vault |
+| Missing or damaged here | Restored from the remote, unless objects here name another vault. Damaged bytes are first set aside as `local/conflicts/vault-header-<hash>.json` (plain, never deleted) |
 | Other vault id, key check or profile, or malformed | Refused, ours stays. The round is bound to one vault id, and every object must name it |
 | Changed on one side | That change travels |
 | Changed on both sides | Format 2: keyslots merged, **both passphrases work** until the next change. Format 3: the join (retired slots stay out); a header that lost known slots or retired ids, ours unedited, is answered with the join |
@@ -93,7 +93,7 @@ the only remote files ever deleted, once the remote holds their content elsewher
 | `local/joining` marks objects that are only downloads; removed before a vault opens | Without a key they may give way, and are kept aside |
 | The base survives relinking only if app key **and** Dropbox account id match | They name one App folder. Otherwise it starts empty; lineage still prevents needless copies |
 | A sign-in (no token) lives 10 minutes in RAM, through locks | Opening the browser locks a phone. Finishing needs an unlocked vault, except in a join |
-| A re-keyed place (the `moved` stub, or a `v3/vault.json` claiming this vault): rounds stop and change nothing; the writer is told; the new passphrase follows | One key per folder; an unfinished re-key (no `v3/vault.json`) is invisible |
+| A re-keyed place (the `moved` stub, or a `v3/vault.json` claiming this vault; stubs chain to a later `v3/<id>/vault.json`, [ADR 0026](../adr/0026-second-rekey.md)): rounds stop and change nothing; the writer is told; the new passphrase follows | One key per folder; an unfinished re-key (no switch yet) is invisible |
 
 ## What is not guaranteed
 
@@ -119,7 +119,7 @@ the only remote files ever deleted, once the remote holds their content elsewher
 
 | Remote | Revision | Conditional writes | Use |
 |---|---|---|---|
-| `FolderRemote` | SHA-256 of the content | checked just before writing; a missing root is never created; lists only `v2/` and its layout folders; at the root it only looks for other formats' headers (never read, no link followed; one it cannot look at counts as there) | Syncthing, Dropbox-desktop folder |
+| `FolderRemote` | SHA-256 of the content | checked just before writing; a missing root is never created; lists only `v2/`, `v3/` and their layout folders (each generation's `vault.json` too); at the root it only looks for other formats' headers (never read, no link followed; one it cannot look at counts as there) | Syncthing, Dropbox-desktop folder |
 | `MemoryRemote` | counter, new on every write | exact | tests here and in other crates; `Fault` injection |
 | `DropboxRemote` | Dropbox `rev` | `files/upload` `add` or `update(rev)`, `strict_conflict`; `delete_v2` `parent_rev` | Dropbox App folder over HTTPS |
 

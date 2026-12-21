@@ -58,8 +58,8 @@ pub(crate) fn forget(
     let aside = aside_name(manager.paths.root(), FORMAT_DIR)?;
     let followed = aside_name(manager.paths.root(), FORMAT3_DIR)?;
     lock_inner(&mut manager.lock());
-    set_aside(&manager.paths.of(Format::V3).format(), &followed)?;
-    set_aside(&root, &aside)?;
+    let followed_format = manager.paths.of(Format::V3).format();
+    set_both_aside((&followed_format, &followed), (&root, &aside))?;
     sweep(manager.paths.root());
     reset(manager)?;
     log::info!("vault forgotten on this device");
@@ -112,14 +112,26 @@ fn aside_name(root: &Path, dir: &str) -> Result<PathBuf, AppError> {
     Ok(root.join(format!("{dir}{ASIDE}{id}")))
 }
 
-/// Moves `v2/` out of the way in one step, so no start or round sees half of it. If the
-/// rename fails nothing has changed.
-fn set_aside(format: &Path, aside: &Path) -> Result<(), AppError> {
+/// Moves `format` to `aside` in one step, so no start or round sees half of it. `Ok(false)` when there was nothing to move.
+fn set_aside(format: &Path, aside: &Path) -> Result<bool, AppError> {
     match std::fs::rename(format, aside) {
-        Ok(()) => Ok(()),
-        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(()),
+        Ok(()) => Ok(true),
+        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(false),
         Err(err) => Err(err.into()),
     }
+}
+
+/// Sets `followed` (`v3/`) aside, then `format` (`v2/`). If the second move fails, the first
+/// is put back (best effort), so the device is not left half-forgotten.
+fn set_both_aside(followed: (&Path, &Path), format: (&Path, &Path)) -> Result<(), AppError> {
+    let moved = set_aside(followed.0, followed.1)?;
+    if let Err(err) = set_aside(format.0, format.1) {
+        if moved && std::fs::rename(followed.1, followed.0).is_err() {
+            log::warn!("a followed vault folder could not be put back after a failed forget");
+        }
+        return Err(err);
+    }
+    Ok(())
 }
 
 /// Deletes every `v2.forgetting-*` and `v3.forgetting-*` left in the data folder `root`;
@@ -170,7 +182,7 @@ fn reset(manager: &SessionManager) -> Result<(), AppError> {
 mod tests {
     use std::path::Path;
 
-    use super::{ASIDE, aside_name};
+    use super::{ASIDE, aside_name, set_both_aside};
 
     #[test]
     fn only_an_absolute_data_folder_is_set_aside() {
@@ -187,5 +199,35 @@ mod tests {
             aside,
             "a fresh name each time"
         );
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn a_failed_second_move_puts_the_first_back() {
+        let root = tempfile::tempdir().unwrap();
+        let (v3, v3_aside) = (root.path().join("v3"), root.path().join("v3.aside"));
+        let (v2, v2_aside) = (root.path().join("v2"), root.path().join("v2.aside"));
+        for dir in [&v3, &v2, &v2_aside] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        wa_vault::fsx::write_atomic(&v3.join("kept.txt"), b"synthetic").unwrap();
+        wa_vault::fsx::write_atomic(&v2_aside.join("blocks.txt"), b"synthetic").unwrap();
+        let refused = set_both_aside((&v3, &v3_aside), (&v2, &v2_aside));
+        assert!(refused.is_err(), "the second move cannot land");
+        assert!(v3.join("kept.txt").exists(), "v3 is back in place");
+        assert!(!v3_aside.exists(), "nothing left beside it");
+        assert!(v2.exists(), "v2 never moved");
+    }
+
+    #[test]
+    fn both_folders_move_when_both_moves_work() {
+        let root = tempfile::tempdir().unwrap();
+        let (v3, v3_aside) = (root.path().join("v3"), root.path().join("v3.aside"));
+        let (v2, v2_aside) = (root.path().join("v2"), root.path().join("v2.aside"));
+        std::fs::create_dir_all(&v3).unwrap();
+        std::fs::create_dir_all(&v2).unwrap();
+        set_both_aside((&v3, &v3_aside), (&v2, &v2_aside)).unwrap();
+        assert!(!v3.exists() && v3_aside.exists());
+        assert!(!v2.exists() && v2_aside.exists());
     }
 }

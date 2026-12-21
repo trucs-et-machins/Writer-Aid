@@ -1,7 +1,11 @@
 import type { EditorView } from "@codemirror/view";
+import { visibleSpace } from "./tip/space";
 
-/** One entry of the editor's own context menu: its label and what it does. */
-export type MenuItem = [label: string, run: () => void];
+/** One entry of the editor's own context menu: its label, what it does, its shortcut. */
+export type MenuItem = [label: string, run: () => void, hint?: string];
+
+/** A menu line: an item, or `null` for a separator. */
+export type MenuEntry = MenuItem | null;
 
 /** The open menu of each editor and the listener that closes it from outside. */
 const open = new WeakMap<EditorView, { menu: HTMLElement; away: (event: Event) => void }>();
@@ -19,41 +23,74 @@ export function closeMenu(view: EditorView): void {
   view.scrollDOM.removeEventListener("scroll", shown.away);
 }
 
-function item(label: string, run: () => void, quiet: boolean): HTMLButtonElement {
+function item([label, , hint]: MenuItem, run: () => void, quiet: boolean): HTMLButtonElement {
   const button = document.createElement("button");
   button.type = "button";
   button.className = quiet ? "cm-wa-linkmenu-item cm-wa-menu-quiet" : "cm-wa-linkmenu-item";
   button.setAttribute("role", "menuitem");
   button.textContent = label;
+  if (hint) {
+    const keys = document.createElement("span");
+    keys.className = "cm-wa-menu-keys";
+    keys.textContent = hint;
+    button.append(keys);
+  }
+  button.addEventListener("pointerdown", (event) => event.preventDefault());
   button.addEventListener("click", run);
   return button;
 }
 
+function separator(): HTMLElement {
+  const line = document.createElement("div");
+  line.className = "cm-wa-menu-sep";
+  line.setAttribute("role", "separator");
+  return line;
+}
+
+/** Keeps the menu inside the editor and the window: left of or above the pointer if needed. */
+function fit(view: EditorView, menu: HTMLElement, x: number, y: number): void {
+  menu.style.left = "0px";
+  menu.style.top = "0px";
+  const box = view.dom.getBoundingClientRect();
+  const space = visibleSpace(view);
+  const right = Math.min(box.right, space.right);
+  const left = Math.max(box.left, Math.min(x, right - menu.offsetWidth)) - box.left;
+  const down = y + menu.offsetHeight <= space.bottom;
+  const top = down ? y : Math.max(space.top, y - menu.offsetHeight);
+  menu.style.left = `${left}px`;
+  menu.style.top = `${top - box.top}px`;
+}
+
 /**
  * Shows `items` at the pointer (`x`, `y`); a scroll, Escape or a tap elsewhere closes it.
- * Items after the first `quietFrom` are drawn as secondary actions.
+ * Items from `quietFrom` on are drawn as secondary actions; `head` (a row of buttons) goes first.
  */
 export function showMenu(
   view: EditorView,
-  items: readonly MenuItem[],
+  items: readonly MenuEntry[],
   x: number,
   y: number,
   quietFrom = items.length,
+  head?: HTMLElement,
 ): void {
   closeMenu(view);
   const menu = document.createElement("div");
   menu.className = "cm-wa-linkmenu";
   menu.setAttribute("role", "menu");
-  items.forEach(([label, run], index) => {
+  if (head) {
+    menu.append(head);
+  }
+  items.forEach((entry, index) => {
+    if (entry === null) {
+      menu.append(separator());
+      return;
+    }
     const action = (): void => {
       closeMenu(view);
-      run();
+      entry[1]();
     };
-    menu.append(item(label, action, index >= quietFrom));
+    menu.append(item(entry, action, index >= quietFrom));
   });
-  const box = view.dom.getBoundingClientRect();
-  menu.style.left = `${Math.max(0, Math.min(x - box.left, box.width - 176))}px`;
-  menu.style.top = `${y - box.top}px`;
   const away = (event: Event): void => {
     const inside = event.target instanceof Node && menu.contains(event.target);
     const escaped = event instanceof KeyboardEvent && event.key === "Escape";
@@ -63,6 +100,7 @@ export function showMenu(
   };
   open.set(view, { menu, away });
   view.dom.append(menu);
+  fit(view, menu, x, y);
   document.addEventListener("pointerdown", away, true);
   document.addEventListener("keydown", away, true);
   view.scrollDOM.addEventListener("scroll", away);

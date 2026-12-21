@@ -1,4 +1,5 @@
-//! The items of a binder row's menu: new pages, moves, the status dots and the backup.
+//! The items of a binder row's menu: new pages, moves, the status dots, the manuscript
+//! export and the backup.
 
 use std::rc::Rc;
 
@@ -7,7 +8,7 @@ use leptos::prelude::{
     LocalStorage, OnAttribute, RwSignal, Set, StoredValue, WithValue, component, view,
 };
 use wa_api::CreatePage;
-use wa_domain::{KindKey, PageId, Status};
+use wa_domain::{KindKey, PageId, Status, builtin};
 
 use super::super::actions::{self, Go};
 use super::super::tree::{Row, Step, held, step};
@@ -93,6 +94,28 @@ pub fn moves(app: AppState, row: &Row, menu: RwSignal<Option<RowMenu>>) -> impl 
             })
         })
         .collect_view()
+}
+
+/// "Export manuscript…" on a book, part or chapter: Markdown, or a standard `.docx`.
+pub fn manuscript(
+    row: &Row,
+    menu: RwSignal<Option<RowMenu>>,
+    export: RwSignal<Option<PageId>>,
+) -> impl IntoView + use<> {
+    let id = row.page.id;
+    let shown = [builtin::BOOK, builtin::PART, builtin::CHAPTER].contains(&row.page.kind.as_str());
+    let pick = move |_| {
+        menu.set(None);
+        export.set(Some(id));
+    };
+    shown.then(|| {
+        view! {
+            <button type="button" role="menuitem" class="wa-menu__item" on:click=pick>
+                <Icon name="article" />
+                "Export manuscript…"
+            </button>
+        }
+    })
 }
 
 /// "Export as plain text…" and "Import a backup here…", where folders can be chosen.

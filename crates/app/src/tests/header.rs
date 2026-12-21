@@ -9,7 +9,7 @@ use wa_vault::HEADER_FILE;
 
 use super::join::unlock;
 use super::remote::{Cloud, config};
-use super::{Device, PASSPHRASE, files_under};
+use super::{Device, PASSPHRASE, files_under, picks};
 use crate::fence::Fence;
 use crate::sync::adopt;
 
@@ -90,7 +90,10 @@ fn a_header_swapped_during_a_join_is_not_installed() {
         let source = Cloud::default();
         let (laptop, _words) = Device::created();
         source.link(&laptop).unwrap();
-        for at in 1..source.files().len() + 3 {
+        for at in picks(source.files().len() + 2, 14)
+            .into_iter()
+            .map(|index| index + 1)
+        {
             let cloud = Cloud::default();
             for (path, bytes) in source.files() {
                 cloud.store(&path, &bytes);

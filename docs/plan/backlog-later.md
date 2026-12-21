@@ -2,10 +2,8 @@
 
 | Item | Note | Effort |
 |---|---|---|
-| Standard manuscript DOCX | For submissions | M |
 | Watermarked beta-reader copies | Attribute leaks | M |
 | QR pairing | One-time key for an expiring encrypted blob, never the Dropbox token | L |
-| Richer formatting | Text size within the text; a right-click menu with formatting shortcuts | M |
 | Unencrypted vault option | Against golden rule 2 (no plaintext on disk): needs an ADR and a talk first. The plain-text backup export already gives readable files on demand | XL, talk first |
 
 ## Back from rejected

@@ -4,7 +4,7 @@ use std::path::Path;
 use secrecy::SecretString;
 use wa_domain::PageId;
 
-use super::{moved_stub, open_previous, rekey};
+use super::{moved_stub, moved_stub_onward, open_previous, rekey};
 use crate::envelope::ObjectKind;
 use crate::error::VaultError;
 use crate::format::Format;
@@ -174,4 +174,30 @@ fn a_rekey_needs_a_folder_of_its_own() {
         "never over one"
     );
     assert!(Vault::unlock(&root, &pass(NEW)).is_ok(), "the first stays");
+}
+
+#[test]
+fn the_stub_of_a_format_3_generation_names_the_next_ones_folder() {
+    let dir = tempfile::tempdir().unwrap();
+    let first = written(dir.path());
+    let (second, _) = rekey(&first, &dir.path().join("b"), &pass(NEW), FAST).unwrap();
+    let (third, _) = rekey(&second, &dir.path().join("c"), &pass(OLD), FAST).unwrap();
+    let stub = moved_stub_onward(&second.header, third.vault_id()).unwrap();
+    assert!(
+        matches!(Header::parse(&stub), Err(VaultError::Moved)),
+        "0.5.2 reads any format 3 `moved` as a stub, and stops"
+    );
+    let moved = Moved::parse(&stub).unwrap();
+    assert_eq!(moved.onward_id(), Some(third.vault_id()));
+    assert_eq!(moved.vault_id(), second.vault_id());
+    assert!(moved.leads_to(&third.header));
+    let first_stub = Moved::parse(&moved_stub(&first).unwrap()).unwrap();
+    assert_eq!(first_stub.onward_id(), None, "v3/vault.json");
+    let odd = br#"{"format":3,"moved":"v3/../x","vault_id":"5anananananananananananana","key_check":"80f5838a5cc683cd67242ded09f765f5"}"#;
+    assert!(Moved::parse(odd).is_none(), "only a generation's folder");
+    let refused = moved_stub_onward(&first.header, third.vault_id());
+    assert!(
+        matches!(refused, Err(VaultError::BadHeader)),
+        "format 2: v2/"
+    );
 }

@@ -1,7 +1,8 @@
-//! Plain-text export (the escape hatch: your words are never locked in).
+//! Plain-text export (the escape hatch: your words are never locked in) and the
+//! standard manuscript `.docx`.
 
 use serde::{Deserialize, Serialize};
-use wa_domain::{ExportScope, PageId};
+use wa_domain::{ExportScope, ManuscriptStyle, PageId};
 
 use crate::Call;
 
@@ -60,4 +61,37 @@ pub struct CompileManuscript {
 impl Call for CompileManuscript {
     const NAME: &'static str = "export.compile";
     type Reply = String;
+}
+
+/// Builds the standard manuscript `.docx` of the book, part or chapter `root`, in memory.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ManuscriptDocx {
+    /// The book, part or chapter to export.
+    pub root: PageId,
+    /// The writer's details and choices.
+    pub style: ManuscriptStyle,
+}
+
+impl Call for ManuscriptDocx {
+    const NAME: &'static str = "export.docx";
+    type Reply = Vec<u8>;
+}
+
+/// Saves the standard manuscript `.docx` of `root` as a file (desktop).
+/// Not encrypted: the dialog says so first. An empty path asks the writer where to save it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SaveManuscript {
+    /// The book, part or chapter to export.
+    pub root: PageId,
+    /// The writer's details and choices.
+    pub style: ManuscriptStyle,
+    /// Absolute path of the `.docx` file to write; empty to ask.
+    pub path: String,
+    /// The file name the save dialog suggests.
+    pub name: String,
+}
+
+impl Call for SaveManuscript {
+    const NAME: &'static str = "export.save_docx";
+    type Reply = ();
 }

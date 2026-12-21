@@ -14,6 +14,7 @@ page shows how the pieces fit.
 | `/marks` | `screens/marks.rs` | Revision queue (reading kinds): filters by kind, chapter, open/done; a row opens `/page/:id?at=` |
 | `/ledger` | `screens/ledger.rs` | Setups and payoffs: open, paid off ("Ch. 2 → Ch. 5"), payoffs without a setup; words in `text`; each end opens `/page/:id?at=`; from the Desk menu and the queue's bar |
 | `/page/:id/interview` | `screens/interview.rs` | Interview mode: the sheet one question per screen (`flow`: questions and Back/Skip/Next; `prompts`: EN/FR wording; `answer`; `finish`); from the page menu on sheet pages; `?step=N\|done` |
+| `/wiki/table?kind=` | `screens/wiki/table.rs` | One kind from `wiki.table` as a table (`grid`; phones: `compact`, the first two shown columns under each title); kind and filter chips with counts (`bar`, pure `filter`); sort, hide, reorder (`columns`, pure `prefs`; `Settings.tables` per kind, keys only); "Edit cells" saves via `page.save_details` (`cell`); `&edit` |
 | `/wiki/names` | `screens/wiki/names.rs` | Name harvester (`names.harvest`): rows (`row`) with examples, Create page (kind chips), Ignore |
 
 - `page/session.rs` (`PageState`) holds the loaded page and its edited metadata; `open` flushes
@@ -35,9 +36,12 @@ page shows how the pieces fit.
   spelling and marks settings. Turning the lens or marks on from the menu puts on Edit.
   Demo: `?hat=draft|edit`.
 - Editor cards (spelling, reading mark, lens, link): drawn by the editor; a link card's
-  `peek` event is answered with `page.peek` (`page/events.rs`). Demo: `?tip=spell|mark|lens|link`.
-- Rendered Markdown: `EditorPrefs.markup` (Settings → Writing, `settings/writing.rs`), sent
-  as `rendered`; on unless the writer turns it off.
+  `peek` event is answered with `page.peek` (`page/events.rs`); a touch tap on a link opens
+  its card, a bottom sheet under 600 px. Demo: `?tip=spell|mark|lens|link`.
+- Markdown symbols: `EditorPrefs.markup` (Settings → Writing → Hidden | Shown everywhere |
+  Plain, `settings/writing.rs`), sent as `markdown`; the page menu's "Show Markdown symbols"
+  (`page/menu/modes.rs`) switches Hidden ↔ Shown everywhere. Hats never change it.
+  Demo: `?markdown=everywhere|plain`.
 - Spelling: `EditorPrefs.spelling` (Settings → Spelling, `settings/spelling.rs`), sent as
   `spelling`; added words come from the vault (`dictionary.*` calls, `state/dictionary.rs`,
   `use_dictionary()`), sent as `spellWords`; the editor's `add-word` event calls

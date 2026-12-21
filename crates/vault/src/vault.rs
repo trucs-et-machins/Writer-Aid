@@ -91,7 +91,7 @@ impl Vault {
     /// Unlocks with the recovery phrase and replaces the passphrase.
     ///
     /// A missing or unreadable header is rebuilt from the objects,
-    /// whose key also tells the profile.
+    /// whose key also tells the profile and the format (2 or 3).
     ///
     /// # Errors
     /// [`VaultError::BadSecret`] if the phrase belongs to another vault,

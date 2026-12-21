@@ -48,7 +48,8 @@ impl Cloud {
         state.cut_after_put = None;
     }
 
-    /// The remote goes offline right after a put to `path` succeeds.
+    /// The remote goes offline right after a put to `path` succeeds; one `*` in it stands
+    /// for any folder name (`v3/*/vault.json`).
     pub(crate) fn cut_after_put(&self, path: &str) {
         self.0.lock().unwrap().cut_after_put = Some(path.to_owned());
     }
@@ -131,7 +132,11 @@ impl Remote for Cloud {
     fn put(&mut self, path: &str, bytes: &[u8], expect: &Expect) -> Result<String, RemoteError> {
         let rev = self.call(|files| files.put(path, bytes, expect))?;
         let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        if state.cut_after_put.as_deref() == Some(path) {
+        if state
+            .cut_after_put
+            .as_deref()
+            .is_some_and(|want| matches(want, path))
+        {
             state.calls_left = Some(0);
         }
         Ok(rev)
@@ -139,5 +144,18 @@ impl Remote for Cloud {
 
     fn delete(&mut self, path: &str, rev: &str) -> Result<(), RemoteError> {
         self.call(|files| files.delete(path, rev))
+    }
+}
+
+/// Whether `path` is `want`, where one `*` stands for a non-empty folder name.
+fn matches(want: &str, path: &str) -> bool {
+    match want.split_once('*') {
+        None => want == path,
+        Some((head, tail)) => {
+            let middle = path
+                .strip_prefix(head)
+                .and_then(|rest| rest.strip_suffix(tail));
+            middle.is_some_and(|name| !name.is_empty() && !name.contains('/'))
+        },
     }
 }

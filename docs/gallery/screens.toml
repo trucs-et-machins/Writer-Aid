@@ -1,0 +1,111 @@
+# The screens `cargo xtask gallery` puts in this folder, in this order, grouped by `area`.
+# `shot` names a screen in `crates/ui/shots.toml`; `sources` are the files and folders whose
+# changes make the image stale (`cargo xtask gallery --check`). Captions say what is shown.
+
+[[screen]]
+shot = "desk-light-desktop"
+area = "Writing"
+caption = "The desk, where a session starts: yesterday's bridge note, the week, captures waiting in the inbox, loose ends and recent pages."
+sources = ["crates/ui/src/screens/desk.rs", "crates/ui/src/screens/desk"]
+
+[[screen]]
+shot = "binder-light-desktop"
+area = "Writing"
+caption = "The binder: parts, chapters and scenes as a tree, with an outline of the whole book."
+sources = ["crates/ui/src/screens/binder.rs", "crates/ui/src/screens/binder"]
+
+[[screen]]
+shot = "page-light-desktop"
+area = "Writing"
+caption = "A scene in the editor, between the binder and the page's details."
+sources = ["crates/ui/src/screens/page.rs", "crates/ui/src/screens/page", "editor/src"]
+
+[[screen]]
+shot = "lens-dark-desktop"
+area = "Writing"
+caption = "The edit lens, in dark mode: long sentences, repeated words and filler, underlined while you revise."
+sources = ["crates/ui/src/screens/page.rs", "crates/ui/src/screens/page", "editor/src"]
+
+[[screen]]
+shot = "sprint-running-dark-phone"
+area = "Writing"
+caption = "A writing sprint on a phone: time left and the words written so far, above the title."
+sources = ["crates/ui/src/screens/page", "crates/ui/src/state/sprint.rs"]
+
+[[screen]]
+shot = "read-light-desktop"
+area = "Reading and revising"
+caption = "The reading view: the manuscript as book pages, to read it as a reader would and mark what to fix."
+sources = ["crates/ui/src/screens/read.rs", "crates/ui/src/screens/read"]
+
+[[screen]]
+shot = "markdialog-dark-phone"
+area = "Reading and revising"
+caption = "Marking a passage while reading: fix, cut, check a fact, an idea, something good, or a setup and its payoff."
+sources = ["crates/ui/src/screens/read.rs", "crates/ui/src/screens/read"]
+
+[[screen]]
+shot = "marks-light-desktop"
+area = "Reading and revising"
+caption = "The revision queue: every reading mark, by kind and chapter, each one a tap away from its line."
+sources = ["crates/ui/src/screens/marks.rs", "crates/ui/src/screens/marks"]
+
+[[screen]]
+shot = "ledger-light-desktop"
+area = "Reading and revising"
+caption = "The setup and payoff ledger: which promises the story has kept, and which are still open."
+sources = ["crates/ui/src/screens/ledger.rs", "crates/ui/src/screens/ledger"]
+
+[[screen]]
+shot = "wiki-light-desktop"
+area = "The story's world"
+caption = "The wiki: characters, places and lore as cards."
+sources = ["crates/ui/src/screens/wiki.rs", "crates/ui/src/screens/wiki"]
+
+[[screen]]
+shot = "sheet-dark-desktop"
+area = "The story's world"
+caption = "A character sheet: role, age, home, want and fear above the free text; birth date and relationships beside."
+sources = ["crates/ui/src/screens/page/sheet", "crates/ui/src/screens/page/details"]
+
+[[screen]]
+shot = "interview-light-phone"
+area = "The story's world"
+caption = "Interview mode: a sheet filled in one question at a time."
+sources = ["crates/ui/src/screens/interview.rs", "crates/ui/src/screens/interview"]
+
+[[screen]]
+shot = "graph-light-desktop"
+area = "The story's world"
+caption = "The graph: pages as dots, links and relationships as lines, centred on one character."
+sources = ["crates/ui/src/screens/graph.rs", "crates/ui/src/screens/graph"]
+
+[[screen]]
+shot = "timeline-visual-light-desktop"
+area = "The story's world"
+caption = "The visual timeline: scenes on the story's own calendar, a lane per character with births, absences and findings."
+sources = ["crates/ui/src/screens/timeline.rs", "crates/ui/src/screens/timeline"]
+
+[[screen]]
+shot = "search-query-light-phone"
+area = "Finding and capturing"
+caption = "Search on a phone: titles first, then the text, as you type."
+sources = ["crates/ui/src/screens/search.rs", "crates/ui/src/screens/search"]
+
+[[screen]]
+shot = "inbox-dark-phone"
+area = "Finding and capturing"
+caption = "The inbox: quick captures waiting to be filed into a page."
+sources = ["crates/ui/src/screens/inbox.rs", "crates/ui/src/screens/inbox"]
+
+[[screen]]
+shot = "settings-dark-desktop"
+area = "Settings and the vault"
+caption = "Settings: theme, typeface and text size, then writing, spelling, sync, security and devices."
+sources = ["crates/ui/src/screens/settings.rs", "crates/ui/src/screens/settings"]
+
+[[screen]]
+shot = "unlock-light-phone"
+area = "Settings and the vault"
+caption = "Unlocking the vault: nothing is readable until the passphrase is typed."
+sources = ["crates/ui/src/screens/unlock.rs", "crates/ui/src/screens/unlock"]

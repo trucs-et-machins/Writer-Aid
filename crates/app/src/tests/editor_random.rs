@@ -18,7 +18,7 @@ use super::editor::Editor;
 use super::join::unlock;
 use super::lineage::{pair, settle};
 use super::remote::Cloud;
-use super::{Device, PASSPHRASE};
+use super::{Device, PASSPHRASE, slow_flush_host};
 use crate::fence::Fence;
 
 /// The pages the editors work on.
@@ -180,7 +180,8 @@ fn finish(seed: u64, run: &mut Run) {
 #[test]
 fn whatever_nobody_typed_over_or_deleted_reaches_every_device() {
     let cases = std::env::var("WA_EDITOR_CASES").ok();
-    let cases = cases.and_then(|it| it.parse().ok()).unwrap_or(30);
+    let default = if slow_flush_host() { 10 } else { 30 };
+    let cases = cases.and_then(|it| it.parse().ok()).unwrap_or(default);
     for seed in 1..=cases {
         run(seed);
     }

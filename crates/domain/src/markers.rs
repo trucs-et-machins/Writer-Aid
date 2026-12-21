@@ -26,11 +26,11 @@ pub struct LooseEnd {
 }
 
 /// Byte ranges of one comment: markers included (`start..end`) and text only.
-struct Span {
-    start: usize,
+pub(crate) struct Span {
+    pub(crate) start: usize,
     text_start: usize,
     text_end: usize,
-    end: usize,
+    pub(crate) end: usize,
 }
 
 /// Every loose end in `body`, in order. An unclosed `%%` runs to the end of the body.
@@ -78,7 +78,7 @@ pub fn strip_comments(body: &str) -> String {
     kept
 }
 
-fn comment_spans(body: &str) -> Vec<Span> {
+pub(crate) fn comment_spans(body: &str) -> Vec<Span> {
     let mut spans = Vec::new();
     let mut from = 0;
     while let Some(found) = body.get(from..).and_then(|rest| rest.find("%%")) {
@@ -109,7 +109,8 @@ fn in_comment(spans: &[Span], at: usize) -> bool {
         .is_some_and(|span| at < span.end)
 }
 
-fn is_whole_word(body: &str, at: usize) -> bool {
+/// Whether the two bytes at `at` (`TK`) stand alone, not inside a longer word.
+pub(crate) fn is_whole_word(body: &str, at: usize) -> bool {
     let before = body.get(..at).and_then(|text| text.chars().next_back());
     let after = body.get(at + 2..).and_then(|text| text.chars().next());
     !(before.is_some_and(is_word_char) || after.is_some_and(is_word_char))

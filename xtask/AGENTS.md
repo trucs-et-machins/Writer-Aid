@@ -20,6 +20,8 @@ Gates fail with a non-zero exit; tool-missing errors point to `cargo xtask setup
 | `licenses` | `crates/ui/vendor/third-party-licenses.txt` (gitignored): license files of the crates `wa-app`/`wa-ui` link (normal deps, no proc macros, `cargo metadata --offline`), the editor's prod npm packages, fonts, icons; texts equal up to spacing kept once; standard texts in `xtask/licenses/` when a crate ships none |
 | `demo` | `editor`, then `trunk serve --features demo` on :8080 |
 | `shots [--only NAME]` | Headless Chrome screenshots from `crates/ui/shots.toml` to `target/shots/` |
+| `gallery` | The shots listed in `docs/gallery/screens.toml`, shrunk to WebP with `cwebp` (desktop 1280 px, phone 540 px wide) into `docs/gallery/`, unlisted images removed, `README.md` written from the captions; fails over 4 MB in all. Run it when the UI changes |
+| `gallery --check` | Lists gallery images older than their screen's `sources` (last commit or uncommitted edit) and the size; never fails, not a CI gate |
 | `android build\|install\|run\|shot NAME` | Debug APK, adb install, emulator `wa_phone`, screenshot |
 | `android release --ks PATH [--alias NAME]` | Signed aarch64 release APK at `target/android/writer-aid.apk`; apksigner asks for the password, the keystore must be outside the repo; unverified output is deleted on every failure |
 | `android install-release` | `adb install -r` of exactly that APK; never uninstalls (`install` only picks debug APKs) |

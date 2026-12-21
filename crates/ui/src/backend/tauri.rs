@@ -1,9 +1,13 @@
 //! The Tauri host: `invoke("call", { request })`, app events and the Android back button.
 //! It never opens web pages or dialogs itself: Rust does, through calls.
+//!
+//! `withGlobalTauri` is off, so there is no `@tauri-apps/api` global: this module talks to
+//! `window.__TAURI_INTERNALS__` (`invoke`, `transformCallback`), which Tauri's own init script
+//! always injects and which the official API wraps the same way.
 
 use js_sys::{JSON, Reflect};
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 use wa_api::{ApiError, PickFolder, Request};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::closure::Closure;
@@ -19,17 +23,11 @@ const NOT_JSON: &str = "the reply was not JSON";
 
 #[wasm_bindgen]
 extern "C" {
-    #[wasm_bindgen(js_namespace = ["window", "__TAURI__", "core"], js_name = invoke, catch)]
-    async fn tauri_invoke(command: &str, args: JsValue) -> Result<JsValue, JsValue>;
+    #[wasm_bindgen(js_namespace = ["window", "__TAURI_INTERNALS__"], js_name = invoke, catch)]
+    async fn ipc_invoke(command: &str, args: JsValue) -> Result<JsValue, JsValue>;
 
-    #[wasm_bindgen(js_namespace = ["window", "__TAURI__", "event"], js_name = listen, catch)]
-    async fn tauri_listen(event: &str, handler: &JsValue) -> Result<JsValue, JsValue>;
-
-    #[wasm_bindgen(js_namespace = ["window", "__TAURI__", "app"], js_name = onBackButtonPress, catch)]
-    async fn tauri_on_back(handler: &JsValue) -> Result<JsValue, JsValue>;
-
-    #[wasm_bindgen(js_namespace = ["window", "__TAURI__", "app"], js_name = exit, catch)]
-    async fn tauri_exit(code: i32) -> Result<JsValue, JsValue>;
+    #[wasm_bindgen(js_namespace = ["window", "__TAURI_INTERNALS__"], js_name = transformCallback, catch)]
+    fn ipc_callback(handler: &JsValue, once: bool) -> Result<u32, JsValue>;
 }
 
 /// The arguments of the app's single `call` command.
@@ -43,7 +41,7 @@ pub fn send(request: &Request) -> LocalFuture<Result<Value, ApiError>> {
     let args = to_js(&Args { request });
     Box::pin(async move {
         let args = args.ok_or_else(|| ApiError::Invalid(NOT_JSON.to_owned()))?;
-        match tauri_invoke("call", args).await {
+        match ipc_invoke("call", args).await {
             Ok(reply) => from_js(&reply).ok_or_else(|| ApiError::Invalid(NOT_JSON.to_owned())),
             Err(error) => Err(from_js(&error)
                 .and_then(|value| serde_json::from_value(value).ok())
@@ -55,37 +53,57 @@ pub fn send(request: &Request) -> LocalFuture<Result<Value, ApiError>> {
 /// Calls `handler` with the payload of every app event named `event`.
 pub fn listen(event: &'static str, mut handler: impl FnMut(Value) + 'static) {
     let closure = Closure::<dyn FnMut(JsValue)>::new(move |message: JsValue| {
-        let payload =
-            Reflect::get(&message, &JsValue::from_str("payload")).unwrap_or(JsValue::NULL);
-        if let Some(value) = from_js(&payload) {
+        if let Some(value) = field(&message, "payload").as_ref().and_then(from_js) {
             handler(value);
         }
     })
     .into_js_value();
+    let Ok(id) = ipc_callback(&closure, false) else {
+        return;
+    };
+    let args = to_js(&json!({ "event": event, "target": { "kind": "Any" }, "handler": id }));
     spawn_local(async move {
-        let _unlisten: Result<JsValue, JsValue> = tauri_listen(event, &closure).await;
+        if let Some(args) = args {
+            let _listening: Result<JsValue, JsValue> =
+                ipc_invoke("plugin:event|listen", args).await;
+        }
     });
 }
 
 /// Android: calls `handler(can_go_back)` instead of the default back action.
 pub fn on_back_button(mut handler: impl FnMut(bool) + 'static) {
-    if !has(&["app", "onBackButtonPress"]) {
+    if !crate::platform::is_android() {
         return;
     }
-    let closure = Closure::<dyn FnMut(JsValue)>::new(move |payload: JsValue| {
-        let back = Reflect::get(&payload, &JsValue::from_str("canGoBack")).unwrap_or_default();
-        handler(back.as_bool().unwrap_or(false));
+    let closure = Closure::<dyn FnMut(JsValue)>::new(move |message: JsValue| {
+        if let Some(payload) = field(&message, "message") {
+            let back = field(&payload, "canGoBack").and_then(|back| back.as_bool());
+            handler(back.unwrap_or(false));
+        }
     })
     .into_js_value();
+    let Ok(id) = ipc_callback(&closure, false) else {
+        return;
+    };
+    let args = to_js(&json!({ "event": "back-button", "handler": format!("__CHANNEL__:{id}") }));
     spawn_local(async move {
-        let _listener: Result<JsValue, JsValue> = tauri_on_back(&closure).await;
+        let Some(args) = args else { return };
+        if ipc_invoke("plugin:app|register_listener", args.clone())
+            .await
+            .is_err()
+        {
+            let _older: Result<JsValue, JsValue> =
+                ipc_invoke("plugin:app|registerListener", args).await;
+        }
     });
 }
 
 /// Leaves the app (Android back on the last screen).
 pub fn exit() {
     spawn_local(async {
-        let _exited: Result<JsValue, JsValue> = tauri_exit(0).await;
+        if let Some(args) = to_js(&json!({ "code": 0 })) {
+            let _exited: Result<JsValue, JsValue> = ipc_invoke("plugin:app|exit", args).await;
+        }
     });
 }
 
@@ -112,17 +130,10 @@ pub const fn preview_app_key() -> Option<&'static str> {
     None
 }
 
-/// Whether `window.__TAURI__.<path…>` exists.
-fn has(path: &[&str]) -> bool {
-    let mut value = JsValue::from(js_sys::global());
-    for key in core::iter::once(&"__TAURI__").chain(path) {
-        let next = Reflect::get(&value, &JsValue::from_str(key)).unwrap_or_default();
-        if next.is_undefined() || next.is_null() {
-            return false;
-        }
-        value = next;
-    }
-    true
+/// `value.name`, unless it is missing (`undefined` or `null`).
+fn field(value: &JsValue, name: &str) -> Option<JsValue> {
+    let found = Reflect::get(value, &JsValue::from_str(name)).ok()?;
+    (!found.is_undefined() && !found.is_null()).then_some(found)
 }
 
 /// Serializable data as a JS value, through a JSON string.
