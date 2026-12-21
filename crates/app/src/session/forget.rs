@@ -220,7 +220,6 @@ mod tests {
     }
 
     #[test]
-    #[cfg(unix)]
     fn both_folders_move_when_both_moves_work() {
         let root = tempfile::tempdir().unwrap();
         let (v3, v3_aside) = (root.path().join("v3"), root.path().join("v3.aside"));
