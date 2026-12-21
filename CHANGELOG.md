@@ -6,6 +6,8 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 
 ## Unreleased
 
+## 0.6.0 — 2026-12-21
+
 ### Fixed
 
 - Forgetting a vault on this device counts unsynced changes again just before it runs, and a failed move of its folders is rolled back, so the device is never left half-forgotten.
