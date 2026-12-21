@@ -160,7 +160,7 @@ pub(crate) const fn slow_flush_host() -> bool {
 /// Which of `total` ordered cases run, by index: all of them, except on a slow-flush host,
 /// where the first two, the last two and evenly spaced cases between them, `keep` in all.
 pub(crate) fn picks(total: usize, keep: usize) -> Vec<usize> {
-    if !slow_flush_host() || total <= keep {
+    if !slow_flush_host() || total <= keep.max(4) {
         return (0..total).collect();
     }
     let inner = keep.saturating_sub(4).max(1);
