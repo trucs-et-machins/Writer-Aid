@@ -149,3 +149,25 @@ pub(crate) fn contains(haystack: &[u8], needle: &[u8]) -> bool {
         .windows(needle.len())
         .any(|window| window == needle)
 }
+
+/// Whether this build runs on a host with slow file flushes (Windows runners). There the
+/// exhaustive cases would pass the cross-platform 10-minute limit, so only a bounded,
+/// evenly spread subset runs; Linux and macOS run every case, and a real hang still fails.
+pub(crate) const fn slow_flush_host() -> bool {
+    cfg!(windows)
+}
+
+/// Which of `total` ordered cases run, by index: all of them, except on a slow-flush host,
+/// where the first two, the last two and evenly spaced cases between them, `keep` in all.
+pub(crate) fn picks(total: usize, keep: usize) -> Vec<usize> {
+    if !slow_flush_host() || total <= keep.max(4) {
+        return (0..total).collect();
+    }
+    let inner = keep.saturating_sub(4).max(1);
+    let span = total - 4;
+    let mut picked = vec![0, 1, total - 2, total - 1];
+    picked.extend((1..=inner).map(|step| 2 + step * span / (inner + 1)));
+    picked.sort_unstable();
+    picked.dedup();
+    picked
+}
