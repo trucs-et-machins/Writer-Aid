@@ -6,6 +6,8 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 
 ## Unreleased
 
+## 0.6.1 — 2026-12-21
+
 ### Changed
 
 - The same app as 0.6.0, whose release was tagged but not published: everything new since 0.5.2 is listed in the [0.6.0 notes](https://github.com/trucs-et-machins/Writer-Aid/blob/main/docs/changelog/0.6.md).
