@@ -168,3 +168,40 @@ fn with_no_image_known_remove_old_lists_the_place_only_as_a_sync_does() {
         "the older folder's own listing, and no shared one"
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn a_blob_that_does_not_come_across_takes_its_metadata_with_it() {
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+    let id = [0x44; 16];
+    let cloud = Cloud::default();
+    let (laptop, phone) = pair(&cloud);
+    settle(&[&laptop, &phone]);
+    picture_at(&phone, PASSPHRASE, id, b"blob bytes");
+    phone.ask(&LockVault).unwrap();
+    let blob = phone
+        .manager
+        .paths
+        .vault()
+        .join("blobs")
+        .join(format!("{}.wa", Id::<()>::from_bytes(id)));
+    fs::set_permissions(&blob, fs::Permissions::from_mode(0o000)).unwrap();
+    unlock(&phone, PASSPHRASE).unwrap();
+    start(&laptop).unwrap();
+    confirm(&laptop);
+    follow(&phone, &cloud, NEW);
+    assert_eq!(
+        held(&phone, NEW, id),
+        (None, false),
+        "no metadata without its blob"
+    );
+    let old_blob = phone.manager.paths.older()[0]
+        .vault()
+        .join("blobs")
+        .join(format!("{}.wa", Id::<()>::from_bytes(id)));
+    fs::set_permissions(&old_blob, fs::Permissions::from_mode(0o644)).unwrap();
+    sync(&phone, &cloud);
+    sync(&phone, &cloud);
+    assert_eq!(held(&phone, NEW, id), (Some(b"blob bytes".to_vec()), true));
+}

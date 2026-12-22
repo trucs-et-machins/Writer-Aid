@@ -117,8 +117,13 @@ fn a_corrupted_old_blob_stays_where_it_is_and_is_counted() {
     wa_vault::fsx::write_atomic(&bad, b"not an envelope at all").unwrap();
     let new = vault_in(b.path(), "new");
     let carried = run(&old, &new, &IMAGE_KINDS);
-    assert_eq!((carried.written, carried.unreadable), (1, 1));
+    assert_eq!((carried.written, carried.unreadable), (0, 1));
     assert!(read_stored(&new, ObjectKind::Blob, &id).unwrap().is_none());
+    assert!(
+        read_stored(&new, ObjectKind::Attachment, &id)
+            .unwrap()
+            .is_none()
+    );
     assert_eq!(fs::read(&bad).unwrap(), b"not an envelope at all");
 }
 

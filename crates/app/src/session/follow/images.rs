@@ -127,6 +127,9 @@ fn carry_one(
         carried.present = carried.present.saturating_add(1);
         return;
     }
+    if kind == ObjectKind::Attachment && !blob_across(old, new, &object, carried) {
+        return;
+    }
     let plain = match read_stored(old, kind, &object) {
         Ok(Some(plain)) => plain,
         Ok(None) => return,
@@ -145,6 +148,19 @@ fn carry_one(
         Ok(()) => count(&mut carried.written),
         Err(VaultError::AlreadyExists) => count(&mut carried.present),
         Err(_) => count(&mut carried.failed),
+    }
+}
+
+/// Whether an image's bytes are in the new folder, so its metadata may follow. Metadata
+/// whose bytes are absent in the old folder too is not an image and is left alone.
+fn blob_across(old: &Vault, new: &Vault, object: &Id<()>, carried: &mut Carried) -> bool {
+    match read_stored(new, ObjectKind::Blob, object) {
+        Ok(Some(_)) => true,
+        Ok(None) if matches!(read_stored(old, ObjectKind::Blob, object), Ok(None)) => false,
+        _ => {
+            count(&mut carried.failed);
+            false
+        },
     }
 }
 
