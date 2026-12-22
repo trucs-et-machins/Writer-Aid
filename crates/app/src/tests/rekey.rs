@@ -20,6 +20,7 @@ mod images_sync;
 #[cfg(unix)]
 mod images_unix;
 mod interrupted;
+mod locked_blob;
 mod orphans;
 mod passphrase;
 mod place_guard;

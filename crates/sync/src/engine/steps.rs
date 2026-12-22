@@ -79,7 +79,14 @@ pub(super) fn install(
     rev: String,
 ) -> Result<(), SyncError> {
     if layout::is_blob(path) {
-        round.sink.check(path, theirs)?;
+        match round.sink.check(path, theirs) {
+            Ok(()) => {},
+            Err(SyncError::Conflict(_)) => {
+                skip(round, path);
+                return Ok(());
+            },
+            Err(err) => return Err(err),
+        }
     }
     local::write(round.root, path, theirs)?;
     round.sink.installed(path);
