@@ -93,11 +93,35 @@ unlock a present blob reads as here until somebody opens it.
 - **Switch:** `story_maps::PICTURES_ON` is off, so `image.import` answers `Unsupported` before
   any write (IMPL rule: nothing in a real vault creates a picture before the last milestone-C PR).
 
+## Purge (milestone B, PR 16)
+
+- **When:** only when the writer purges a map (`page.purge`), or replaces or removes its picture
+  (`map.set_image`, `map.remove_image`), and the picture is then used by no page of the vault.
+  Trash alone never purges. The session (`session/picture_purge.rs`) runs the purge after the call
+  succeeded; the call is never undone by a failed purge.
+- **Uses:** every page that names the picture counts: trashed maps and conflict copies included.
+  Snapshots do not count: a restore copies the text, not the picture (`calls/history.rs`).
+  Nothing is purged while any file of the vault cannot be read, since it may be an unreadable page.
+- **Order:** the gone marker is written first (`attachments/purge.rs`), then the blob is emptied:
+  overwritten with an empty envelope that still opens, so sync reads it as a removal. Only the
+  marker means "deleted"; a blob without one is never taken as removed.
+- **Only a held live record is purged.** A picture whose record this device does not hold is left
+  alone, so a record that arrives later is not removed unseen.
+- **Crash and retry:** a crash between the two steps is finished at the next unlock: every blob of a
+  gone marker that still holds bytes is emptied (blobs are read only for those markers). A failed
+  purge is kept in the open session and retried by the next purge call; a lock forgets it, and an
+  image still live then costs only space.
+- **Sync:** an emptied blob is `Gone` for the merge, and a removal replaces a live copy in either
+  direction without a kept copy (`sync/engine/merge.rs`, `sync/keep/image.rs`). Two emptied copies
+  of one image are the same image, so they are never uploaded again.
+- **What stays on disk:** the purge touches only the blob of the vault folder that is open. Older
+  generations, and copies set aside under `kept/`, keep their encrypted bytes until their folder is
+  removed. Dropbox version history can keep older encrypted bytes; the user docs must say so.
+
 ## Not yet in code
 
 *Comes later:* the carry of kinds 7 and 8 on re-key, into the new vault folder and never into
-`kept/`; purge (marker first, then emptying the blob); the round order (text records before
-blobs); the eager download.
+`kept/`; the round order (text records before blobs); the eager download.
 
 *Device check (PR 11b):* the first picture or pin (no live picture or pin in the vault) asks first: `devices.old_builds` lists the other devices below `FIRST_IMAGE_BUILD`, and `image.import` refuses with `OldDevices` until `anyway` is sent. The choice is kept per vault id in this device's settings (`import_anyway`), never in the vault.
 
