@@ -166,7 +166,7 @@ fn le24(value: u32) -> [u8; 3] {
     [a, b, c]
 }
 
-fn riff_chunk(kind: &[u8], data: &[u8]) -> Vec<u8> {
+pub(super) fn riff_chunk(kind: &[u8], data: &[u8]) -> Vec<u8> {
     let mut out = kind.to_vec();
     out.extend(len_u32(data.len()).to_le_bytes());
     out.extend(data);
@@ -176,7 +176,7 @@ fn riff_chunk(kind: &[u8], data: &[u8]) -> Vec<u8> {
     out
 }
 
-fn png_chunk(kind: &[u8], data: &[u8]) -> Vec<u8> {
+pub(super) fn png_chunk(kind: &[u8], data: &[u8]) -> Vec<u8> {
     let mut out = len_u32(data.len()).to_be_bytes().to_vec();
     out.extend(kind);
     out.extend(data);

@@ -126,3 +126,25 @@ scan, with and without restart markers) come from the same pattern. The decompre
 - Look again at `zune-jpeg` in 2027. It may then pass the same corpus and its non-interleaved
   bug may be closed; switching costs one module, but the marker walk stays.
 - A decoder security fix follows the high or critical exception in ADR 0007.
+
+## Cleaning before keeping
+
+`images::ingest` (`crates/app/src/images/clean.rs`) decodes, shrinks, applies the orientation,
+keeps only an RGB colour profile and writes the output. The input bytes are dropped after the
+metadata is read and before shrinking.
+
+- **Orientation.** EXIF tag 0x0112 from a JPEG APP1, a PNG `eXIf` or a WebP `EXIF` chunk; the
+  first IFD only, every entry bounds-checked. Any damage reads as 1, never a refusal.
+- **Shrink.** Longest side over 4096 becomes 4096 (Lanczos3, premultiplied samples); the short
+  side is rounded and is never 0. Shrinking runs before rotation: the result is the same.
+- **Profile.** Kept only if it is RGB and at most 1 MiB; a PNG profile is inflated under that
+  limit. Larger, grey, CMYK or unreadable profiles are dropped and the picture is still accepted.
+- **Output.** JPEG in gives JPEG at quality 90, 4:4:4; over 8 MiB it steps to 80, 70, then 60
+  and is never refused. PNG or WebP in gives PNG; an opaque PNG over 8 MiB gives JPEG; a
+  transparent one over 8 MiB is refused (`TransparentTooLarge`). Alpha 255 everywhere is dropped.
+- **Metadata.** Nothing else is written. Tests read the output bytes for injected GPS-like text,
+  names, comments, XMP and text chunks, and find none.
+- **Memory and time** (release build, one process, 8192 by 4608 RGBA gradient PNG of 160 KB,
+  output 4096 by 2304 PNG of 155 KB): peak resident 227 MB, 5.2 s.
+- **Dependency.** `jpeg-encoder` 0.7.1 (default features, no `simd`) is a normal dependency now;
+  its vet exemption is `safe-to-deploy`. Its IJG licence notice is in the generated notices.

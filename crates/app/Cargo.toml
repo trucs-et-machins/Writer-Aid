@@ -37,6 +37,7 @@ tauri-plugin-log.workspace = true
 png = "0.18.1"
 image-webp = "0.2.5"
 jpeg-decoder = { version = "0.3.2", default-features = false, features = ["platform_independent"] }
+jpeg-encoder = "0.7.1"
 
 [target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]
 rustix = { version = "1.1.6", default-features = false, features = ["std", "process"] }
@@ -44,7 +45,6 @@ rustix = { version = "1.1.6", default-features = false, features = ["std", "proc
 [dev-dependencies]
 sha2.workspace = true
 tempfile.workspace = true
-jpeg-encoder = "0.7.1"
 
 [lints]
 workspace = true
