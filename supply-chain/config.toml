@@ -840,7 +840,7 @@ criteria = "safe-to-deploy"
 
 [[exemptions.jpeg-encoder]]
 version = "0.7.1"
-criteria = "safe-to-run"
+criteria = "safe-to-deploy"
 
 [[exemptions.js-sys]]
 version = "0.3.107"

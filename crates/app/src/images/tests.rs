@@ -3,6 +3,14 @@ use super::{Channels, MAX_INPUT_BYTES, Refusal};
 
 mod bombs;
 mod build;
+mod clean_build;
+mod clean_grid;
+mod clean_meta;
+mod clean_orient;
+mod clean_output;
+mod clean_peak;
+mod clean_profile;
+mod clean_resize;
 mod deflate;
 mod fixtures_jpeg;
 mod fixtures_jpeg_ni;
