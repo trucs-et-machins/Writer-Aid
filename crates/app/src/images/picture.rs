@@ -1,3 +1,5 @@
+use zeroize::Zeroize;
+
 /// Colour channels of a [`Picture`]: 8-bit RGB, or RGB with alpha.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Channels {
@@ -20,9 +22,17 @@ impl Channels {
             Self::Rgba => 4,
         }
     }
+
+    /// Samples per pixel, as a platform size.
+    pub(crate) const fn samples(self) -> usize {
+        match self {
+            Self::Rgb => 3,
+            Self::Rgba => 4,
+        }
+    }
 }
 
-/// A decoded picture: 8-bit samples, row by row, with no metadata.
+/// A decoded picture: 8-bit samples, row by row, with no metadata. Samples are wiped on drop.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Picture {
     width: u32,
@@ -60,6 +70,20 @@ impl Picture {
     /// The samples, row by row, top to bottom.
     pub(crate) fn pixels(&self) -> &[u8] {
         &self.pixels
+    }
+
+    /// Width and height as platform sizes.
+    pub(crate) fn dims(&self) -> (usize, usize) {
+        (
+            usize::try_from(self.width).unwrap_or(0),
+            usize::try_from(self.height).unwrap_or(0),
+        )
+    }
+}
+
+impl Drop for Picture {
+    fn drop(&mut self) {
+        self.pixels.zeroize();
     }
 }
 

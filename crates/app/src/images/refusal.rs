@@ -21,6 +21,10 @@ pub(crate) enum Refusal {
     TooLargeProgressive,
     /// The file is truncated, corrupted or uses a feature this build cannot decode.
     Unreadable,
+    /// A picture with transparency is over 8 MiB as PNG, and no JPEG can keep the alpha.
+    TransparentTooLarge,
+    /// The cleaned picture could not be written in its output format.
+    CannotWrite,
 }
 
 impl Refusal {
@@ -37,6 +41,8 @@ impl Refusal {
             Self::TooLargeDecoded => "the picture is over 160 MiB decoded",
             Self::TooLargeProgressive => "the progressive JPEG needs over 400 MiB to decode",
             Self::Unreadable => "the picture is damaged or cannot be read",
+            Self::TransparentTooLarge => "a picture with transparency is over 8 MiB as PNG",
+            Self::CannotWrite => "the picture could not be written",
         }
     }
 }

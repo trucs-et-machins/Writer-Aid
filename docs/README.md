@@ -21,6 +21,7 @@ flowchart LR
 | Architecture | [vault-format](architecture/vault-format.md) | Files, keyslots, encryption layout |
 | Architecture | [vault test vectors](architecture/vault-test-vectors.md) | Fixed bytes every build must reproduce |
 | Architecture | [attachments](architecture/attachments.md) | Encrypted images: kinds 7 and 8, caps, write once |
+| Architecture | [pictures](architecture/pictures.md) | Cleaning a picked picture before it is kept: orientation, shrink, profile, output, timing |
 | Architecture | [links and ranks](architecture/links-and-ranks.md) | Links between pages, the order rule |
 | Architecture | [sync](architecture/sync.md) | Engine, remotes, conflicts |
 | Security | [threat-model](security/threat-model.md) | What we defend, what we do not |

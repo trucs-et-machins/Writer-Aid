@@ -14,3 +14,18 @@ pub(crate) const MAX_SCANS: u32 = 100;
 pub(crate) fn decoder_budget() -> usize {
     usize::try_from(MAX_DECODED_BYTES).unwrap_or(usize::MAX)
 }
+
+/// Longest side of a kept picture, in pixels. Larger pictures are shrunk to it.
+pub(crate) const MAX_SIDE: u32 = 4096;
+
+/// Largest colour profile kept, in bytes (1 MiB). Larger or unreadable profiles are dropped.
+pub(crate) const MAX_PROFILE_BYTES: usize = 1024 * 1024;
+
+/// Largest output not refused for size, in bytes (8 MiB), counting the colour profile.
+pub(crate) const MAX_OUTPUT_BYTES: usize = 8 * 1024 * 1024;
+
+/// Quality of every new JPEG the gate writes.
+pub(crate) const JPEG_QUALITY: u8 = 90;
+
+/// Qualities tried, in order, when a JPEG is over [`MAX_OUTPUT_BYTES`]. The last one is kept.
+pub(crate) const JPEG_FALLBACKS: [u8; 3] = [80, 70, 60];

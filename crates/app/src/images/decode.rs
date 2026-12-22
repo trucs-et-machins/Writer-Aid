@@ -38,14 +38,14 @@ fn kind(bytes: &[u8]) -> Result<Format, Refusal> {
 
 /// The picture formats the gate decodes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Format {
+pub(super) enum Format {
     Png,
     Jpeg,
     WebP,
 }
 
 /// The format named by the leading bytes (magic numbers), if any.
-fn format(bytes: &[u8]) -> Option<Format> {
+pub(super) fn format(bytes: &[u8]) -> Option<Format> {
     if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
         Some(Format::Png)
     } else if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
