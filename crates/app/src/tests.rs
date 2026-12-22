@@ -32,12 +32,16 @@ mod lineage;
 mod lineage_bad;
 mod lock;
 mod login;
+mod map_calls;
 mod marks;
 mod missing;
 mod moved;
 mod newer;
 mod no_global;
 mod own_key;
+mod picture_damage;
+mod picture_facts;
+mod pin_first;
 mod pins;
 mod pins_unlock;
 mod prefix;
@@ -60,7 +64,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use tempfile::TempDir;
-use wa_api::{ApiError, Call, CreateVault, Request, SessionState};
+use wa_api::{ApiError, Call, CreateVault, LockVault, Request, SessionState};
 
 use crate::fence::Fence;
 use crate::paths::Paths;
@@ -96,7 +100,9 @@ impl Device {
         }
     }
 
-    /// A development device with a new demo vault, and its recovery words.
+    /// A development device with a new demo vault, and its recovery words. The demo's pins
+    /// are taken away again, so a test starts with no live pin: the vault is locked and read
+    /// back without them.
     pub(crate) fn created() -> (Self, Vec<String>) {
         let device = Self::new(Fence::Dev);
         let created = device
@@ -104,6 +110,12 @@ impl Device {
                 passphrase: PASSPHRASE.to_owned(),
             })
             .unwrap();
+        let pins = device.vault_dir().join("pins");
+        assert!(pins.is_dir(), "the demo vault holds its pins");
+        fs::remove_dir_all(&pins).unwrap();
+        assert!(!pins.exists(), "the demo's pins are gone");
+        device.ask(&LockVault).unwrap();
+        join::unlock(&device, PASSPHRASE).unwrap();
         (device, created.recovery_phrase)
     }
 

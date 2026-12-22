@@ -2,13 +2,15 @@
 
 mod fixture;
 mod ledger;
+mod maps;
 mod marks;
 mod relations;
 
 use wa_api::ApiError;
-use wa_domain::{DeviceId, DeviceState, Id, Page, PageId, Relation, Timestamp};
+use wa_domain::{DeviceId, DeviceState, Id, ImageId, Page, PageId, Pin, Relation, Timestamp};
 
 use crate::ctx::Ctx;
+use crate::pictures::PictureFact;
 
 /// Hashed in front of every key, so demo ids never collide with other stable ids.
 const PREFIX: &str = "writer-aid-demo:";
@@ -45,12 +47,17 @@ pub(crate) struct Demo {
     pub(crate) devices: Vec<DeviceState>,
     /// Relationships between the characters.
     pub(crate) relations: Vec<Relation>,
+    /// Live pins of the demo maps.
+    pub(crate) pins: Vec<Pin>,
+    /// The demo's pictures: state and size, by id.
+    pub(crate) pictures: Vec<(ImageId, PictureFact)>,
 }
 
 /// Builds the demo world as it stands at `now`.
 pub(crate) fn build(now: Timestamp) -> Result<Demo, ApiError> {
     let mut demo = fixture::build(now)?;
     demo.relations = relations::build(now)?;
+    maps::add(&mut demo, now)?;
     Ok(demo)
 }
 
@@ -80,6 +87,12 @@ pub(crate) fn write(cx: &mut Ctx<'_>, demo: Demo) -> Result<(), ApiError> {
     }
     for relation in demo.relations {
         cx.put_relation(relation)?;
+    }
+    for pin in demo.pins {
+        cx.put_pin(pin)?;
+    }
+    for (image, fact) in demo.pictures {
+        cx.state.pictures.insert(image, fact);
     }
     Ok(())
 }

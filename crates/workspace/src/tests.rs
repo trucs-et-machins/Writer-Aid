@@ -21,6 +21,7 @@ mod history;
 mod hooks;
 mod inbox;
 mod ledger;
+mod maps;
 mod marks;
 mod marks_purge;
 mod mentions;

@@ -14,6 +14,7 @@ use wa_domain::{PageId, Pin, PinId, PinRecord, Timestamp};
 pub(crate) use cascade::purge_pins;
 pub(crate) use held::HeldPins;
 pub use rules::PinDraft;
+pub(crate) use rules::{remove as remove_pin, save as save_pin};
 
 use crate::store::Store;
 use crate::workspace::Workspace;

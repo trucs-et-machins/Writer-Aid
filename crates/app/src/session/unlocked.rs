@@ -81,7 +81,7 @@ impl Unlocked {
         let mut workspace = Workspace::open(loaded, device.id, device.name.clone(), store);
         workspace.devices().set_vault(generation.0, generation.1);
         let floor = super::obey::Floor::at_unlock(&mut workspace);
-        Ok(Self {
+        let mut open = Self {
             workspace,
             conflicts,
             unreadable: 0,
@@ -90,15 +90,34 @@ impl Unlocked {
             image_passes: 0,
             images,
             picked: None,
-        })
+        };
+        open.publish_pictures();
+        Ok(open)
+    }
+
+    /// Hands the workspace what the picture records say (state and size); no blob is opened.
+    /// After a re-key the follower moves to the new generation only at unlock, which reads
+    /// everything again.
+    pub(crate) fn publish_pictures(&mut self) {
+        let facts = attachments::facts(self.workspace.store().vault(), &self.images);
+        self.workspace.set_pictures(facts);
+    }
+
+    /// Hands the workspace the state of picture `id` alone, the one a sync or an import changed.
+    pub(crate) fn publish_picture(&mut self, id: [u8; 16]) {
+        let fact = attachments::fact_of(self.workspace.store().vault(), &self.images, &id);
+        self.workspace.set_picture(Id::from_bytes(id), fact);
     }
 
     /// Counts a carry pass. When `written` images went into the vault, the picture records are
     /// read again, so the open session holds them without a new unlock.
-    pub(crate) fn pass_done(&mut self, written: u32) {
+    pub(crate) fn pass_done(&mut self, written: u32, rewritten: &BTreeSet<[u8; 16]>) {
         self.image_passes = self.image_passes.saturating_add(1);
         if written > 0 {
-            self.images = attachments::read_records(self.vault());
+            let mut fresh = attachments::read_records(self.vault());
+            fresh.keep_damage(&self.images, rewritten);
+            self.images = fresh;
+            self.publish_pictures();
         }
     }
 
@@ -117,7 +136,11 @@ impl Unlocked {
     pub(crate) fn fold(&mut self, object: Object) -> bool {
         let vault = self.workspace.store().shared();
         let read = match object.kind {
-            ObjectKind::Attachment => return self.images.refresh(&vault, object.id),
+            ObjectKind::Attachment => {
+                let readable = self.images.refresh(&vault, object.id);
+                self.publish_picture(object.id);
+                return readable;
+            },
             ObjectKind::Page => load::fold_one(&vault, object, |record: PageRecord| {
                 if let PageRecord::Live(page) = &record
                     && is_open_conflict(page)
@@ -139,7 +162,12 @@ impl Unlocked {
                 self.workspace.relations().apply(record);
             }),
             ObjectKind::Pin => load::fold_pin(&vault, object),
-            ObjectKind::Secret | ObjectKind::Blob => Read::Absent,
+            ObjectKind::Blob => {
+                self.images.clear_damaged(object.id);
+                self.publish_picture(object.id);
+                Read::Absent
+            },
+            ObjectKind::Secret => Read::Absent,
         };
         match read {
             Read::Found(lineage) => {
@@ -167,7 +195,10 @@ impl Unlocked {
             ObjectKind::Relation => {
                 self.workspace.relations().forget(Id::from_bytes(object.id));
             },
-            ObjectKind::Attachment => self.images.forget(object.id),
+            ObjectKind::Attachment => {
+                self.images.forget(object.id);
+                self.publish_picture(object.id);
+            },
             ObjectKind::Page
             | ObjectKind::Device
             | ObjectKind::Secret

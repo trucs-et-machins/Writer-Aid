@@ -5,12 +5,13 @@ use core::fmt;
 use serde_json::Value;
 use wa_api::{ApiError, Request};
 use wa_domain::{
-    DeviceId, DeviceState, MarkRecord, Page, PageId, PageRecord, Pin, Relation, Snapshot,
+    DeviceId, DeviceState, ImageId, MarkRecord, Page, PageId, PageRecord, Pin, Relation, Snapshot,
     SnapshotId, SnapshotRecord, Timestamp, Tombstone,
 };
 
 use crate::ctx::Ctx;
 use crate::marks::Marks;
+use crate::pictures::PictureFact;
 use crate::pins::Pins;
 use crate::relations::Relations;
 use crate::state::State;
@@ -45,6 +46,19 @@ pub struct Workspace<S> {
 }
 
 impl<S: Store> Workspace<S> {
+    /// Replaces what the app knows of the pictures (state and size); the bytes stay in the app.
+    pub fn set_pictures(&mut self, pictures: impl IntoIterator<Item = (ImageId, PictureFact)>) {
+        self.state.pictures = pictures.into_iter().collect();
+    }
+
+    /// Sets what the app knows of one picture; `None` forgets it.
+    pub fn set_picture(&mut self, id: ImageId, fact: Option<PictureFact>) {
+        match fact {
+            Some(fact) => self.state.pictures.insert(id, fact),
+            None => self.state.pictures.remove(&id),
+        };
+    }
+
     /// Opens what the vault held at unlock, for the device `me` called `device_name`.
     pub fn open(loaded: Loaded, me: DeviceId, device_name: String, store: S) -> Self {
         Self {

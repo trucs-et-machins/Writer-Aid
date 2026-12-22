@@ -9,6 +9,7 @@ mod inner;
 mod manuscript;
 pub(crate) mod obey;
 pub(crate) mod picked;
+pub(crate) mod pins;
 mod reply;
 mod state;
 mod unlocked;
@@ -21,8 +22,8 @@ use serde_json::Value;
 use wa_api::{
     ApiError, Call, CheckForget, ConnectFolder, CreateVault, DisconnectRemote, DropImage,
     DropboxBegin, DropboxFinish, DropboxPending, ForgetVault, GetImage, GetSession, GetSettings,
-    ImportImage, LockVault, OldBuilds, RecoverVault, RefreshPage, Request, SessionStatus,
-    SetSettings, SyncNow, SyncStatus, UnlockVault, UnreadableVersions,
+    ImportImage, LockVault, MapSetImage, OldBuilds, PinSave, RecoverVault, RefreshPage, Request,
+    SessionStatus, SetSettings, SyncNow, SyncStatus, UnlockVault, UnreadableVersions,
 };
 use wa_vault::Vault;
 
@@ -179,6 +180,7 @@ impl SessionManager {
             ImportImage::NAME | GetImage::NAME | DropImage::NAME | OldBuilds::NAME => {
                 picture_call(self, request)
             },
+            MapSetImage::NAME | PinSave::NAME => pins::guarded(self, request),
             _ => state::file_or_workspace_call(self, request),
         }
     }
