@@ -2,7 +2,7 @@
 //!
 //! A touchpad pinch arrives as a wheel event with Ctrl held (Chromium, Firefox, recent
 //! `WebKitGTK`) or as the `WebKit` events `gesturestart` / `gesturechange` / `gestureend`. Over the stage
-//! every one of them zooms the graph and is prevented, so the app itself never zooms.
+//! every one of them zooms the view and is prevented, so the app itself never zooms.
 
 /// The events the stage takes over (its listeners are not passive).
 pub const TAKEN: [&str; 4] = ["wheel", "gesturestart", "gesturechange", "gestureend"];
@@ -102,7 +102,7 @@ mod tests {
             800.0,
         );
         assert!(spread.prevent, "the app does not zoom");
-        assert!(spread.factor > 1.1, "the graph zooms in: {}", spread.factor);
+        assert!(spread.factor > 1.1, "the view zooms in: {}", spread.factor);
         let squeeze = wheel(
             Wheel {
                 dy: 10.0,

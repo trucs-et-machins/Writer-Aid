@@ -183,6 +183,22 @@ mod tests {
         assert!(over_limit(101, 100), "one byte over is refused");
     }
 
+    #[test]
+    fn object_read_is_bounded_at_the_limit() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("edge.wa");
+        write_atomic(&path, &[1; 100]).unwrap();
+        assert_eq!(
+            read_object(&path, 100).unwrap().map(|b| b.len()),
+            Some(100),
+            "at the limit"
+        );
+        assert!(
+            matches!(read_object(&path, 99), Err(VaultError::Damaged)),
+            "one byte over is refused"
+        );
+    }
+
     /// Proves the check runs before the open only as a normal user: as root the file is
     /// readable anyway, so the test then passes even without the check.
     #[cfg(unix)]

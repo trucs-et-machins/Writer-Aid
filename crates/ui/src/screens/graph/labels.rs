@@ -3,7 +3,7 @@
 
 use wa_api::GraphNode;
 
-use super::view::{Camera, Point};
+use crate::view::camera::{Camera, Point};
 
 /// Most labels on screen at once.
 pub const LABELS_MAX: usize = 60;

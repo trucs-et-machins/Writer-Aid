@@ -21,6 +21,7 @@ pub mod shared;
 pub mod start;
 pub mod state;
 pub mod theme;
+pub mod view;
 
 #[cfg(target_arch = "wasm32")]
 use getrandom as _;
