@@ -44,8 +44,9 @@ jobs:
       - name: The app and its web engine are inside
         run: |
           cd release-files
-          chmod +x ./*.AppImage
-          ./*.AppImage --appimage-extract > /dev/null
+          built=(./*.AppImage)
+          chmod +x "${built[0]}"
+          "${built[0]}" --appimage-extract > /dev/null
           test -x squashfs-root/usr/bin/writer-aid
           test -e squashfs-root/usr/lib/libwebkit2gtk-4.1.so.0
           test -n "$(find squashfs-root/usr/lib -name WebKitWebProcess)"
