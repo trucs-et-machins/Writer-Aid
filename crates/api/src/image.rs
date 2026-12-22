@@ -55,10 +55,77 @@ pub enum PictureRefusal {
     Unreadable,
 }
 
+/// Random id of a stored picture: the same text form as the other ids.
+pub type ImageId = wa_domain::Id<()>;
+
+/// Stores the picked picture under `token` as a new picture of the open vault.
+///
+/// Answers [`ImportedImage`]. The token is used up by a success, a refusal, a storage failure
+/// and a drop; a lock drops the picture too. Errors: [`ApiError::TokenGone`](crate::ApiError)
+/// when no picture has that token, and the picture refusals.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ImportImage {
+    /// The token [`PickImage`] answered.
+    pub token: String,
+}
+
+impl Call for ImportImage {
+    const NAME: &'static str = "image.import";
+    type Reply = ImportedImage;
+}
+
+/// What [`ImportImage`] answers: the new picture and its size after cleaning.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ImportedImage {
+    /// The id the picture is kept under.
+    pub id: ImageId,
+    /// Width in pixels.
+    pub width: u32,
+    /// Height in pixels.
+    pub height: u32,
+}
+
+/// Reads the stored bytes of a picture, base64 encoded.
+///
+/// Answers the base64 text. Errors: [`ApiError::PictureNotHere`](crate::ApiError),
+/// `PictureRemoved`, `PictureDamaged` (the bytes do not match the record), `Locked`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GetImage {
+    /// The picture to read.
+    pub id: ImageId,
+}
+
+impl Call for GetImage {
+    const NAME: &'static str = "image.get";
+    type Reply = String;
+}
+
+/// Drops the picked picture, if there is one. Not part of the contract's list: the import
+/// dialog calls it when it closes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DropImage;
+
+impl Call for DropImage {
+    const NAME: &'static str = "image.drop";
+    type Reply = ();
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{ImagePick, PickImage, PictureRefusal};
+    use super::{DropImage, GetImage, ImagePick, ImportImage, PickImage, PictureRefusal};
     use crate::Call as _;
+
+    #[test]
+    fn the_import_calls_have_their_wire_names() {
+        assert_eq!(ImportImage::NAME, "image.import");
+        assert_eq!(GetImage::NAME, "image.get");
+        assert_eq!(DropImage::NAME, "image.drop");
+        let import = crate::Request::new(&ImportImage {
+            token: "t".to_owned(),
+        })
+        .expect("packs");
+        assert_eq!(import.args, serde_json::json!({"token": "t"}));
+    }
 
     #[test]
     fn the_wire_forms_match_the_contract() {

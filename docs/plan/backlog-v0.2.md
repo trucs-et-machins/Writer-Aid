@@ -53,7 +53,7 @@
 | WB-54 | Images waiting for upload show as pending; the sync screen stops saying "synced" while some wait | The sync status is true | S |
 | WB-55 | The re-key screen names how many images it could not bring along | Nothing is left behind unnoticed | S |
 | WB-56 | The folder remote re-reads and hashes every image blob each round; Windows always reads them | Less work per sync round | M |
-| WB-57 | An imported image counts as pending only until it is in its place | The import shows the right count | S |
+| WB-57 | ✓ An imported image counts as pending only until it is in its place (the import counts one write; a sync round takes it off) | The import shows the right count | S |
 | WB-58 | The one-time "import anyway" choice is remembered per vault on this device; the release check (`cargo xtask bump`) could check the first build that has images; the first release that can add images needs its version and `FIRST_IMAGE_BUILD` (`crates/app/src/attachments/gate.rs`, `0.7.0` for now) raised together | Clear rule for older apps | S |
 | WB-59 | Listing a device that only imports images: the import writes the device file, as a text save does | Every device appears in the list | S |
 | WB-60 | Cleaning a very large picture shows progress (a 48 MP phone photo may take 15–25 s, an estimate); threads could help | No frozen-looking import | M |

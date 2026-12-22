@@ -13,6 +13,7 @@
 
 pub mod device;
 pub mod fingerprint;
+pub mod picture;
 pub mod rekey;
 pub mod shared;
 pub mod vault;
@@ -158,6 +159,9 @@ impl Demo {
             return reply;
         }
         if let Some(reply) = fingerprint::answer(self, request) {
+            return reply;
+        }
+        if let Some(reply) = picture::answer(request) {
             return reply;
         }
         if let Some(reply) = rekey::answer(self, request) {

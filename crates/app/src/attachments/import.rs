@@ -1,0 +1,86 @@
+//! Import of a picked picture (ADR 0027): cleaned first, then written as a blob (write-once),
+//! then its metadata record. A failure between the two writes leaves no record, so the picture
+//! reads as not here yet.
+
+use wa_api::{ApiError, PictureRefusal};
+use wa_domain::{Attachment, Extra, Id, STORED_MAX, Timestamp};
+use wa_vault::{ObjectKind, Vault, Zeroizing, write_new_object};
+
+use super::read::sha256_hex;
+use super::records::Records;
+use super::store::put_live;
+use crate::error::AppError;
+use crate::images::{CleanImage, OutputFormat, ingest};
+use crate::shell::pick_image::read::wire;
+
+/// A cleaned picture, ready to keep: its bytes, its size and its type.
+pub(crate) struct Prepared {
+    /// The cleaned file; wiped when dropped.
+    pub(crate) bytes: Zeroizing<Vec<u8>>,
+    /// Width in pixels.
+    pub(crate) width: u32,
+    /// Height in pixels.
+    pub(crate) height: u32,
+    /// The type of the cleaned file.
+    mime: &'static str,
+}
+
+/// Cleans the picked bytes. A refusal is the picture's own fixed word.
+///
+/// # Errors
+/// [`ApiError::Picture`] when the picture is refused, including one that is still over the
+/// stored limit after cleaning.
+pub(crate) fn prepare(raw: Vec<u8>) -> Result<Prepared, ApiError> {
+    let CleanImage {
+        bytes,
+        format,
+        width,
+        height,
+    } = ingest(raw).map_err(|refusal| ApiError::Picture(wire(refusal)))?;
+    let stored = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+    if stored > STORED_MAX {
+        return Err(ApiError::Picture(PictureRefusal::TransparentTooBig));
+    }
+    let mime = match format {
+        OutputFormat::Png => "image/png",
+        OutputFormat::Jpeg => "image/jpeg",
+    };
+    Ok(Prepared {
+        bytes,
+        width,
+        height,
+        mime,
+    })
+}
+
+/// The name a new picture gets until the writer names it: the file name is never kept.
+const PLACEHOLDER_NAME: &str = "Picture";
+
+/// Writes the blob of `prepared` under a new id, then its live record. Returns the id.
+///
+/// # Errors
+/// [`AppError`] for a write that fails; a blob written before a failed record stays unreferenced
+/// (no sweep, ADR 0027).
+pub(crate) fn store(
+    vault: &Vault,
+    records: &mut Records,
+    prepared: &Prepared,
+    created: Timestamp,
+) -> Result<Id<()>, AppError> {
+    let id = Id::<()>::random()
+        .map_err(|_err| AppError::Api(ApiError::Storage("no randomness available".to_owned())))?;
+    write_new_object(vault, ObjectKind::Blob, &id, &prepared.bytes)?;
+    let picture = Attachment {
+        id: Some(id),
+        name: Some(PLACEHOLDER_NAME.to_owned()),
+        mime: prepared.mime.to_owned(),
+        width: prepared.width,
+        height: prepared.height,
+        bytes: u64::try_from(prepared.bytes.len()).unwrap_or(u64::MAX),
+        sha256: sha256_hex(&prepared.bytes),
+        created,
+        extra: Extra::new(),
+    };
+    put_live(vault, records, &picture)?;
+    Ok(id)
+}

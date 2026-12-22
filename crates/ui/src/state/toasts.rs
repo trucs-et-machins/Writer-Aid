@@ -87,6 +87,10 @@ pub fn error_text(error: &ApiError) -> String {
         ApiError::Sync(_) => "Sync did not finish. Your words are safe on this device.".to_owned(),
         ApiError::Unsupported(why) => format!("Not available here: {why}."),
         ApiError::Picture(_) => "That picture cannot be used. Try another file.".to_owned(),
+        ApiError::TokenGone => "That picture is no longer picked. Pick it again.".to_owned(),
+        ApiError::PictureNotHere => "That picture is not on this device yet. Sync will bring it.".to_owned(),
+        ApiError::PictureRemoved => "That picture was removed.".to_owned(),
+        ApiError::PictureDamaged => "That picture is damaged and cannot be shown.".to_owned(),
         ApiError::RemoveOld(_) => {
             "Some pictures are not safe to remove yet. Nothing was removed. Sync this device, then try again."
                 .to_owned()

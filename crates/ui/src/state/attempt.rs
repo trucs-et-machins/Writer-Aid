@@ -68,7 +68,11 @@ pub fn reason(error: &ApiError) -> String {
         | ApiError::UnknownCall(_)
         | ApiError::Storage(_)
         | ApiError::RemoveOld(_)
-        | ApiError::Picture(_) => error_text(error),
+        | ApiError::Picture(_)
+        | ApiError::TokenGone
+        | ApiError::PictureNotHere
+        | ApiError::PictureRemoved
+        | ApiError::PictureDamaged => error_text(error),
     }
 }
 
