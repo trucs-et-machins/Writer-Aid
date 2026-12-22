@@ -162,3 +162,44 @@ fn a_fitting_jpeg_is_not_retried() {
     .expect("chosen");
     assert_eq!(asked, vec![90]);
 }
+
+#[test]
+fn a_jpeg_over_a_small_limit_shrinks_until_it_fits_and_reports_the_new_size() {
+    use super::super::output::fit_jpeg;
+    use super::super::{Picture, decode::decode};
+    const LIMIT: usize = 30_000;
+    let data = noise(300 * 300 * 3, 11);
+    let picture = Picture::new(300, 300, Channels::Rgb, data);
+    let (shrunk, bytes) = fit_jpeg(picture, None, LIMIT).expect("never refused");
+    assert!(bytes.len() <= LIMIT, "{} bytes", bytes.len());
+    assert!(shrunk.width() < 300, "the longest side went down");
+    let read = decode(&bytes).expect("the JPEG reads back");
+    assert_eq!(
+        (read.width(), read.height()),
+        (shrunk.width(), shrunk.height())
+    );
+    assert_eq!(shrunk.width(), shrunk.height(), "a square stays square");
+}
+
+#[test]
+fn a_noisy_jpeg_over_the_real_limit_is_written_within_it_at_a_smaller_size() {
+    use super::build::jpeg_with;
+    use jpeg_encoder::ColorType as JpegColor;
+    let data = noise(3200 * 3200 * 3, 13);
+    let input = jpeg_with(3200, 3200, JpegColor::Rgb, &data, false);
+    let clean = ingest(input).expect("photographs are never refused for size");
+    assert_eq!(clean.format, OutputFormat::Jpeg);
+    assert!(
+        clean.bytes.len() <= EIGHT_MIB,
+        "{} bytes",
+        clean.bytes.len()
+    );
+    assert!(
+        clean.width < 3200 && clean.height < 3200,
+        "{}x{}",
+        clean.width,
+        clean.height
+    );
+    let read = decode(&clean.bytes).expect("reads back");
+    assert_eq!((read.width(), read.height()), (clean.width, clean.height));
+}

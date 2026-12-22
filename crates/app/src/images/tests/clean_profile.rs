@@ -102,3 +102,38 @@ fn a_damaged_png_profile_is_dropped_and_the_picture_accepted() {
     .expect("accepted");
     assert!(!png_kinds(&clean.bytes).contains(b"iCCP"));
 }
+
+#[test]
+fn a_png_profile_of_exactly_one_mib_is_kept() {
+    let profile = rgb_profile(ONE_MIB);
+    let clean = ingest(png_with_profile(profile.clone())).expect("accepted");
+    assert_eq!(read(&clean.bytes, Format::Png).profile, Some(profile));
+}
+
+#[test]
+fn a_png_profile_just_under_one_mib_is_kept() {
+    let profile = rgb_profile(ONE_MIB - 576);
+    let clean = ingest(png_with_profile(profile.clone())).expect("accepted");
+    assert_eq!(read(&clean.bytes, Format::Png).profile, Some(profile));
+}
+
+#[test]
+fn a_jpeg_profile_just_under_one_mib_is_kept() {
+    let profile = rgb_profile(ONE_MIB - 576);
+    let extras = Extras {
+        icc: Some(&profile),
+        ..Extras::default()
+    };
+    let input = jpeg_with_extras(16, 16, JpegColor::Rgb, &[7; 16 * 16 * 3], &extras);
+    let clean = ingest(input).expect("accepted");
+    assert_eq!(read(&clean.bytes, Format::Jpeg).profile, Some(profile));
+}
+
+#[test]
+fn a_zlib_bomb_profile_of_about_one_gigabyte_is_dropped_and_the_picture_accepted() {
+    let mut body = b"p\0\0".to_vec();
+    body.extend(super::deflate::zlib_zeros(4_000_000));
+    let clean = ingest(png_with_chunks_at(16, 16, &[(b"iCCP", &body)])).expect("accepted");
+    assert!(!png_kinds(&clean.bytes).contains(b"iCCP"));
+    assert_eq!((clean.width, clean.height), (16, 16));
+}

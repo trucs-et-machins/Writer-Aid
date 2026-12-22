@@ -34,12 +34,11 @@ pub(crate) fn ingest(bytes: Vec<u8>) -> Result<CleanImage, Refusal> {
     drop(bytes);
     let picture = shrink::fit(picture)?;
     let picture = found.orientation.apply(picture)?;
-    let (width, height) = (picture.width(), picture.height());
-    let (format, encoded) = output::write(picture, found.profile.as_deref(), source)?;
+    let written = output::write(picture, found.profile.as_deref(), source)?;
     Ok(CleanImage {
-        bytes: encoded,
-        format,
-        width,
-        height,
+        bytes: written.bytes,
+        format: written.format,
+        width: written.width,
+        height: written.height,
     })
 }
