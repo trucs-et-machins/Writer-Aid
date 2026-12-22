@@ -3,6 +3,8 @@
 
 use std::cell::Cell;
 
+use std::collections::BTreeSet;
+
 use serde_json::{Value, json};
 use wa_api::{ApiError, GetImage};
 use wa_domain::{Attachment, AttachmentRecord, Extra, Id, Timestamp};
@@ -114,5 +116,72 @@ fn a_round_checks_only_the_pictures_it_changed() {
         checks,
         ids.len(),
         "one check per blob, not every picture each time"
+    );
+}
+
+#[test]
+fn a_marked_picture_is_read_again_and_clears_when_the_file_reads() {
+    let (device, _words) = created_current();
+    let n = [21; 16];
+    let bytes = b"picture bytes";
+    file(&device, n, &record_of(n, bytes));
+    junk(&device, n);
+    relock_and_unlock(&device);
+    let page = map(&device);
+    set_image(&device, &page, n).unwrap();
+    assert!(matches!(
+        device.ask(&GetImage {
+            id: Id::from_bytes(n)
+        }),
+        Err(ApiError::PictureDamaged)
+    ));
+    assert_eq!(shown(&device, &page)["state"], "damaged");
+    good_blob(&device, n, bytes);
+    device
+        .ask(&GetImage {
+            id: Id::from_bytes(n),
+        })
+        .expect("the file reads now");
+    assert_eq!(
+        shown(&device, &page)["state"],
+        "here",
+        "the read cleared the mark"
+    );
+}
+
+#[test]
+fn a_carry_that_rewrites_one_damaged_picture_clears_only_that_one() {
+    let (device, _words) = created_current();
+    let (a, b) = ([22; 16], [23; 16]);
+    let bytes = b"picture bytes";
+    for n in [a, b] {
+        file(&device, n, &record_of(n, bytes));
+        junk(&device, n);
+    }
+    relock_and_unlock(&device);
+    let (page_a, page_b) = (map(&device), map(&device));
+    for (page, n) in [(&page_a, a), (&page_b, b)] {
+        set_image(&device, page, n).unwrap();
+        let _refused = device.ask(&GetImage {
+            id: Id::from_bytes(n),
+        });
+    }
+    assert_eq!(shown(&device, &page_a)["state"], "damaged");
+    assert_eq!(shown(&device, &page_b)["state"], "damaged");
+    good_blob(&device, a, bytes);
+    {
+        let mut inner = device.manager.lock();
+        let open = inner.session.unlocked_mut().unwrap();
+        open.pass_done(1, &BTreeSet::from([a]));
+    }
+    assert_eq!(
+        shown(&device, &page_a)["state"],
+        "here",
+        "the carry rewrote it"
+    );
+    assert_eq!(
+        shown(&device, &page_b)["state"],
+        "damaged",
+        "the carry left it"
     );
 }

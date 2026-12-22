@@ -96,6 +96,8 @@ impl Unlocked {
     }
 
     /// Hands the workspace what the picture records say (state and size); no blob is opened.
+    /// After a re-key the follower moves to the new generation only at unlock, which reads
+    /// everything again.
     pub(crate) fn publish_pictures(&mut self) {
         let facts = attachments::facts(self.workspace.store().vault(), &self.images);
         self.workspace.set_pictures(facts);
@@ -109,10 +111,12 @@ impl Unlocked {
 
     /// Counts a carry pass. When `written` images went into the vault, the picture records are
     /// read again, so the open session holds them without a new unlock.
-    pub(crate) fn pass_done(&mut self, written: u32) {
+    pub(crate) fn pass_done(&mut self, written: u32, rewritten: &BTreeSet<[u8; 16]>) {
         self.image_passes = self.image_passes.saturating_add(1);
         if written > 0 {
-            self.images = attachments::read_records(self.vault());
+            let mut fresh = attachments::read_records(self.vault());
+            fresh.keep_damage(&self.images, rewritten);
+            self.images = fresh;
             self.publish_pictures();
         }
     }

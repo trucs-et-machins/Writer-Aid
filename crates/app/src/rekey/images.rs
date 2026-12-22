@@ -211,7 +211,7 @@ pub(crate) fn bring_across(
         ));
         total.add(pins::carry(&old, open.vault(), &kept, &paths.kept()));
     }
-    open.pass_done(total.written);
+    open.pass_done(total.written, &total.rewritten);
     if total.failed > 0 {
         return Err(refusal(RemoveOldRefusal::NotCopied {
             count: total.failed,

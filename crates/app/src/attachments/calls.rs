@@ -86,10 +86,18 @@ pub(crate) fn get(manager: &SessionManager, call: &GetImage) -> Result<String, A
         return Err(ApiError::Locked.into());
     };
     let id = *call.id.as_bytes();
+    let was_damaged = open.images.is_damaged(&id);
     let read = read::bytes_of(open.vault(), &open.images, id);
-    if matches!(read, Err(ApiError::PictureDamaged)) {
-        open.images.mark_damaged(id);
-        open.publish_picture(id);
+    match read {
+        Ok(_) if was_damaged => {
+            open.images.clear_damaged(id);
+            open.publish_picture(id);
+        },
+        Err(ApiError::PictureDamaged) => {
+            open.images.mark_damaged(id);
+            open.publish_picture(id);
+        },
+        _ => {},
     }
     Ok(base64::encode(&read?))
 }

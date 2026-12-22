@@ -34,8 +34,7 @@ pub(crate) fn bytes_of(
     match picture_of(vault, records, &id) {
         PictureState::NotYet => Err(ApiError::PictureNotHere),
         PictureState::Removed => Err(ApiError::PictureRemoved),
-        PictureState::Damaged => Err(ApiError::PictureDamaged),
-        PictureState::Here => here(vault, records, id),
+        PictureState::Damaged | PictureState::Here => here(vault, records, id),
     }
 }
 

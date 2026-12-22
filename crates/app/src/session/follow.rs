@@ -18,6 +18,7 @@ use crate::load::Object;
 use crate::paths::Paths;
 use crate::sync::rekeyed;
 
+mod carried;
 pub(crate) mod images;
 mod lost;
 pub(crate) mod pins;
@@ -120,7 +121,7 @@ pub(crate) fn import_stale(inner: &mut Inner, paths: &Paths) {
         }
     }
     let carried = pins::carry_all(&copies, open.vault(), paths);
-    open.pass_done(carried.written);
+    open.pass_done(carried.written, &carried.rewritten);
     if carried.pending() > 0 {
         return log::warn!("{} images wait for a later start", carried.pending());
     }

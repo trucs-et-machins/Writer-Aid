@@ -106,6 +106,11 @@ impl Records {
         self.damaged.insert(id);
     }
 
+    /// Keeps the damage held by `old`, except for the ids of `rewritten`, whose blob was written.
+    pub(crate) fn keep_damage(&mut self, old: &Self, rewritten: &BTreeSet<[u8; 16]>) {
+        self.damaged = old.damaged.difference(rewritten).copied().collect();
+    }
+
     /// Forgets the damage of picture `id`, as a new blob for it arrived.
     pub(crate) fn clear_damaged(&mut self, id: [u8; 16]) {
         self.damaged.remove(&id);
