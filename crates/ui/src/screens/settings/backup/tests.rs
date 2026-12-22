@@ -49,3 +49,21 @@ fn the_summary_counts() {
         "marks"
     );
 }
+
+#[test]
+fn the_summary_says_how_many_maps_lack_their_picture() {
+    let mut report = ImportReport {
+        pages: 1,
+        ..ImportReport::default()
+    };
+    report.maps_without_image = 1;
+    assert_eq!(
+        summary(&report),
+        "Imported 1 page and 0 snapshots. 1 map has no picture.",
+    );
+    report.maps_without_image = 3;
+    assert_eq!(
+        summary(&report),
+        "Imported 1 page and 0 snapshots. 3 maps have no picture.",
+    );
+}

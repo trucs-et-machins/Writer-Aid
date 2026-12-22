@@ -172,6 +172,11 @@ pub fn summary(report: &ImportReport) -> String {
         let marks = plural(report.marks, "mark");
         format!("Imported {pages}, {snapshots} and {marks}.")
     };
+    match report.maps_without_image {
+        0 => {},
+        1 => text = format!("{text} 1 map has no picture."),
+        n => text = format!("{text} {n} maps have no picture."),
+    }
     if let Ok(left) = u32::try_from(report.skipped.len())
         && left > 0
     {
