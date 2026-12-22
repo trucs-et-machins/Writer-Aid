@@ -16,7 +16,8 @@ use crate::sync::peek;
 
 /// Checks a blob downloaded as `path` before it is installed: it must open as the blob
 /// `object` of `vault`. A damaged one is a failure of that file; one met without a key
-/// waits for an unlock.
+/// waits for an unlock. An emptied one (a removal) waits until this vault holds the picture's
+/// gone marker, so that a live picture never turns into an emptied file under its record.
 pub(crate) fn check(
     vault: &Vault,
     object: Object,
@@ -24,9 +25,20 @@ pub(crate) fn check(
     theirs: &[u8],
 ) -> Result<(), SyncError> {
     match peek::open_theirs(vault, object, theirs) {
+        Ok(Some(plain)) if plain.is_empty() && !record_gone(vault, object) => {
+            Err(SyncError::Conflict(path.to_owned()))
+        },
         Ok(Some(_plain)) => Ok(()),
         _ => Err(SyncError::unreadable(path, "damaged")),
     }
+}
+
+/// Whether this vault holds the record of picture `object` as a gone marker.
+fn record_gone(vault: &Vault, object: Object) -> bool {
+    matches!(
+        vault.read(ObjectKind::Attachment, &Id::<()>::from_bytes(object.id)),
+        Ok(Some(plain)) if matches!(AttachmentRecord::read(&plain), Ok(AttachmentRecord::Gone(_)))
+    )
 }
 
 /// Whether two blobs of one id are the same image, whatever their nonces: their contents

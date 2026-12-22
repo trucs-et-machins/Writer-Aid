@@ -1,8 +1,11 @@
 //! A picture purged on one device and seen by another (ADR 0027): both purge at once and
 //! converge without further uploads; a map that attaches the picture while the other device
-//! purges it shows it removed. Real sessions on the fake Dropbox.
+//! purges it shows it removed; an emptied blob that arrives before its marker waits. Real
+//! sessions on the fake Dropbox.
 
 use wa_api::{ApiError, GetImage, PictureState, SyncNow};
+use wa_domain::Id;
+use wa_vault::empty_blob;
 
 use super::image_purge::{blob_len, image, map, purge, set, shown, store};
 use super::join::unlock;
@@ -82,4 +85,84 @@ fn a_map_that_attaches_a_picture_another_device_purges_shows_it_removed() {
 fn no_copy_kept(device: &Device) -> bool {
     let kept = device.manager.paths.kept();
     !kept.exists() || std::fs::read_dir(kept).unwrap().next().is_none()
+}
+
+/// Empties the blob of picture `n` on `device` alone, as a purge does after its marker: the
+/// marker stays behind, so the emptied blob reaches the other devices first.
+fn empty_only(device: &Device, n: u8) {
+    let mut inner = device.manager.lock();
+    let open = inner.session.unlocked_mut().unwrap();
+    empty_blob(open.vault(), &Id::<()>::from_bytes([n; 16])).unwrap();
+}
+
+#[test]
+fn a_blob_emptied_before_its_marker_waits_while_the_live_copy_serves() {
+    let cloud = Cloud::default();
+    let (laptop, phone) = pair(&cloud);
+    store(&laptop, 22);
+    let page = map(&laptop, "Pier");
+    set(&laptop, page, 22);
+    rounds(&laptop, &phone, 2);
+    empty_only(&laptop, 22);
+    rounds(&laptop, &phone, 1);
+    assert!(
+        phone.ask(&GetImage { id: image(22) }).is_ok(),
+        "the live copy still serves while the removal waits for its marker"
+    );
+    let uploads = puts(&cloud);
+    rounds(&laptop, &phone, 3);
+    assert_eq!(
+        puts(&cloud),
+        uploads,
+        "waiting uploads nothing and does not loop"
+    );
+    purge(&laptop, page).unwrap();
+    rounds(&laptop, &phone, 3);
+    assert_eq!(
+        phone.ask(&GetImage { id: image(22) }),
+        Err(ApiError::PictureRemoved)
+    );
+    assert_eq!(
+        blob_len(&phone, 22),
+        Some(0),
+        "emptied once the marker arrives"
+    );
+}
+
+#[test]
+fn a_device_with_neither_file_waits_for_the_marker_before_taking_an_emptied_blob() {
+    let cloud = Cloud::default();
+    let (laptop, phone) = pair(&cloud);
+    store(&laptop, 23);
+    let page = map(&laptop, "Quay");
+    set(&laptop, page, 23);
+    rounds(&laptop, &phone, 1);
+    empty_only(&laptop, 23);
+    rounds(&laptop, &phone, 1);
+    let fresh = Device::new(Fence::Dev);
+    cloud.link(&fresh).unwrap();
+    unlock(&fresh, PASSPHRASE).unwrap();
+    fresh.ask(&SyncNow).unwrap();
+    assert_eq!(
+        fresh.ask(&GetImage { id: image(23) }),
+        Err(ApiError::PictureNotHere),
+        "not here yet: the record is live and the emptied blob waits"
+    );
+    assert_eq!(
+        blob_len(&fresh, 23),
+        None,
+        "the emptied blob is not taken yet"
+    );
+    purge(&laptop, page).unwrap();
+    rounds(&laptop, &phone, 2);
+    fresh.ask(&SyncNow).unwrap();
+    assert_eq!(
+        fresh.ask(&GetImage { id: image(23) }),
+        Err(ApiError::PictureRemoved)
+    );
+    assert_eq!(
+        blob_len(&fresh, 23),
+        Some(0),
+        "taken once the marker is here"
+    );
 }

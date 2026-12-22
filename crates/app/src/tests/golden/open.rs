@@ -50,6 +50,16 @@ pub(super) fn assert_records(vault: &Vault, expected: &Expected) {
                 .read(kind, &Id::<()>::from_bytes(id))
                 .unwrap()
                 .unwrap();
+            if kind == ObjectKind::Blob && !plain.is_empty() {
+                let records = crate::attachments::read_records(vault);
+                let checked = crate::attachments::read::bytes_of(vault, &records, id)
+                    .expect("a full blob opens against its record");
+                assert_eq!(
+                    checked.as_slice(),
+                    plain.as_slice(),
+                    "{folder}/{name}: its record"
+                );
+            }
             if matches!(kind, ObjectKind::Attachment | ObjectKind::Blob) {
                 found.insert(format!("{folder}/{name}"), pictures::value_of(kind, &plain));
                 continue;

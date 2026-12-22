@@ -63,12 +63,10 @@ fn release_pictures(open: &mut Unlocked, now: Timestamp, offered: &[ImageId]) {
             continue;
         }
         let vault = open.workspace.store().vault();
-        match attachments::purge::purge(vault, &mut open.images, id, now) {
-            Ok(()) => open.publish_picture(id),
-            Err(err) => {
-                log::warn!("a picture could not be purged yet, and is retried: {err}");
-                open.purges.insert(id);
-            },
+        if let Err(err) = attachments::purge::purge(vault, &mut open.images, id, now) {
+            log::warn!("a picture could not be purged yet, and is retried: {err}");
+            open.purges.insert(id);
         }
+        open.publish_picture(id);
     }
 }

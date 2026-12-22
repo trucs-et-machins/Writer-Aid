@@ -27,6 +27,7 @@ mod passphrase;
 mod pins;
 mod pins_race;
 mod place_guard;
+mod purged_kept;
 mod race_images;
 mod safety;
 mod second;

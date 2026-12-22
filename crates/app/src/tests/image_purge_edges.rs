@@ -1,13 +1,91 @@
 //! The edges of a purge (ADR 0027, ADR 0029): a crash between the marker and the emptying, a
 //! snapshot of a removed picture, and a picture replaced by another.
 
+use std::fs;
+
 use wa_api::{
     ApiError, GetImage, LockVault, MapRemoveImage, MapSetImage, RestoreSnapshot, TakeSnapshot,
 };
+use wa_domain::Id;
+use wa_vault::{ObjectKind, Vault, write_new_object};
 
 use super::Device;
-use super::image_purge::{blob_len, image, inner, map, readable, set, shown, store};
+use super::image_purge::{blob_len, image, inner, map, purge, readable, set, shown, store};
 use super::images_held::{file, gone, relock_and_unlock};
+
+/// The file of blob `n` in the vault folder.
+fn blob_path(vault: &Vault, n: u8) -> std::path::PathBuf {
+    vault
+        .dir()
+        .join("blobs")
+        .join(format!("{}.wa", Id::<()>::from_bytes([n; 16])))
+}
+
+/// Puts a folder where blob `n` is, so that emptying it fails after its marker is written.
+fn block_blob(device: &Device, n: u8) {
+    let mut inner = device.manager.lock();
+    let open = inner.session.unlocked_mut().unwrap();
+    let path = blob_path(open.vault(), n);
+    fs::remove_file(&path).unwrap();
+    fs::create_dir_all(&path).unwrap();
+}
+
+/// Takes the folder away and writes blob `n` again, as a sealed picture.
+fn restore_blob(device: &Device, n: u8) {
+    let mut inner = device.manager.lock();
+    let open = inner.session.unlocked_mut().unwrap();
+    let path = blob_path(open.vault(), n);
+    fs::remove_dir(&path).unwrap();
+    write_new_object(
+        open.vault(),
+        ObjectKind::Blob,
+        &Id::<()>::from_bytes([n; 16]),
+        b"restored picture",
+    )
+    .unwrap();
+}
+
+#[test]
+fn a_marker_written_before_a_failed_emptying_shows_removed_at_once_and_is_retried() {
+    let (device, _words) = Device::created();
+    store(&device, 20);
+    store(&device, 21);
+    let page = map(&device, "Stuck");
+    set(&device, page, 20);
+    block_blob(&device, 20);
+    let swap = MapSetImage {
+        id: page,
+        base: Some(image(20)),
+        image: image(21),
+    };
+    inner(&device, &swap).unwrap();
+    assert_eq!(
+        device.ask(&GetImage { id: image(20) }),
+        Err(ApiError::PictureRemoved),
+        "the marker is on disk, so the picture is removed at once"
+    );
+    let other = map(&device, "Other");
+    assert_eq!(
+        inner(
+            &device,
+            &MapSetImage {
+                id: other,
+                base: None,
+                image: image(20),
+            },
+        )
+        .err(),
+        Some(ApiError::PictureRemoved),
+        "a removed picture cannot be attached again, though its blob still waits"
+    );
+    restore_blob(&device, 20);
+    purge(&device, other).unwrap();
+    assert_eq!(
+        blob_len(&device, 20),
+        Some(0),
+        "the next purge call retries it"
+    );
+}
 
 #[test]
 fn a_crash_between_the_marker_and_the_emptying_is_finished_at_the_next_unlock() {
