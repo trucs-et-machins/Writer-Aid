@@ -115,3 +115,10 @@ which **deletes the phone's copy** of the vault, so:
 - Golden fixtures of every released format must keep opening; CI refuses any change to them.
 - Limit: after a newer format took over, the older version only sees the vault **as it was**
   when the newer one started. Keep a plaintext export before risky updates.
+
+## First release that knows images
+
+The constant `FIRST_IMAGE_BUILD` in `crates/app/src/attachments/gate.rs` is the first release
+that reads `attachments/` and `blobs/` (ADR 0027). It is `0.7.0` until that release is cut.
+Change it in the same pull request as the release notes, never later: an older build is
+refused for the first image or pin while it is below this value.

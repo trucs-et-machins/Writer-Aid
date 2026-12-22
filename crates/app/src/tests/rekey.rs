@@ -2,13 +2,35 @@
 //! stops syncing and says why, follows with the new passphrase into `v3/` and gets back
 //! what it never sent as copies; an unfinished re-key changes nothing for anyone.
 
+mod blob_io;
+mod blob_refused;
+mod carried_held;
+#[cfg(unix)]
+mod carry_refused;
+mod damaged_meta;
+mod dropbox_http;
+mod dropbox_images;
 mod flow;
+mod gone_blob;
+mod image_skip;
+mod image_states;
+mod images;
+mod images_chain;
+mod images_gone;
+mod images_sync;
+#[cfg(unix)]
+mod images_unix;
 mod interrupted;
+mod locked_blob;
+mod orphans;
 mod passphrase;
+mod place_guard;
+mod race_images;
 mod safety;
 mod second;
 mod second_safety;
 mod second_split;
+mod sidecar;
 mod tombstones;
 
 use std::fs;

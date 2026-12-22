@@ -41,6 +41,10 @@ pub(crate) fn stash_lost(paths: &Paths, vault: &Vault) -> Result<(), AppError> {
     let id = Vault::read_header(&base.vault())?.vault_id();
     let older = open_previous(vault, &base.vault(), id)?;
     let count = carry_copy(vault, &older, &base, &active)?;
+    let images = super::images::stash(vault, &older, &base.kept());
+    if images > 0 {
+        log::warn!("{images} images of a re-key that lost could not be set aside");
+    }
     let bytes = serde_json::to_vec(&id).map_err(|_err| AppError::Malformed)?;
     fsx::write_atomic(&note, &bytes)?;
     log::info!("{count} versions of a re-key that lost are set aside for the winner");

@@ -2027,3 +2027,27 @@ name = "settings-writing-light-desktop"
 route = "/settings?section=writing&markdown=everywhere"
 theme = "light"
 viewport = "desktop"
+
+[[shot]]
+name = "about-light-desktop"
+route = "/settings?section=about"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "about-light-phone"
+route = "/settings?section=about"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "about-dark-desktop"
+route = "/settings?section=about"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "about-dark-phone"
+route = "/settings?section=about"
+theme = "dark"
+viewport = "phone"

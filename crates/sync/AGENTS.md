@@ -23,13 +23,15 @@ flowchart LR
 | File | What lives there |
 |---|---|
 | `engine.rs`, `engine/sink.rs` | `sync_once`/`sync_until` (`ROUND_LIMIT`), `SyncReport`, per-path dispatch; `ConflictSink`, `Content` |
-| `engine/objects.rs` | Every path in order; a path that fails alone, or is past the deadline, waits |
+| `engine/objects.rs` | Every path in order, image blobs last; a path that fails alone, or is past the deadline, waits; a blob the remote refuses waits and stops the other blobs of the round |
 | `lineage.rs`, `lineage/stamp.rs` | `Lineage`, `Dot`, `Relation`: proof of which version is built on which (ADR 0013) |
 | `engine/plan.rs` | The table deciding between two versions |
 | `engine/steps.rs`, `engine/merge.rs` | Transfers; objects both sides hold |
 | `engine/header.rs`, `engine/shadow.rs` | `vault.json`, first and last; sync-tool conflict files |
 | `layout.rs` | Which paths sync (`DIRS`); mapping `*.sync-conflict-*` / `(conflicted copy)` names back |
 | `local.rs`, `state.rs` | Working-copy access; the persisted three-way base; `SyncState::unsent` (files not sent yet) |
+| `local/blob_cache.rs` | Blob hashes with their stamps, kept in `<state file>.blobs` (never in `state.json`) |
+| `http.rs`, `http/` | `Http::post_capped`: a reply over the cap is refused on `Content-Length`, and the read stops at it |
 | `remote.rs`, `error.rs` | `Remote`, `RemoteEntry`, `Expect`; `SyncError` (alias `RemoteError`, names files, never their folders) |
 | `versioned.rs` | `Versioned`, `FORMAT_DIR`: the place seen through this format's folder `v2/`; `other_folder`/`other_header`: the one rule for other formats |
 | `folder.rs`, `folder/listing.rs`, `memory.rs` | Folder remote (SHA-256 revisions; listing `v2/`, `v3/` with each generation's `vault.json`, other formats' headers); in-memory remote with `Fault` injection |
@@ -61,6 +63,13 @@ flowchart LR
 - `FolderRemote` never creates its root. Every name of a path it touches passes
   `fsx::plain_name` (stricter on Windows). Tests that make files unreadable by mode are `cfg(unix)`.
 - **Never overwrite blindly.** Every `put` carries an `Expect`; every `delete` a revision.
+- **Image blobs** (`blobs/<id>.wa`, `layout::is_blob`) sync with `DIRS` (ADR 0027). A round sends and receives every other file first, blobs last. An Offline error on one blob skips it (it waits for the next round, not named failed); two Offline results in a row stop the other blobs of that round, and a success resets the count. A Protocol or Unreadable error names the blob failed (tried next round). Pages go on. A blob the sink finds to be the same image as ours (`ConflictSink::same_image`) is agreed at the remote's revision, with no copy and no write. A blob the sink cannot check yet (a locked vault answers `Conflict`) is skipped on install and comes in a later round, like a blob that fetch skips. A blob download is capped at `wa_vault::envelope_max(Blob)` (`dropbox::download_cap`); other downloads keep the 256 MiB limit.
+- **Image merge rules** (`engine/merge.rs`, `blob_plan`, `write_once_plan`): a blob that does
+  not open (`Unreadable`) never replaces a live one, and two damaged copies are `Damaged`;
+  a live copy beats an unreadable one on either side. Two live copies of one id that differ
+  are a clash (`same_image` = `Some(false)`): the sync stops on that path, never choosing.
+  Attachments are write-once: a live copy beats a `Gone` one on either side.
+- **Blob hash cache**: a stored hash is reused only if length, inode, mtime and ctime match, the hash was taken more than 2 s after the file's mtime (coarse-clock margin), and the hash time is not in the future. Windows' std has no file id or change time, so there every blob is read. Any missing field or damaged cache means reading again. `state.json` is unchanged because v0.6.1 refuses unknown keys (`deny_unknown_fields`); the cache is in a sidecar.
 - Only layout paths sync (`vault.json`, `pages|snapshots|devices|relations|marks/<id>.wa`); the
   rest is ignored. Builds 0.3.0 and older know neither `relations/` nor `marks/` and so ignore
   them (ADR 0018, 0019).

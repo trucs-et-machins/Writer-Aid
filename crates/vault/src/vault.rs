@@ -1,10 +1,12 @@
 //! The unlocked vault: the only way to read or write objects.
 
+pub(crate) mod blob;
 mod debug;
 pub(crate) mod device;
 pub(crate) mod peek;
 mod recover;
 pub(crate) mod rekey;
+pub(crate) mod stored;
 #[cfg(test)]
 mod tests;
 
@@ -14,7 +16,7 @@ use secrecy::SecretString;
 use wa_domain::{Id, VaultId};
 use zeroize::Zeroizing;
 
-use crate::envelope::{self, Address, MAX_ENVELOPE, ObjectKind};
+use crate::envelope::{self, Address, ObjectKind};
 use crate::error::VaultError;
 use crate::format::Format;
 use crate::fsx;
@@ -165,9 +167,7 @@ impl Vault {
     /// [`VaultError::NotStored`] for [`ObjectKind::Secret`], [`VaultError::TooLarge`]
     /// above [`MAX_PAYLOAD`](crate::MAX_PAYLOAD) bytes; I/O errors.
     pub fn write<K>(&self, kind: ObjectKind, id: &Id<K>, data: &[u8]) -> Result<(), VaultError> {
-        if self.retired {
-            return Err(VaultError::Retired);
-        }
+        blob::writable(self, kind)?;
         let path = layout::object_path(&self.dir, kind, id.as_bytes())?;
         let sealed = envelope::seal(&self.objects, &self.address(kind, id.as_bytes()), data)?;
         fsx::write_atomic(&path, &sealed)?;
@@ -185,7 +185,7 @@ impl Vault {
         id: &Id<K>,
     ) -> Result<Option<Zeroizing<Vec<u8>>>, VaultError> {
         let path = layout::object_path(&self.dir, kind, id.as_bytes())?;
-        let Some(bytes) = layout::read_limited(&path, MAX_ENVELOPE)? else {
+        let Some(bytes) = layout::read_object(&path, envelope::size::envelope_max(kind))? else {
             return Ok(None);
         };
         envelope::open(&self.objects, &self.address(kind, id.as_bytes()), &bytes).map(Some)

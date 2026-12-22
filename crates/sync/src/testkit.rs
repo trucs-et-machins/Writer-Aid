@@ -52,6 +52,7 @@ impl Replica {
                 starts: Starts::Empty,
                 key: Key::Open,
                 root: dir.join(name),
+                same_images: None,
             },
             session: BTreeMap::new(),
         }
@@ -150,7 +151,10 @@ impl Replica {
 
     /// Every synced file of the working copy.
     pub(crate) fn files(&self) -> BTreeMap<String, Vec<u8>> {
-        let paths = crate::local::scan(&self.root).unwrap().hashes.into_keys();
+        let paths = crate::local::scan(&self.root, &crate::local::blob_cache::BlobCache::default())
+            .unwrap()
+            .hashes
+            .into_keys();
         paths
             .map(|path| (path.clone(), self.read(&path).unwrap()))
             .collect()

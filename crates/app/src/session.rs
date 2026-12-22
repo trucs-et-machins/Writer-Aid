@@ -8,6 +8,7 @@ pub(crate) mod forget;
 mod inner;
 mod manuscript;
 pub(crate) mod obey;
+pub(crate) mod picked;
 mod reply;
 mod state;
 mod unlocked;

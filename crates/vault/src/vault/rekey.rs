@@ -36,6 +36,32 @@ pub fn rekey(
     passphrase: &SecretString,
     kdf: KdfParams,
 ) -> Result<(Vault, RecoveryPhrase), VaultError> {
+    let done = rekey_report(old, root, passphrase, kdf)?;
+    Ok((done.vault, done.phrase))
+}
+
+/// What a re-key made: the new vault, its recovery phrase, and the images it left behind.
+#[derive(Debug)]
+pub struct Rekeyed {
+    /// The new vault.
+    pub vault: Vault,
+    /// Its recovery phrase, to show once.
+    pub phrase: RecoveryPhrase,
+    /// Raw ids, sorted and without repeats, of the images that were damaged or missing in the
+    /// old folder and so were not copied. Their ids only, never their names.
+    pub skipped: Vec<[u8; 16]>,
+}
+
+/// [`rekey`], also telling which images it could not copy.
+///
+/// # Errors
+/// As [`rekey`].
+pub fn rekey_report(
+    old: &Vault,
+    root: &Path,
+    passphrase: &SecretString,
+    kdf: KdfParams,
+) -> Result<Rekeyed, VaultError> {
     if old.retired {
         return Err(VaultError::Retired);
     }
@@ -51,10 +77,14 @@ pub fn rekey(
         .with_passphrase(&master, passphrase, kdf)?;
     let previous = previous_keys(old, &master, &header)?;
     let new = Vault::assemble(root, v3::succeeding(header, &old.header, previous), master)?;
-    copy_all(old, &new)?;
+    let skipped = copy_all(old, &new)?;
     recover::save_new(&new.dir, &new.header)?;
     let phrase = RecoveryPhrase::from_key(&new.master);
-    Ok((new, phrase))
+    Ok(Rekeyed {
+        vault: new,
+        phrase,
+        skipped,
+    })
 }
 
 /// The vault key of `vault`, for the header bindings it checks.
@@ -125,19 +155,47 @@ fn previous_keys(
     Ok(keys)
 }
 
-fn copy_all(old: &Vault, new: &Vault) -> Result<(), VaultError> {
+/// Copies every synced object into `new`, re-encrypted and compared. An image that is damaged
+/// or missing in the old folder is left out and its id returned (the image check lists it);
+/// any other failure stops the copy.
+fn copy_all(old: &Vault, new: &Vault) -> Result<Vec<[u8; 16]>, VaultError> {
+    let mut skipped = Vec::new();
     for kind in ObjectKind::SYNCED {
+        let image = matches!(kind, ObjectKind::Attachment | ObjectKind::Blob);
         for raw in old.list(kind)? {
             let id = Id::<()>::from_bytes(raw);
-            let data = old.read(kind, &id)?.ok_or(VaultError::Damaged)?;
-            new.write(kind, &id, &data)?;
+            let data = match old.read(kind, &id) {
+                Ok(Some(found)) => found,
+                Ok(None) | Err(VaultError::Damaged) if image => {
+                    skipped.push(raw);
+                    continue;
+                },
+                Ok(None) => return Err(VaultError::Damaged),
+                Err(err) => return Err(err),
+            };
+            put_copy(new, kind, &id, &data)?;
             if new.read(kind, &id)?.as_deref() != Some(&*data) {
                 return Err(VaultError::Damaged);
             }
         }
     }
-    Ok(())
+    skipped.sort_unstable();
+    skipped.dedup();
+    Ok(skipped)
 }
 
+/// Writes one copied object; a blob is written once, so an existing one is kept.
+fn put_copy(new: &Vault, kind: ObjectKind, id: &Id<()>, data: &[u8]) -> Result<(), VaultError> {
+    if kind != ObjectKind::Blob {
+        return new.write(kind, id, data);
+    }
+    match super::blob::write_new_object(new, kind, id, data) {
+        Ok(()) | Err(VaultError::AlreadyExists) => Ok(()),
+        Err(err) => Err(err),
+    }
+}
+
+#[cfg(test)]
+mod skipped;
 #[cfg(test)]
 mod tests;

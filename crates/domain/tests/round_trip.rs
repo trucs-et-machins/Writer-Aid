@@ -9,7 +9,8 @@ mod tests {
     use serde::de::DeserializeOwned;
     use serde_json::{Value, json};
     use wa_domain::{
-        DeviceState, MarkRecord, PageRecord, RelationRecord, Snapshot, SnapshotRecord,
+        AttachmentRecord, DeviceState, MarkRecord, PageRecord, RelationRecord, Snapshot,
+        SnapshotRecord,
     };
 
     const ID: &str = "00000000000000000000000001";
@@ -171,5 +172,19 @@ mod tests {
             panic!("a live mark");
         };
         assert!(read.note.is_empty() && read.done.is_none(), "optional keys");
+    }
+
+    #[test]
+    fn an_attachment_keeps_unknown_keys_and_states_as_read() {
+        let sha = "ab00000000000000000000000000000000000000000000000000000000000001";
+        let live = json!({"state": "live", "id": ID, "name": "Map", "mime": "image/png",
+            "width": 1, "height": 1, "bytes": 1, "sha256": sha, "created": 1,
+            "later": {"a": [1]}});
+        let newer = json!({"state": "archived", "id": ID, "later": 1});
+        for plain in [live, newer] {
+            let record = AttachmentRecord::read(plain.to_string().as_bytes()).unwrap();
+            let written: Value = serde_json::from_slice(&record.write().unwrap()).unwrap();
+            assert_eq!(written, plain, "written back as read");
+        }
     }
 }

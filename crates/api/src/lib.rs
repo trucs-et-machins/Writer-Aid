@@ -16,6 +16,7 @@ mod find;
 mod folder;
 mod graph;
 mod history;
+mod image;
 mod import;
 mod inbox;
 mod ledger;
@@ -55,6 +56,7 @@ pub use find::{LooseEndRow, LooseEnds, SearchText, SearchTitles, TextHit, TitleH
 pub use folder::{OpenLink, PickFolder};
 pub use graph::{GetGraph, Graph, GraphEdge, GraphKind, GraphNode};
 pub use history::{FreezeDraft, ListSnapshots, RestoreSnapshot, SnapshotInfo, TakeSnapshot};
+pub use image::{ImagePick, PickImage, PictureRefusal};
 pub use import::{ImportFiles, ImportFromFolder, ImportReport};
 pub use inbox::{Capture, FileCapture, FileMode, ListInbox};
 pub use ledger::{Ledger, LedgerEnd, LedgerSetup, ListLedger};
@@ -75,8 +77,8 @@ pub use pages::{
 };
 pub use progress::{GetBridge, SetBridge, SetLastOpen, WeekStats, WordTotal};
 pub use rekey::{
-    CancelRekey, ChangePassphrase, ConfirmNewWords, GetNewWords, GetRekey, RekeyStatus, RekeyStep,
-    RemoveOldVault, ResumeRekey, StartRekey,
+    CancelRekey, ChangePassphrase, ConfirmNewWords, ConfirmRemoveOldVault, GetNewWords, GetRekey,
+    LostImage, RekeyStatus, RekeyStep, RemoveOldRefusal, RemoveOldVault, ResumeRekey, StartRekey,
 };
 pub use relations::{
     AllRelations, ListRelations, RelationDraft, RelationGroup, RelationRow, RemoveRelation,
@@ -165,6 +167,12 @@ pub enum ApiError {
     /// This build or platform cannot do that.
     #[error("not supported here: {0}")]
     Unsupported(String),
+    /// `rekey.remove_old` refused; the reason says what to do.
+    #[error("the old folder is kept: an image is not safe to remove")]
+    RemoveOld(RemoveOldRefusal),
+    /// A picture was refused; the reason is a fixed word, never the file name or content.
+    #[error("the picture was refused")]
+    Picture(PictureRefusal),
 }
 
 /// Decodes the arguments of a request into the call type `C`.

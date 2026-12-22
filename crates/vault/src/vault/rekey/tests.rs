@@ -13,20 +13,20 @@ use crate::header::{Header, Profile};
 use crate::kdf::KdfParams;
 use crate::vault::Vault;
 
-const OLD: &str = "synthetic passphrase: the old lighthouse";
-const NEW: &str = "synthetic passphrase: the new harbour wall";
-const FAST: KdfParams = KdfParams::fast_insecure();
+pub(super) const OLD: &str = "synthetic passphrase: the old lighthouse";
+pub(super) const NEW: &str = "synthetic passphrase: the new harbour wall";
+pub(super) const FAST: KdfParams = KdfParams::fast_insecure();
 
-fn pass(text: &str) -> SecretString {
+pub(super) fn pass(text: &str) -> SecretString {
     SecretString::from(text)
 }
 
-fn page(byte: u8) -> PageId {
+pub(super) fn page(byte: u8) -> PageId {
     PageId::from_bytes([byte; 16])
 }
 
 /// A format 2 vault in `dir/v2` with two pages and a device state.
-fn written(dir: &Path) -> Vault {
+pub(super) fn written(dir: &Path) -> Vault {
     let (vault, _) = Vault::create(&dir.join("v2"), &pass(OLD), Profile::Synthetic, FAST).unwrap();
     let pages = [(1, b"Synthetic chapter one.".to_vec()), (2, vec![7; 5000])];
     for (byte, body) in pages {
@@ -37,7 +37,7 @@ fn written(dir: &Path) -> Vault {
     vault
 }
 
-fn read(vault: &Vault, kind: ObjectKind, byte: u8) -> Vec<u8> {
+pub(super) fn read(vault: &Vault, kind: ObjectKind, byte: u8) -> Vec<u8> {
     vault.read(kind, &page(byte)).unwrap().unwrap().to_vec()
 }
 

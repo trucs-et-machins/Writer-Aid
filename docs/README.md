@@ -19,9 +19,13 @@ flowchart LR
 | Architecture | [overview](architecture/overview.md) | Crates, request flow |
 | Architecture | [data-model](architecture/data-model.md) | Pages, kinds, links, ranks, tombstones |
 | Architecture | [vault-format](architecture/vault-format.md) | Files, keyslots, encryption layout |
+| Architecture | [vault test vectors](architecture/vault-test-vectors.md) | Fixed bytes every build must reproduce |
+| Architecture | [attachments](architecture/attachments.md) | Encrypted images: kinds 7 and 8, caps, write once |
+| Architecture | [pictures](architecture/pictures.md) | Cleaning a picked picture before it is kept: orientation, shrink, profile, output, timing |
+| Architecture | [links and ranks](architecture/links-and-ranks.md) | Links between pages, the order rule |
 | Architecture | [sync](architecture/sync.md) | Engine, remotes, conflicts |
 | Security | [threat-model](security/threat-model.md) | What we defend, what we do not |
-| Decisions | [adr/](adr/) | ADRs 0001 to 0026 |
+| Decisions | [adr/](adr/) | ADRs 0001 to 0028 |
 | Research | [stack](research/2026-11-stack.md), [tooling](research/2026-11-tooling.md), [sync-crypto](research/2026-11-sync-crypto.md), [feature-debate](research/2026-11-feature-debate.md) | Evidence behind the ADRs |
 | Guides | [install](guides/install.md) | Install, first start, the warnings: for friends |
 | Guides | [build your own AppImage](guides/build-appimage.md) | Linux without an RPM or DEB: one command |
@@ -31,6 +35,8 @@ flowchart LR
 | Guides | [dependency updates](guides/dependency-updates.md) | Renovate, the weekly task, security exceptions |
 | Guides | [GitHub settings](guides/github-settings.md) | Settings for the public repository: rulesets, Actions, security |
 | Guides | [add a call](guides/add-a-call.md), [add a page kind](guides/add-a-page-kind.md), [change the vault format](guides/change-the-vault-format.md), [plain-text backup](guides/plaintext-backup.md), [add a remote](architecture/sync.md), add a screen (in `crates/ui/AGENTS.md`), [Android](guides/android.md) | Recipes for common changes |
+| Releases | [CHANGELOG](../CHANGELOG.md), [0.6](changelog/0.6.md), [0.5](changelog/0.5.md), [0.4](changelog/0.4.md), [0.3](changelog/0.3.md), [0.1–0.2](changelog/0.1-0.2.md) | What changed in each version |
+| Tour | [screenshot gallery](gallery/README.md), [v0.1 slide deck](tour/index.html) (open in a browser, arrow keys) | What the app looks like, desktop and phone |
 
 ## ADR index
 
@@ -62,8 +68,9 @@ flowchart LR
 | [0024](adr/0024-shared-text-in-memory.md) | Shared text waits in memory, never on disk |
 | [0025](adr/0025-setup-payoff-ledger.md) | Setups and payoffs, as marks of two new kinds |
 | [0026](adr/0026-second-rekey.md) | A second (and later) re-key, still format 3 |
+| [0027](adr/0027-encrypted-images.md) | Encrypted images: two record kinds, no format change |
+| [0028](adr/0028-image-crates.md) | Image crates for untrusted pictures |
 
 ## Doc rules
 
 Docs at most 150 lines (ADRs 40). One diagram plus a table beats paragraphs. Mermaid labels with special characters are quoted. Mark v0.2 items clearly.
-| Tour | [screenshot gallery](gallery/README.md), [v0.1 slide deck](tour/index.html) (open in a browser, arrow keys) | What the app looks like, desktop and phone |

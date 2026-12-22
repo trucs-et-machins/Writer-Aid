@@ -13,10 +13,10 @@ use super::scene::Scene;
 use super::select::Selection;
 use super::stage::{Stage, phone};
 use super::ties::{line_text, roles};
-use super::view::Point;
 use crate::screens::page::text::{kind_name, shown_title};
 use crate::screens::search::kit::count;
 use crate::state::use_app;
+use crate::view::camera::Point;
 
 /// How long the pointer rests before the page is read for its card.
 const READ_AFTER: Duration = Duration::from_millis(160);

@@ -2,8 +2,8 @@
 
 use leptos::prelude::{GetValue, Set, request_animation_frame};
 
+use super::camera::Camera;
 use super::stage::Stage;
-use super::view::Camera;
 
 /// How long a glide takes, in milliseconds.
 const GLIDE_MS: f64 = 320.0;

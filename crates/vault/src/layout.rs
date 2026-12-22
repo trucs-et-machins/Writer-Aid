@@ -82,6 +82,21 @@ pub(crate) fn read_limited(path: &Path, max: usize) -> Result<Option<Vec<u8>>, V
     Ok(Some(bytes))
 }
 
+/// Whether a file of `len` bytes is longer than `max`, and so must not be read at all.
+pub(crate) fn over_limit(len: u64, max: usize) -> bool {
+    len > u64::try_from(max).unwrap_or(u64::MAX)
+}
+
+/// Reads an object file of at most `max` bytes. A longer file is refused before it is read.
+pub(crate) fn read_object(path: &Path, max: usize) -> Result<Option<Vec<u8>>, VaultError> {
+    match fs::metadata(path) {
+        Ok(meta) if over_limit(meta.len(), max) => Err(VaultError::Damaged),
+        Ok(_) => read_limited(path, max),
+        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(err) => Err(err.into()),
+    }
+}
+
 fn parse_name(name: &OsStr) -> Option<[u8; 16]> {
     let stem = name.to_str()?.strip_suffix(EXTENSION)?;
     Id::<()>::parse(stem).ok().map(|id| *id.as_bytes())
@@ -93,7 +108,7 @@ mod tests {
 
     use wa_domain::Id;
 
-    use super::{list, object_path, read_limited};
+    use super::{list, object_path, over_limit, read_limited, read_object};
     use crate::envelope::ObjectKind;
     use crate::error::VaultError;
     use crate::fsx::write_atomic;
@@ -159,6 +174,46 @@ mod tests {
         assert!(
             read_limited(&dir.path().join("none"), 9).unwrap().is_none(),
             "missing file"
+        );
+    }
+
+    #[test]
+    fn over_limit_is_strictly_longer_than_the_bound() {
+        assert!(!over_limit(100, 100), "at the limit is fine");
+        assert!(over_limit(101, 100), "one byte over is refused");
+    }
+
+    #[test]
+    fn object_read_is_bounded_at_the_limit() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("edge.wa");
+        write_atomic(&path, &[1; 100]).unwrap();
+        assert_eq!(
+            read_object(&path, 100).unwrap().map(|b| b.len()),
+            Some(100),
+            "at the limit"
+        );
+        assert!(
+            matches!(read_object(&path, 99), Err(VaultError::Damaged)),
+            "one byte over is refused"
+        );
+    }
+
+    /// Proves the check runs before the open only as a normal user: as root the file is
+    /// readable anyway, so the test then passes even without the check.
+    #[cfg(unix)]
+    #[test]
+    fn oversize_object_is_refused_before_it_is_opened() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("big.wa");
+        write_atomic(&path, &[1; 101]).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o000)).unwrap();
+        let refused = read_object(&path, 100);
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+        assert!(
+            matches!(refused, Err(VaultError::Damaged)),
+            "refused without opening"
         );
     }
 }

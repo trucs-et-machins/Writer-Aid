@@ -57,6 +57,9 @@ fn told_by_objects(
 ) -> Result<(VaultId, Profile, Format), VaultError> {
     let mut seen_any = false;
     for kind in ObjectKind::SYNCED {
+        if matches!(kind, ObjectKind::Attachment | ObjectKind::Blob) {
+            continue;
+        }
         for id in layout::list(dir, kind)? {
             let path = layout::object_path(dir, kind, &id)?;
             let Some(bytes) = layout::read_limited(&path, MAX_ENVELOPE)? else {

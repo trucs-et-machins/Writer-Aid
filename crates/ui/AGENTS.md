@@ -18,6 +18,7 @@ Never use the API global; `crates/app/src/tests/no_global.rs` fails if any UI so
 | `layout/panes.rs`, `fold.rs` | Wide windows: drag handles (`Splitter`) on the list and Details edges, folding Details (`FoldButton`, strip, Ctrl+Shift+D); `Settings.layout` per device |
 | `components/` | One component per file, re-exported by `components.rs`; all shown at `/gallery` |
 | `screens/` | One module per route; writing and tool screens in [SCREENS.md](SCREENS.md) |
+| `view/` | Pan and zoom shared by pannable views: `camera` (Camera, Scales), `stage` (element, size, glides), `glide`, `wheel` (pure zoom steps), `listen` (non-passive wheel and pinch listeners) |
 | `theme.rs`, `platform.rs`, `clock.rs`, `start.rs` | `data-theme`, keyboard, `focus` (focus and scrolling), window class, time, `?theme=` |
 | `style/app-*.css` | Our CSS on top of the design system (`main.css` is the design agent's) |
 
@@ -42,7 +43,7 @@ Never use the API global; `crates/app/src/tests/no_global.rs` fails if any UI so
 Page, binder, wiki, relationships, desk, search, inbox, capture and `/sync`: see [SCREENS.md](SCREENS.md).
 Styles are linked in `index.html` (no runtime injection); use `--wa-inset-*` for safe areas.
 To stop the browser zooming or scrolling the app (wheel, `gesture*`), add the listener by
-hand with `passive: false` and prevent it, as `screens/graph/listen.rs` does.
+hand with `passive: false` and prevent it, as `view/listen.rs` does.
 
 ## Calling the backend
 
