@@ -89,20 +89,24 @@ pub(crate) const PAGES_DONE: &str = "stale-pages.done";
 /// copies here hold, then carries the images they hold that this generation does not open
 /// (ADR 0027). Images go one file at a time and never block the pages. The note stays while
 /// an image is still to bring across, and pages are not carried again once their marker is
-/// written. On any error all of it is retried at the next round.
+/// written. Pages are retried at the next round on any error; the images are tried once per
+/// unlock, so a pending image waits for the next unlock once that try has run.
 pub(crate) fn import_stale(inner: &mut Inner, paths: &Paths) {
     let file = paths.local().join(STALE);
+    let marker = paths.local().join(PAGES_DONE);
     if paths.active() != Format::V3 || !file.is_file() {
         return;
     }
     let Some(open) = inner.session.unlocked_mut() else {
         return;
     };
+    if marker.is_file() && open.image_passes > 0 {
+        return;
+    }
     let copies = match copies(open.vault(), paths, &file) {
         Ok(copies) => copies,
         Err(err) => return log::warn!("versions written under the old key wait: {err}"),
     };
-    let marker = paths.local().join(PAGES_DONE);
     if !marker.is_file() {
         match carry_pages(open.vault(), paths, &copies) {
             Ok(count) => {
@@ -114,6 +118,7 @@ pub(crate) fn import_stale(inner: &mut Inner, paths: &Paths) {
             Err(err) => return log::warn!("versions written under the old key wait: {err}"),
         }
     }
+    open.image_passes = open.image_passes.saturating_add(1);
     let mut carried = images::Carried::default();
     for (old, old_paths) in &copies {
         carried.add(images::carry(

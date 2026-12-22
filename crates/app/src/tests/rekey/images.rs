@@ -17,11 +17,10 @@ use super::super::join::unlock;
 use super::super::remote::Cloud;
 use super::flow::{confirm, lock_others, start, three};
 use super::{NEW, relock, sync};
-use crate::session::follow::PAGES_DONE;
 use crate::tests::PASSPHRASE;
 
 /// The raw id of the image the tests write.
-const IMAGE: [u8; 16] = [9; 16];
+pub(super) const IMAGE: [u8; 16] = [9; 16];
 
 /// Writes an image into the locked `device`'s folder: its metadata (`state`) and bytes.
 fn picture_on(device: &Device, state: &str) {
@@ -36,14 +35,14 @@ fn picture_on(device: &Device, state: &str) {
 }
 
 /// The folder of the active generation of a locked `device`, opened with `passphrase`.
-fn open(device: &Device, passphrase: &str) -> Vault {
+pub(super) fn open(device: &Device, passphrase: &str) -> Vault {
     let pass = SecretString::from(passphrase.to_owned());
     Vault::unlock(&device.manager.paths.vault(), &pass).unwrap()
 }
 
 /// Re-keys from the laptop. `before_follow` runs once the phones are locked, before any
 /// of them follows. Both phones follow with the new passphrase; the laptop is open.
-fn rekeyed(
+pub(super) fn rekeyed(
     cloud: &Cloud,
     state: &str,
     before_follow: impl Fn(&Device),
@@ -71,7 +70,7 @@ fn rekeyed(
 }
 
 /// Whether the new generation of a locked `device` opens the image.
-fn new_image_opens(device: &Device) -> bool {
+pub(super) fn new_image_opens(device: &Device) -> bool {
     device.ask(&LockVault).unwrap();
     let vault = open(device, NEW);
     let id = Id::<()>::from_bytes(IMAGE);
@@ -107,7 +106,7 @@ fn a_gone_marker_does_not_hold_up_remove_old_without_a_sync_place() {
 
 /// Makes `device` a device with no sync place, as one that never connected: remove-old
 /// then runs its checks without a round.
-fn without_sync_place(device: &Device) {
+pub(super) fn without_sync_place(device: &Device) {
     device.manager.lock().remote.kind = RemoteKind::None;
 }
 
@@ -154,35 +153,6 @@ fn the_re_keyers_own_image_is_carried_into_its_new_folder() {
     let cloud = Cloud::default();
     let (laptop, _phone, _tablet) = rekeyed(&cloud, "live", |_| {});
     assert!(new_image_opens(&laptop));
-}
-
-#[cfg(unix)]
-#[test]
-fn an_unreadable_old_blob_does_not_block_pages_and_comes_across_later() {
-    use std::os::unix::fs::PermissionsExt;
-    let cloud = Cloud::default();
-    let locked_blob = |phone: &Device| {
-        let file = phone
-            .manager
-            .paths
-            .vault()
-            .join("blobs")
-            .join(format!("{}.wa", Id::<()>::from_bytes(IMAGE)));
-        fs::set_permissions(&file, fs::Permissions::from_mode(0o000)).unwrap();
-    };
-    let (_laptop, phone, _tablet) = rekeyed(&cloud, "live", locked_blob);
-    assert!(
-        phone.manager.paths.local().join(PAGES_DONE).is_file(),
-        "pages came across"
-    );
-    assert!(!new_image_opens(&phone), "the unreadable image waits");
-    let file = phone.manager.paths.older()[0]
-        .vault()
-        .join("blobs")
-        .join(format!("{}.wa", Id::<()>::from_bytes(IMAGE)));
-    fs::set_permissions(&file, fs::Permissions::from_mode(0o644)).unwrap();
-    sync(&phone, &cloud);
-    assert!(new_image_opens(&phone), "it comes across at a later start");
 }
 
 #[test]
@@ -233,4 +203,46 @@ fn an_image_missing_from_the_place_refuses_remove_old_without_a_confirmation() {
         })
         .unwrap_err();
     assert_eq!(still, refused);
+}
+
+/// The tests that need a file made unreadable, which only Unix can do.
+#[cfg(unix)]
+mod unix {
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+
+    use wa_domain::Id;
+
+    use super::{IMAGE, new_image_opens, rekeyed};
+    use crate::session::follow::PAGES_DONE;
+    use crate::tests::Device;
+    use crate::tests::rekey::sync;
+    use crate::tests::remote::Cloud;
+
+    #[test]
+    fn an_unreadable_old_blob_does_not_block_pages_and_comes_across_later() {
+        let cloud = Cloud::default();
+        let locked_blob = |phone: &Device| {
+            let file = phone
+                .manager
+                .paths
+                .vault()
+                .join("blobs")
+                .join(format!("{}.wa", Id::<()>::from_bytes(IMAGE)));
+            fs::set_permissions(&file, fs::Permissions::from_mode(0o000)).unwrap();
+        };
+        let (_laptop, phone, _tablet) = rekeyed(&cloud, "live", locked_blob);
+        assert!(
+            phone.manager.paths.local().join(PAGES_DONE).is_file(),
+            "pages came across"
+        );
+        assert!(!new_image_opens(&phone), "the unreadable image waits");
+        let file = phone.manager.paths.older()[0]
+            .vault()
+            .join("blobs")
+            .join(format!("{}.wa", Id::<()>::from_bytes(IMAGE)));
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o644)).unwrap();
+        sync(&phone, &cloud);
+        assert!(new_image_opens(&phone), "it comes across at a later start");
+    }
 }

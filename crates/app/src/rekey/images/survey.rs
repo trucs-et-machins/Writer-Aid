@@ -1,6 +1,6 @@
 //! The survey of images this device knows, and where each stands in the new generation.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -42,18 +42,24 @@ pub(super) fn survey(
     let current = open.vault();
     let copies = older_copies(current, older)?;
     let mut ids: BTreeMap<[u8; 16], LostImage> = BTreeMap::new();
-    for (old, kept) in &copies {
+    let mut gone: BTreeSet<[u8; 16]> = BTreeSet::new();
+    for (old, _) in &copies {
         for id in stored_ids(old, ObjectKind::Attachment)? {
-            if let Some(image) = image_of(old, &id)? {
-                ids.entry(id).or_insert(image);
+            match image_of(old, &id)? {
+                Some(image) => {
+                    ids.entry(id).or_insert(image);
+                },
+                None => {
+                    gone.insert(id);
+                },
             }
         }
+    }
+    for (_, kept) in &copies {
         for id in kept_ids(kept).into_iter().chain(kept_ids(&paths.kept())) {
-            ids.entry(id).or_insert_with(|| LostImage {
-                id: Id::<()>::from_bytes(id).to_string(),
-                bytes: 0,
-                name: None,
-            });
+            if !gone.contains(&id) {
+                ids.entry(id).or_insert_with(|| unknown_image(id));
+            }
         }
     }
     let mut known = Vec::new();
@@ -77,6 +83,15 @@ pub(super) fn holds_images(slot: &Paths) -> bool {
     let vault = slot.vault();
     let folder = |name: &str| vault.join(name).is_dir();
     folder("attachments") || folder("blobs") || !kept_ids(&slot.kept()).is_empty()
+}
+
+/// An image known only from a file set aside: no name, no size yet.
+fn unknown_image(id: [u8; 16]) -> LostImage {
+    LostImage {
+        id: Id::<()>::from_bytes(id).to_string(),
+        bytes: 0,
+        name: None,
+    }
 }
 
 /// The image one metadata file describes; `None` for a gone marker.

@@ -138,7 +138,7 @@ sequenceDiagram
 
 ## Tests and pitfalls
 
-`cargo test -p wa-app --locked` (about 130 tests, ~40 s; `tests/editor*.rs` and `screen.rs` drive the real save queue, more seeds with `WA_EDITOR_CASES`; `rescue.rs` saves to purged pages; `prefix.rs` the format folder; `golden/` the fixtures (`older.rs`: 0.5.2's frozen mark types refuse setups and payoffs, ADR 0025); `calendar.rs` the calendar on two devices; joins use `tests/remote.rs`, never the network; `tests/canary.rs` greps every file for secrets). Desktop build:
+`cargo test -p wa-app --locked` (about 130 tests, ~40 s; `tests/editor*.rs` and `screen.rs` drive the real save queue, more seeds with `WA_EDITOR_CASES`; `rescue.rs` saves to purged pages; `prefix.rs` the format folder; `golden/` the fixtures (`older.rs`: 0.5.2's frozen mark types refuse setups and payoffs, ADR 0025); `calendar.rs` the calendar on two devices; joins use `tests/remote.rs`, never the network; `tests/rekey/dropbox_*.rs` run remove-old over an in-memory Dropbox `Http` (`dropbox_http.rs`); `image_states.rs`, `race_images.rs` the image states and a rival race; `tests/canary.rs` greps every file for secrets). Desktop build:
 `cd crates/app && cargo tauri build --debug --no-bundle -- --locked`.
 
 - `shell::context` carries the crate's one `#[expect]`: `generate_context!` expands to

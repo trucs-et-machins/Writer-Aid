@@ -158,3 +158,25 @@ fn an_image_set_aside_by_a_lost_race_is_carried_from_kept() {
         .unwrap();
     assert_eq!(blob.as_slice(), b"picture bytes");
 }
+
+#[test]
+fn an_image_damaged_twice_is_set_aside_twice_and_written_again() {
+    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (old, id) = old_with_image(a.path());
+    let new = vault_in(b.path(), "new");
+    let folder = b.path().join("blobs");
+    fs::create_dir_all(&folder).unwrap();
+    let damaged = folder.join(format!("{id}.wa"));
+    for copy in [&b"first damage"[..], b"second damage"] {
+        wa_vault::fsx::write_atomic(&damaged, copy).unwrap();
+        let carried = run(&old, &new, &IMAGE_KINDS);
+        assert_eq!((carried.repaired, carried.pending()), (1, 0));
+    }
+    let kept = b.path().join("kept");
+    let first = kept.join(format!("blobs-{id}-damaged.wa"));
+    let second = kept.join(format!("blobs-{id}-damaged-1.wa"));
+    assert_eq!(fs::read(first).unwrap(), b"first damage");
+    assert_eq!(fs::read(second).unwrap(), b"second damage");
+    let blob = read_stored(&new, ObjectKind::Blob, &id).unwrap().unwrap();
+    assert_eq!(blob.as_slice(), b"picture bytes");
+}

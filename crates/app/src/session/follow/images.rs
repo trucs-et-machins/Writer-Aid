@@ -189,16 +189,20 @@ fn carry_file(
     }
 }
 
-/// Moves a damaged copy of `id` out of the new folder into `kept/`; never over a file there.
+/// Moves a damaged copy of `id` out of the new folder into `kept/`, under the first free
+/// `<folder>-<id>-damaged[-n].wa`; never over a file there.
 fn set_aside(new: &Vault, kept: &Path, kind: ObjectKind, id: &[u8; 16]) -> io::Result<()> {
     let folder = kind.folder().unwrap_or_default();
-    let name = format!("{}.wa", Id::<()>::from_bytes(*id));
-    let from = new.dir().join(folder).join(&name);
-    let to = kept.join(format!("{folder}-{}-damaged.wa", Id::<()>::from_bytes(*id)));
+    let object = Id::<()>::from_bytes(*id);
+    let from = new.dir().join(folder).join(format!("{object}.wa"));
     fs::create_dir_all(kept)?;
-    if to.exists() {
-        return Err(io::ErrorKind::AlreadyExists.into());
-    }
+    let to = (0..u32::MAX)
+        .map(|n| match n {
+            0 => kept.join(format!("{folder}-{object}-damaged.wa")),
+            n => kept.join(format!("{folder}-{object}-damaged-{n}.wa")),
+        })
+        .find(|path| !path.exists())
+        .ok_or(io::ErrorKind::AlreadyExists)?;
     fs::rename(from, to)
 }
 

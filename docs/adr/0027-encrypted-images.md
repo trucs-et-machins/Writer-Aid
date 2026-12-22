@@ -46,7 +46,8 @@
   10. **The way out when images are lost everywhere.** *Comes later.* Remove-old never
       deletes an image that is only in `kept/`. For an image lost everywhere or
       unreadable, the app lists it by name; the writer confirms; the app remembers that
-      confirmation locally (never in the vault); remove-old then goes on.
+      confirmation locally (never in the vault); remove-old then goes on. An older folder
+      whose images cannot be opened keeps the hard refusal: nothing there is removed.
 - **Consequences:**
   - Before kinds 7 and 8 join `ObjectKind::SYNCED` and the sync folder list, proof that the
     last released app skips `attachments/` and `blobs/` (the real v0.6.1 run) is a condition.

@@ -2,7 +2,7 @@
 //!
 //! An image is known from the metadata in an older folder (a gone marker does not count),
 //! or from a file set aside in an older or this `kept/`. The survey of what is known is in
-//! [`survey`]. An image is here when its metadata and its bytes both open in the new
+//! [`survey()`]. An image is here when its metadata and its bytes both open in the new
 //! generation. Then:
 //! - an image not here, while an older copy opens, or an image here but not in the shared
 //!   place, is refused without a way out: the next sync or start brings it across;
