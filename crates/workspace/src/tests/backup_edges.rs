@@ -50,7 +50,7 @@ fn a_backup_without_a_sound_format_1_manifest_is_refused_whole() {
     };
     refused(&mut ws, &with("{"), "damaged");
     refused(&mut ws, &with(r#"{"writer-aid-export": "one"}"#), "damaged");
-    let newer = r#"{"writer-aid-export": 3, "scope": {"type": "kind", "kind": "x"}}"#;
+    let newer = r#"{"writer-aid-export": 2, "scope": {"type": "kind", "kind": "x"}}"#;
     refused(&mut ws, &with(newer), "newer");
 }
 

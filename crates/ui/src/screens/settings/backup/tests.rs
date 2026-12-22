@@ -4,20 +4,19 @@ use wa_domain::SkippedFile;
 use super::{check_warning, summary};
 
 #[test]
-fn the_export_warning_names_pictures_and_pins_or_stays_silent() {
-    let none = BackupCheck::default();
-    assert_eq!(check_warning(&none), None, "nothing to warn of");
-    let both = BackupCheck {
+fn the_export_warning_names_the_pictures_left_out_or_stays_silent() {
+    assert_eq!(
+        check_warning(BackupCheck::default()),
+        None,
+        "nothing to warn of"
+    );
+    let two = BackupCheck {
         maps_without_image: 2,
-        pins: 1,
         images: 0,
     };
     assert_eq!(
-        check_warning(&both).as_deref(),
-        Some(
-            "2 map pictures are not in this backup. 1 pin: versions before 0.7 cannot import this backup."
-        ),
-        "pictures first, then pins"
+        check_warning(two).as_deref(),
+        Some("2 map pictures are not in this backup."),
     );
 }
 

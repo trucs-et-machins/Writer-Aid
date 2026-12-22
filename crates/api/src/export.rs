@@ -22,8 +22,6 @@ pub struct ExportedFiles {
 pub struct BackupCheck {
     /// Map pictures that the backup leaves out.
     pub maps_without_image: u32,
-    /// Pins the backup would write.
-    pub pins: u32,
     /// Pictures the backup would write (0 until pictures are written).
     pub images: u32,
 }

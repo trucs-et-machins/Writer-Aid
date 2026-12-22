@@ -2,7 +2,7 @@
 
 /// Every released fixture, and the SHA-256 of its lines of `MANIFEST.sha256` (each line
 /// with its newline, in order). Changing a fixture and its lines needs a change here too.
-pub(super) const RELEASED: [(&str, &str); 16] = [
+pub(super) const RELEASED: [(&str, &str); 15] = [
     (
         "export-1-a",
         "ea55be56baed732301784920c1afaf611d5f0f63f8d34cf7ee163cc7c8406b59",
@@ -62,9 +62,5 @@ pub(super) const RELEASED: [(&str, &str); 16] = [
     (
         "export-1-d",
         "ee5e90f0cae721622af7a121ff0ce7ccce3d2664e139491151c206c503f87732",
-    ),
-    (
-        "export-2-a",
-        "dd9ddc89e4a1425fe29630c5c1b0d21914f5156bd54de71e5acbc2a39b061b74",
     ),
 ];

@@ -51,7 +51,7 @@ flowchart TD
 |---|---|
 | `workspace.rs` | `Workspace`, `Loaded`; the single inherent `impl` |
 | `dispatch.rs` | Call name → handler; decode args, encode reply |
-| `calls/*.rs` | Handlers, one file per `wa-api` family (`pages/wiki.rs` for the wiki, `pages/table.rs` for its table with scene counts in one pass; `backup.rs`: `export.backup`, `import.files`; `backup/marks.rs` their reading marks; `backup/pins.rs` pins; `backup/check.rs` `export.check`; `backup/place.rs` where top pages go) |
+| `calls/*.rs` | Handlers, one file per `wa-api` family (`pages/wiki.rs` for the wiki, `pages/table.rs` for its table with scene counts in one pass; `backup.rs`: `export.backup`, `import.files`; `backup/marks.rs` their reading marks; `backup/check.rs` `export.check`; `backup/place.rs` where top pages go) |
 | `ctx.rs` | `Ctx`: store first, then memory; `update_device` stamps `build` and `seen` |
 | `devices.rs` | `devices.list`, `devices.lock_others`, and the methods above; writes only this device's file |
 | `state.rs`, `state/derived.rs` | Pages, snapshots, devices, index; words, links, titles, kinds |

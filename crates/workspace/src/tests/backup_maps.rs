@@ -1,10 +1,10 @@
-//! Maps and pins in the plain-text backup (F-BK1, F-BK2): what `export.check` counts, the map
-//! key, pins rebound on import, pins left out, damaged and hostile pins files, and the format.
+//! Maps in the plain-text backup (F-BK1): what `export.check` counts, the map key, the counts in
+//! the manifest, and the format of a backup without maps.
 
 use serde_json::{Value, json};
 use wa_domain::{Extra, ImageId, MapSpec, Page, PageId};
 
-use super::pins::{map_page, save, spot_page};
+use super::pins::map_page;
 use super::{Ws, call, fresh, ok};
 
 /// A picture id in the form ids take.
@@ -34,21 +34,11 @@ fn file_with(reply: &Value, needle: &str) -> String {
     found.unwrap()[1].as_str().unwrap().to_owned()
 }
 
-/// The content of the file at `path`.
+/// The content of the file at `path`, if the backup has it.
 fn content(reply: &Value, path: &str) -> Option<String> {
     let files = reply["files"].as_array()?;
     let found = files.iter().find(|file| file[0] == path)?;
     Some(found[1].as_str()?.to_owned())
-}
-
-/// Imports `files` as new pages, with pins switched on.
-fn import_with_pins(ws: &mut Ws, files: &Value) -> Value {
-    call(
-        ws,
-        "import.files",
-        json!({"files": files, "parent": null, "with_pins": true}),
-    )
-    .unwrap()
 }
 
 /// The page titled `title` that is not in `before`.
@@ -63,35 +53,27 @@ fn new_page(ws: &Ws, before: &[PageId], title: &str) -> Page {
     found[0].clone()
 }
 
-/// A vault with a map (with a picture), a page, and one pin between them.
-fn pinned_vault() -> (Ws, PageId, PageId) {
+/// A vault with two maps, one with a picture.
+fn mapped_vault() -> (Ws, PageId) {
     let mut ws = fresh();
     let coast = map_page(&mut ws, "Coast");
     picture(&mut ws, coast);
-    let mira = spot_page(&mut ws, "Mira");
-    save(&mut ws, coast, mira, "well").unwrap();
-    (ws, coast, mira)
+    map_page(&mut ws, "Hills");
+    (ws, coast)
 }
 
 #[test]
-fn export_check_counts_what_a_backup_leaves_out_and_writes_nothing() {
-    let (mut ws, coast, _mira) = pinned_vault();
-    map_page(&mut ws, "Hills");
+fn export_check_counts_map_pictures_and_writes_nothing() {
+    let (mut ws, _coast) = mapped_vault();
     let pages = ws.state.pages.clone();
-    let pins = ws.state.pins.len();
     let check = ok(&mut ws, "export.check", json!({}));
-    assert_eq!(
-        check,
-        json!({"mapsWithoutImage": 1, "pins": 1, "images": 0})
-    );
+    assert_eq!(check, json!({"mapsWithoutImage": 1, "images": 0}));
     assert_eq!(ws.state.pages, pages, "no page changed");
-    assert_eq!(ws.state.pins.len(), pins, "no pin changed");
-    assert!(ws.state.pages.contains_key(&coast));
 }
 
 #[test]
 fn the_map_key_and_the_picture_count_travel_with_the_backup() {
-    let (mut ws, _coast, _mira) = pinned_vault();
+    let (mut ws, _coast) = mapped_vault();
     let reply = export(&mut ws);
     assert_eq!(reply["maps_without_images"], json!(1));
     let coast_file = file_with(&reply, "title: \"Coast\"");
@@ -99,8 +81,24 @@ fn the_map_key_and_the_picture_count_travel_with_the_backup() {
         coast_file.contains(&format!("\"map\":{{\"image\":\"{PICTURE}\"}}")),
         "the map key is written"
     );
+    let manifest: Value =
+        serde_json::from_str(&content(&reply, "writer-aid-export.json").unwrap()).unwrap();
+    assert_eq!(
+        (
+            manifest["writer-aid-export"].clone(),
+            manifest["maps"].clone(),
+            manifest["images_left_out"].clone()
+        ),
+        (json!(1), json!(2), json!(1)),
+        "maps are counted, the picture left out is counted, the format stays 1"
+    );
     let before: Vec<PageId> = ws.state.pages.keys().copied().collect();
-    let report = import_with_pins(&mut ws, &reply["files"]);
+    let report = call(
+        &mut ws,
+        "import.files",
+        json!({"files": reply["files"], "parent": null}),
+    )
+    .unwrap();
     assert_eq!(report["maps_without_image"], json!(1));
     let copy = new_page(&ws, &before, "Coast");
     assert_eq!(
@@ -111,50 +109,18 @@ fn the_map_key_and_the_picture_count_travel_with_the_backup() {
 }
 
 #[test]
-fn without_the_switch_pins_are_counted_and_none_is_written() {
-    let (mut ws, _coast, _mira) = pinned_vault();
-    let reply = export(&mut ws);
-    let pins = ws.state.pins.len();
-    let report = call(
-        &mut ws,
-        "import.files",
-        json!({"files": reply["files"], "parent": null}),
-    )
-    .unwrap();
-    assert_eq!(
-        (report["pins"].clone(), report["pins_left_out"].clone()),
-        (json!(0), json!(1))
-    );
-    assert_eq!(ws.state.pins.len(), pins, "no pin was created");
-}
-
-#[test]
-fn pins_make_a_format_two_backup_and_none_keeps_format_one() {
-    let mut empty = fresh();
-    let plain = export(&mut empty);
-    let plain_manifest: Value =
-        serde_json::from_str(&content(&plain, "writer-aid-export.json").unwrap()).unwrap();
-    assert_eq!(plain_manifest["writer-aid-export"], json!(1));
-    for key in ["maps", "images_left_out", "pins", "marks"] {
-        assert!(plain_manifest.get(key).is_none(), "{key} is left out at 0");
-    }
-    assert!(
-        content(&plain, "writer-aid-pins.json").is_none(),
-        "no pins file"
-    );
-    assert_eq!(plain["maps_without_images"], json!(0));
-
-    let (mut ws, _coast, _mira) = pinned_vault();
+fn a_backup_without_maps_is_format_one_with_no_map_keys() {
+    let mut ws = fresh();
     let reply = export(&mut ws);
     let manifest: Value =
         serde_json::from_str(&content(&reply, "writer-aid-export.json").unwrap()).unwrap();
-    assert_eq!(
-        (
-            manifest["writer-aid-export"].clone(),
-            manifest["pins"].clone()
-        ),
-        (json!(2), json!(1))
+    assert_eq!(manifest["writer-aid-export"], json!(1));
+    for key in ["maps", "images_left_out", "marks"] {
+        assert!(manifest.get(key).is_none(), "{key} is left out at 0");
+    }
+    assert_eq!(reply["maps_without_images"], json!(0));
+    assert!(
+        !reply["files"].to_string().contains("\\\"map\\\""),
+        "no page carries a map key"
     );
-    assert_eq!(manifest["maps"], json!(1));
-    assert_eq!(manifest["images_left_out"], json!(1));
 }

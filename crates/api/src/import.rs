@@ -15,12 +15,6 @@ pub struct ImportReport {
     /// Reading marks added (0 from apps before 0.5).
     #[serde(default)]
     pub marks: u32,
-    /// Pins added (0 when the backup has none or they are not imported in this build).
-    #[serde(default)]
-    pub pins: u32,
-    /// Pins left out: their page or map was not imported, or there were too many on a map.
-    #[serde(default)]
-    pub pins_left_out: u32,
     /// Imported maps whose picture is not in the backup, so they show no picture yet.
     #[serde(default)]
     pub maps_without_image: u32,
@@ -38,9 +32,6 @@ pub struct ImportFiles {
     pub files: Vec<(String, String)>,
     /// Where the top pages go; `None` for the top level.
     pub parent: Option<PageId>,
-    /// Whether pins are imported; the app passes false while pins are switched off.
-    #[serde(default)]
-    pub with_pins: bool,
 }
 
 impl Call for ImportFiles {

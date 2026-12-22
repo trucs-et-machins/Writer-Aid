@@ -1,9 +1,8 @@
 //! `export.backup`, `export.check` and `import.files`: the plain-text backup out, and back in as
-//! new pages (with their reading marks and pins).
+//! new pages (with their reading marks).
 
 mod check;
 mod marks;
-mod pins;
 mod place;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -12,7 +11,7 @@ use wa_api::saving::CONFLICT_TAG;
 use wa_api::{ApiError, ExportedFiles, ImportFiles, ImportReport};
 use wa_domain::{
     BackupOptions, EXPORT_FORMAT, ExportScope, FieldValue, MANIFEST_FILE, Page, PageId, ReadBackup,
-    SkippedFile, Snapshot, Timestamp, export_backup_with, read_backup, rebind,
+    SkippedFile, Snapshot, Timestamp, export_backup_marked, read_backup, rebind,
 };
 
 pub(crate) use check::check;
@@ -44,8 +43,7 @@ pub(crate) fn export(
         now,
     };
     let live = marks::live(state);
-    let pinned = pins::live(state);
-    let files = export_backup_with(&state.pages, &state.snapshots, &live, &pinned, options);
+    let files = export_backup_marked(&state.pages, &state.snapshots, &live, options);
     let files = files.into_iter().map(|file| (file.path, file.content));
     let maps_without_images = check::counts(state, scope).images_left_out;
     Ok(ExportedFiles {
@@ -66,12 +64,6 @@ pub(crate) fn import(cx: &mut Ctx<'_>, call: &ImportFiles) -> Result<ImportRepor
     keep_own_templates(cx.state, &mut read, &mut skipped);
     let ids = new_ids(read.pages.iter().map(|page| page.page.id))?;
     let marked = marks::rebound(core::mem::take(&mut read.marks), &ids, cx.now)?;
-    let (pinned, pins_left) = pins::rebound(
-        core::mem::take(&mut read.pins),
-        &ids,
-        cx.now,
-        call.with_pins,
-    )?;
     orphans(&mut read, &ids, &mut skipped);
     let snapshot_ids = new_ids(read.snapshots.iter().map(|read| read.snapshot.id))?;
     let (mut pages, mut snapshots) = rebind(read, &ids, &snapshot_ids);
@@ -88,15 +80,12 @@ pub(crate) fn import(cx: &mut Ctx<'_>, call: &ImportFiles) -> Result<ImportRepor
         pages: count(pages.len()),
         snapshots: count(snapshots.len()),
         marks: count(marked.len()),
-        pins: count(pinned.len()),
-        pins_left_out: count(pins_left),
         maps_without_image,
         skipped,
         first,
     };
     write(cx, pages, snapshots)?;
     marks::write(cx, marked)?;
-    pins::write(cx, pinned)?;
     Ok(report)
 }
 

@@ -1,6 +1,6 @@
 //! `import.from_folder`: an export folder read back into another vault, never into plain files.
 
-use wa_api::{AllTitles, ApiError, ExportBackup, ExportToFolder, ImportFromFolder, ImportReport};
+use wa_api::{AllTitles, ApiError, ExportToFolder, ImportFromFolder, ImportReport};
 use wa_domain::ExportScope;
 use wa_vault::fsx;
 
@@ -67,72 +67,5 @@ fn import_refuses_relative_paths_files_and_the_app_folder() {
     assert!(
         matches!(not_folder, Err(ApiError::Invalid(_))),
         "{not_folder:?}"
-    );
-}
-
-/// The page file of the first exported page (its id line), as text.
-fn first_page_id(folder: &std::path::Path) -> String {
-    let files = files_under(folder);
-    let (_, bytes) = files
-        .iter()
-        .find(|(path, bytes)| {
-            path.extension().is_some_and(|ext| ext == "md") && contains(bytes, b"\nid: \"")
-        })
-        .unwrap();
-    let text = String::from_utf8_lossy(bytes).into_owned();
-    let line = text
-        .lines()
-        .find(|line| line.starts_with("id: \""))
-        .unwrap();
-    line.trim_start_matches("id: \"")
-        .trim_end_matches('"')
-        .to_owned()
-}
-
-#[test]
-fn a_backup_with_pins_imports_its_pages_and_leaves_the_pins_out_while_off() {
-    let (first, _words) = Device::created();
-    let out = tempfile::tempdir().unwrap();
-    let folder = out.path().join("backup");
-    let path = folder.to_str().unwrap().to_owned();
-    first
-        .ask(&ExportToFolder {
-            path: path.clone(),
-            scope: ExportScope::Vault,
-        })
-        .unwrap();
-    let page = first_page_id(&folder);
-    let pin = format!(
-        r#"{{"pins":[{{"id":"00000000000000000000000009","map":"{page}","page":"{page}",
-        "x":1,"y":1,"created":"2026-12-01T10:00:00.000Z","updated":"2026-12-01T10:00:00.000Z"}}]}}"#
-    );
-    fsx::write_atomic(&folder.join("writer-aid-pins.json"), pin.as_bytes()).unwrap();
-    let manifest = folder.join("writer-aid-export.json");
-    let text = std::fs::read_to_string(&manifest).unwrap();
-    fsx::write_atomic(
-        &manifest,
-        text.replace("\"writer-aid-export\": 1", "\"writer-aid-export\": 2")
-            .as_bytes(),
-    )
-    .unwrap();
-
-    let second = Device::created().0;
-    let before = second.ask(&AllTitles).unwrap().len();
-    let report = second
-        .ask(&ImportFromFolder { path, parent: None })
-        .unwrap();
-    assert_eq!(
-        (report.pins, report.pins_left_out),
-        (0, 1),
-        "the pin is named as left out"
-    );
-    assert!(
-        report.pages > 0 && second.ask(&AllTitles).unwrap().len() > before,
-        "pages imported"
-    );
-    let again = second.ask(&ExportBackup::default()).unwrap().files;
-    assert!(
-        again.iter().all(|(name, _)| name != "writer-aid-pins.json"),
-        "no pin was created"
     );
 }
