@@ -2,6 +2,7 @@
 //! stops syncing and says why, follows with the new passphrase into `v3/` and gets back
 //! what it never sent as copies; an unfinished re-key changes nothing for anyone.
 
+mod blob_refused;
 mod carry_refused;
 mod damaged_meta;
 mod dropbox_http;

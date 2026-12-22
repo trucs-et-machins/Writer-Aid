@@ -3,7 +3,7 @@
 //! The round lock is held throughout, so no sync round runs meanwhile; the session lock is
 //! taken only briefly, never across a network call.
 
-use std::sync::{Arc, MutexGuard};
+use std::sync::Arc;
 
 use secrecy::SecretString;
 use wa_api::{RekeyStatus, RemoteKind, ResumeRekey, StartRekey};
@@ -11,6 +11,7 @@ use wa_vault::{Format, Vault, fsx, rekey_report};
 
 use super::images;
 use super::journal::{self, Journal};
+use super::unsent::send_first;
 use super::{Progress, place, status};
 use crate::error::AppError;
 use crate::paths::Slot;
@@ -215,20 +216,6 @@ fn take_remote(
         Some(remote) => Ok(Some(remote)),
         None => sync::open_remote(&inner.remote, inner.token.as_ref()).map(Some),
     }
-}
-
-/// Sends every write that waits, so the stage holds them all.
-fn send_first(manager: &SessionManager, rounds: &MutexGuard<'_, ()>) -> Result<(), AppError> {
-    if manager.lock().remote.kind == RemoteKind::None {
-        return Ok(());
-    }
-    let status = sync::round(manager, rounds);
-    if status.phase != wa_api::SyncPhase::Idle || status.pending > 0 {
-        return Err(AppError::invalid(
-            "your last changes could not be sent yet. Connect, let sync finish, then start again",
-        ));
-    }
-    Ok(())
 }
 
 /// What the writer reads when a re-key stops: never a path or a passphrase.

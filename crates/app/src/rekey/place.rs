@@ -38,15 +38,22 @@ pub(super) fn publish(
         if path == HEADER_FILE {
             continue;
         }
-        if !put_once(remote, &format!("{place}/{path}"), bytes)? {
-            let switched = match since {
-                Some(known) => known,
-                None => journal.switching && switched(remote, stage)?,
-            };
-            since = Some(switched);
-            if !switched {
-                return Err(VaultError::Damaged.into());
-            }
+        match put_once(remote, &format!("{place}/{path}"), bytes) {
+            Ok(true) => {},
+            Ok(false) => {
+                let switched = match since {
+                    Some(known) => known,
+                    None => journal.switching && switched(remote, stage)?,
+                };
+                since = Some(switched);
+                if !switched {
+                    return Err(VaultError::Damaged.into());
+                }
+            },
+            Err(_) if path.starts_with("blobs/") => {
+                log::warn!("an image could not be sent to the place yet: a later sync sends it");
+            },
+            Err(err) => return Err(err),
         }
         manager.lock().rekey.done = u32::try_from(done + 1).unwrap_or(u32::MAX);
     }
