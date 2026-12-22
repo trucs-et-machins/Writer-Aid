@@ -39,6 +39,7 @@ mod moved;
 mod newer;
 mod no_global;
 mod own_key;
+mod picture_damage;
 mod picture_facts;
 mod pin_first;
 mod pins;
@@ -109,7 +110,10 @@ impl Device {
                 passphrase: PASSPHRASE.to_owned(),
             })
             .unwrap();
-        let _gone = fs::remove_dir_all(device.vault_dir().join("pins"));
+        let pins = device.vault_dir().join("pins");
+        assert!(pins.is_dir(), "the demo vault holds its pins");
+        fs::remove_dir_all(&pins).unwrap();
+        assert!(!pins.exists(), "the demo's pins are gone");
         device.ask(&LockVault).unwrap();
         join::unlock(&device, PASSPHRASE).unwrap();
         (device, created.recovery_phrase)

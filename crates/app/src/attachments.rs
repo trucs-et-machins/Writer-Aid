@@ -12,4 +12,4 @@ mod store;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use records::{Records, facts, read_records};
+pub(crate) use records::{Records, fact_of, facts, read_records};

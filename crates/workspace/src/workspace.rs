@@ -51,6 +51,14 @@ impl<S: Store> Workspace<S> {
         self.state.pictures = pictures.into_iter().collect();
     }
 
+    /// Sets what the app knows of one picture; `None` forgets it.
+    pub fn set_picture(&mut self, id: ImageId, fact: Option<PictureFact>) {
+        match fact {
+            Some(fact) => self.state.pictures.insert(id, fact),
+            None => self.state.pictures.remove(&id),
+        };
+    }
+
     /// Opens what the vault held at unlock, for the device `me` called `device_name`.
     pub fn open(loaded: Loaded, me: DeviceId, device_name: String, store: S) -> Self {
         Self {

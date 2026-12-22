@@ -5,6 +5,7 @@
 use serde_json::{Value, json};
 use wa_api::{ApiError, Request};
 use wa_domain::{Id, Timestamp};
+use wa_vault::ObjectKind;
 
 use super::Device;
 use super::image_gate::created_current;
@@ -12,7 +13,7 @@ use super::image_import::import_now;
 use super::images_held::{file, gone, installed, junk_blob, live, relock_and_unlock};
 
 /// Sends a call to the open session's workspace, as the app answers it inside.
-fn call(device: &Device, name: &str, args: Value) -> Result<Value, ApiError> {
+pub(super) fn call(device: &Device, name: &str, args: Value) -> Result<Value, ApiError> {
     let mut inner = device.manager.lock();
     let open = inner.session.unlocked_mut().unwrap();
     let request = Request {
@@ -24,14 +25,14 @@ fn call(device: &Device, name: &str, args: Value) -> Result<Value, ApiError> {
 }
 
 /// Writes a junk blob for picture `n` into the open vault.
-fn junk(device: &Device, n: [u8; 16]) {
+pub(super) fn junk(device: &Device, n: [u8; 16]) {
     let mut inner = device.manager.lock();
     let open = inner.session.unlocked_mut().unwrap();
     junk_blob(open.vault(), n);
 }
 
 /// A map page with no picture.
-fn map(device: &Device) -> Value {
+pub(super) fn map(device: &Device) -> Value {
     call(
         device,
         "page.create",
@@ -41,7 +42,7 @@ fn map(device: &Device) -> Value {
 }
 
 /// The picture state `map.get` shows for `map`.
-fn shown(device: &Device, map: &Value) -> Value {
+pub(super) fn shown(device: &Device, map: &Value) -> Value {
     call(device, "map.get", json!({"id": map})).unwrap()["picture"].clone()
 }
 
@@ -130,11 +131,11 @@ fn a_gone_marker_that_sync_installs_shows_the_picture_as_removed() {
 }
 
 /// Tells the open session that sync installed the blob of `n`, as the sync does.
-fn installed_blob(device: &Device, n: [u8; 16]) {
+pub(super) fn installed_blob(device: &Device, n: [u8; 16]) {
     let mut inner = device.manager.lock();
     let open = inner.session.unlocked_mut().unwrap();
     let object = crate::load::Object {
-        kind: wa_vault::ObjectKind::Blob,
+        kind: ObjectKind::Blob,
         id: n,
     };
     assert!(open.fold(object));

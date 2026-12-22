@@ -1,6 +1,8 @@
 //! The picture records of the open vault: read at unlock, brought up to date when sync installs
 //! a file, and dropped with the vault at lock. Blobs are never opened here.
 
+#[cfg(test)]
+use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io;
@@ -11,6 +13,12 @@ use wa_vault::{ObjectKind, Vault, VaultError, read_stored, stored_ids};
 use wa_workspace::PictureFact;
 use zeroize::Zeroizing;
 
+#[cfg(test)]
+thread_local! {
+    /// Picture checks made on this thread, for the tests that count them.
+    pub(crate) static CHECKS: Cell<usize> = const { Cell::new(0) };
+}
+
 /// The picture records of the open vault, by raw id, and the files that did not read.
 pub(crate) struct Records {
     /// Records that read, by the id of their file.
@@ -20,6 +28,8 @@ pub(crate) struct Records {
     /// Whether the picture folder could be listed. When it could not, nothing is held and no
     /// picture reads as removed: every picture counts as not read.
     listed: bool,
+    /// Pictures whose blob failed to read or to match its record, until a new blob arrives.
+    damaged: BTreeSet<[u8; 16]>,
 }
 
 impl Default for Records {
@@ -28,6 +38,7 @@ impl Default for Records {
             found: BTreeMap::new(),
             unreadable: BTreeSet::new(),
             listed: true,
+            damaged: BTreeSet::new(),
         }
     }
 }
@@ -89,6 +100,21 @@ impl Records {
         self.found.remove(&id);
         self.unreadable.remove(&id);
     }
+
+    /// Remembers that the blob of picture `id` did not read or did not match its record.
+    pub(crate) fn mark_damaged(&mut self, id: [u8; 16]) {
+        self.damaged.insert(id);
+    }
+
+    /// Forgets the damage of picture `id`, as a new blob for it arrived.
+    pub(crate) fn clear_damaged(&mut self, id: [u8; 16]) {
+        self.damaged.remove(&id);
+    }
+
+    /// Whether picture `id` is known to be damaged.
+    pub(crate) fn is_damaged(&self, id: &[u8; 16]) -> bool {
+        self.damaged.contains(id)
+    }
 }
 
 /// Reads every metadata record of `vault`. Blobs are not touched. A folder that cannot be
@@ -142,11 +168,16 @@ pub(crate) fn read_with(
     records
 }
 
-/// Where picture `id` stands. Only the blob's file name is checked; the blob is not opened, so
-/// `Damaged` is never reported here.
+/// Where picture `id` stands. Only the blob's file name is checked; the blob is opened only by
+/// the read that marks it `Damaged` (see [`Records::mark_damaged`]).
 pub(crate) fn picture_of(vault: &Vault, records: &Records, id: &[u8; 16]) -> PictureState {
+    #[cfg(test)]
+    CHECKS.with(|checks| checks.set(checks.get() + 1));
     if !records.listed() {
         return PictureState::NotYet;
+    }
+    if records.is_damaged(id) {
+        return PictureState::Damaged;
     }
     let blob = if vault.holds_file(ObjectKind::Blob, &Id::<()>::from_bytes(*id)) {
         BlobFile::Present
@@ -161,19 +192,24 @@ pub(crate) fn picture_of(vault: &Vault, records: &Records, id: &[u8; 16]) -> Pic
 pub(crate) fn facts(vault: &Vault, records: &Records) -> Vec<(ImageId, PictureFact)> {
     records
         .iter()
-        .map(|(id, record)| {
-            let (width, height) = match record {
-                AttachmentRecord::Live(picture) => (picture.width, picture.height),
-                AttachmentRecord::Gone(_) | AttachmentRecord::Other(_) => (0, 0),
-            };
-            let fact = PictureFact {
-                state: wire(picture_of(vault, records, id)),
-                width,
-                height,
-            };
-            (Id::<()>::from_bytes(*id), fact)
+        .filter_map(|(id, _)| {
+            fact_of(vault, records, id).map(|fact| (Id::<()>::from_bytes(*id), fact))
         })
         .collect()
+}
+
+/// The fact of one picture on record, or none when no record of it reads.
+pub(crate) fn fact_of(vault: &Vault, records: &Records, id: &[u8; 16]) -> Option<PictureFact> {
+    let record = records.get(id)?;
+    let (width, height) = match record {
+        AttachmentRecord::Live(picture) => (picture.width, picture.height),
+        AttachmentRecord::Gone(_) | AttachmentRecord::Other(_) => (0, 0),
+    };
+    Some(PictureFact {
+        state: wire(picture_of(vault, records, id)),
+        width,
+        height,
+    })
 }
 
 /// The state of a picture as the workspace and the UI name it.

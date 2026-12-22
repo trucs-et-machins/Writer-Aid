@@ -101,6 +101,12 @@ impl Unlocked {
         self.workspace.set_pictures(facts);
     }
 
+    /// Hands the workspace the state of picture `id` alone, the one a sync or an import changed.
+    pub(crate) fn publish_picture(&mut self, id: [u8; 16]) {
+        let fact = attachments::fact_of(self.workspace.store().vault(), &self.images, &id);
+        self.workspace.set_picture(Id::from_bytes(id), fact);
+    }
+
     /// Counts a carry pass. When `written` images went into the vault, the picture records are
     /// read again, so the open session holds them without a new unlock.
     pub(crate) fn pass_done(&mut self, written: u32) {
@@ -128,7 +134,7 @@ impl Unlocked {
         let read = match object.kind {
             ObjectKind::Attachment => {
                 let readable = self.images.refresh(&vault, object.id);
-                self.publish_pictures();
+                self.publish_picture(object.id);
                 return readable;
             },
             ObjectKind::Page => load::fold_one(&vault, object, |record: PageRecord| {
@@ -153,7 +159,8 @@ impl Unlocked {
             }),
             ObjectKind::Pin => load::fold_pin(&vault, object),
             ObjectKind::Blob => {
-                self.publish_pictures();
+                self.images.clear_damaged(object.id);
+                self.publish_picture(object.id);
                 Read::Absent
             },
             ObjectKind::Secret => Read::Absent,
@@ -186,7 +193,7 @@ impl Unlocked {
             },
             ObjectKind::Attachment => {
                 self.images.forget(object.id);
-                self.publish_pictures();
+                self.publish_picture(object.id);
             },
             ObjectKind::Page
             | ObjectKind::Device

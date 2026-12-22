@@ -64,7 +64,7 @@ pub(crate) fn store_at(
         &mut written,
     );
     open.workspace.store_mut().count_writes(written);
-    open.publish_pictures();
+    open.publish_picture(*id.as_bytes());
     stored?;
     if let Err(err) = open.workspace.devices().write_state(created) {
         log::warn!("this device's state could not be written after an import: {err}");
@@ -81,12 +81,17 @@ pub(crate) fn store_at(
 /// # Errors
 /// [`ApiError::Locked`] with no open vault; the picture states of [`read::bytes_of`].
 pub(crate) fn get(manager: &SessionManager, call: &GetImage) -> Result<String, AppError> {
-    let inner = manager.lock();
-    let Session::Unlocked(open) = &inner.session else {
+    let mut inner = manager.lock();
+    let Session::Unlocked(open) = &mut inner.session else {
         return Err(ApiError::Locked.into());
     };
-    let plain = read::bytes_of(open.vault(), &open.images, *call.id.as_bytes())?;
-    Ok(base64::encode(&plain))
+    let id = *call.id.as_bytes();
+    let read = read::bytes_of(open.vault(), &open.images, id);
+    if matches!(read, Err(ApiError::PictureDamaged)) {
+        open.images.mark_damaged(id);
+        open.publish_picture(id);
+    }
+    Ok(base64::encode(&read?))
 }
 
 /// `devices.old_builds`: the other devices that would refuse the first picture now. Empty
