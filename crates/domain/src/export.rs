@@ -20,6 +20,8 @@ mod compile;
 mod data;
 mod docx;
 mod front;
+#[cfg(test)]
+mod guard;
 mod manifest;
 mod marks;
 mod paths;
