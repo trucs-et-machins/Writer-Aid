@@ -24,9 +24,10 @@
      at that size. Transport and download limits must use the largest valid envelope of the
      kind (about 16.5 MiB for a blob), not 16 MiB, so no valid blob is refused in transit. The 8 MiB limit on the cleaned picture is set by the image pipeline,
      not by the vault.
-  4. **Kinds 7 and 8 are not synced yet.** They are not in `ObjectKind::SYNCED` nor in
-     the sync folder list, so no release writes or reads these folders. Until a later PR
-     adds them, an app of this version and an older one never see each other's images.
+  4. **Kinds 7 and 8 are synced.** They are in `ObjectKind::SYNCED` and the sync folder
+     list (`attachments/`, `blobs/`). A build older than this one (v0.6.1 and before) ignores
+     both folders, so it never sees these images. A re-key copies blobs once, write-once;
+     an image that cannot be opened stays in the old folder for the image check.
   5. **Old apps.** *Comes later:* a re-key carries kinds 7 and 8 into the new vault
      folder, never into `kept/`; remove-old refuses while an image known here is missing
      from the new generation; a device check refuses the first import while a listed
@@ -46,7 +47,8 @@
   10. **The way out when images are lost everywhere.** *Comes later.* Remove-old never
       deletes an image that is only in `kept/`. For an image lost everywhere or
       unreadable, the app lists it by name; the writer confirms; the app remembers that
-      confirmation locally (never in the vault); remove-old then goes on.
+      confirmation locally (never in the vault); remove-old then goes on. An older folder
+      whose images cannot be opened keeps the hard refusal: nothing there is removed.
 - **Consequences:**
   - Before kinds 7 and 8 join `ObjectKind::SYNCED` and the sync folder list, proof that the
     last released app skips `attachments/` and `blobs/` (the real v0.6.1 run) is a condition.
@@ -70,3 +72,42 @@
   and a replacing write; the blob is never in the synced set; the vectors for kinds 7 and 8
   were checked once with a separate implementation (not in the repository). Golden fixtures and the existing vectors are
   unchanged.
+- **Update (2026-12-22, PR 87 review):** catch-up runs from the stale import after a round, never
+  from the unlock: blobs first, then metadata, each file on its own; a damaged new copy is set
+  aside under `kept/` before the good one is written; failures are counted and retried, and the
+  note stays while an image is pending (`stale-pages.done` records that the pages are carried).
+  Remove-old first brings across what older folders hold, then refuses with a plain
+  `NotCopied` for an image the new generation does not open (or the place does not hold), and
+  lists only the lost ones for confirmation. A kept image is listed like any other. The shared
+  listing is read only when an image is known. The race loser's images are sealed under the
+  older key into its `kept/` (ADR 0026), so the winner carries them.
+  Not yet done: a Dropbox-level test of remove-old, and a test of several missed re-keys
+  through the real path (the chain is walked; remove-old brings across every older folder).
+- **Update (2026-12-22, PR 88 review):** v0.6.1's own "Remove old folder" does not know
+  images: it removes them from the old scope of the shared place. So every device must be
+  updated before the first image is made; the device check of the next PR enforces it, and
+  it is not in this PR.
+  Sync and re-key now treat image blobs differently from pages. A blob that does not open
+  is set aside under `kept/`, never written over; a blob that opens on one side and not on
+  the other is kept as it opens. Two copies of one image that both open and differ are a
+  clash, and the sync refuses to choose. Attachments are write-once: a gone copy on one
+  side wins over a live copy on the other, and no copy of the live one is kept (`crates/sync/src/engine/merge.rs`,
+  `crates/sync/src/engine/attachment_tests.rs`). A blob the place refuses does not stop a
+  re-key: the new folder gets it, a later sync sends it, and remove-old waits (`NotCopied`)
+  until the place takes it. An image that is lost everywhere is named in the start reply
+  (`skipped_images`), not silently dropped.
+  Accepted: two neighbouring blobs that always get a 5xx hold up the later ones in a round.
+  Not here: showing waiting images on the sync screen, and the folder remote reading every
+  blob each round.
+- **Update (2026-12-22, PR 89 device check):** `crates/app/src/attachments/gate.rs` holds the
+  device check: a listed device whose build is below `FIRST_IMAGE_BUILD` (`0.7.0`), or has no
+  readable build, refuses the first image or pin unless the writer passes `anyway` once. No
+  caller yet, so it is `#[expect(dead_code)]` on its module.
+- **Update (2026-12-22, proof with the real v0.6.1):** tag v0.6.1 against this version, headless, synthetic vaults without demo devices, a shared FOLDER as the sync place.
+  - a, b (on a vault with demo devices). v0.6.1 joins and syncs for 3 rounds: image files unchanged. v0.6.1 re-keys while the new app is away: it follows, 3 of 3 images open.
+  - c. v0.6.1 "Remove old folder" before the new app followed: refused, a listed device is behind.
+  - c2. The new app has followed, but its images haven't reached the new part of the place: v0.6.1's removal goes through. The new app opens 3 of 3 and uploads them again; a device that joined in between gets them then.
+  - c3. The same with a device v0.6.1 doesn't have on its list: the images come back when that device returns.
+  - d2. Both re-key offline and meet: one generation wins, 4 of 4 images are in it, the one made after the re-key included.
+  - No image was lost. NOT driven: Dropbox. There v0.6.1 lists the old part recursively (`dropbox.rs` `list`, `rekey/old.rs`), so by its code its removal DELETES the image files of the old part, where the folder remote leaves them. An image is lost then only if no updated device holds it. This is why the device check comes before the first image.
+  - A device's file is written after a text save only: a device that only imports images stays unlisted. The import must write it (next milestone).

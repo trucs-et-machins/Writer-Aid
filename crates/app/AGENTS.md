@@ -1,8 +1,7 @@
 # wa-app — Tauri shell: session, lock, sync loop
 
-The UI calls one command, `call(Request)`. This crate answers vault, sync, settings and
-folder export and import calls and hands every other call to `Workspace::handle`. All logic lives in
-`SessionManager`, which never touches Tauri: tests drive it on temporary folders.
+The UI calls one command, `call(Request)`. This crate answers vault, sync, settings and folder export and import calls and hands
+every other call to `Workspace::handle`. All logic lives in `SessionManager`, which never touches Tauri: tests drive it on temporary folders.
 
 | File | What lives there |
 |---|---|
@@ -10,13 +9,14 @@ folder export and import calls and hands every other call to `Workspace::handle`
 | `shell.rs` | Tauri glue: plugins (log; opener and dialog from Rust only), `call` on `spawn_blocking`, folder pickers, events, exit and mobile background hooks |
 | `session.rs`, `session/` | `SessionManager` (one `impl`), dispatch; `inner.rs` `Inner`, `Session`; `reply.rs` typed replies, secret calls wiped; `vault.rs` create/unlock/recover/lock; `forget.rs` forget this device's copy; `state.rs` status, settings, idle, workspace calls, export, import (`file_or_workspace_call`); `manuscript.rs` the `.docx` save; `unlocked.rs` the open workspace (`opened`); `obey.rs` another device's request to lock (ADR 0020) |
 | `sync.rs`, `sync/` | `RemoteConfig`, status; `calls.rs` connect (`adopt_during`), disconnect; `dropbox.rs` sign-in; `join.rs` header checks, joining rules; `round.rs`; `outcome.rs` pending count, header refresh; `guard.rs` lock hand-off; `sink.rs` answers the engine; `keep.rs` conflict copies (`keep/relation.rs`: a relationship that lost is kept as one flagged `conflict`; `keep_mark.rs`: another mark); `import.rs` `local/conflicts/` to pages, then markers for snapshots, relationships and marks of purged pages (ADR 0016, 0018, 0019); `peek.rs` decrypting; `token.rs` sealed Dropbox token |
-| `store.rs`, `load.rs` | `VaultStore` (encrypting `Store`: stamps lineage, counts pending writes); reading objects, skipping unreadable ones |
+| `store.rs`, `load.rs` | `VaultStore` (encrypting `Store`: stamps lineage, counts pending writes); reading objects, skipping unreadable ones. `attachments.rs` (ADR 0027): image metadata records read at unlock (`attachments/records.rs`, never blobs), the write-once store rules (`store.rs`), `picture_of` (`picture.rs`); held in the open vault after unlock and refreshed by carries; a folder that cannot be listed holds nothing and counts as not read; the import (F4b) and purge (F5) are not wired yet |
 | `settings.rs` | `settings.json` with this build's defaults (Android debug: privacy shield off, as `PrivacyShield.kt`; `keyboard_learning` refused, read by `KeyboardPrivacy.kt`); auto-lock clamped to 1–60 min on read; `quick_lock` (30 s, background at once) in `session/state.rs` |
 | `shared.rs`, `shared/` | Text shared from other apps ([ADR 0024](../../docs/adr/0024-shared-text-in-memory.md)): filed as captures when unlocked, else held in `Inner.shared` (`Zeroizing`, ≤ 50, ≤ 100 000 chars) and filed by `open`; dropped by forget |
 | `biometric.rs`, `biometric/` | Fingerprint unlock without Tauri ([ADR 0023](../../docs/adr/0023-fingerprint-unlock.md)): `local/biometric.json` (stamp, sealed key, wrapped secret; 0600), `enable`/`unlock` with the key store as closures, `Refusal`; `hex.rs`; tests with a fake key store |
 | `shell/biometric.rs`, `shell/keystore.rs`, `shell/share.rs`, `shell/folders.rs` | `biometric.*` calls; the `keystore` and `share` plugins (Android; desktop: none), called from Rust only; folder pickers |
 | `hardening.rs` | ADR 0011: `RLIMIT_CORE` 0 and not dumpable at startup (Linux, Android; Android debug stays dumpable) |
 | `images/` | Untrusted pictures ([ADR 0028](../../docs/adr/0028-image-crates.md)): `decode.rs` recognises PNG, JPEG, WebP from the magic bytes, refuses markup and sizes before decoding; `png.rs`, `webp.rs` decoders with limits and 8-bit output; `jpeg.rs` decoder over `jpeg/walk.rs`, which reads the markers and refuses 12-bit, arithmetic, lossless, CMYK, over 100 scans and oversized frames before decoding; `convert.rs` 16-bit and grey conversion; `picture.rs` the decoded 8-bit result; `refusal.rs` typed refusals, no file name; `limits.rs` 25 MiB, 160 MiB, 400 MiB progressive, 100 scans; tests in `images/tests/` (synthetic pictures and committed fixture bytes) |
+| `attachments.rs`, `attachments/gate.rs` | Device check before the first image or pin: a listed device below `FIRST_IMAGE_BUILD` (or unreadable build) refuses unless `anyway` ([ADR 0027](../../docs/adr/0027-encrypted-images.md)); no caller yet |
 | `typed_path.rs` | Typed folder paths: `~`, `~/`, `~\` (Windows), full paths; `is_within` ignores case on Windows and macOS |
 | `fence.rs`, `paths.rs` (`paths/slot.rs`: one slot per key generation, `older`, `holding`, `next`), `files.rs`, `export.rs`, `import.rs`, `timers.rs`, `clock.rs`, `error.rs` | Dev-vault fence; folders; local JSON and device id; plain-text export; reading a backup folder (`.md`, manifest and marks file, no hidden entries or links, 16 MiB a file, 512 MiB in all); auto-lock and sync threads; time; `AppError` |
 
@@ -104,14 +104,15 @@ sequenceDiagram
   through every older slot owed). Empty devices join the vault in use. Before each format 3
   round `rekeyed::outrun` reads the chain from `v3/vault.json`: a generation that lost to
   another re-key stops, stages the winner, and sets its writes aside (`follow/lost.rs`).
+- **Images follow a re-key** (`session/follow/images.rs`, ADR 0027): the stale import (after a round) carries blobs, then metadata, into the new folder, one file at a time, never failing the pages; `stale-pages.done` marks the pages done, the note stays while an image is pending; a synced blob opens as its own object before install (`sync/keep/image.rs`), and an orphan blob (no metadata) is checked by remove-old (`rekey/images/survey.rs`). A gone image's blob is not carried. A damaged blob is set aside under `kept/` (`sync/keep/image.rs`) and never overwritten.
 - **Change and re-key from here** (`rekey/`, ADR 0020, 0026): `rekey.change_passphrase` (format 3
   only) retires every other slot, then syncs. `rekey.start` holds `rounds`, sends what waits,
-  stages in `v3/local/rekey/`, journals (`rekey.json`, no key), sends with `Expect::Absent`,
+  stages in `v3/local/rekey/`, journals (`rekey.json`, no key; `skipped` names the images left out), sends with `Expect::Absent` (a refused blob is logged and left for a later sync),
   switches (format 2: `v3/vault.json`, then the `v2/` stub; format 3: `v3/<id>/vault.json`, then
   the stub over the old header, `Expect::Rev`), renames the stage into the new slot and writes
   `active` last; `rekey.resume` needs the new passphrase. Both turn fingerprint unlock off.
   After each format 3 round `after_round` rewrites lost stubs and counts late writes in older
-  generations; `rekey.remove_old` removes them all, refused until every listed device followed.
+  generations; `rekey.remove_old` removes them all, refused until every listed device followed and images are safe (`rekey/images.rs`, ADR 0027).
 - `vault.create` takes `creating`, then `rounds`, so it never overlaps a join; it is refused
   with a remote set or objects without `vault.json`. Joining rules: [sync](../../docs/architecture/sync.md).
 - `VaultStore` stamps each write with the version in memory as its parent, except stale saves
@@ -138,11 +139,10 @@ sequenceDiagram
 
 ## Tests and pitfalls
 
-`cargo test -p wa-app --locked` (about 130 tests, ~40 s; `tests/editor*.rs` and `screen.rs` drive the real save queue, more seeds with `WA_EDITOR_CASES`; `rescue.rs` saves to purged pages; `prefix.rs` the format folder; `golden/` the fixtures (`older.rs`: 0.5.2's frozen mark types refuse setups and payoffs, ADR 0025); `calendar.rs` the calendar on two devices; joins use `tests/remote.rs`, never the network; `tests/canary.rs` greps every file for secrets). Desktop build:
+`cargo test -p wa-app --locked` (about 300 tests, ~40 s; `tests/editor*.rs` and `screen.rs` drive the real save queue, more seeds with `WA_EDITOR_CASES`; `rescue.rs` saves to purged pages; `prefix.rs` the format folder; `golden/` the fixtures (`older.rs`: 0.5.2's frozen mark types refuse setups and payoffs, ADR 0025); `calendar.rs` the calendar on two devices; joins use `tests/remote.rs`, never the network; `tests/rekey/dropbox_*.rs` run remove-old over an in-memory Dropbox `Http` (`dropbox_http.rs`); `image_states.rs`, `race_images.rs` the image states and a rival race; `tests/canary.rs` greps every file for secrets). Desktop build:
 `cd crates/app && cargo tauri build --debug --no-bundle -- --locked`.
 
-- `shell::context` carries the crate's one `#[expect]`: `generate_context!` expands to
-  `process::exit`, a `HashMap` and a large closure.
+- `#[expect]` sites: `shell::context` (`generate_context!`: `process::exit`, a `HashMap`, a closure), `attachments.rs` (the gate, until its caller lands), and `attachments/records.rs` and `store.rs` (dead outside tests until the import (F4b) and purge (F5)).
 - `cfg(mobile)` code (background hook, folder refusal) only compiles in the Android build.
 - Windows and macOS (`.github/workflows/cross-platform.yml`): tests that refuse writes by
   file mode are `cfg(unix)` (`header_writes.rs`, `editor::disk` is a no-op elsewhere);

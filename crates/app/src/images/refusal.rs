@@ -13,11 +13,11 @@ pub(crate) enum Refusal {
     Cmyk,
     /// The JPEG is 12-bit, arithmetic, lossless or has an unusual component count.
     UnsupportedJpeg,
-    /// The JPEG has more than [`MAX_SCANS`](super::MAX_SCANS) scans.
+    /// The JPEG has more than [`MAX_SCANS`](super::limits::MAX_SCANS) scans.
     TooManyScans,
     /// The header declares more decoded bytes than [`MAX_DECODED_BYTES`](super::MAX_DECODED_BYTES).
     TooLargeDecoded,
-    /// A progressive JPEG would need more than [`MAX_PROGRESSIVE_BYTES`](super::MAX_PROGRESSIVE_BYTES).
+    /// A progressive JPEG needs more than [`MAX_PROGRESSIVE_BYTES`](super::limits::MAX_PROGRESSIVE_BYTES).
     TooLargeProgressive,
     /// The file is truncated, corrupted or uses a feature this build cannot decode.
     Unreadable,

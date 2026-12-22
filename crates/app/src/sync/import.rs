@@ -14,6 +14,7 @@ use super::keep::{self, Version};
 use crate::error::AppError;
 use crate::load::Object;
 use crate::paths::Paths;
+use crate::session::follow::images;
 use crate::session::{Inner, Unlocked};
 
 /// Imports every version set aside, and counts the ones that could not be read. Then
@@ -33,6 +34,13 @@ pub(crate) fn import_kept(inner: &mut Inner, paths: &Paths, now: Timestamp) {
     let pending = open.workspace.store().pending();
     let mut unreadable = 0_u32;
     for file in files {
+        if file
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(images::is_image_file)
+        {
+            continue;
+        }
         match import(open, paths, &file, now) {
             Ok(true) => {},
             Ok(false) => unreadable = unreadable.saturating_add(1),
@@ -138,7 +146,8 @@ const fn is_live(version: &Version) -> bool {
     )
 }
 
-/// Writes the marker of `object` again over the live version that came back.
+/// Writes the marker of `object` again over the live version that came back. Picture files are
+/// not buried here (see the arm below).
 fn bury(open: &mut Unlocked, object: Object, now: Timestamp) -> Result<(), AppError> {
     match object.kind {
         ObjectKind::Relation => open
@@ -152,6 +161,9 @@ fn bury(open: &mut Unlocked, object: Object, now: Timestamp) -> Result<(), AppEr
         ObjectKind::Page | ObjectKind::Snapshot | ObjectKind::Device | ObjectKind::Secret => {
             open.workspace.bury(Id::from_bytes(object.id), now)?;
         },
+        // Picture metadata and bytes never reach here: `keep::read` has no version for kinds 7
+        // and 8, so `import` returns before a marker is buried. Sync installs them and `fold`
+        // re-reads the held record; a write-once pair never goes to `local/conflicts`.
         ObjectKind::Attachment | ObjectKind::Blob => {},
     }
     Ok(())

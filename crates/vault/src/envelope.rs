@@ -50,12 +50,14 @@ pub enum ObjectKind {
 
 impl ObjectKind {
     /// The kinds stored in, and synced with, the vault folder.
-    pub const SYNCED: [Self; 5] = [
+    pub const SYNCED: [Self; 7] = [
         Self::Page,
         Self::Snapshot,
         Self::Device,
         Self::Relation,
         Self::Mark,
+        Self::Attachment,
+        Self::Blob,
     ];
 
     /// The folder holding this kind, or `None` for [`ObjectKind::Secret`].

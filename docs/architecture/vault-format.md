@@ -17,8 +17,8 @@ Format 3 ([ADR 0020](../adr/0020-passphrase-change-and-rekey.md), [0026](../adr/
 | `devices/<id>.wa` | one `DeviceState` | that device only |
 | `relations/<id>.wa` | one `RelationRecord`: a relationship between two pages, or its marker | any device, like pages ([ADR 0018](../adr/0018-relationship-records.md)); builds 0.3.0 and older never list this folder |
 | `marks/<id>.wa` | one `MarkRecord`: a reading mark, or its marker once deleted or its page purged | any device, with lineage ([ADR 0019](../adr/0019-reading-marks.md)) |
-| `attachments/<id>.wa` | one image's metadata (kind 7), or its marker; not synced yet | the device that imports the image ([ADR 0027](../adr/0027-encrypted-images.md)) |
-| `blobs/<id>.wa` | one image's bytes (kind 8), written once and never replaced; not synced yet | the device that imports it ([attachments](attachments.md)) |
+| `attachments/<id>.wa` | one image's metadata (kind 7), or its marker; synced | the device that imports the image ([ADR 0027](../adr/0027-encrypted-images.md)) |
+| `blobs/<id>.wa` | one image's bytes (kind 8), written once and never replaced; synced | the device that imports it ([attachments](attachments.md)) |
 
 `<id>` is the 26-character text form of a 128-bit random id. Any other name (temp
 `*.tmp-write`, conflict copies, stray files) is ignored by listing. Secrets sealed with

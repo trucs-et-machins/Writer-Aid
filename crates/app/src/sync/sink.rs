@@ -1,18 +1,16 @@
 //! The engine's questions, answered with this vault's key and this build's fence.
 
-use std::io;
-
 use wa_domain::{MarkRecord, PageRecord, RelationRecord, SnapshotRecord, VaultId};
 use wa_sync::lineage::{Lineage, Relation};
 use wa_sync::{ConflictSink, Content, SyncError};
 use wa_vault::{
-    Format, HEADER_FILE, Header, HeaderMerge, ObjectKind, Vault, VaultError, is_other_format,
-    merge_header, merge_headers, named_vault, rolled_back, widened,
+    HEADER_FILE, Header, HeaderMerge, ObjectKind, Vault, VaultError, is_other_format, merge_header,
+    merge_headers, named_vault, rolled_back, widened,
 };
 
 use super::guard::Held;
 use super::join::{self, OTHER_FORMAT, OTHER_VAULT};
-use super::keep::{self, Version, header};
+use super::keep::{self, Version, header, image};
 use crate::error::AppError;
 use crate::load::Object;
 use crate::session::{Session, SessionManager};
@@ -90,6 +88,11 @@ impl ConflictSink for Sink<'_, '_> {
     }
 
     fn check(&mut self, path: &str, theirs: &[u8]) -> Result<(), SyncError> {
+        if let Some(object) = Object::parse(path).filter(|it| it.kind == ObjectKind::Blob) {
+            return self
+                .with_vault(|vault| image::check(vault, object, path, theirs))
+                .unwrap_or_else(|| Err(SyncError::Conflict(path.to_owned())));
+        }
         let checked = if path == HEADER_FILE {
             self.check_header(theirs)
         } else {
@@ -112,6 +115,13 @@ impl ConflictSink for Sink<'_, '_> {
     }
 
     fn inspect(&self, path: &str, version: &[u8]) -> Content {
+        if let Some(object) = Object::parse(path)
+            .filter(|it| matches!(it.kind, ObjectKind::Attachment | ObjectKind::Blob))
+        {
+            return self
+                .with_vault(|vault| image::content(vault, object, version))
+                .unwrap_or(Content::Sealed);
+        }
         if path == HEADER_FILE {
             return match Header::parse(version) {
                 Err(VaultError::BadHeader) => Content::Unreadable,
@@ -148,6 +158,11 @@ impl ConflictSink for Sink<'_, '_> {
             })
     }
 
+    fn same_image(&self, path: &str, ours: &[u8], theirs: &[u8]) -> Option<bool> {
+        let blob = Object::parse(path).filter(|it| it.kind == ObjectKind::Blob)?;
+        self.with_vault(|vault| image::same_blob(vault, blob, ours, theirs))?
+    }
+
     fn is_borrowed(&self, path: &str) -> bool {
         let Some(object) = Object::parse(path).filter(|it| it.kind == ObjectKind::Device) else {
             return false;
@@ -165,7 +180,7 @@ impl ConflictSink for Sink<'_, '_> {
     ) -> Result<Option<String>, SyncError> {
         let mut slot = self.held.borrow_mut();
         let (Some(inner), Some(object)) = (slot.as_mut(), Object::parse(path)) else {
-            return Err(refused(path));
+            return Err(keep::refused(path));
         };
         let now = self.manager.clock.now();
         let paths = &self.manager.paths;
@@ -190,7 +205,7 @@ impl ConflictSink for Sink<'_, '_> {
             Err(AppError::Sync(wait @ SyncError::Conflict(_))) => Err(wait),
             Err(err) => {
                 log::warn!("a conflicting version could not be kept: {err}");
-                Err(refused(path))
+                Err(keep::refused(path))
             },
         }
     }
@@ -200,7 +215,7 @@ impl ConflictSink for Sink<'_, '_> {
     }
 
     fn merge_header(&self, ours: &[u8], theirs: &[u8]) -> Result<HeaderMerge, SyncError> {
-        if !format_3(ours) {
+        if !join::format_3(ours) {
             return merge_headers(ours, theirs).map_err(|_err| SyncError::Refused);
         }
         match self.with_vault(|vault| merge_header(vault, ours, theirs)) {
@@ -210,7 +225,7 @@ impl ConflictSink for Sink<'_, '_> {
     }
 
     fn rolled_back(&self, ours: &[u8], theirs: &[u8]) -> Result<Option<Vec<u8>>, SyncError> {
-        if !format_3(ours) {
+        if !join::format_3(ours) {
             return Ok(None);
         }
         self.with_vault(|vault| rolled_back(vault, ours, theirs))
@@ -232,17 +247,4 @@ impl ConflictSink for Sink<'_, '_> {
             log::warn!("a downloaded file could not be read and was skipped");
         }
     }
-}
-
-/// The error that stops the round before the version is touched.
-fn refused(path: &str) -> SyncError {
-    SyncError::Io {
-        path: path.to_owned(),
-        source: io::Error::other("the version could not be kept"),
-    }
-}
-
-/// Whether `header` is of format 3, whose join needs the vault key.
-fn format_3(header: &[u8]) -> bool {
-    Header::parse(header).is_ok_and(|header| header.format() == Format::V3)
 }

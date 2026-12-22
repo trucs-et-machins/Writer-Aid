@@ -118,6 +118,7 @@ fn forget_remote(
     let inner = &mut *guard;
     if !keep_base {
         fsx::remove_optional(&manager.paths.sync_state())?;
+        fsx::remove_optional(&wa_sync::blob_cache_path(manager.paths.sync_state()))?;
     }
     token::forget(&manager.paths)?;
     files::write_json(&manager.paths.remote(), &config)?;

@@ -66,11 +66,11 @@ fn replacing_write_is_refused_for_blobs() {
 }
 
 #[test]
-fn blob_is_not_synced_and_is_listed_in_its_own_folder() {
+fn blob_is_synced_and_is_listed_in_its_own_folder() {
     let dir = tempfile::tempdir().unwrap();
     let vault = vault(dir.path());
-    assert!(!ObjectKind::SYNCED.contains(&ObjectKind::Blob));
-    assert!(!ObjectKind::SYNCED.contains(&ObjectKind::Attachment));
+    assert!(ObjectKind::SYNCED.contains(&ObjectKind::Blob));
+    assert!(ObjectKind::SYNCED.contains(&ObjectKind::Attachment));
     write_new_object(&vault, ObjectKind::Blob, &id(3), b"x").unwrap();
     assert_eq!(vault.list(ObjectKind::Blob).unwrap(), vec![[3; 16]]);
 }

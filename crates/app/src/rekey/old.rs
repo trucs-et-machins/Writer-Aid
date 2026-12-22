@@ -5,11 +5,12 @@ use wa_api::{ApiError, RekeyStatus, RemoteKind};
 use wa_sync::{FORMAT_DIR, FORMAT3_DIR, Remote, Scope, SyncError, SyncState, Versioned};
 use wa_vault::{Format, HEADER_FILE, Header, Moved, Vault, fsx};
 
+use super::images;
 use super::{journal, place, status};
 use crate::error::AppError;
 use crate::paths::{Paths, Slot};
 use crate::session::SessionManager;
-use crate::session::follow::STALE;
+use crate::session::follow::{PAGES_DONE, STALE};
 use crate::sync::rekeyed::{self, generation};
 
 /// After a format 3 round, while an older copy is here: writes each older generation's
@@ -51,18 +52,23 @@ pub(crate) fn after_round(manager: &SessionManager, remote: &mut dyn Remote) -> 
 }
 
 /// `rekey.remove_old`: removes every older generation's files from the sync place (their
-/// stubs stay, so older versions still stop) and this device's older copies.
+/// stubs stay, so older versions still stop) and this device's older copies. `confirmed`
+/// lists the lost images the writer confirmed; `rekey.remove_old` passes none.
 ///
 /// # Errors
 /// Refused before the re-key is complete here, while what this device wrote under an old
-/// key waits to be brought over, or while a device in the list has not followed.
-pub(crate) fn remove_old(manager: &SessionManager) -> Result<RekeyStatus, AppError> {
+/// key waits to be brought over, while a device in the list has not followed, or while an
+/// image is kept aside, missing, or lost and not confirmed ([`images::check`]).
+pub(crate) fn remove_old(
+    manager: &SessionManager,
+    confirmed: &[String],
+) -> Result<RekeyStatus, AppError> {
     let paths = &manager.paths;
     let rounds = manager.rounds();
     if paths.active() != Format::V3 || journal::load(paths).is_some() {
         return Err(AppError::invalid("finish the re-key first"));
     }
-    if paths.local().join(STALE).is_file() {
+    if paths.local().join(STALE).is_file() && !paths.local().join(PAGES_DONE).is_file() {
         return Err(AppError::invalid(
             "what this device wrote under the old key is not brought over yet: sync first",
         ));
@@ -80,9 +86,14 @@ pub(crate) fn remove_old(manager: &SessionManager) -> Result<RekeyStatus, AppErr
             .live
             .take()
             .ok_or_else(|| AppError::invalid("sync must work to remove the old folder"))?;
-        let removed = remove_there(paths, &mut *remote, &older);
+        let checked = images::bring_across(manager, paths, &older)
+            .and_then(|()| images::check(manager, paths, &older, Some(&mut *remote), confirmed));
+        let removed = checked.and_then(|()| remove_there(paths, &mut *remote, &older, confirmed));
         manager.lock().live = Some(remote);
         removed?;
+    } else {
+        images::bring_across(manager, paths, &older)?;
+        images::check(manager, paths, &older, None, confirmed)?;
     }
     for slot in &older {
         remove_here(slot)?;
@@ -108,7 +119,12 @@ fn refuse_behind(manager: &SessionManager) -> Result<(), AppError> {
 
 /// Deletes every file of the older generations' folders of the place but their headers,
 /// once each one's stub there leads to the vault in use: older versions must still stop.
-fn remove_there(paths: &Paths, remote: &mut dyn Remote, older: &[Paths]) -> Result<(), AppError> {
+fn remove_there(
+    paths: &Paths,
+    remote: &mut dyn Remote,
+    older: &[Paths],
+    confirmed: &[String],
+) -> Result<(), AppError> {
     let current = rekeyed::local_header(paths)?;
     let now = paths.slot();
     for slot in older {
@@ -128,9 +144,14 @@ fn remove_there(paths: &Paths, remote: &mut dyn Remote, older: &[Paths]) -> Resu
             "the old folder of the sync place does not say the vault moved: nothing was removed",
         ));
     }
-    for scope in moved {
+    let mut listings = Vec::with_capacity(moved.len());
+    for scope in &moved {
+        listings.push(Versioned::scoped(&mut *remote, scope.clone()).list()?);
+    }
+    images::refuse_unplaced(paths, remote, &listings, confirmed)?;
+    for (scope, listed) in moved.into_iter().zip(listings) {
         let mut old = Versioned::scoped(&mut *remote, scope);
-        for entry in old.list()? {
+        for entry in listed {
             if entry.path != HEADER_FILE && !entry.unreadable {
                 old.delete(&entry.path, &entry.rev)?;
             }
@@ -193,8 +214,16 @@ fn remove_here(slot: &Paths) -> Result<(), AppError> {
     for dir in [slot.vault(), slot.kept()] {
         gone(&dir)?;
     }
-    let files = [slot.sync_state(), slot.dropbox_secret(), slot.biometric()];
-    for file in files.into_iter().chain([slot.local().join(STALE)]) {
+    let files = [
+        slot.sync_state(),
+        wa_sync::blob_cache_path(slot.sync_state()),
+        slot.dropbox_secret(),
+        slot.biometric(),
+    ];
+    for file in files
+        .into_iter()
+        .chain([slot.local().join(STALE), slot.local().join(PAGES_DONE)])
+    {
         fsx::remove_optional(&file)?;
     }
     Ok(())
