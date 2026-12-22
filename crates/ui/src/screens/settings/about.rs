@@ -24,7 +24,7 @@ pub fn About() -> impl IntoView {
             <ListItem
                 icon="article"
                 headline="Open-source licenses"
-                supporting="Writer Aid is MIT or Apache-2.0. See the notices of the code, fonts and icons it is built with."
+                supporting="Writer Aid is MIT or Apache-2.0. Note: this software is based in part on the work of the Independent JPEG Group. The notices list the code, fonts and icons it is built with."
                 href="/settings/licenses"
             />
         </Section>

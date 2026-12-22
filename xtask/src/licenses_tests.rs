@@ -96,3 +96,27 @@ fn the_file_lists_sources_and_texts() {
     assert!(out.contains("Used by: a 1\n"), "{out}");
     assert_eq!(tidy("\n\nx  \r\ny\n\n"), "x\ny", "tidy");
 }
+
+#[test]
+fn the_file_names_the_independent_jpeg_group_and_every_notice() {
+    let mut components = crate::licenses_installer::components();
+    let borrowed = crate::licenses_borrowed::components(&["png 0.18.1".to_owned()]);
+    components.extend(borrowed.unwrap());
+    let out = render(components.len(), &[], &group(&components));
+    assert!(
+        out.contains(
+            "Note: this software is based in part on the work of the Independent JPEG Group."
+        ),
+        "intro sentence"
+    );
+    for needle in [
+        "Sean Barrett",
+        "Tatu Saloranta",
+        "Microsoft Corporation",
+        "Common Public License",
+        "Apache License",
+    ] {
+        assert!(out.contains(needle), "{needle}");
+    }
+    assert!(!out.contains("/home/"), "no local path");
+}

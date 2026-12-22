@@ -8,7 +8,7 @@
 use crate::failure::Failure;
 use crate::licenses_text::{APACHE_2, Component, group, render};
 use crate::util::{capture, cmd, root, run as run_cmd, say, write_atomic};
-use crate::{licenses_cargo, licenses_npm};
+use crate::{licenses_borrowed, licenses_cargo, licenses_installer, licenses_npm};
 
 const GATE: &str = "licenses";
 /// Where the file is written, relative to the repository root.
@@ -87,6 +87,8 @@ fn generate() -> Result<String, Failure> {
     let metadata = serde_json::from_str(&metadata)
         .map_err(|error| fail(format!("cargo metadata: {error}")))?;
     let (mut components, mpl) = licenses_cargo::components(&metadata).map_err(fail)?;
+    let shipped: Vec<String> = components.iter().map(|c| c.label.clone()).collect();
+    components.extend(licenses_borrowed::components(&shipped).map_err(fail)?);
     let npm = capture(
         GATE,
         &mut cmd(
@@ -96,6 +98,7 @@ fn generate() -> Result<String, Failure> {
     )?;
     components.extend(licenses_npm::components(&npm).map_err(fail)?);
     components.extend(assets()?);
+    components.extend(licenses_installer::components());
     let groups = group(&components);
     Ok(render(components.len(), &mpl, &groups))
 }

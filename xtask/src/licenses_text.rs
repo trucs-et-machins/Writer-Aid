@@ -140,6 +140,7 @@ pub(crate) fn render(components: usize, mpl_sources: &[String], groups: &[Group]
     let intro = format!(
         "Writer Aid: open-source licenses\n\n\
          Writer Aid is free software under the MIT or Apache-2.0 license, at your option.\n\
+         Note: this software is based in part on the work of the Independent JPEG Group.\n\
          It is built with {components} open-source components, listed below with the \
          {} license texts they come with.\n",
         groups.len()
