@@ -60,6 +60,7 @@ const fn finished() -> RekeyStatus {
         problem: None,
         rekeyed: true,
         old_folder: true,
+        skipped_images: 0,
     }
 }
 

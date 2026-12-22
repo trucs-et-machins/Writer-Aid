@@ -145,6 +145,19 @@ pub(crate) fn refuse_unplaced(
     }
 }
 
+/// The ids, as text, of the images a re-key left out; logs only their count.
+pub(crate) fn skipped_ids(raw: &[[u8; 16]]) -> Vec<String> {
+    if !raw.is_empty() {
+        log::warn!(
+            "re-key left {} image(s) out: damaged or missing here",
+            raw.len()
+        );
+    }
+    raw.iter()
+        .map(|id| wa_domain::Id::<()>::from_bytes(*id).to_string())
+        .collect()
+}
+
 /// The id of an image file of the place, from `attachments/<id>.wa` or `blobs/<id>.wa`.
 fn image_id(path: &str) -> Option<&str> {
     path.strip_prefix("attachments/")

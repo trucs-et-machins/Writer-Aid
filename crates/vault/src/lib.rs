@@ -49,7 +49,8 @@ pub use vault::device::{
 pub use vault::peek::open_object;
 pub use vault::peek::seal_object;
 pub use vault::rekey::{
-    moved_stub, moved_stub_of, moved_stub_onward, open_previous, recovery_phrase, rekey,
+    Rekeyed, moved_stub, moved_stub_of, moved_stub_onward, open_previous, recovery_phrase, rekey,
+    rekey_report,
 };
 pub use vault::stored::{has_stored, read_kept, read_stored, stored_ids};
 pub use zeroize::Zeroizing;

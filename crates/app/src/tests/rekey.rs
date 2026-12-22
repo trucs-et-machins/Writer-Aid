@@ -5,6 +5,7 @@
 mod dropbox_http;
 mod dropbox_images;
 mod flow;
+mod image_skip;
 mod image_states;
 mod images;
 mod images_chain;
