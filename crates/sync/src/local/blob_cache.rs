@@ -108,6 +108,7 @@ pub(crate) fn hash(
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(err) => return Err(SyncError::io(file, err)),
     };
+    crate::layout::refuse_long_blob(file, path)?;
     let now = now_ns();
     let cached = cache
         .get(path)
@@ -154,12 +155,13 @@ fn reusable(stamp: &Stamp, meta: &Metadata, now: i64) -> bool {
     let Some(current) = fingerprint(meta) else {
         return false;
     };
+    let changed = stamp.fingerprint.mtime_ns.max(stamp.fingerprint.ctime_ns);
     cfg!(unix)
         && same(&current, &stamp.fingerprint)
         && stamp.hashed_at_ns <= now
         && stamp
             .hashed_at_ns
-            .checked_sub(stamp.fingerprint.mtime_ns)
+            .checked_sub(changed)
             .is_some_and(|gap| gap > MARGIN_NS)
 }
 

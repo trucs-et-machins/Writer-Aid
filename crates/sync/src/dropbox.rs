@@ -7,7 +7,7 @@ mod secret;
 #[cfg(test)]
 mod cap_tests;
 #[cfg(test)]
-mod fake;
+pub(crate) mod fake;
 #[cfg(test)]
 mod refusal_tests;
 #[cfg(test)]
@@ -157,10 +157,7 @@ fn send(
 /// The most a download of `path` may read: the largest envelope of an image blob. Other
 /// files have the general limit of the HTTP layer.
 fn download_cap(path: &str) -> Option<u64> {
-    crate::layout::is_blob(path).then(|| {
-        let largest = wa_vault::envelope_max(wa_vault::ObjectKind::Blob);
-        u64::try_from(largest).unwrap_or(u64::MAX)
-    })
+    crate::layout::is_blob(path).then(crate::layout::blob_limit)
 }
 
 impl<H> fmt::Debug for DropboxRemote<H> {

@@ -121,7 +121,9 @@ impl Remote for FolderRemote {
     }
 
     fn get(&mut self, path: &str) -> Result<(Vec<u8>, String), RemoteError> {
-        let bytes = read(&self.file(path)?)?.ok_or_else(|| SyncError::not_found(path))?;
+        let file = self.file(path)?;
+        layout::refuse_long_blob(&file, path)?;
+        let bytes = read(&file)?.ok_or_else(|| SyncError::not_found(path))?;
         let rev = content_hash(&bytes);
         Ok((bytes, rev))
     }
@@ -160,6 +162,8 @@ impl Remote for FolderRemote {
     }
 }
 
+#[cfg(test)]
+mod blob_tests;
 #[cfg(test)]
 #[cfg(unix)]
 mod link_tests;

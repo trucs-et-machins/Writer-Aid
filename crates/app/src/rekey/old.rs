@@ -193,7 +193,12 @@ fn remove_here(slot: &Paths) -> Result<(), AppError> {
     for dir in [slot.vault(), slot.kept()] {
         gone(&dir)?;
     }
-    let files = [slot.sync_state(), slot.dropbox_secret(), slot.biometric()];
+    let files = [
+        slot.sync_state(),
+        wa_sync::blob_cache_path(slot.sync_state()),
+        slot.dropbox_secret(),
+        slot.biometric(),
+    ];
     for file in files.into_iter().chain([slot.local().join(STALE)]) {
         fsx::remove_optional(&file)?;
     }

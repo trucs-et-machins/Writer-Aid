@@ -86,7 +86,7 @@ pub(super) fn objects(
         if !layout::is_blob(path) {
             one(round, path, None, step)?;
         } else if blobs_stopped {
-            fail(round, path);
+            skip(round, path);
         } else {
             blobs_stopped = blob_step(round, path, step)?;
         }
@@ -94,22 +94,27 @@ pub(super) fn objects(
     Ok(())
 }
 
-/// Runs the step of one image blob. A blob the remote refuses or cannot be reached for is
-/// named failed and tried in the next round. The result is true when the other blobs of
-/// this round must wait: a remote that failed one blob is not asked for twenty more.
+/// Runs the step of one image blob. A blob that fails is named failed and tried in the next
+/// round. Only Offline stops the other blobs of this round: it says the service as a whole
+/// cannot be reached, and a rate limit (429) or server trouble is mapped to Offline too.
+/// Protocol and Unreadable are about that one file, so the other blobs go on. The result is
+/// true when the other blobs of this round must wait.
 fn blob_step(
     round: &mut Round<'_>,
     path: &str,
     step: impl FnOnce(&mut Round<'_>) -> Result<(), SyncError>,
 ) -> Result<bool, SyncError> {
-    let before = round.report.failed.len();
     match one(round, path, None, step) {
-        Err(SyncError::Offline(_) | SyncError::Protocol(_)) => {
+        Err(SyncError::Offline(_)) => {
             fail(round, path);
             Ok(true)
         },
+        Err(SyncError::Protocol(_)) => {
+            fail(round, path);
+            Ok(false)
+        },
         Err(err) => Err(err),
-        Ok(()) => Ok(round.report.failed.len() > before),
+        Ok(()) => Ok(false),
     }
 }
 

@@ -1,6 +1,7 @@
 //! The blob hash cache: what is read again, and what an older state file looks like.
 
 use std::collections::BTreeMap;
+use std::fs::File;
 use std::path::Path;
 
 use wa_vault::fsx::write_atomic;
@@ -24,7 +25,6 @@ fn write(root: &Path, bytes: &[u8]) {
 /// Makes the blob look written an hour ago, so its hash may be reused.
 #[cfg(unix)]
 fn age(root: &Path) {
-    use std::fs::File;
     use std::time::{Duration, SystemTime};
 
     let when = SystemTime::now() - Duration::from_secs(3600);
@@ -36,12 +36,18 @@ fn scan(root: &Path, cache: &BlobCache) -> super::Scan {
     scan_paths(root, &[blob()], cache)
 }
 
+/// Waits until the hash margin (2 s) after the blob's last change has passed.
+#[cfg(unix)]
+fn let_margin_pass() {
+    std::thread::sleep(std::time::Duration::from_millis(2100));
+}
+
 #[test]
 #[cfg(unix)]
 fn an_unchanged_blob_is_not_read_again() {
     let dir = tempfile::tempdir().unwrap();
     write(dir.path(), b"one");
-    age(dir.path());
+    let_margin_pass();
     let first = scan(dir.path(), &BlobCache::of(BTreeMap::new()));
     assert_eq!(first.blob_reads, 1, "the first round reads it");
     let cache = BlobCache::of(first.blobs);
@@ -62,6 +68,45 @@ fn a_blob_replaced_by_one_of_the_same_length_is_seen() {
     let after = scan(dir.path(), &cache);
     assert_eq!(after.blob_reads, 1, "the replaced blob is read");
     assert_eq!(after.hashes[&blob()], content_hash(b"two"), "new content");
+}
+
+#[test]
+#[cfg(unix)]
+fn an_mtime_set_back_alone_is_read_again() {
+    let dir = tempfile::tempdir().unwrap();
+    write(dir.path(), b"one");
+    age(dir.path());
+    let first = scan(dir.path(), &BlobCache::default());
+    let second = scan(dir.path(), &BlobCache::of(first.blobs));
+    assert_eq!(
+        second.blob_reads, 1,
+        "ctime is recent: the file is read again"
+    );
+}
+
+#[test]
+#[cfg(unix)]
+fn a_changed_ctime_alone_is_seen() {
+    let dir = tempfile::tempdir().unwrap();
+    write(dir.path(), b"one");
+    let_margin_pass();
+    let mut blobs = scan(dir.path(), &BlobCache::default()).blobs;
+    blobs.get_mut(&blob()).unwrap().fingerprint.ctime_ns -= 1_000_000_000;
+    let again = scan(dir.path(), &BlobCache::of(blobs));
+    assert_eq!(again.blob_reads, 1, "a different ctime means a read");
+}
+
+#[test]
+fn a_blob_longer_than_the_largest_envelope_is_refused_before_it_is_read() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(blob());
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let long = File::create(&path).unwrap();
+    long.set_len(crate::layout::blob_limit() + 1).unwrap();
+    let found = scan(dir.path(), &BlobCache::default());
+    assert_eq!(found.failed, [blob()], "named failed");
+    assert!(found.hashes.is_empty(), "nothing hashed");
+    assert_eq!(found.blob_reads, 0, "nothing read");
 }
 
 #[test]

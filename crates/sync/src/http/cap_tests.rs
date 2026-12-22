@@ -3,6 +3,7 @@
 use std::io::{Read as _, Write as _};
 use std::net::TcpListener;
 use std::thread;
+use std::time::{Duration, Instant};
 
 use super::UreqHttp;
 use crate::{Http, SyncError};
@@ -33,6 +34,32 @@ fn refuses_a_declared_length_over_the_cap_before_reading_the_body() {
     assert!(
         matches!(refused, Err(SyncError::Protocol(_))),
         "declared 1000 over cap 100 is refused"
+    );
+}
+
+#[test]
+fn a_declared_length_over_the_cap_is_refused_before_the_body_is_read() {
+    let url = {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/x", listener.local_addr().unwrap());
+        thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut request = [0_u8; 1024];
+            let _read = stream.read(&mut request);
+            let _sent = stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n");
+            thread::sleep(Duration::from_secs(5));
+        });
+        url
+    };
+    let started = Instant::now();
+    let refused = UreqHttp::with_https_only(false).post_capped(&url, &[], b"", 100);
+    assert!(
+        matches!(refused, Err(SyncError::Protocol(_))),
+        "refused on the declared length"
+    );
+    assert!(
+        started.elapsed() < Duration::from_secs(2),
+        "refused without waiting for the body"
     );
 }
 

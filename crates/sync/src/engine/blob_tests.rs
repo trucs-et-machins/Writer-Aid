@@ -12,18 +12,20 @@ use crate::remote::{Expect, Remote, RemoteEntry};
 use crate::testkit::{Replica, page};
 use crate::{MemoryRemote, RemoteError};
 
-fn blob(n: usize) -> String {
+pub(super) fn blob(n: usize) -> String {
     format!("blobs/{n:026}.wa")
 }
 
 /// A memory remote that answers Offline for the blobs it refuses, or for all of them, and
 /// records each blob it is asked for.
-struct Refusing<'a> {
-    inner: &'a mut MemoryRemote,
-    refuse: BTreeSet<String>,
-    all_blobs: bool,
-    pages_offline: bool,
-    asked: Vec<String>,
+pub(super) struct Refusing<'a> {
+    pub(super) inner: &'a mut MemoryRemote,
+    pub(super) refuse: BTreeSet<String>,
+    pub(super) all_blobs: bool,
+    pub(super) pages_offline: bool,
+    pub(super) asked: Vec<String>,
+    /// Blobs answered with a per-file refusal (Protocol), not Offline.
+    pub(super) protocol: BTreeSet<String>,
 }
 
 impl Refusing<'_> {
@@ -35,6 +37,9 @@ impl Refusing<'_> {
             return Ok(());
         }
         self.asked.push(path.to_owned());
+        if self.protocol.contains(path) {
+            return Err(SyncError::Protocol("refused".to_owned()));
+        }
         if self.all_blobs || self.refuse.contains(path) {
             Err(SyncError::Offline("429".to_owned()))
         } else {
@@ -64,7 +69,7 @@ impl Remote for Refusing<'_> {
 }
 
 /// One round over `blobs` (vault paths) and the page folders, against `remote`.
-fn round(
+pub(super) fn round(
     replica: &mut Replica,
     remote: &mut dyn Remote,
     blobs: &[String],
@@ -144,6 +149,7 @@ fn a_refused_blob_waits_and_the_round_goes_on() {
         all_blobs: false,
         pages_offline: false,
         asked: Vec::new(),
+        protocol: BTreeSet::new(),
     };
     let (result, report) = round(&mut replica, &mut remote, &blobs);
     result.expect("a blob's refusal does not fail the round");
@@ -154,9 +160,13 @@ fn a_refused_blob_waits_and_the_round_goes_on() {
         [blob(1)],
         "after the first refusal, no more blobs"
     );
+    assert_eq!(
+        report.failed,
+        [blob(1)],
+        "only the blob that failed is named"
+    );
     for name in &blobs {
-        assert!(report.failed.contains(name), "{name} named failed");
-        assert!(report.skipped.contains(name), "{name} skipped");
+        assert!(report.skipped.contains(name), "{name} waits");
     }
     let (again_result, again) = round(&mut replica, &mut store, &blobs);
     again_result.unwrap();
@@ -182,12 +192,18 @@ fn offline_at_the_first_blob_stops_the_blobs_of_the_round() {
         all_blobs: true,
         pages_offline: false,
         asked: Vec::new(),
+        protocol: BTreeSet::new(),
     };
     let (result, report) = round(&mut replica, &mut remote, &blobs);
     result.unwrap();
     assert_eq!(remote.asked.len(), 1, "one attempt, not twenty");
     assert!(report.uploaded.contains(&page(1)), "the page went on");
-    assert_eq!(report.failed.len(), 20, "every blob waits");
+    assert_eq!(
+        report.failed,
+        [blob(1)],
+        "only the blob that failed is named"
+    );
+    assert_eq!(report.skipped.len(), 20, "every blob waits");
 }
 
 #[test]
@@ -202,6 +218,7 @@ fn an_offline_page_still_ends_the_round() {
         all_blobs: false,
         pages_offline: true,
         asked: Vec::new(),
+        protocol: BTreeSet::new(),
     };
     let (result, _report) = round(&mut replica, &mut remote, &[]);
     assert!(

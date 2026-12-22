@@ -9,6 +9,11 @@ fn only_blob_downloads_get_the_blob_cap() {
     assert_eq!(download_cap(&blob), Some(cap), "a blob is capped");
     assert!(cap > 16 << 20 && cap < 17 << 20, "about 16.5 MiB: {cap}");
     assert_eq!(
+        download_cap(&format!("v2/{blob}")),
+        Some(cap),
+        "as Dropbox names it"
+    );
+    assert_eq!(
         download_cap("vault.json"),
         None,
         "the header keeps today's limit"

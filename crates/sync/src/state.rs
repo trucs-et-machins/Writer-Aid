@@ -130,6 +130,12 @@ impl SyncState {
     }
 }
 
+/// The file that holds the blob hashes of the sync state saved at `state_file`. Remove it
+/// wherever the state goes: it is only a cache, and it is never read without its state.
+pub fn blob_cache_path(state_file: impl AsRef<Path>) -> PathBuf {
+    blob_cache::sidecar(state_file.as_ref())
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Base, SyncState};

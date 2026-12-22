@@ -12,6 +12,8 @@ mod sink;
 mod steps;
 
 #[cfg(test)]
+mod blob_more_tests;
+#[cfg(test)]
 mod blob_tests;
 #[cfg(test)]
 mod blocked_tests;
