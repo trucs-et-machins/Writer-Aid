@@ -75,11 +75,29 @@ unlock a present blob reads as here until somebody opens it.
   listing (it lists recursively, with no folder filter) and remove-old (it deletes what the
   listing returns). The check is the real v0.6.1 run, recorded in ADR 0027.
 
+## Import and read (milestone B, PR 11a)
+
+- **Import** (`image.import`): the picked bytes leave the session under their token; cleaning
+  (`images::ingest`) runs with no session lock held; then, under the lock and only if the same
+  vault is still open, the blob is written (write-once, a new random id), then the record. A
+  failure between the two leaves no record, so the picture reads as *not here yet*. A blob
+  without a record is never swept (ADR 0027).
+- **Token:** used up by a success, a refusal, a storage failure and `image.drop`; a lock drops
+  it; a new pick replaces it. An unknown token answers `TokenGone`.
+- **Name:** the record gets the placeholder name `Picture` (the domain requires a name); the
+  file name is never kept.
+- **Pending:** an import counts one write per file (the blob and the record) until a sync round takes each one off; a file written before a failure still counts.
+- **Read** (`image.get`): the state comes from the record and the blob file; the bytes are
+  refused before they are read when the record is over 8 MiB, and leave only when their length
+  and SHA-256 match the record. Base64 text goes to the UI.
+- **Switch:** `story_maps::PICTURES_ON` is off, so `image.import` answers `Unsupported` before
+  any write (IMPL rule: nothing in a real vault creates a picture before the last milestone-C PR).
+
 ## Not yet in code
 
 *Comes later:* the carry of kinds 7 and 8 on re-key, into the new vault folder and never into
 `kept/`; purge (marker first, then emptying the blob); the round order (text records before
-blobs); the eager download; the device check.
+blobs); the eager download; the device check (`image.import` with `anyway`, PR 11b).
 
 ## Tests
 

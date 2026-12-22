@@ -111,3 +111,8 @@
   - d2. Both re-key offline and meet: one generation wins, 4 of 4 images are in it, the one made after the re-key included.
   - No image was lost. NOT driven: Dropbox. There v0.6.1 lists the old part recursively (`dropbox.rs` `list`, `rekey/old.rs`), so by its code its removal DELETES the image files of the old part, where the folder remote leaves them. An image is lost then only if no updated device holds it. This is why the device check comes before the first image.
   - A device's file is written after a text save only: a device that only imports images stays unlisted. The import must write it (next milestone).
+- **Update (milestone B, PR 11a, import and read):** `image.import`, `image.get` and `image.drop` are in
+  `crates/app/src/attachments/` (`calls.rs`, `import.rs`, `read.rs`), behind the switch
+  `story_maps::PICTURES_ON`, which is off, so no real vault can create a picture yet. The import
+  counts one pending write per file (blob and record). `sha2` moved from dev-dependencies to dependencies of `wa-app` (already
+  in the lock and in `wa-vault`; no new crate). Base64 is a 40-line encoder, not a new crate.

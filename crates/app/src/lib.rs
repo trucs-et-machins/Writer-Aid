@@ -12,7 +12,6 @@ mod export;
 mod fence;
 mod files;
 mod hardening;
-#[expect(dead_code, reason = "picture cleaning has no caller until the import")]
 mod images;
 mod import;
 mod load;
@@ -23,6 +22,7 @@ mod settings;
 mod shared;
 mod shell;
 mod store;
+mod story_maps;
 mod sync;
 mod timers;
 mod typed_path;

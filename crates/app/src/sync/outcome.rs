@@ -151,4 +151,35 @@ mod tests {
         assert_eq!(synced_writes(&report, 7), 1, "one file sent, one left");
         assert_eq!(synced_writes(&report, 0), 0, "never below zero");
     }
+
+    #[test]
+    fn a_picture_import_is_two_writes_taken_off_file_by_file() {
+        let blob = "blobs/a.wa".to_owned();
+        let record = "attachments/a.wa".to_owned();
+        let full = SyncReport {
+            uploaded: vec![blob.clone(), record.clone()],
+            ..SyncReport::default()
+        };
+        assert_eq!(synced_writes(&full, 2), 2, "a full round takes both");
+        let blob_only = SyncReport {
+            uploaded: vec![blob.clone()],
+            skipped: vec![record.clone()],
+            ..SyncReport::default()
+        };
+        assert_eq!(
+            synced_writes(&blob_only, 2),
+            1,
+            "the record is still pending"
+        );
+        let neither = SyncReport {
+            skipped: vec![blob, record],
+            failed: vec!["blobs/a.wa".to_owned()],
+            ..SyncReport::default()
+        };
+        assert_eq!(
+            synced_writes(&neither, 2),
+            0,
+            "nothing uploaded takes nothing off"
+        );
+    }
 }

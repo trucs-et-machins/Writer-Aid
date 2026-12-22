@@ -88,6 +88,12 @@ impl VaultStore {
         self.pending
     }
 
+    /// Counts `files` writes made outside the store (an imported picture is two files), until
+    /// a sync uploads them.
+    pub(crate) const fn count_writes(&mut self, files: u32) {
+        self.pending = self.pending.saturating_add(files);
+    }
+
     /// Forgets `count` writes that a sync round uploaded.
     pub(crate) const fn synced(&mut self, count: u32) {
         self.pending = self.pending.saturating_sub(count);
