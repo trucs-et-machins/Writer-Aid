@@ -18,6 +18,7 @@ use crate::tests::PASSPHRASE;
 
 pub(super) const LIVE: [u8; 16] = [21; 16];
 pub(super) const MARKER: [u8; 16] = [22; 16];
+pub(super) const NEWER: [u8; 16] = [23; 16];
 
 /// A pin record for `id`: a live pin, a marker, or a state this build does not know.
 pub(super) fn record(id: [u8; 16], state: &str) -> Vec<u8> {
@@ -101,7 +102,9 @@ fn a_pin_only_the_phone_held_is_carried_into_the_new_generation() {
     let live = record(LIVE, "live");
     let marker = record(MARKER, "gone");
     pin_on(&phone, LIVE, &live);
+    let newer = record(NEWER, "archived");
     pin_on(&phone, MARKER, &marker);
+    pin_on(&phone, NEWER, &newer);
     sync(&phone, &cloud);
     phone.ask(&LockVault).unwrap();
     tablet.ask(&LockVault).unwrap();
@@ -129,6 +132,16 @@ fn a_pin_only_the_phone_held_is_carried_into_the_new_generation() {
         held_in_new(&phone, MARKER),
         Some(marker),
         "marker, held in the new generation"
+    );
+    assert_eq!(
+        held_in_new(&phone, NEWER),
+        Some(newer),
+        "newer state, held as it was"
+    );
+    assert_eq!(
+        place_pins(&cloud).len(),
+        3,
+        "the place holds all three pins"
     );
     laptop.ask(&RemoveOldVault).unwrap();
 }
