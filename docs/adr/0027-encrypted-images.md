@@ -116,3 +116,11 @@
   `story_maps::PICTURES_ON`, which is off, so no real vault can create a picture yet. The import
   counts one pending write per file (blob and record). `sha2` moved from dev-dependencies to dependencies of `wa-app` (already
   in the lock and in `wa-vault`; no new crate). Base64 is a 40-line encoder, not a new crate.
+- **Update (milestone B, PR 11b, device check):** the first picture (no live picture or pin in the vault) asks
+  first. `devices.old_builds` lists the other devices below `FIRST_IMAGE_BUILD` (this device never), and
+  `image.import` refuses with `OldDevices` until `anyway` is sent; the refusal keeps the picked token. The
+  choice is remembered per vault id in the device's settings (`import_anyway`, the id only, never the vault).
+  A device that joins after the first picture is not asked again, and nothing refuses it: it cannot read
+  pictures, and what it does to them on a re-key is open for the owner. A failing settings write does not
+  undo the import. The import writes this device's file as a
+  text save does, so a device that only imports is listed.

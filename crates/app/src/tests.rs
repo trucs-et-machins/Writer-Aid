@@ -15,6 +15,7 @@ mod golden;
 mod header;
 #[cfg(unix)]
 mod header_writes;
+mod image_gate;
 mod image_import;
 mod image_import_states;
 mod image_permission;

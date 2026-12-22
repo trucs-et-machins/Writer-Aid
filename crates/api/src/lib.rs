@@ -46,7 +46,9 @@ pub use board::{
     BoardCharacter, BoardFinding, BoardGroup, BoardRelation, BoardScene, GetStoryBoard, StoryBoard,
 };
 pub use continuity::{Continuity, Finding, FindingKind, Severity, Why};
-pub use devices::{DeviceList, DeviceRow, ListDevices, LockAnswer, LockOthers};
+pub use devices::{
+    DeviceList, DeviceRow, ListDevices, LockAnswer, LockOthers, OldBuilds, OldDevice,
+};
 pub use dictionary::{AddWord, ClearDictionary, GetDictionary, RemoveWord};
 pub use export::{
     CompileManuscript, ExportBackup, ExportMarkdown, ExportToFolder, ExportedFiles, ManuscriptDocx,
@@ -187,6 +189,13 @@ pub enum ApiError {
     /// The stored bytes do not match the picture's record.
     #[error("the picture is damaged")]
     PictureDamaged,
+    /// The first picture or pin waits: these devices are older than this release. The writer
+    /// may go on once with `anyway`.
+    #[error("older devices must update first")]
+    OldDevices {
+        /// The devices that would refuse, by name and build.
+        devices: Vec<OldDevice>,
+    },
 }
 
 /// Decodes the arguments of a request into the call type `C`.

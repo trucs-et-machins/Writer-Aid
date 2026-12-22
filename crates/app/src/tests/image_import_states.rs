@@ -41,11 +41,11 @@ fn records_held(device: &Device) -> usize {
 
 #[test]
 fn a_lock_during_the_cleaning_writes_nothing() {
-    let (device, _words) = Device::created();
+    let (device, _words) = super::image_gate::created_current();
     let (mark, prepared) = cleaned_with_mark(&device);
     let folder = blobs(&device);
     device.ask(&LockVault).expect("locked");
-    let late = store_at(&device.manager, mark, &prepared, new_file());
+    let late = store_at(&device.manager, mark, &prepared, new_file(), false);
     assert!(matches!(late, Err(AppError::Api(ApiError::Locked))));
     assert_eq!(
         fs::read_dir(folder).map_or(0, Iterator::count),
@@ -56,12 +56,12 @@ fn a_lock_during_the_cleaning_writes_nothing() {
 
 #[test]
 fn a_mark_from_before_a_relock_writes_nothing() {
-    let (device, _words) = Device::created();
+    let (device, _words) = super::image_gate::created_current();
     let (mark, prepared) = cleaned_with_mark(&device);
     device.ask(&LockVault).expect("locked");
     unlock(&device, PASSPHRASE).expect("unlocked again");
     let folder = blobs(&device);
-    let late = store_at(&device.manager, mark, &prepared, new_file());
+    let late = store_at(&device.manager, mark, &prepared, new_file(), false);
     assert!(matches!(late, Err(AppError::Api(ApiError::Locked))));
     assert_eq!(fs::read_dir(folder).map_or(0, Iterator::count), 0);
     assert_eq!(records_held(&device), 0, "no record");
@@ -69,7 +69,7 @@ fn a_mark_from_before_a_relock_writes_nothing() {
 
 #[test]
 fn a_mark_from_before_another_vault_opened_writes_nothing_there() {
-    let (device, _words) = Device::created();
+    let (device, _words) = super::image_gate::created_current();
     let (mark, prepared) = cleaned_with_mark(&device);
     device
         .ask(&ForgetVault {
@@ -83,7 +83,7 @@ fn a_mark_from_before_another_vault_opened_writes_nothing_there() {
         })
         .expect("creates another vault");
     let folder = blobs(&device);
-    let late = store_at(&device.manager, mark, &prepared, new_file());
+    let late = store_at(&device.manager, mark, &prepared, new_file(), false);
     assert!(matches!(late, Err(AppError::Api(ApiError::Locked))));
     assert_eq!(
         fs::read_dir(folder).map_or(0, Iterator::count),
@@ -95,7 +95,7 @@ fn a_mark_from_before_another_vault_opened_writes_nothing_there() {
 
 #[test]
 fn a_crash_between_the_two_writes_reads_as_not_here_yet() {
-    let (device, _words) = Device::created();
+    let (device, _words) = super::image_gate::created_current();
     let (mark, prepared) = cleaned_with_mark(&device);
     let (id, now) = new_file();
     {
@@ -107,7 +107,8 @@ fn a_crash_between_the_two_writes_reads_as_not_here_yet() {
             .expect("junk record");
     }
     let before = pending(&device);
-    store_at(&device.manager, mark, &prepared, (id, now)).expect_err("the record is refused");
+    store_at(&device.manager, mark, &prepared, (id, now), false)
+        .expect_err("the record is refused");
     assert_eq!(
         pending(&device),
         before + 1,
@@ -125,7 +126,7 @@ fn a_crash_between_the_two_writes_reads_as_not_here_yet() {
 #[test]
 fn a_text_save_goes_through_while_a_picture_is_cleaned() {
     const TEXT: &str = "written while the picture is cleaned";
-    let (device, _words) = Device::created();
+    let (device, _words) = super::image_gate::created_current();
     let token = pick(&device, png());
     let (started_tx, started_rx) = mpsc::channel();
     let (go_tx, go_rx) = mpsc::channel::<()>();
@@ -134,11 +135,18 @@ fn a_text_save_goes_through_while_a_picture_is_cleaned() {
     let device_ref = &device;
     let (imported, during) = std::thread::scope(|scope| {
         let worker = scope.spawn(move || {
-            import_with(manager, &ImportImage { token }, |raw| {
-                started_tx.send(()).expect("told");
-                go_rx.recv().expect("released");
-                prepare(raw)
-            })
+            import_with(
+                manager,
+                &ImportImage {
+                    token,
+                    anyway: false,
+                },
+                |raw| {
+                    started_tx.send(()).expect("told");
+                    go_rx.recv().expect("released");
+                    prepare(raw)
+                },
+            )
         });
         started_rx.recv().expect("cleaning started");
         scope.spawn(move || {
@@ -162,7 +170,7 @@ fn a_text_save_goes_through_while_a_picture_is_cleaned() {
 
 #[test]
 fn a_blob_over_the_stored_limit_is_refused_before_it_is_read() {
-    let (device, _words) = Device::created();
+    let (device, _words) = super::image_gate::created_current();
     let content = vec![7_u8; 9 * 1024 * 1024];
     let id = Id::<()>::random().expect("random");
     {
@@ -192,7 +200,7 @@ fn a_blob_over_the_stored_limit_is_refused_before_it_is_read() {
 
 #[test]
 fn bytes_that_do_not_match_the_record_are_damaged() {
-    let (device, _words) = Device::created();
+    let (device, _words) = super::image_gate::created_current();
     let imported = import_now(&device);
     let mut record = record_of(&device, *imported.id.as_bytes());
     record.sha256 = "0".repeat(64);
@@ -207,7 +215,7 @@ fn bytes_that_do_not_match_the_record_are_damaged() {
 
 #[test]
 fn a_blob_that_does_not_open_is_damaged() {
-    let (device, _words) = Device::created();
+    let (device, _words) = super::image_gate::created_current();
     let imported = import_now(&device);
     let name = format!("{}.wa", imported.id);
     fsx::write_atomic(&blobs(&device).join(name), b"junk").expect("overwritten");
@@ -217,7 +225,7 @@ fn a_blob_that_does_not_open_is_damaged() {
 
 #[test]
 fn a_removed_picture_is_removed_not_damaged() {
-    let (device, _words) = Device::created();
+    let (device, _words) = super::image_gate::created_current();
     let imported = import_now(&device);
     let marker = wa_domain::AttachmentTombstone {
         id: Some(imported.id),

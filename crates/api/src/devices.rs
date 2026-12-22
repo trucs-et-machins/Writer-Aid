@@ -5,6 +5,29 @@ use wa_domain::{DeviceId, Timestamp};
 
 use crate::Call;
 
+/// Asks which other devices would refuse the first picture or pin of the open vault: those
+/// older than the first build that keeps pictures, or whose build cannot be read.
+///
+/// Answers an empty list when nothing would be refused: a picture or pin already exists, the
+/// writer chose "import anyway" for this vault on this device, or every other device is current.
+/// This device is never listed. Errors: `Locked`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OldBuilds;
+
+impl Call for OldBuilds {
+    const NAME: &'static str = "devices.old_builds";
+    type Reply = Vec<OldDevice>;
+}
+
+/// A device that would refuse the first picture, as the device check names it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OldDevice {
+    /// The device's name, as the writer gave it.
+    pub name: String,
+    /// The build it last wrote, if it wrote one.
+    pub build: Option<String>,
+}
+
 /// Asks for every device that wrote to this vault.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ListDevices;
@@ -70,4 +93,29 @@ pub enum LockAnswer {
     Locked,
     /// It answered without locking: the request came before its session opened.
     StillOpen,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{OldBuilds, OldDevice};
+    use crate::{ApiError, Call as _};
+
+    #[test]
+    fn old_builds_has_its_wire_name_and_the_refusal_names_the_devices() {
+        assert_eq!(OldBuilds::NAME, "devices.old_builds");
+        let refusal = ApiError::OldDevices {
+            devices: vec![OldDevice {
+                name: "Desk".to_owned(),
+                build: None,
+            }],
+        };
+        let value = serde_json::to_value(&refusal).expect("encodes");
+        assert_eq!(
+            value,
+            serde_json::json!({
+                "error": "old_devices",
+                "detail": {"devices": [{"name": "Desk", "build": null}]}
+            })
+        );
+    }
 }

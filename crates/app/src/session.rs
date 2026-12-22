@@ -21,8 +21,8 @@ use serde_json::Value;
 use wa_api::{
     ApiError, Call, CheckForget, ConnectFolder, CreateVault, DisconnectRemote, DropImage,
     DropboxBegin, DropboxFinish, DropboxPending, ForgetVault, GetImage, GetSession, GetSettings,
-    ImportImage, LockVault, RecoverVault, RefreshPage, Request, SessionStatus, SetSettings,
-    SyncNow, SyncStatus, UnlockVault, UnreadableVersions,
+    ImportImage, LockVault, OldBuilds, RecoverVault, RefreshPage, Request, SessionStatus,
+    SetSettings, SyncNow, SyncStatus, UnlockVault, UnreadableVersions,
 };
 use wa_vault::Vault;
 
@@ -43,7 +43,8 @@ use crate::rekey;
 use crate::story_maps;
 use crate::sync;
 
-/// The picture calls: import (refused while the switch is off), read, and drop.
+/// The picture calls: import (refused while the switch is off), read, drop, and the devices
+/// the first picture waits for.
 fn picture_call(manager: &SessionManager, request: &Request) -> Result<Value, ApiError> {
     match request.name.as_str() {
         ImportImage::NAME => reply(request, |call: ImportImage| {
@@ -51,6 +52,7 @@ fn picture_call(manager: &SessionManager, request: &Request) -> Result<Value, Ap
             image_calls::import(manager, &call)
         }),
         GetImage::NAME => reply(request, |call: GetImage| image_calls::get(manager, &call)),
+        OldBuilds::NAME => reply(request, |OldBuilds| image_calls::old_builds(manager)),
         _ => reply(request, |DropImage| {
             picked::drop_any(manager);
             Ok(())
@@ -174,7 +176,9 @@ impl SessionManager {
             SetSettings::NAME => reply(request, |call: SetSettings| {
                 state::set_settings(self, call.settings)
             }),
-            ImportImage::NAME | GetImage::NAME | DropImage::NAME => picture_call(self, request),
+            ImportImage::NAME | GetImage::NAME | DropImage::NAME | OldBuilds::NAME => {
+                picture_call(self, request)
+            },
             _ => state::file_or_workspace_call(self, request),
         }
     }
