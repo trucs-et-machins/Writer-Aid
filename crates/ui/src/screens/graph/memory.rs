@@ -7,7 +7,7 @@ use std::cell::RefCell;
 
 use wa_domain::{KindKey, PageId};
 
-use super::view::Camera;
+use crate::view::camera::Camera;
 
 /// How many graphs keep their zoom and position.
 const KEPT: usize = 24;
@@ -97,7 +97,7 @@ mod tests {
     use wa_domain::PageId;
 
     use super::{Filters, Lines, camera, filters, forget, keep_camera, keep_filters};
-    use crate::screens::graph::view::Camera;
+    use crate::view::camera::Camera;
 
     #[test]
     fn the_view_is_kept_until_the_vault_locks() {

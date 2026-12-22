@@ -19,9 +19,12 @@ flowchart LR
 | Architecture | [overview](architecture/overview.md) | Crates, request flow |
 | Architecture | [data-model](architecture/data-model.md) | Pages, kinds, links, ranks, tombstones |
 | Architecture | [vault-format](architecture/vault-format.md) | Files, keyslots, encryption layout |
+| Architecture | [vault test vectors](architecture/vault-test-vectors.md) | Fixed bytes every build must reproduce |
+| Architecture | [attachments](architecture/attachments.md) | Encrypted images: kinds 7 and 8, caps, write once |
+| Architecture | [links and ranks](architecture/links-and-ranks.md) | Links between pages, the order rule |
 | Architecture | [sync](architecture/sync.md) | Engine, remotes, conflicts |
 | Security | [threat-model](security/threat-model.md) | What we defend, what we do not |
-| Decisions | [adr/](adr/) | ADRs 0001 to 0026 |
+| Decisions | [adr/](adr/) | ADRs 0001 to 0027 |
 | Research | [stack](research/2026-11-stack.md), [tooling](research/2026-11-tooling.md), [sync-crypto](research/2026-11-sync-crypto.md), [feature-debate](research/2026-11-feature-debate.md) | Evidence behind the ADRs |
 | Guides | [install](guides/install.md) | Install, first start, the warnings: for friends |
 | Guides | [getting-started](guides/getting-started.md) | Set up a Fedora/Nobara machine |
@@ -61,6 +64,7 @@ flowchart LR
 | [0024](adr/0024-shared-text-in-memory.md) | Shared text waits in memory, never on disk |
 | [0025](adr/0025-setup-payoff-ledger.md) | Setups and payoffs, as marks of two new kinds |
 | [0026](adr/0026-second-rekey.md) | A second (and later) re-key, still format 3 |
+| [0027](adr/0027-encrypted-images.md) | Encrypted images: two record kinds, no format change |
 | [0028](adr/0028-image-crates.md) | Image crates for untrusted pictures |
 
 ## Doc rules

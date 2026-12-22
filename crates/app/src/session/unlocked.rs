@@ -111,7 +111,7 @@ impl Unlocked {
             ObjectKind::Relation => load::fold_one(&vault, object, |record| {
                 self.workspace.relations().apply(record);
             }),
-            ObjectKind::Secret => Read::Absent,
+            ObjectKind::Secret | ObjectKind::Attachment | ObjectKind::Blob => Read::Absent,
         };
         match read {
             Read::Found(lineage) => {
@@ -123,18 +123,27 @@ impl Unlocked {
             Read::Newer | Read::Unreadable => {
                 self.unread.insert(object.key());
                 self.workspace.store_mut().cannot_read(object);
-                match object.kind {
-                    ObjectKind::Snapshot => {
-                        self.workspace.forget_snapshot(Id::from_bytes(object.id));
-                    },
-                    ObjectKind::Mark => self.workspace.marks().forget(Id::from_bytes(object.id)),
-                    ObjectKind::Relation => {
-                        self.workspace.relations().forget(Id::from_bytes(object.id));
-                    },
-                    ObjectKind::Page | ObjectKind::Device | ObjectKind::Secret => {},
-                }
+                self.forget(object);
                 false
             },
+        }
+    }
+
+    /// Drops what the workspace held for an object that cannot be read now.
+    fn forget(&mut self, object: Object) {
+        match object.kind {
+            ObjectKind::Snapshot => {
+                self.workspace.forget_snapshot(Id::from_bytes(object.id));
+            },
+            ObjectKind::Mark => self.workspace.marks().forget(Id::from_bytes(object.id)),
+            ObjectKind::Relation => {
+                self.workspace.relations().forget(Id::from_bytes(object.id));
+            },
+            ObjectKind::Page
+            | ObjectKind::Device
+            | ObjectKind::Secret
+            | ObjectKind::Attachment
+            | ObjectKind::Blob => {},
         }
     }
 }

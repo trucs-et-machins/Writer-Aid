@@ -19,7 +19,7 @@ use super::draw::{Look, dot, lines, lit};
 use super::follow::{follow_goto, follow_panel, keep_fitted, remember};
 use super::labels::labelled;
 use super::legend::Legend;
-use super::listen::{on_key, take_zoom};
+use super::listen::on_key;
 use super::memory::{self, Lines, Shot};
 use super::pointer;
 use super::scene::Scene;
@@ -27,6 +27,7 @@ use super::select::Selection;
 use super::stage::Stage;
 use super::ties;
 use crate::components::IconButton;
+use crate::view::listen::take_zoom;
 
 /// The graph on a stage that fills its box.
 #[component]
@@ -105,7 +106,7 @@ fn stage(
     remember(at, shot);
     follow_panel(at, scene);
     follow_goto(at, scene, recentre);
-    take_zoom(at);
+    take_zoom(at.base);
     at
 }
 

@@ -14,8 +14,9 @@ use super::board::Board;
 use super::input::{Act, Scroll, keyed, scrolled};
 use super::stage::Stage;
 use crate::screens::graph::keys::{Key, key};
-use crate::screens::graph::stage::{local, phone};
-use crate::screens::graph::wheel::{Pinch, TAKEN};
+use crate::screens::graph::stage::phone;
+use crate::view::stage::local;
+use crate::view::wheel::{Pinch, TAKEN};
 
 type Listener = Closure<dyn FnMut(Event)>;
 

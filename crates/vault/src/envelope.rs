@@ -3,6 +3,7 @@
 //! `"WAV2" | kind | vault id | object id | nonce | ciphertext ‖ tag`; the 61 header
 //! bytes are the AAD. See `docs/architecture/vault-format.md`.
 
+pub(crate) mod size;
 #[cfg(test)]
 mod tests;
 
@@ -41,6 +42,10 @@ pub enum ObjectKind {
     Relation,
     /// A reading mark on a page, in `marks/` (ADR 0019).
     Mark,
+    /// Metadata of one encrypted image, in `attachments/` (ADR 0027).
+    Attachment,
+    /// The cleaned bytes of one encrypted image, in `blobs/`, written once (ADR 0027).
+    Blob,
 }
 
 impl ObjectKind {
@@ -61,6 +66,8 @@ impl ObjectKind {
             Self::Device => Some("devices"),
             Self::Relation => Some("relations"),
             Self::Mark => Some("marks"),
+            Self::Attachment => Some("attachments"),
+            Self::Blob => Some("blobs"),
             Self::Secret => None,
         }
     }
@@ -73,6 +80,8 @@ impl ObjectKind {
             Self::Secret => 4,
             Self::Relation => 5,
             Self::Mark => 6,
+            Self::Attachment => 7,
+            Self::Blob => 8,
         }
     }
 
@@ -84,6 +93,8 @@ impl ObjectKind {
             4 => Some(Self::Secret),
             5 => Some(Self::Relation),
             6 => Some(Self::Mark),
+            7 => Some(Self::Attachment),
+            8 => Some(Self::Blob),
             _ => None,
         }
     }
@@ -161,6 +172,9 @@ pub(crate) fn seal_with_nonce(
     nonce: &[u8; NONCE_LEN],
     payload: &[u8],
 ) -> Result<Vec<u8>, VaultError> {
+    if payload.len() > size::content_max(address.kind) {
+        return Err(VaultError::TooLarge);
+    }
     let padded = padding::padded_len(payload.len()).ok_or(VaultError::TooLarge)?;
     let length = u32::try_from(payload.len()).map_err(|_err| VaultError::TooLarge)?;
     let mut out = Vec::with_capacity(HEADER_LEN + padded + TAG_LEN);
@@ -188,6 +202,9 @@ pub(crate) fn open(
     expected: &Address,
     envelope: &[u8],
 ) -> Result<Zeroizing<Vec<u8>>, VaultError> {
+    if envelope.len() > size::envelope_max(expected.kind) {
+        return Err(VaultError::Damaged);
+    }
     let (header, rest) = envelope
         .split_first_chunk::<HEADER_LEN>()
         .ok_or(VaultError::Damaged)?;
