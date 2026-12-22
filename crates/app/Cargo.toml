@@ -39,6 +39,9 @@ image-webp = "0.2.5"
 jpeg-decoder = { version = "0.3.2", default-features = false, features = ["platform_independent"] }
 jpeg-encoder = "0.7.1"
 
+[target.'cfg(target_os = "android")'.dependencies]
+tauri-plugin-fs.workspace = true
+
 [target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]
 rustix = { version = "1.1.6", default-features = false, features = ["std", "process"] }
 

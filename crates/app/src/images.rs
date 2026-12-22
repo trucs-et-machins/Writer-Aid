@@ -17,6 +17,7 @@ mod shrink;
 mod tests;
 mod webp;
 
+pub(crate) use decode::recognise;
 pub(crate) use limits::{MAX_DECODED_BYTES, MAX_INPUT_BYTES};
 pub(crate) use picture::{Channels, Picture};
 pub(crate) use refusal::Refusal;
