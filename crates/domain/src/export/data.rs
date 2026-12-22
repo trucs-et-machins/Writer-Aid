@@ -41,7 +41,8 @@ pub(crate) fn later_keys(meta: &PageMeta) -> Extra {
     let mut keys = meta.extra.clone();
     let date = meta.story_date.as_ref().map(serde_json::to_value);
     let calendar = meta.calendar.as_ref().map(serde_json::to_value);
-    for (key, value) in [(STORY_DATE, date), (CALENDAR, calendar)] {
+    let map = meta.map.as_ref().map(serde_json::to_value);
+    for (key, value) in [(STORY_DATE, date), (CALENDAR, calendar), (MAP, map)] {
         if let Some(Ok(value)) = value {
             keys.insert(key.to_owned(), value);
         }
@@ -49,6 +50,8 @@ pub(crate) fn later_keys(meta: &PageMeta) -> Extra {
     keys
 }
 
+/// Where `later_keys` puts a map spec (added in 0.7, ADR 0029).
+pub(crate) const MAP: &str = "map";
 /// Where `later_keys` puts a story date and a calendar.
 pub(crate) const STORY_DATE: &str = "story_date";
 /// See [`STORY_DATE`].

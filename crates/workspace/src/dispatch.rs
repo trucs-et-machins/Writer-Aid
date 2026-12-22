@@ -4,14 +4,14 @@ use serde_json::Value;
 use wa_api::{
     AddMark, AddWord, AllRelations, AllTitles, ApiError, Appearances, Binder, Call, Capture,
     ClearDictionary, CompileManuscript, Continuity, CreatePage, DeleteMark, EditMark, ExportBackup,
-    ExportMarkdown, FileCapture, FreezeDraft, GetBridge, GetCalendar, GetDictionary, GetGraph,
-    GetLens, GetPage, GetStoryBoard, GetTimeline, HarvestNames, ImportFiles, LinkMentions,
-    ListDevices, ListInbox, ListLedger, ListMarks, ListRelations, ListSnapshots, LockOthers,
-    LooseEnds, ManuscriptDocx, MovePage, PageMarks, PeekPage, PurgePage, ReadPages, RefreshPage,
-    RemoveRelation, RemoveWord, Request, RestorePage, RestoreSnapshot, SaveBody, SaveMeta,
-    SaveRelation, SearchText, SearchTitles, SetBridge, SetCalendar, SetLastOpen, SetMarkDone,
-    TakeSnapshot, TrashPage, UseCalendar, WeekStats, Wiki, WikiTable, WordTotal, decode_args,
-    encode_reply,
+    ExportCheck, ExportMarkdown, FileCapture, FreezeDraft, GetBridge, GetCalendar, GetDictionary,
+    GetGraph, GetLens, GetPage, GetStoryBoard, GetTimeline, HarvestNames, ImportFiles,
+    LinkMentions, ListDevices, ListInbox, ListLedger, ListMarks, ListRelations, ListSnapshots,
+    LockOthers, LooseEnds, ManuscriptDocx, MovePage, PageMarks, PeekPage, PurgePage, ReadPages,
+    RefreshPage, RemoveRelation, RemoveWord, Request, RestorePage, RestoreSnapshot, SaveBody,
+    SaveMeta, SaveRelation, SearchText, SearchTitles, SetBridge, SetCalendar, SetLastOpen,
+    SetMarkDone, TakeSnapshot, TrashPage, UseCalendar, WeekStats, Wiki, WikiTable, WordTotal,
+    decode_args, encode_reply,
 };
 
 use crate::calls::{
@@ -88,6 +88,9 @@ fn story_call(cx: &mut Ctx<'_>, request: &Request) -> Result<Value, ApiError> {
         }),
         ExportBackup::NAME => run(request, |c: ExportBackup| {
             backup::export(cx.state, &c.scope, cx.now)
+        }),
+        ExportCheck::NAME => run(request, |c: ExportCheck| {
+            Ok(backup::check(cx.state, &c.scope))
         }),
         ImportFiles::NAME => run(request, |c: ImportFiles| backup::import(cx, &c)),
         _ => relation_calls(cx, request),

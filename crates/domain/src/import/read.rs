@@ -1,7 +1,7 @@
 //! One page or snapshot file back into the record it was exported from.
 
 use super::front::{Front, Why};
-use crate::export::{CALENDAR, DATA_KEY, PageData, SNAPSHOT_OF_KEY, STORY_DATE, SnapshotData};
+use crate::export::{CALENDAR, DATA_KEY, MAP, PageData, SNAPSHOT_OF_KEY, STORY_DATE, SnapshotData};
 use crate::ids::{PageId, SnapshotId};
 use crate::page::Extra;
 use crate::page::{Page, PageMeta, Status};
@@ -21,6 +21,7 @@ pub(super) fn page(front: &Front, body: &str, now: Timestamp) -> Result<Page, Wh
     let story_date =
         take(&mut data.meta, STORY_DATE).map_err(|()| "the story date is not valid")?;
     let calendar = take(&mut data.meta, CALENDAR).map_err(|()| "the calendar is not valid")?;
+    let map = take(&mut data.meta, MAP).map_err(|()| "the map is not valid")?;
     let created = front.time("created")?.unwrap_or(now);
     let meta = PageMeta {
         kind,
@@ -38,7 +39,7 @@ pub(super) fn page(front: &Front, body: &str, now: Timestamp) -> Result<Page, Wh
         trashed: None,
         story_date,
         calendar,
-        map: None,
+        map,
         extra: data.meta,
     };
     Ok(Page {

@@ -30,7 +30,7 @@ mod yaml;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub use self::compile::compile_manuscript;
-pub(crate) use self::data::{CALENDAR, KEY as DATA_KEY, PageData, STORY_DATE, SnapshotData};
+pub(crate) use self::data::{CALENDAR, KEY as DATA_KEY, MAP, PageData, STORY_DATE, SnapshotData};
 pub use self::docx::{ManuscriptFont, ManuscriptStyle, manuscript_docx, manuscript_file_name};
 pub(crate) use self::front::clean as link_text;
 pub(crate) use self::manifest::FORMAT_KEY;
@@ -103,7 +103,7 @@ pub fn export_backup_marked(
         .filter(|file| file.content.contains(SNAPSHOT_MARK))
         .count();
     let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
-    let manifest = ExportManifest {
+    let mut manifest = ExportManifest {
         format: EXPORT_FORMAT,
         app_version: options.app_version.to_owned(),
         exported: options.now.to_iso().unwrap_or_default(),
@@ -111,10 +111,14 @@ pub fn export_backup_marked(
         pages: count(files.len() - snapshot_files),
         snapshots: count(snapshot_files),
         marks: None,
+        maps: None,
+        images_left_out: None,
         note: manifest::NOTE.to_owned(),
         extra: Extra::new(),
     };
-    let mut manifest = manifest;
+    let counts = counts_of(pages, &exported);
+    manifest.maps = (counts.maps > 0).then_some(counts.maps);
+    manifest.images_left_out = (counts.images_left_out > 0).then_some(counts.images_left_out);
     if let Some((file, marked)) = marks::render(marks.iter().copied(), &exported) {
         manifest.marks = Some(count(marked));
         files.push(file);
@@ -126,6 +130,47 @@ pub fn export_backup_marked(
     });
     files.sort_by(|left, right| left.path.cmp(&right.path));
     files
+}
+
+/// What a backup of `scope` would leave out: map pages and the pictures among them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct BackupCounts {
+    /// Map pages it covers.
+    pub maps: u32,
+    /// Map pages whose picture is not in the backup (pictures are never written yet).
+    pub images_left_out: u32,
+}
+
+/// The [`BackupCounts`] of the backup of `scope` over `pages`.
+pub fn backup_counts(pages: &BTreeMap<PageId, Page>, scope: &ExportScope) -> BackupCounts {
+    let (_files, exported) = build(pages, &BTreeMap::new(), scope);
+    counts_of(pages, &exported)
+}
+
+/// The kind of a map page (ADR 0029).
+const MAP_KIND: &str = "map";
+
+/// The [`BackupCounts`] over the pages `exported` holds.
+fn counts_of(pages: &BTreeMap<PageId, Page>, exported: &BTreeSet<PageId>) -> BackupCounts {
+    let maps: Vec<&Page> = exported
+        .iter()
+        .filter_map(|id| pages.get(id))
+        .filter(|page| page.meta.map.is_some() || page.meta.kind.as_str() == MAP_KIND)
+        .collect();
+    let pictured = maps
+        .iter()
+        .filter(|page| {
+            page.meta
+                .map
+                .as_ref()
+                .is_some_and(|map| map.image.is_some())
+        })
+        .count();
+    let to_u32 = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
+    BackupCounts {
+        maps: to_u32(maps.len()),
+        images_left_out: to_u32(pictured),
+    }
 }
 
 /// The line that marks a snapshot file's front matter.

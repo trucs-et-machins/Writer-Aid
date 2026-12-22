@@ -148,6 +148,23 @@ b6c58e6b25db7c4d2b0302f8a199c4fe85694e9859971cf0f30adb8506dc5c9b  export-1-c/Tem
 5ba7564f403d67f645c7cc5b07648ba3e708e1ae87ec0cd1d3579b01d52a6471  export-1-c/calendar/Story calendar.md
 7cde9b92594b24dc75233b67c811ae1abf2817ba178acb903afd62968dae3ffd  export-1-c/writer-aid-export.json
 5e3ed9643280c9f5cfa98fa3dbd055b61781b73d85c0cb3ed6df6231105b20aa  export-1-c/writer-aid-marks.json
+9e3c78ecd990847e022d67926fffb269c45cc93059ac09c3b17579eea6ecc7db  export-1-d/.writer-aid-export
+b96ac192941db8269f6e1f4b6047ab7fa293c46a713b4609678fded930f1ca90  export-1-d/Characters/Mira.md
+94efa5ec35220c87e83d4ec12f91030725a41a6952bfe9f19a00753fd6e3fb3c  export-1-d/Characters/Mira.snapshots/01 Draft 1.md
+0a79c73c218a88b4e3f7e5d898dd7260356386b31cb4705d446a54afa26ba0fc  export-1-d/Manuscript/01 My Book/01 Chapter 1/01 Chapter 1.md
+ee88029eac51846b222f95a093814e369ab106d95886b76f8a20b5c361febf2b  export-1-d/Manuscript/01 My Book/01 Chapter 1/01 Scene 1.md
+7fc6f2eee498aebd72a7b80736925f28b5357c1ca51b547a04737861b62c2719  export-1-d/Manuscript/01 My Book/01 My Book.md
+4f96cb33e489ef114480b3c5c5dd7bd871dfaa4564c852b2cc3e01ba241d09c7  export-1-d/Templates/Books.md
+ceaf3335c4b128499f06bb4a85bf503911c2520418d0557597121264c4c94c23  export-1-d/Templates/Chapters.md
+57fe1045199739fb37ac20575209f1eba7a2bd43cbe97c13fa314ff5719450ee  export-1-d/Templates/Characters.md
+eb5461db3788fe18bd6e8d40109df9f353c275757904be8343550dba5f25705d  export-1-d/Templates/Inbox.md
+09d763b0e32a08d0094de39068c414e8814c21767fe46e8a320d0745eeca9acd  export-1-d/Templates/Lore.md
+9d2e071c7cdc9fc012ba6b27eee588e58e04d135f1e2babbc969ce90d4a2fdea  export-1-d/Templates/Notes.md
+e3743520792b5d4e3fcd2e4d769aecfbb85780f59d24d8a8855d3321ab53a751  export-1-d/Templates/Parts.md
+abdbbaef5e7843d5946780890af0891c4707fbf8eae3504495e2abc9953e578d  export-1-d/Templates/Places.md
+b33b2cdcdd0f3a495c3ef6c5e6b7f055349c2a06b4239f2f30c04df0e9433a03  export-1-d/Templates/Scenes.md
+294d57e6d3f76cae574a8892440dbc1c8e45ca19d4f634d2247157736f30f0e0  export-1-d/map/Coast.md
+abfcc4eed4b35586026546fb42417d45424bee8fc2266866d62c1c0c474d10c7  export-1-d/writer-aid-export.json
 54d0f286f0af078563e4f2b5ae6050c988eb20f9bd9f556a203292d3cf41f339  format-2-a/expected.json
 a44aef8e8f45e464bb17956addb19146101e5d56c98ccec40ee76afeeff12d7f  format-2-a/secret.sealed
 193f4c47abc365a27489c379642cfe0311ff21ef357d8e547ec6e6e4451786d6  format-2-a/v2/devices/0000000000000000000000000e.wa
