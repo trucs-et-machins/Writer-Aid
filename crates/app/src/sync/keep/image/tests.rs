@@ -3,7 +3,7 @@ use wa_domain::Id;
 use wa_sync::Content;
 use wa_vault::{KdfParams, ObjectKind, Profile, Vault, seal_object};
 
-use super::{check, content, same_blob, same_contents};
+use super::{check, content, same_blob, same_contents, set_aside};
 use crate::load::Object;
 
 const ID: [u8; 16] = [7; 16];
@@ -111,4 +111,24 @@ fn a_blob_is_live_when_it_opens_and_unreadable_when_damaged() {
     let blob = object(ObjectKind::Blob);
     assert_eq!(content(&vault, blob, &good), Content::Live);
     assert_eq!(content(&vault, blob, b"damaged"), Content::Unreadable);
+}
+
+#[test]
+fn a_damaged_blob_set_aside_again_with_the_same_bytes_is_kept_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let paths = crate::paths::Paths::new(dir.path().join("vault"));
+    let blob = object(ObjectKind::Blob);
+    set_aside(&paths, blob, b"damaged").unwrap();
+    set_aside(&paths, blob, b"damaged").unwrap();
+    assert_eq!(
+        std::fs::read_dir(paths.kept()).unwrap().count(),
+        1,
+        "kept once"
+    );
+    set_aside(&paths, blob, b"other damage").unwrap();
+    assert_eq!(
+        std::fs::read_dir(paths.kept()).unwrap().count(),
+        2,
+        "other bytes are kept"
+    );
 }

@@ -2,7 +2,11 @@
 //! object before it is installed. Two copies of one image, after a re-key carried it by two
 //! devices, are the same image. Attachment metadata is the same when its contents are.
 
+use std::fs;
+use std::path::Path;
+
 use serde_json::Value;
+use wa_domain::Id;
 use wa_sync::{Content, SyncError};
 use wa_vault::{ObjectKind, Vault, fsx};
 
@@ -49,10 +53,28 @@ pub(crate) fn same_contents(vault: &Vault, object: Object, ours: &[u8], theirs: 
 /// Sets a damaged image blob aside under `kept/`, named as the re-key carry names one, so the
 /// good copy can take its place.
 pub(crate) fn set_aside(paths: &Paths, object: Object, sealed: &[u8]) -> Result<(), AppError> {
+    if kept_copy(&paths.kept(), object, sealed) {
+        return Ok(());
+    }
     let name = crate::paths::free_damaged_name(&paths.kept(), ObjectKind::Blob, &object.id)?;
     fsx::write_atomic(&name, sealed)?;
     log::warn!("sync set a damaged image aside under local/kept");
     Ok(())
+}
+
+/// Whether `kept` already holds these bytes as a damaged copy of this blob: a failed install
+/// sets the blob aside again each round, and the same bytes are kept once.
+fn kept_copy(kept: &Path, object: Object, sealed: &[u8]) -> bool {
+    let folder = ObjectKind::Blob.folder().unwrap_or_default();
+    let prefix = format!("{folder}-{}-damaged", Id::<()>::from_bytes(object.id));
+    fs::read_dir(kept)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .any(|entry| {
+            entry.file_name().to_string_lossy().starts_with(&prefix)
+                && fs::read(entry.path()).is_ok_and(|bytes| bytes == sealed)
+        })
 }
 
 /// What a blob version is for the sync: `Live` when it opens as this blob, `Unreadable` when
