@@ -103,6 +103,7 @@ sequenceDiagram
   through every older slot owed). Empty devices join the vault in use. Before each format 3
   round `rekeyed::outrun` reads the chain from `v3/vault.json`: a generation that lost to
   another re-key stops, stages the winner, and sets its writes aside (`follow/lost.rs`).
+- **Images follow a re-key** (`session/follow/images.rs`, ADR 0027): the stale import (after a round) carries blobs, then metadata, into the new folder, one file at a time, never failing the pages; `stale-pages.done` marks the pages done, the note stays while an image is pending.
 - **Change and re-key from here** (`rekey/`, ADR 0020, 0026): `rekey.change_passphrase` (format 3
   only) retires every other slot, then syncs. `rekey.start` holds `rounds`, sends what waits,
   stages in `v3/local/rekey/`, journals (`rekey.json`, no key), sends with `Expect::Absent`,
@@ -110,7 +111,7 @@ sequenceDiagram
   the stub over the old header, `Expect::Rev`), renames the stage into the new slot and writes
   `active` last; `rekey.resume` needs the new passphrase. Both turn fingerprint unlock off.
   After each format 3 round `after_round` rewrites lost stubs and counts late writes in older
-  generations; `rekey.remove_old` removes them all, refused until every listed device followed.
+  generations; `rekey.remove_old` removes them all, refused until every listed device followed and images are safe (`rekey/images.rs`, ADR 0027).
 - `vault.create` takes `creating`, then `rounds`, so it never overlaps a join; it is refused
   with a remote set or objects without `vault.json`. Joining rules: [sync](../../docs/architecture/sync.md).
 - `VaultStore` stamps each write with the version in memory as its parent, except stale saves
@@ -137,7 +138,7 @@ sequenceDiagram
 
 ## Tests and pitfalls
 
-`cargo test -p wa-app --locked` (about 130 tests, ~40 s; `tests/editor*.rs` and `screen.rs` drive the real save queue, more seeds with `WA_EDITOR_CASES`; `rescue.rs` saves to purged pages; `prefix.rs` the format folder; `golden/` the fixtures (`older.rs`: 0.5.2's frozen mark types refuse setups and payoffs, ADR 0025); `calendar.rs` the calendar on two devices; joins use `tests/remote.rs`, never the network; `tests/canary.rs` greps every file for secrets). Desktop build:
+`cargo test -p wa-app --locked` (about 130 tests, ~40 s; `tests/editor*.rs` and `screen.rs` drive the real save queue, more seeds with `WA_EDITOR_CASES`; `rescue.rs` saves to purged pages; `prefix.rs` the format folder; `golden/` the fixtures (`older.rs`: 0.5.2's frozen mark types refuse setups and payoffs, ADR 0025); `calendar.rs` the calendar on two devices; joins use `tests/remote.rs`, never the network; `tests/rekey/dropbox_*.rs` run remove-old over an in-memory Dropbox `Http` (`dropbox_http.rs`); `image_states.rs`, `race_images.rs` the image states and a rival race; `tests/canary.rs` greps every file for secrets). Desktop build:
 `cd crates/app && cargo tauri build --debug --no-bundle -- --locked`.
 
 - `shell::context` carries the crate's one `#[expect]`: `generate_context!` expands to

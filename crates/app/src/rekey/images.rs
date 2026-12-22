@@ -1,0 +1,142 @@
+//! What `rekey.remove_old` checks about images (ADR 0027), before any folder is removed.
+//!
+//! An image is known from the metadata in an older folder (a gone marker does not count),
+//! or from a file set aside in an older or this `kept/`. The survey of what is known is in
+//! [`survey()`]. An image is here when its metadata and its bytes both open in the new
+//! generation. Then:
+//! - an image not here, while an older copy opens, or an image here but not in the shared
+//!   place, is refused without a way out: the next sync or start brings it across;
+//! - an image not here and with no readable older copy is lost. It is listed, and the
+//!   writer confirms the exact list (`rekey.remove_old_confirmed`); the confirmation is kept
+//!   in this device's `local/`, never in the vault.
+//!
+//! The shared place is listed only when an image is known. PR 9 must connect the picture
+//! states to this check and replace the name and marker reads in `survey`.
+
+mod survey;
+
+use wa_api::{ApiError, LostImage, RemoveOldRefusal};
+use wa_sync::{Remote, Versioned};
+
+use wa_vault::fsx;
+
+use crate::error::AppError;
+use crate::paths::Paths;
+use crate::session::SessionManager;
+use crate::session::follow::images;
+use crate::sync::rekeyed;
+use survey::{CONFIRMED, both_listed, older_copies, read_confirmed, survey};
+
+/// The paths of the new generation's files in the sync place.
+///
+/// # Errors
+/// Errors from the remote's listing.
+pub(crate) fn shared_listing(
+    remote: &mut dyn Remote,
+    paths: &Paths,
+) -> Result<Vec<String>, AppError> {
+    let listed = Versioned::scoped(remote, rekeyed::scope_of(paths)).list()?;
+    Ok(listed.into_iter().map(|entry| entry.path).collect())
+}
+
+/// Refuses with a typed reason while an image is not safe to lose; otherwise leaves every
+/// file as it is. `remote` is the sync place, taken for the re-key; `None` without one.
+///
+/// # Errors
+/// [`ApiError::RemoveOld`] with the reason; I/O errors; an older folder that cannot be read.
+pub(crate) fn check(
+    manager: &SessionManager,
+    paths: &Paths,
+    older: &[Paths],
+    remote: Option<&mut dyn Remote>,
+    confirmed: &[String],
+) -> Result<(), AppError> {
+    let known = survey(manager, paths, older)?;
+    if known.is_empty() {
+        return Ok(());
+    }
+    let shared = match remote {
+        Some(remote) => Some(shared_listing(remote, paths)?),
+        None => None,
+    };
+    let (mut waiting, mut lost) = (0_u32, Vec::new());
+    for item in known {
+        let there = shared
+            .as_deref()
+            .map(|listed| both_listed(listed, &item.id));
+        match (item.here, there, item.old_copy) {
+            (true, None | Some(true), _) => {},
+            (true, Some(false), _) | (false, Some(true), _) | (false, None | Some(false), true) => {
+                waiting = waiting.saturating_add(1);
+            },
+            (false, None | Some(false), false) => lost.push(item.image),
+        }
+    }
+    if waiting > 0 {
+        return Err(refusal(RemoveOldRefusal::NotCopied { count: waiting }));
+    }
+    confirm(paths, lost, confirmed)
+}
+
+/// Goes on when every lost image is confirmed, storing the confirmation; otherwise refuses
+/// with the list still to confirm.
+fn confirm(paths: &Paths, lost: Vec<LostImage>, confirmed: &[String]) -> Result<(), AppError> {
+    let local = paths.local();
+    let mut known = read_confirmed(&local)?;
+    let pending: Vec<LostImage> = lost
+        .into_iter()
+        .filter(|image| !known.contains(&image.id))
+        .collect();
+    if pending.is_empty() {
+        return Ok(());
+    }
+    let mut asked = confirmed.to_vec();
+    let mut listed: Vec<String> = pending.iter().map(|image| image.id.clone()).collect();
+    asked.sort();
+    asked.dedup();
+    listed.sort();
+    if asked == listed {
+        known.extend(confirmed.iter().cloned());
+        known.sort();
+        known.dedup();
+        let bytes = serde_json::to_vec(&known).map_err(|_err| AppError::Malformed)?;
+        fsx::write_atomic(&local.join(CONFIRMED), &bytes)?;
+        return Ok(());
+    }
+    Err(refusal(RemoveOldRefusal::LostImages { images: pending }))
+}
+
+const fn refusal(reason: RemoveOldRefusal) -> AppError {
+    AppError::Api(ApiError::RemoveOld(reason))
+}
+
+/// Brings across, before the check, what the older folders hold and the new generation does
+/// not open: a copy damaged here is set aside and written again from the older copy. A
+/// read or write that fails refuses without a way out; an unreadable older copy is left to
+/// the check, which lists it as lost.
+///
+/// # Errors
+/// [`ApiError::Locked`]; [`RemoveOldRefusal::NotCopied`] for failed reads or writes.
+pub(crate) fn bring_across(
+    manager: &SessionManager,
+    paths: &Paths,
+    older: &[Paths],
+) -> Result<(), AppError> {
+    let mut inner = manager.lock();
+    let open = inner.session.unlocked_mut().ok_or(ApiError::Locked)?;
+    let mut total = images::Carried::default();
+    for (old, kept) in older_copies(open.vault(), older)? {
+        total.add(images::carry(
+            &old,
+            open.vault(),
+            (&kept, &paths.kept()),
+            &images::IMAGE_KINDS,
+        ));
+    }
+    if total.failed > 0 {
+        return Err(refusal(RemoveOldRefusal::NotCopied {
+            count: total.failed,
+        }));
+    }
+    Ok(())
+}

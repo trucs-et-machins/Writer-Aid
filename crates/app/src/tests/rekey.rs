@@ -2,9 +2,15 @@
 //! stops syncing and says why, follows with the new passphrase into `v3/` and gets back
 //! what it never sent as copies; an unfinished re-key changes nothing for anyone.
 
+mod dropbox_http;
+mod dropbox_images;
 mod flow;
+mod image_states;
+mod images;
+mod images_chain;
 mod interrupted;
 mod passphrase;
+mod race_images;
 mod safety;
 mod second;
 mod second_safety;

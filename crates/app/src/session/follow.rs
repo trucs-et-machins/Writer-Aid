@@ -18,6 +18,7 @@ use crate::load::Object;
 use crate::paths::Paths;
 use crate::sync::rekeyed;
 
+pub(crate) mod images;
 mod lost;
 
 pub(crate) use lost::stash_lost;
@@ -81,33 +82,66 @@ pub(crate) fn carry_secret(
     Ok(())
 }
 
+/// In the new slot's `local/`: the pages of the stale note are carried, so only images wait.
+pub(crate) const PAGES_DONE: &str = "stale-pages.done";
+
 /// After a round that brought everything: sets aside, to import, every version the old
-/// copy here holds, its own conflicts too. Import keeps only what the new vault lacks: what
-/// this device never sent, and what reached `v2/` after the re-key copied it (catch-up).
-/// Done once; on any error all of it is retried.
+/// copies here hold, then carries the images they hold that this generation does not open
+/// (ADR 0027). Images go one file at a time and never block the pages. The note stays while
+/// an image is still to bring across, and pages are not carried again once their marker is
+/// written. Pages are retried at the next round on any error; the images are tried once per
+/// unlock, so a pending image waits for the next unlock once that try has run.
 pub(crate) fn import_stale(inner: &mut Inner, paths: &Paths) {
     let file = paths.local().join(STALE);
+    let marker = paths.local().join(PAGES_DONE);
     if paths.active() != Format::V3 || !file.is_file() {
         return;
     }
     let Some(open) = inner.session.unlocked_mut() else {
         return;
     };
-    match carry_stale(open.vault(), paths, &file) {
-        Ok(count) => {
-            if let Err(err) = fsx::remove_optional(&file) {
-                log::warn!("the stale import is done but its note stays: {err}");
-            }
-            log::info!("{count} versions written under the old key are set aside to import");
-        },
-        Err(err) => log::warn!("versions written under the old key wait: {err}"),
+    if marker.is_file() && open.image_passes > 0 {
+        return;
     }
+    let copies = match copies(open.vault(), paths, &file) {
+        Ok(copies) => copies,
+        Err(err) => return log::warn!("versions written under the old key wait: {err}"),
+    };
+    if !marker.is_file() {
+        match carry_pages(open.vault(), paths, &copies) {
+            Ok(count) => {
+                if let Err(err) = fsx::write_atomic(&marker, b"") {
+                    return log::warn!("the pages are carried but their marker waits: {err}");
+                }
+                log::info!("{count} versions written under the old key are set aside to import");
+            },
+            Err(err) => return log::warn!("versions written under the old key wait: {err}"),
+        }
+    }
+    open.image_passes = open.image_passes.saturating_add(1);
+    let mut carried = images::Carried::default();
+    for (old, old_paths) in &copies {
+        carried.add(images::carry(
+            old,
+            open.vault(),
+            (&old_paths.kept(), &paths.kept()),
+            &images::IMAGE_KINDS,
+        ));
+    }
+    if carried.pending() > 0 {
+        return log::warn!("{} images wait for a later start", carried.pending());
+    }
+    for done in [&file, &marker] {
+        if let Err(err) = fsx::remove_optional(done) {
+            log::warn!("the stale import is done but a note stays: {err}");
+        }
+    }
+    log::info!("images are across: {} written", carried.written);
 }
 
-/// Carries every older copy `file` names, and the one each of those still owed, so a
-/// device that followed twice before a full round loses nothing.
-fn carry_stale(vault: &Vault, paths: &Paths, file: &Path) -> Result<usize, AppError> {
-    let mut count = 0_usize;
+/// The older copies the note chain names, newest first, each opened under its key.
+fn copies(vault: &Vault, paths: &Paths, file: &Path) -> Result<Vec<(Vault, Paths)>, AppError> {
+    let mut found = Vec::new();
     let mut next = Some(file.to_path_buf());
     for _generation in 0..HOPS {
         let Some(note) = next.take() else {
@@ -119,13 +153,18 @@ fn carry_stale(vault: &Vault, paths: &Paths, file: &Path) -> Result<usize, AppEr
             log::warn!("the older copy to bring over is no longer here");
             break;
         };
-        count += carry_copy(
-            &open_previous(vault, &old_paths.vault(), id)?,
-            vault,
-            paths,
-            &old_paths,
-        )?;
+        let old = open_previous(vault, &old_paths.vault(), id)?;
         next = Some(old_paths.local().join(STALE)).filter(|older| older.is_file());
+        found.push((old, old_paths));
+    }
+    Ok(found)
+}
+
+/// Carries the pages and other versions of every copy; the count of versions set aside.
+fn carry_pages(vault: &Vault, paths: &Paths, copies: &[(Vault, Paths)]) -> Result<usize, AppError> {
+    let mut count = 0_usize;
+    for (old, old_paths) in copies {
+        count += carry_copy(old, vault, paths, old_paths)?;
     }
     Ok(count)
 }

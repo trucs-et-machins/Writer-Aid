@@ -96,6 +96,48 @@ impl Call for RemoveOldVault {
     type Reply = RekeyStatus;
 }
 
+/// Removes the old folder like [`RemoveOldVault`], after the writer confirms the images it
+/// refused for as lost: `acknowledge` must be the exact list the refusal named.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConfirmRemoveOldVault {
+    /// The ids of the lost images, as the refusal listed them.
+    pub acknowledge: Vec<String>,
+}
+
+impl Call for ConfirmRemoveOldVault {
+    const NAME: &'static str = "rekey.remove_old_confirmed";
+    type Reply = RekeyStatus;
+}
+
+/// Why `rekey.remove_old` refused, with what the writer can do about it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "reason", rename_all = "snake_case")]
+pub enum RemoveOldRefusal {
+    /// Images this device knows are not safe to remove yet: the new generation does not open
+    /// them here, or the sync place does not hold them. Nothing confirms this; the next
+    /// sync or start brings the images across. Refused without a way out.
+    NotCopied {
+        /// How many images are not copied.
+        count: u32,
+    },
+    /// Images lost everywhere or unreadable. Confirm with [`ConfirmRemoveOldVault`].
+    LostImages {
+        /// The images, by id, size and (if its metadata can be read) name.
+        images: Vec<LostImage>,
+    },
+}
+
+/// An image that is lost everywhere or cannot be read.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LostImage {
+    /// The image's id, as a file name without `.wa`.
+    pub id: String,
+    /// The size of its stored bytes, in bytes (0 if none are here).
+    pub bytes: u64,
+    /// Its name, only when the metadata can be read.
+    pub name: Option<String>,
+}
+
 /// A re-key, as the UI shows it.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RekeyStatus {

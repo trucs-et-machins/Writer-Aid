@@ -28,6 +28,9 @@ pub(crate) struct Unlocked {
     /// Vault files that could not be read: damaged, or from a newer app. They are never
     /// written by an edit.
     unread: BTreeSet<(&'static str, [u8; 16])>,
+    /// Image carries run since this unlock (ADR 0027): once one has run, a pending image
+    /// waits for the next unlock.
+    pub(crate) image_passes: u32,
 }
 
 impl Unlocked {
@@ -73,6 +76,7 @@ impl Unlocked {
             unreadable: 0,
             floor,
             unread: skipped.into_iter().map(Object::key).collect(),
+            image_passes: 0,
         })
     }
 

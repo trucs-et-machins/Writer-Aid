@@ -46,7 +46,8 @@
   10. **The way out when images are lost everywhere.** *Comes later.* Remove-old never
       deletes an image that is only in `kept/`. For an image lost everywhere or
       unreadable, the app lists it by name; the writer confirms; the app remembers that
-      confirmation locally (never in the vault); remove-old then goes on.
+      confirmation locally (never in the vault); remove-old then goes on. An older folder
+      whose images cannot be opened keeps the hard refusal: nothing there is removed.
 - **Consequences:**
   - Before kinds 7 and 8 join `ObjectKind::SYNCED` and the sync folder list, proof that the
     last released app skips `attachments/` and `blobs/` (the real v0.6.1 run) is a condition.
@@ -70,3 +71,14 @@
   and a replacing write; the blob is never in the synced set; the vectors for kinds 7 and 8
   were checked once with a separate implementation (not in the repository). Golden fixtures and the existing vectors are
   unchanged.
+- **Update (2026-12-22, PR 87 review):** catch-up runs from the stale import after a round, never
+  from the unlock: blobs first, then metadata, each file on its own; a damaged new copy is set
+  aside under `kept/` before the good one is written; failures are counted and retried, and the
+  note stays while an image is pending (`stale-pages.done` records that the pages are carried).
+  Remove-old first brings across what older folders hold, then refuses with a plain
+  `NotCopied` for an image the new generation does not open (or the place does not hold), and
+  lists only the lost ones for confirmation. A kept image is listed like any other. The shared
+  listing is read only when an image is known. The race loser's images are sealed under the
+  older key into its `kept/` (ADR 0026), so the winner carries them.
+  Not yet done: a Dropbox-level test of remove-old, and a test of several missed re-keys
+  through the real path (the chain is walked; remove-old brings across every older folder).

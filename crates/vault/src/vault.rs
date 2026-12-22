@@ -6,6 +6,7 @@ pub(crate) mod device;
 pub(crate) mod peek;
 mod recover;
 pub(crate) mod rekey;
+pub(crate) mod stored;
 #[cfg(test)]
 mod tests;
 

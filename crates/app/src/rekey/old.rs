@@ -5,11 +5,12 @@ use wa_api::{ApiError, RekeyStatus, RemoteKind};
 use wa_sync::{FORMAT_DIR, FORMAT3_DIR, Remote, Scope, SyncError, SyncState, Versioned};
 use wa_vault::{Format, HEADER_FILE, Header, Moved, Vault, fsx};
 
+use super::images;
 use super::{journal, place, status};
 use crate::error::AppError;
 use crate::paths::{Paths, Slot};
 use crate::session::SessionManager;
-use crate::session::follow::STALE;
+use crate::session::follow::{PAGES_DONE, STALE};
 use crate::sync::rekeyed::{self, generation};
 
 /// After a format 3 round, while an older copy is here: writes each older generation's
@@ -51,18 +52,23 @@ pub(crate) fn after_round(manager: &SessionManager, remote: &mut dyn Remote) -> 
 }
 
 /// `rekey.remove_old`: removes every older generation's files from the sync place (their
-/// stubs stay, so older versions still stop) and this device's older copies.
+/// stubs stay, so older versions still stop) and this device's older copies. `confirmed`
+/// lists the lost images the writer confirmed; `rekey.remove_old` passes none.
 ///
 /// # Errors
 /// Refused before the re-key is complete here, while what this device wrote under an old
-/// key waits to be brought over, or while a device in the list has not followed.
-pub(crate) fn remove_old(manager: &SessionManager) -> Result<RekeyStatus, AppError> {
+/// key waits to be brought over, while a device in the list has not followed, or while an
+/// image is kept aside, missing, or lost and not confirmed ([`images::check`]).
+pub(crate) fn remove_old(
+    manager: &SessionManager,
+    confirmed: &[String],
+) -> Result<RekeyStatus, AppError> {
     let paths = &manager.paths;
     let rounds = manager.rounds();
     if paths.active() != Format::V3 || journal::load(paths).is_some() {
         return Err(AppError::invalid("finish the re-key first"));
     }
-    if paths.local().join(STALE).is_file() {
+    if paths.local().join(STALE).is_file() && !paths.local().join(PAGES_DONE).is_file() {
         return Err(AppError::invalid(
             "what this device wrote under the old key is not brought over yet: sync first",
         ));
@@ -80,9 +86,14 @@ pub(crate) fn remove_old(manager: &SessionManager) -> Result<RekeyStatus, AppErr
             .live
             .take()
             .ok_or_else(|| AppError::invalid("sync must work to remove the old folder"))?;
-        let removed = remove_there(paths, &mut *remote, &older);
+        let checked = images::bring_across(manager, paths, &older)
+            .and_then(|()| images::check(manager, paths, &older, Some(&mut *remote), confirmed));
+        let removed = checked.and_then(|()| remove_there(paths, &mut *remote, &older));
         manager.lock().live = Some(remote);
         removed?;
+    } else {
+        images::bring_across(manager, paths, &older)?;
+        images::check(manager, paths, &older, None, confirmed)?;
     }
     for slot in &older {
         remove_here(slot)?;
@@ -199,7 +210,10 @@ fn remove_here(slot: &Paths) -> Result<(), AppError> {
         slot.dropbox_secret(),
         slot.biometric(),
     ];
-    for file in files.into_iter().chain([slot.local().join(STALE)]) {
+    for file in files
+        .into_iter()
+        .chain([slot.local().join(STALE), slot.local().join(PAGES_DONE)])
+    {
         fsx::remove_optional(&file)?;
     }
     Ok(())

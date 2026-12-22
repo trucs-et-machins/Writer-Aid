@@ -75,8 +75,8 @@ pub use pages::{
 };
 pub use progress::{GetBridge, SetBridge, SetLastOpen, WeekStats, WordTotal};
 pub use rekey::{
-    CancelRekey, ChangePassphrase, ConfirmNewWords, GetNewWords, GetRekey, RekeyStatus, RekeyStep,
-    RemoveOldVault, ResumeRekey, StartRekey,
+    CancelRekey, ChangePassphrase, ConfirmNewWords, ConfirmRemoveOldVault, GetNewWords, GetRekey,
+    LostImage, RekeyStatus, RekeyStep, RemoveOldRefusal, RemoveOldVault, ResumeRekey, StartRekey,
 };
 pub use relations::{
     AllRelations, ListRelations, RelationDraft, RelationGroup, RelationRow, RemoveRelation,
@@ -165,6 +165,9 @@ pub enum ApiError {
     /// This build or platform cannot do that.
     #[error("not supported here: {0}")]
     Unsupported(String),
+    /// `rekey.remove_old` refused; the reason says what to do.
+    #[error("the old folder is kept: an image is not safe to remove")]
+    RemoveOld(RemoveOldRefusal),
 }
 
 /// Decodes the arguments of a request into the call type `C`.

@@ -9,6 +9,7 @@
 //! lost connection is resumed or cancelled; older slots stay whole until removed on purpose.
 
 mod change;
+mod images;
 mod journal;
 mod old;
 mod place;
@@ -17,8 +18,9 @@ mod words;
 
 use serde_json::Value;
 use wa_api::{
-    ApiError, Call, CancelRekey, ChangePassphrase, ConfirmNewWords, GetNewWords, GetRekey,
-    RekeyStatus, RekeyStep, RemoveOldVault, Request, ResumeRekey, StartRekey,
+    ApiError, Call, CancelRekey, ChangePassphrase, ConfirmNewWords, ConfirmRemoveOldVault,
+    GetNewWords, GetRekey, RekeyStatus, RekeyStep, RemoveOldVault, Request, ResumeRekey,
+    StartRekey,
 };
 use wa_vault::Format;
 
@@ -42,7 +44,10 @@ pub(crate) fn handle(manager: &SessionManager, request: Request) -> Result<Value
         GetRekey::NAME => reply(&request, |GetRekey| Ok(status(manager))),
         GetNewWords::NAME => words(manager),
         CancelRekey::NAME => reply(&request, |CancelRekey| cancel(manager)),
-        RemoveOldVault::NAME => reply(&request, |RemoveOldVault| remove_old(manager)),
+        RemoveOldVault::NAME => reply(&request, |RemoveOldVault| remove_old(manager, &[])),
+        ConfirmRemoveOldVault::NAME => reply(&request, |c: ConfirmRemoveOldVault| {
+            remove_old(manager, &c.acknowledge)
+        }),
         _ => Err(ApiError::Invalid(format!("unknown call {}", request.name))),
     }
 }

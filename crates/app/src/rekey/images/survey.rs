@@ -1,0 +1,233 @@
+//! The survey of images this device knows, and where each stands in the new generation.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use serde_json::Value;
+use wa_api::{ApiError, LostImage};
+use wa_domain::Id;
+use wa_vault::{
+    ObjectKind, Vault, VaultError, fsx, open_previous, read_kept, read_stored, stored_ids,
+};
+
+use crate::error::AppError;
+use crate::paths::Paths;
+use crate::session::SessionManager;
+use crate::session::follow::images::image_of_name;
+
+/// The lost images the writer confirmed, in this device's `local/` (a JSON list of ids).
+pub(super) const CONFIRMED: &str = "lost-images.json";
+
+/// One image this device knows, and where it stands.
+pub(super) struct Known {
+    /// The raw id.
+    pub(super) id: [u8; 16],
+    /// What the refusal lists if it is lost.
+    pub(super) image: LostImage,
+    /// Whether its metadata and bytes open in the new generation.
+    pub(super) here: bool,
+    /// Whether an older folder or set-aside file holds bytes that open.
+    pub(super) old_copy: bool,
+}
+
+/// The images known here and whether each is here, and whether an older copy opens.
+pub(super) fn survey(
+    manager: &SessionManager,
+    paths: &Paths,
+    older: &[Paths],
+) -> Result<Vec<Known>, AppError> {
+    let mut inner = manager.lock();
+    let open = inner.session.unlocked_mut().ok_or(ApiError::Locked)?;
+    let current = open.vault();
+    let copies = older_copies(current, older)?;
+    let mut ids: BTreeMap<[u8; 16], LostImage> = BTreeMap::new();
+    let mut gone: BTreeSet<[u8; 16]> = BTreeSet::new();
+    for (old, _) in &copies {
+        for id in stored_ids(old, ObjectKind::Attachment)? {
+            match image_of(old, &id)? {
+                Some(image) => {
+                    ids.entry(id).or_insert(image);
+                },
+                None => {
+                    gone.insert(id);
+                },
+            }
+        }
+    }
+    for (_, kept) in &copies {
+        for id in kept_ids(kept).into_iter().chain(kept_ids(&paths.kept())) {
+            if !gone.contains(&id) {
+                ids.entry(id).or_insert_with(|| unknown_image(id));
+            }
+        }
+    }
+    let mut known = Vec::new();
+    for (id, mut image) in ids {
+        let here = opens(current, ObjectKind::Attachment, &id, None)?
+            && opens(current, ObjectKind::Blob, &id, None)?;
+        let old_copy = old_copy(&copies, &id, &mut image)?;
+        known.push(Known {
+            id,
+            image,
+            here,
+            old_copy,
+        });
+    }
+    Ok(known)
+}
+
+/// Whether an older folder or its `kept/` holds an image; older folders with none are not
+/// opened at all.
+pub(super) fn holds_images(slot: &Paths) -> bool {
+    let vault = slot.vault();
+    let folder = |name: &str| vault.join(name).is_dir();
+    folder("attachments") || folder("blobs") || !kept_ids(&slot.kept()).is_empty()
+}
+
+/// An image known only from a file set aside: no name, no size yet.
+fn unknown_image(id: [u8; 16]) -> LostImage {
+    LostImage {
+        id: Id::<()>::from_bytes(id).to_string(),
+        bytes: 0,
+        name: None,
+    }
+}
+
+/// The image one metadata file describes; `None` for a gone marker.
+/// PR 9 replaces this read with the metadata parser.
+fn image_of(old: &Vault, id: &[u8; 16]) -> Result<Option<LostImage>, AppError> {
+    let object = Id::<()>::from_bytes(*id);
+    let (name, live) = match read_stored(old, ObjectKind::Attachment, &object) {
+        Ok(Some(plain)) => match serde_json::from_slice::<Value>(&plain) {
+            Ok(json) => (
+                json.get("name").and_then(Value::as_str).map(str::to_owned),
+                json.get("state").and_then(Value::as_str) != Some("gone"),
+            ),
+            Err(_) => (None, true),
+        },
+        Ok(None) | Err(VaultError::Damaged) => (None, true),
+        Err(err) => return Err(err.into()),
+    };
+    let bytes = blob_len(&old.dir().join("blobs"), &object);
+    Ok(live.then(|| LostImage {
+        id: object.to_string(),
+        bytes,
+        name,
+    }))
+}
+
+/// Whether `vault` opens the file of `id` of `kind` (at `path`, or its own folder).
+fn opens(
+    vault: &Vault,
+    kind: ObjectKind,
+    id: &[u8; 16],
+    path: Option<&Path>,
+) -> Result<bool, AppError> {
+    let object = Id::<()>::from_bytes(*id);
+    let at = match path {
+        Some(path) => path.to_path_buf(),
+        None => vault
+            .dir()
+            .join(kind.folder().unwrap_or_default())
+            .join(format!("{object}.wa")),
+    };
+    match read_kept(vault, kind, &object, &at) {
+        Ok(found) => Ok(found.is_some()),
+        Err(VaultError::Damaged) => Ok(false),
+        Err(err) => Err(err.into()),
+    }
+}
+
+/// Whether an older folder or set-aside file holds bytes of `id` that open; the size of
+/// those bytes goes in `image` when it has none yet.
+fn old_copy(
+    copies: &[(Vault, PathBuf)],
+    id: &[u8; 16],
+    image: &mut LostImage,
+) -> Result<bool, AppError> {
+    let mut found = false;
+    for (old, kept) in copies {
+        if opens(old, ObjectKind::Blob, id, None)? {
+            found = true;
+        }
+        for file in set_aside(kept, id) {
+            found |= opens(old, ObjectKind::Blob, id, Some(&file))?;
+        }
+    }
+    if image.bytes == 0 {
+        image.bytes = copies
+            .iter()
+            .map(|(old, _)| blob_len(&old.dir().join("blobs"), &Id::<()>::from_bytes(*id)))
+            .max()
+            .unwrap_or(0);
+    }
+    Ok(found)
+}
+
+/// The length of the blob file of `object` in `folder`, 0 if none.
+fn blob_len(folder: &Path, object: &Id<()>) -> u64 {
+    fs::metadata(folder.join(format!("{object}.wa"))).map_or(0, |meta| meta.len())
+}
+
+/// The ids of the image files set aside in `kept`.
+fn kept_ids(kept: &Path) -> Vec<[u8; 16]> {
+    let Ok(entries) = fs::read_dir(kept) else {
+        return Vec::new();
+    };
+    entries
+        .filter_map(|entry| {
+            let name = entry.ok()?.file_name();
+            image_of_name(name.to_str()?).map(|(_kind, id)| id)
+        })
+        .collect()
+}
+
+/// The files set aside in `kept` for the image `id`.
+fn set_aside(kept: &Path, id: &[u8; 16]) -> Vec<PathBuf> {
+    let object = Id::<()>::from_bytes(*id).to_string();
+    let Ok(entries) = fs::read_dir(kept) else {
+        return Vec::new();
+    };
+    entries
+        .filter_map(|entry| {
+            let path = entry.ok()?.path();
+            let name = path.file_name()?.to_str()?;
+            (image_of_name(name).is_some() && name.contains(&object)).then_some(path)
+        })
+        .collect()
+}
+
+/// Whether the place's listing holds both the metadata and the blob of `id`.
+pub(super) fn both_listed(listed: &[String], id: &[u8; 16]) -> bool {
+    let name = format!("{}.wa", Id::<()>::from_bytes(*id));
+    let has = |folder: &str| listed.contains(&format!("{folder}/{name}"));
+    has("attachments") && has("blobs")
+}
+
+/// The confirmed ids, empty when none were confirmed.
+pub(super) fn read_confirmed(local: &Path) -> Result<Vec<String>, AppError> {
+    match fsx::read_optional(&local.join(CONFIRMED))? {
+        Some(bytes) => serde_json::from_slice(&bytes).map_err(|_err| AppError::Malformed),
+        None => Ok(Vec::new()),
+    }
+}
+
+/// The older folders that hold images, opened under their keys, with their `kept/`.
+pub(super) fn older_copies(
+    current: &Vault,
+    older: &[Paths],
+) -> Result<Vec<(Vault, PathBuf)>, AppError> {
+    let mut copies = Vec::new();
+    for slot in older {
+        if !holds_images(slot) {
+            continue;
+        }
+        let header = Vault::read_header(&slot.vault())?;
+        let old = open_previous(current, &slot.vault(), header.vault_id()).map_err(|_err| {
+            AppError::invalid("an older folder could not be read: nothing was removed")
+        })?;
+        copies.push((old, slot.kept()));
+    }
+    Ok(copies)
+}
