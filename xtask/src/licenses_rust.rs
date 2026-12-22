@@ -13,7 +13,7 @@ const MIT: &str = include_str!("../licenses/rust/MIT.txt");
 const APACHE_2: &str = include_str!("../licenses/rust/Apache-2.0.txt");
 const UNICODE_3: &str = include_str!("../licenses/rust/Unicode-3.0.txt");
 /// The copyright holder, as written in the Rust project's `COPYRIGHT.html`.
-const HOLDER: &str = "The Rust Project Developers (see https://thanks.rust-lang.org)";
+pub(crate) const HOLDER: &str = "The Rust Project Developers (see https://thanks.rust-lang.org)";
 /// The vendored packages, relative to the sysroot.
 const VENDOR: &str = "lib/rustlib/src/rust/library/vendor";
 
