@@ -30,6 +30,7 @@ pub(super) fn merge(
         return agree(round, path, &theirs, rev);
     }
     let plan = blob_plan(round, path, &mine, &theirs)
+        .or_else(|| write_once_plan(round, path, &mine, &theirs))
         .unwrap_or_else(|| decide(round, path, &mine, &theirs, standing(round, path, edited)));
     match plan {
         Plan::Wait => skip(round, path),
@@ -82,6 +83,23 @@ fn blob_plan(round: &Round<'_>, path: &str, mine: &[u8], theirs: &[u8]) -> Optio
         (Content::Unreadable, Content::Unreadable) => Some(Plan::Damaged),
         (Content::Unreadable, Content::Live) => Some(Plan::KeepOurs),
         (Content::Live, Content::Unreadable) => Some(Plan::Ours),
+        _ => None,
+    }
+}
+
+/// The plan when one attachment version is gone and the other live (ADR 0027): the metadata
+/// is write-once, so the gone marker replaces the live record in either direction, and no
+/// copy is kept. `None` for every other case.
+fn write_once_plan(round: &Round<'_>, path: &str, mine: &[u8], theirs: &[u8]) -> Option<Plan> {
+    if !layout::is_attachment(path) {
+        return None;
+    }
+    match (
+        round.sink.inspect(path, mine),
+        round.sink.inspect(path, theirs),
+    ) {
+        (Content::Live, Content::Gone) => Some(Plan::Theirs),
+        (Content::Gone, Content::Live) => Some(Plan::Ours),
         _ => None,
     }
 }

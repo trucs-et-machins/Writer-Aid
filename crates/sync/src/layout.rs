@@ -47,6 +47,16 @@ pub(crate) fn is_generation(name: &str) -> bool {
 /// the engine's blob path: last in a round, one failure at a time.
 pub(crate) const BLOB_DIR: &str = "blobs";
 
+/// True for `attachments/<id>.wa`, the metadata of an image: write-once, live and then gone.
+pub(crate) fn is_attachment(path: &str) -> bool {
+    let mut parts = path.rsplit('/');
+    let file = parts.next();
+    parts.next() == Some("attachments")
+        && file
+            .and_then(|name| name.strip_suffix(".wa"))
+            .is_some_and(is_id)
+}
+
 /// True for `blobs/<id>.wa`, an image blob. Blobs are larger, come last in a round and
 /// have their hashes kept (see `local::blob_cache`).
 pub fn is_blob(path: &str) -> bool {
