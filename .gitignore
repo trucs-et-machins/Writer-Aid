@@ -1,4 +1,5 @@
 /target
+/release-files/
 /.idea/
 node_modules/
 /editor/dist/
