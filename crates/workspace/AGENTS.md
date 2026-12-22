@@ -40,7 +40,7 @@ flowchart TD
 | `forget_snapshot(id)` | A snapshot file can no longer be read: drop it from memory, write nothing |
 | `purge_leftover_snapshots(now)` | Markers for snapshots of purged pages that arrived later or a failed write left ([ADR 0016](../../docs/adr/0016-snapshot-tombstones.md)) |
 | `relations()` → `Relations` | `apply`, `forget`, `get`, `add_copy` (flagged `conflict`), `flagged` (open copies), `bury`, `sweep` (markers for relationships of purged pages, never for flagged copies; [ADR 0018](../../docs/adr/0018-relationship-records.md)) |
-| `pins()` → `Pins` | `save` (`base` is the `updated` time seen; changed since → `Conflict`), `remove` (marker), `get`, `shown`, `on_map`, `apply`, `forget`, `bury`, `add_copy` (flagged `conflict`), `flagged`, `sweep` (markers for pins of purged pages or maps, only once a purge marker exists; never for flagged copies; [ADR 0029](../../docs/adr/0029-maps-and-pins.md)) |
+| `pins()` → `Pins` | `save` (`base` is the draft the writer started from; a different held pin → `Conflict`), `remove` (marker), `get`, `shown`, `on_map`, `apply`, `forget`, `bury`, `add_copy` (flagged `conflict`), `flagged`, `sweep` (markers for pins of purged pages or maps, only once a purge marker exists; never for flagged copies; [ADR 0029](../../docs/adr/0029-maps-and-pins.md)) |
 | `marks()` → `Marks` | `apply`, `forget`, `add_copy` (another mark, false if its id was used), `bury`, `open_conflicts`, `sweep` (markers for marks of purged pages; one changed after the purge is kept as a conflict; [ADR 0019](../../docs/adr/0019-reading-marks.md)) |
 | `store()`, `store_mut()` | The store (pending counts live there) |
 | `Store`, `StoreError`, `MemoryStore`, `Loaded` | The storage port and its in-memory version |

@@ -58,6 +58,6 @@
 ## Rules for saving, removing and sweeping (PR 12)
 
 - A save or removal reaches memory only after the store accepted the write.
-- A save takes the pin's `updated` time as `base`; a changed pin answers `Conflict`. A save clears `conflict`.
+- A save takes the draft the writer started from (map, page, x, y, label) as `base`; a held pin that differs answers `Conflict`. A save clears `conflict`.
 - Trash hides a pin without writing. A purge of its page or map marks it, except a `conflict` copy.
 - The sweep marks only pins whose page or map has a purge marker; one that has not arrived yet stays.

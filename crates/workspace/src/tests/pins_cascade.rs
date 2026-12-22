@@ -104,3 +104,26 @@ fn a_pin_whose_page_or_map_has_not_arrived_is_never_swept() {
     assert!(ws.pins().get(pin_n(1)).is_some() && ws.pins().get(pin_n(2)).is_some());
     assert!(ws.store().pin_tombstones.is_empty(), "no marker is written");
 }
+
+#[test]
+fn a_refused_marker_keeps_the_pin_and_the_sweep_writes_it() {
+    let mut ws = fresh();
+    let (map, spot) = (map_page(&mut ws, "Coast"), spot_page(&mut ws, "Iris"));
+    let kept = save(&mut ws, map, spot, "").unwrap();
+    ws.store_mut().refuse_pins.insert(kept);
+    page_call(&mut ws, "page.trash", spot);
+    page_call(&mut ws, "page.purge", spot);
+    assert!(ws.pins().get(kept).is_some(), "the pin stays held");
+    assert!(ws.store().pins.contains_key(&kept), "and stored");
+    assert!(
+        !ws.store().pin_tombstones.contains_key(&kept),
+        "no marker yet"
+    );
+    ws.store_mut().refuse_pins.remove(&kept);
+    assert_eq!(
+        ws.pins().sweep(at(1)).unwrap(),
+        1,
+        "the sweep writes the marker"
+    );
+    assert!(ws.store().pin_tombstones.contains_key(&kept));
+}

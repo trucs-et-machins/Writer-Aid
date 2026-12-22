@@ -101,8 +101,8 @@ impl<S: Store> Pins<'_, S> {
         self.workspace.cx(now).remove_pin(id)
     }
 
-    /// Adds a pin (`id` is `None`), or changes the pin `id` when `base` is the `updated` time
-    /// the writer saw. Answers the saved pin's id.
+    /// Adds a pin (`id` is `None`), or changes the pin `id` when `base` is the draft the writer
+    /// started from. Answers the saved pin's id.
     ///
     /// # Errors
     /// Refusals as [`ApiError::Pin`], [`ApiError::Conflict`] for a stale base, `NotFound`, or
@@ -111,7 +111,7 @@ impl<S: Store> Pins<'_, S> {
         &mut self,
         draft: PinDraft,
         id: Option<PinId>,
-        base: Option<Timestamp>,
+        base: Option<&PinDraft>,
         now: Timestamp,
     ) -> Result<PinId, ApiError> {
         rules::save(&mut self.workspace.cx(now), draft, id, base)

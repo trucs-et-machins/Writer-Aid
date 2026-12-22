@@ -32,6 +32,7 @@ mod perf;
 mod pins;
 mod pins_cascade;
 mod pins_props;
+mod pins_save;
 mod progress;
 mod props;
 mod purge_snapshots;
