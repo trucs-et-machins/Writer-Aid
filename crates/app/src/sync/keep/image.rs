@@ -5,8 +5,7 @@
 use std::fs;
 use std::path::Path;
 
-use serde_json::Value;
-use wa_domain::Id;
+use wa_domain::{AttachmentRecord, Id};
 use wa_sync::{Content, SyncError};
 use wa_vault::{ObjectKind, Vault, fsx};
 
@@ -94,13 +93,10 @@ pub(crate) fn content(vault: &Vault, object: Object, sealed: &[u8]) -> Content {
         return blob_content(vault, object, sealed);
     }
     match peek::open_theirs(vault, object, sealed) {
-        Ok(Some(plain)) => match serde_json::from_slice::<Value>(&plain) {
-            Ok(json) => match json.get("state").and_then(Value::as_str) {
-                Some("gone") => Content::Gone,
-                Some("live") => Content::Live,
-                _ => Content::Sealed,
-            },
-            Err(_) => Content::Sealed,
+        Ok(Some(plain)) => match AttachmentRecord::read(&plain) {
+            Ok(AttachmentRecord::Gone(_)) => Content::Gone,
+            Ok(AttachmentRecord::Live(_)) => Content::Live,
+            Ok(AttachmentRecord::Other(_)) | Err(_) => Content::Sealed,
         },
         Ok(None) => Content::Unreadable,
         Err(_) => Content::Sealed,

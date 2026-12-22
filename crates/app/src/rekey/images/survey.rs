@@ -6,9 +6,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use serde_json::Value;
 use wa_api::{ApiError, LostImage};
-use wa_domain::Id;
+use wa_domain::{AttachmentRecord, Id};
 use wa_vault::{
     ObjectKind, Vault, VaultError, fsx, open_previous, read_kept, read_stored, stored_ids,
 };
@@ -102,15 +101,11 @@ fn unknown_image(id: [u8; 16]) -> LostImage {
 }
 
 /// The image one metadata file describes; `None` for a gone marker.
-/// PR 9 replaces this read with the metadata parser.
 fn image_of(old: &Vault, id: &[u8; 16]) -> Result<Option<LostImage>, AppError> {
     let object = Id::<()>::from_bytes(*id);
     let (name, live) = match read_stored(old, ObjectKind::Attachment, &object) {
-        Ok(Some(plain)) => match serde_json::from_slice::<Value>(&plain) {
-            Ok(json) => (
-                json.get("name").and_then(Value::as_str).map(str::to_owned),
-                json.get("state").and_then(Value::as_str) != Some("gone"),
-            ),
+        Ok(Some(plain)) => match AttachmentRecord::read(&plain) {
+            Ok(record) => (record.name().map(str::to_owned), !record.is_gone()),
             Err(_) => (None, true),
         },
         Ok(None) | Err(VaultError::Damaged) => (None, true),

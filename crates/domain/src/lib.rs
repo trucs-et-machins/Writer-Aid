@@ -4,6 +4,7 @@
 //! "now" in). Other crates encrypt, persist, index and sync these types.
 //! Read `AGENTS.md` next to this crate before changing anything.
 
+mod attachment;
 mod calendar;
 mod device;
 mod export;
@@ -27,6 +28,10 @@ mod story_date;
 mod time;
 mod words;
 
+pub use attachment::{
+    Attachment, AttachmentError, AttachmentRecord, AttachmentTombstone, BlobFile, MIMES, NAME_MAX,
+    OtherRecord, PictureState, SIDE_MAX, STORED_MAX, picture_state,
+};
 pub use calendar::{
     CalendarDate, MAX_DAY, MAX_MONTH_DAYS, MAX_MONTHS, MAX_WEEKDAYS, Month, StoryCalendar,
     from_plain_day, plain_day,

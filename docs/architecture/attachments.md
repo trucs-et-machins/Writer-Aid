@@ -18,6 +18,27 @@ changing any of it.
 - Kind 9 is reserved for pins (ADR 0029). It is not used here.
 - Blob bytes are never read as text.
 
+## The metadata record
+
+`attachments/<id>.wa` holds one `AttachmentRecord` (`crates/domain/src/attachment.rs`):
+
+- **Live:** `{state:"live", id, name, mime, width, height, bytes, sha256, created}` plus unknown
+  keys in `extra`. Missing fields take their defaults, as older records were written.
+- **Gone:** `{state:"gone", id, deleted}`. A removed picture; the marker wins over a live record.
+- **Other:** a state this version does not know. It is read, shown by its name where it has one,
+  and written back exactly as read. Nothing writes over it.
+
+Limits, checked before a write: name 1 to 255 characters (the contract sets none; this is a choice),
+sides 1 to 4096 pixels, stored bytes 1 to 8 MiB, `image/jpeg` or `image/png`, SHA-256 in lower-case
+hex. The store (`crates/app/src/attachments/store.rs`) writes a live record once, then at most a
+gone marker; it never writes over a gone marker, a record of another state or a file that does not
+read. Unlock reads only `attachments/`: a blob is never opened there.
+
+`picture_state` (domain) gives the state of a picture from its record and the blob's file check:
+a gone marker is removed; a live record with its blob file is here, without one not yet here; a
+blob that an earlier open found unreadable is damaged. Unlock never opens a blob, so right after
+unlock a present blob reads as here until somebody opens it.
+
 ## Size caps
 
 | Kind | Content cap | Largest file (envelope) |
