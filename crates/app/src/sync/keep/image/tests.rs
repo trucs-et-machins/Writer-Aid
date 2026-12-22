@@ -3,7 +3,7 @@ use wa_domain::Id;
 use wa_sync::Content;
 use wa_vault::{KdfParams, ObjectKind, Profile, Vault, seal_object};
 
-use super::{blob_content, check, content, same_blob, same_contents};
+use super::{check, content, same_blob, same_contents};
 use crate::load::Object;
 
 const ID: [u8; 16] = [7; 16];
@@ -109,6 +109,6 @@ fn a_blob_is_live_when_it_opens_and_unreadable_when_damaged() {
     let vault = vault(dir.path());
     let good = sealed(&vault, ObjectKind::Blob, b"picture bytes");
     let blob = object(ObjectKind::Blob);
-    assert_eq!(blob_content(&vault, blob, &good), Content::Live);
-    assert_eq!(blob_content(&vault, blob, b"damaged"), Content::Unreadable);
+    assert_eq!(content(&vault, blob, &good), Content::Live);
+    assert_eq!(content(&vault, blob, b"damaged"), Content::Unreadable);
 }
