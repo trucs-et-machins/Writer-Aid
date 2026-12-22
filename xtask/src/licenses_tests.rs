@@ -1,6 +1,20 @@
 //! Tests for the pure part of `cargo xtask licenses`.
 
-use crate::licenses_text::{APACHE_2, Component, Group, fallback, group, render, tidy};
+use crate::licenses_borrowed::LISTED;
+use crate::licenses_text::{
+    APACHE_2, Component, Group, IJG_SENTENCE, fallback, group, render, tidy,
+};
+
+/// Collapses all whitespace: texts that differ only in spacing share one copy in the file.
+fn flat(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The notices of the listed crates shipped with the given `name version` labels.
+fn borrowed_notices(shipped: &[&str]) -> Vec<Component> {
+    let labels: Vec<String> = shipped.iter().map(|label| (*label).to_owned()).collect();
+    crate::licenses_borrowed::components(&labels).unwrap()
+}
 
 fn component(label: &str, texts: &[&str]) -> Component {
     Component {
@@ -103,12 +117,7 @@ fn the_file_names_the_independent_jpeg_group_and_every_notice() {
     let borrowed = crate::licenses_borrowed::components(&["png 0.18.1".to_owned()]);
     components.extend(borrowed.unwrap());
     let out = render(components.len(), &[], &group(&components));
-    assert!(
-        out.contains(
-            "Note: this software is based in part on the work of the Independent JPEG Group."
-        ),
-        "intro sentence"
-    );
+    assert!(out.contains(IJG_SENTENCE), "intro sentence");
     for needle in [
         "Sean Barrett",
         "Tatu Saloranta",
@@ -119,4 +128,84 @@ fn the_file_names_the_independent_jpeg_group_and_every_notice() {
         assert!(out.contains(needle), "{needle}");
     }
     assert!(!out.contains("/home/"), "no local path");
+}
+
+#[test]
+fn every_listed_and_installer_text_appears_whole() {
+    let shipped: Vec<String> = LISTED
+        .iter()
+        .map(|entry| format!("{} {}", entry.name, entry.version))
+        .collect();
+    let mut components = crate::licenses_borrowed::components(&shipped).unwrap();
+    components.extend(crate::licenses_installer::components());
+    let out = flat(&render(components.len(), &[], &group(&components)));
+    for entry in LISTED {
+        for text in entry.texts {
+            assert!(
+                out.contains(&flat(text)),
+                "{} {}",
+                entry.name,
+                entry.version
+            );
+        }
+    }
+    for part in crate::licenses_installer::components() {
+        for text in &part.texts {
+            assert!(out.contains(&flat(text)), "{}", part.label);
+        }
+    }
+}
+
+#[test]
+fn shipped_image_webp_and_jpeg_decoder_bring_their_notices() {
+    let found = borrowed_notices(&["image-webp 0.2.5", "jpeg-decoder 0.3.2"]);
+    let labels: Vec<&str> = found.iter().map(|c| c.label.as_str()).collect();
+    assert!(
+        labels
+            .iter()
+            .any(|l| l.starts_with("image-webp 0.2.5 (borrowed code")),
+        "{labels:?}"
+    );
+    assert!(
+        labels
+            .iter()
+            .any(|l| l.starts_with("jpeg-decoder 0.3.2 (borrowed code")),
+        "{labels:?}"
+    );
+    let out = flat(&render(found.len(), &[], &group(&found)));
+    for entry in LISTED
+        .iter()
+        .filter(|e| e.name == "image-webp" || e.name == "jpeg-decoder")
+    {
+        for text in entry.texts {
+            assert!(out.contains(&flat(text)), "{}", entry.name);
+        }
+    }
+}
+
+#[test]
+fn the_about_page_carries_the_same_sentence() {
+    let about = include_str!("../../crates/ui/src/screens/settings/about.rs");
+    assert!(about.contains(IJG_SENTENCE), "About page sentence");
+}
+
+#[test]
+fn the_rust_standard_library_comes_from_the_toolchain() {
+    let found = crate::licenses_rust::components().unwrap();
+    assert!(
+        found[0].label.starts_with("Rust standard library "),
+        "{}",
+        found[0].label
+    );
+    assert!(found.len() > 10, "vendored packages");
+    let project = &found[0].texts[0];
+    assert!(project.contains("The Rust Project Developers (see https://thanks.rust-lang.org)"));
+    assert!(!project.contains("<year>"), "year placeholder replaced");
+    assert!(
+        found
+            .iter()
+            .skip(1)
+            .all(|c| c.label.ends_with("(in the Rust standard library)")),
+        "vendored labels"
+    );
 }

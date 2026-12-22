@@ -30,6 +30,7 @@ mod licenses_cargo;
 mod licenses_files;
 mod licenses_installer;
 mod licenses_npm;
+mod licenses_rust;
 #[cfg(test)]
 mod licenses_tests;
 mod licenses_text;

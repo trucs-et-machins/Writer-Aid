@@ -8,7 +8,7 @@
 use crate::failure::Failure;
 use crate::licenses_text::{APACHE_2, Component, group, render};
 use crate::util::{capture, cmd, root, run as run_cmd, say, write_atomic};
-use crate::{licenses_borrowed, licenses_cargo, licenses_installer, licenses_npm};
+use crate::{licenses_borrowed, licenses_cargo, licenses_installer, licenses_npm, licenses_rust};
 
 const GATE: &str = "licenses";
 /// Where the file is written, relative to the repository root.
@@ -99,6 +99,7 @@ fn generate() -> Result<String, Failure> {
     components.extend(licenses_npm::components(&npm).map_err(fail)?);
     components.extend(assets()?);
     components.extend(licenses_installer::components());
+    components.extend(licenses_rust::components().map_err(fail)?);
     let groups = group(&components);
     Ok(render(components.len(), &mpl, &groups))
 }

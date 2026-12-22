@@ -9,6 +9,7 @@ const CHROMIUM: &str = include_str!("../licenses/borrowed/chromium-LICENSE.txt")
 const STB_MIT: &str = include_str!("../licenses/borrowed/stb-MIT.txt");
 const IJG: &str = include_str!("../licenses/borrowed/ijg-LEGAL-ISSUES.txt");
 const OXIPNG: &str = include_str!("../licenses/borrowed/oxipng-LICENSE.txt");
+const JDCOLEXT: &str = include_str!("../licenses/borrowed/libjpeg-turbo-jdcolext-header.txt");
 
 /// Borrowed code in one crate version: its origin and the notices of that origin.
 pub(crate) struct Borrowed {
@@ -23,7 +24,7 @@ pub(crate) struct Borrowed {
 }
 
 /// The listed crates. A listed crate that is not shipped is skipped.
-const LISTED: &[Borrowed] = &[
+pub(crate) const LISTED: &[Borrowed] = &[
     Borrowed {
         name: "image-webp",
         version: "0.2.5",
@@ -40,7 +41,7 @@ const LISTED: &[Borrowed] = &[
         name: "jpeg-decoder",
         version: "0.3.2",
         origin: "stb and the Independent JPEG Group",
-        texts: &[STB_MIT, IJG],
+        texts: &[STB_MIT, IJG, JDCOLEXT],
     },
     Borrowed {
         name: "png",
