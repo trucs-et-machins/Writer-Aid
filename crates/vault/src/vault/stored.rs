@@ -23,7 +23,21 @@ pub fn read_stored<K>(
     id: &Id<K>,
 ) -> Result<Option<Zeroizing<Vec<u8>>>, VaultError> {
     let path = layout::object_path(&vault.dir, kind, id.as_bytes())?;
-    let Some(sealed) = layout::read_object(&path, size::envelope_max(kind))? else {
+    read_kept(vault, kind, id, &path)
+}
+
+/// Decrypts the file at `path` as the object `id` of `kind` in `vault`, with the same size
+/// check as [`read_stored`]; `None` if there is no file.
+///
+/// # Errors
+/// As [`read_stored`].
+pub fn read_kept<K>(
+    vault: &Vault,
+    kind: ObjectKind,
+    id: &Id<K>,
+    path: &std::path::Path,
+) -> Result<Option<Zeroizing<Vec<u8>>>, VaultError> {
+    let Some(sealed) = layout::read_object(path, size::envelope_max(kind))? else {
         return Ok(None);
     };
     open_object(vault, kind, id, &sealed).map(Some)

@@ -1,137 +1,155 @@
-//! The image carry on synthetic vaults: two generations with different keys, the new one
-//! built without images, as an app that does not know them would leave it.
+//! The image carry on synthetic vaults: two generations with different keys. The real path
+//! (unlock and the stale import) is in `tests/rekey/images.rs`.
 
 use std::fs;
+use std::path::Path;
 
 use secrecy::SecretString;
 use wa_domain::Id;
-use wa_vault::{
-    KdfParams, ObjectKind, Profile, Vault, VaultError, has_stored, read_stored, write_new_object,
-};
+use wa_vault::{KdfParams, ObjectKind, Profile, Vault, read_stored, write_new_object};
 
-use super::{IMAGE_KINDS, carry};
+use super::{Carried, IMAGE_KINDS, carry, stash};
 
-fn vault_in(dir: &std::path::Path, words: &str) -> Vault {
+fn vault_in(dir: &Path, words: &str) -> Vault {
     let pass = SecretString::from(format!("synthetic passphrase: {words}"));
     Vault::create(dir, &pass, Profile::Synthetic, KdfParams::fast_insecure())
         .expect("synthetic vault")
         .0
 }
 
-fn picture(id: &Id<()>, kind: ObjectKind, vault: &Vault, body: &[u8]) {
-    write_new_object(vault, kind, id, body).expect("write");
-}
-
-fn old_with_image(dir: &std::path::Path) -> (Vault, Id<()>) {
+fn old_with_image(dir: &Path) -> (Vault, Id<()>) {
     let old = vault_in(dir, "old");
     let id = Id::<()>::from_bytes([7; 16]);
-    picture(
-        &id,
-        ObjectKind::Attachment,
+    write_new_object(
         &old,
+        ObjectKind::Attachment,
+        &id,
         br#"{"state":"live","name":"x"}"#,
-    );
-    picture(&id, ObjectKind::Blob, &old, b"picture bytes");
+    )
+    .unwrap();
+    write_new_object(&old, ObjectKind::Blob, &id, b"picture bytes").unwrap();
     (old, id)
 }
 
+fn run(old: &Vault, new: &Vault, kinds: &[ObjectKind]) -> Carried {
+    carry(
+        old,
+        new,
+        (&old.dir().join("kept"), &new.dir().join("kept")),
+        kinds,
+    )
+}
+
 #[test]
-fn an_image_the_new_generation_lacks_is_carried_into_its_folder() {
+fn an_image_the_new_folder_lacks_is_written_into_it_and_the_old_copy_stays() {
     let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let (old, id) = old_with_image(a.path());
     let new = vault_in(b.path(), "new");
-    let carried = carry(&old, &new, &IMAGE_KINDS).unwrap();
+    let carried = run(&old, &new, &IMAGE_KINDS);
     assert_eq!(
-        (carried.written, carried.present, carried.unreadable),
+        (carried.written, carried.present, carried.pending()),
         (2, 0, 0)
     );
     let blob = read_stored(&new, ObjectKind::Blob, &id).unwrap().unwrap();
     assert_eq!(blob.as_slice(), b"picture bytes");
+    assert!(read_stored(&old, ObjectKind::Blob, &id).unwrap().is_some());
+}
+
+#[test]
+fn a_crash_between_blob_and_metadata_is_finished_by_the_next_carry() {
+    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (old, id) = old_with_image(a.path());
+    let new = vault_in(b.path(), "new");
+    assert_eq!(run(&old, &new, &[ObjectKind::Blob]).written, 1);
     assert!(
-        has_stored(&old, ObjectKind::Blob, id.as_bytes()).unwrap(),
-        "old copy stays"
+        read_stored(&new, ObjectKind::Attachment, &id)
+            .unwrap()
+            .is_none()
+    );
+    let again = run(&old, &new, &IMAGE_KINDS);
+    assert_eq!((again.written, again.present), (1, 1));
+    assert!(
+        read_stored(&new, ObjectKind::Attachment, &id)
+            .unwrap()
+            .is_some()
     );
 }
 
 #[test]
-fn a_file_the_new_folder_has_is_never_replaced() {
+fn a_good_copy_in_the_new_folder_is_never_replaced() {
     let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let (old, id) = old_with_image(a.path());
     let new = vault_in(b.path(), "new");
-    picture(&id, ObjectKind::Blob, &new, b"already here");
-    let carried = carry(&old, &new, &IMAGE_KINDS).unwrap();
-    assert_eq!((carried.written, carried.present), (1, 1));
+    write_new_object(&new, ObjectKind::Blob, &id, b"already here").unwrap();
+    let carried = run(&old, &new, &IMAGE_KINDS);
+    assert_eq!(
+        (carried.written, carried.present, carried.repaired),
+        (1, 1, 0)
+    );
     let blob = read_stored(&new, ObjectKind::Blob, &id).unwrap().unwrap();
     assert_eq!(blob.as_slice(), b"already here");
 }
 
 #[test]
-fn a_carry_repeated_after_a_crash_adds_only_what_is_missing() {
+fn a_damaged_new_copy_is_set_aside_under_kept_and_the_good_one_written() {
     let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let (old, id) = old_with_image(a.path());
     let new = vault_in(b.path(), "new");
-    carry(&old, &new, &IMAGE_KINDS).unwrap();
-    let again = carry(&old, &new, &IMAGE_KINDS).unwrap();
-    assert_eq!((again.written, again.present), (0, 2));
-    let blob_path = b.path().join("blobs").join(format!("{id}.wa"));
-    fs::remove_file(&blob_path).unwrap();
-    let after_crash = carry(&old, &new, &IMAGE_KINDS).unwrap();
-    assert_eq!((after_crash.written, after_crash.present), (1, 1));
-    assert!(has_stored(&new, ObjectKind::Blob, id.as_bytes()).unwrap());
+    let folder = b.path().join("blobs");
+    fs::create_dir_all(&folder).unwrap();
+    wa_vault::fsx::write_atomic(&folder.join(format!("{id}.wa")), b"damaged copy").unwrap();
+    let carried = run(&old, &new, &IMAGE_KINDS);
+    assert_eq!(
+        (carried.repaired, carried.written, carried.pending()),
+        (1, 2, 0)
+    );
+    let blob = read_stored(&new, ObjectKind::Blob, &id).unwrap().unwrap();
+    assert_eq!(blob.as_slice(), b"picture bytes");
+    let set_aside = b.path().join("kept").join(format!("blobs-{id}-damaged.wa"));
+    assert_eq!(fs::read(set_aside).unwrap(), b"damaged copy");
 }
 
 #[test]
-fn a_corrupted_blob_stays_in_the_old_folder_and_is_counted() {
+fn a_corrupted_old_blob_stays_where_it_is_and_is_counted() {
     let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let (old, id) = old_with_image(a.path());
     let bad = a.path().join("blobs").join(format!("{id}.wa"));
     wa_vault::fsx::write_atomic(&bad, b"not an envelope at all").unwrap();
     let new = vault_in(b.path(), "new");
-    let carried = carry(&old, &new, &IMAGE_KINDS).unwrap();
+    let carried = run(&old, &new, &IMAGE_KINDS);
     assert_eq!((carried.written, carried.unreadable), (1, 1));
-    assert!(!has_stored(&new, ObjectKind::Blob, id.as_bytes()).unwrap());
+    assert!(read_stored(&new, ObjectKind::Blob, &id).unwrap().is_none());
     assert_eq!(fs::read(&bad).unwrap(), b"not an envelope at all");
 }
 
 #[test]
-fn a_file_longer_than_its_kind_allows_is_refused_before_it_is_read() {
+fn an_old_blob_longer_than_its_kind_allows_is_refused_before_it_is_read() {
     let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let (old, id) = old_with_image(a.path());
     let big = a.path().join("blobs").join(format!("{id}.wa"));
     wa_vault::fsx::write_atomic(&big, &vec![0_u8; 20 << 20]).unwrap();
     let new = vault_in(b.path(), "new");
-    let carried = carry(&old, &new, &IMAGE_KINDS).unwrap();
-    assert_eq!(carried.unreadable, 1);
-    let read = read_stored(&old, ObjectKind::Blob, &id);
-    assert!(matches!(read, Err(VaultError::Damaged)));
+    assert_eq!(run(&old, &new, &[ObjectKind::Blob]).unreadable, 1);
 }
 
 #[test]
-fn only_the_kinds_given_are_carried() {
+fn an_image_set_aside_by_a_lost_race_is_carried_from_kept() {
     let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
-    let (old, id) = old_with_image(a.path());
-    let new = vault_in(b.path(), "new");
-    let carried = carry(&old, &new, &[ObjectKind::Blob]).unwrap();
-    assert_eq!(carried.written, 1);
-    assert!(has_stored(&new, ObjectKind::Blob, id.as_bytes()).unwrap());
-    assert!(!has_stored(&new, ObjectKind::Attachment, id.as_bytes()).unwrap());
-}
-
-#[test]
-fn a_blob_copied_into_another_vault_does_not_open() {
-    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
-    let (old, id) = old_with_image(a.path());
-    let other = vault_in(b.path(), "other");
-    let folder = b.path().join("blobs");
-    fs::create_dir_all(&folder).unwrap();
-    fs::copy(
-        a.path().join("blobs").join(format!("{id}.wa")),
-        folder.join(format!("{id}.wa")),
-    )
-    .unwrap();
-    assert!(matches!(
-        read_stored(&other, ObjectKind::Blob, &id),
-        Err(VaultError::Damaged)
-    ));
-    read_stored(&old, ObjectKind::Blob, &id).unwrap();
+    let (ours, id) = old_with_image(a.path());
+    let older = vault_in(b.path(), "older");
+    let failed = stash(&ours, &older, &b.path().join("kept"));
+    assert_eq!(failed, 0);
+    let winner_dir = tempfile::tempdir().unwrap();
+    let winner = vault_in(winner_dir.path(), "winner");
+    let carried = carry(
+        &older,
+        &winner,
+        (&b.path().join("kept"), &winner_dir.path().join("kept")),
+        &IMAGE_KINDS,
+    );
+    assert_eq!(carried.written, 2, "{carried:?}");
+    let blob = read_stored(&winner, ObjectKind::Blob, &id)
+        .unwrap()
+        .unwrap();
+    assert_eq!(blob.as_slice(), b"picture bytes");
 }

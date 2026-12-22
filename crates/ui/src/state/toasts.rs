@@ -87,7 +87,7 @@ pub fn error_text(error: &ApiError) -> String {
         ApiError::Sync(_) => "Sync did not finish. Your words are safe on this device.".to_owned(),
         ApiError::Unsupported(why) => format!("Not available here: {why}."),
         ApiError::RemoveOld(_) => {
-            "The old folder was kept: an image is not safe to remove yet. Nothing was removed."
+            "Some pictures are not safe to remove yet. Nothing was removed. Sync this device, then try again."
                 .to_owned()
         },
     }

@@ -113,9 +113,9 @@ impl Call for ConfirmRemoveOldVault {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "reason", rename_all = "snake_case")]
 pub enum RemoveOldRefusal {
-    /// An older folder's `kept/` holds an attachment or a blob, set aside by a sync.
-    KeptHere,
-    /// Images this device knows are not in the sync place yet; the count of them.
+    /// Images this device knows are not safe to remove yet: the new generation does not open
+    /// them here, or the sync place does not hold them. Nothing confirms this; the next
+    /// sync or start brings the images across. Refused without a way out.
     NotCopied {
         /// How many images are not copied.
         count: u32,

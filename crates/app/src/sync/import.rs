@@ -14,6 +14,7 @@ use super::keep::{self, Version};
 use crate::error::AppError;
 use crate::load::Object;
 use crate::paths::Paths;
+use crate::session::follow::images;
 use crate::session::{Inner, Unlocked};
 
 /// Imports every version set aside, and counts the ones that could not be read. Then
@@ -33,6 +34,13 @@ pub(crate) fn import_kept(inner: &mut Inner, paths: &Paths, now: Timestamp) {
     let pending = open.workspace.store().pending();
     let mut unreadable = 0_u32;
     for file in files {
+        if file
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(images::is_image_file)
+        {
+            continue;
+        }
         match import(open, paths, &file, now) {
             Ok(true) => {},
             Ok(false) => unreadable = unreadable.saturating_add(1),

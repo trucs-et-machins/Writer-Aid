@@ -10,7 +10,7 @@ use super::{journal, place, status};
 use crate::error::AppError;
 use crate::paths::{Paths, Slot};
 use crate::session::SessionManager;
-use crate::session::follow::STALE;
+use crate::session::follow::{PAGES_DONE, STALE};
 use crate::sync::rekeyed::{self, generation};
 
 /// After a format 3 round, while an older copy is here: writes each older generation's
@@ -68,7 +68,7 @@ pub(crate) fn remove_old(
     if paths.active() != Format::V3 || journal::load(paths).is_some() {
         return Err(AppError::invalid("finish the re-key first"));
     }
-    if paths.local().join(STALE).is_file() {
+    if paths.local().join(STALE).is_file() && !paths.local().join(PAGES_DONE).is_file() {
         return Err(AppError::invalid(
             "what this device wrote under the old key is not brought over yet: sync first",
         ));
@@ -86,12 +86,13 @@ pub(crate) fn remove_old(
             .live
             .take()
             .ok_or_else(|| AppError::invalid("sync must work to remove the old folder"))?;
-        let checked = images::shared_listing(&mut *remote, paths)
-            .and_then(|shared| images::check(manager, paths, &older, Some(&shared), confirmed));
+        let checked = images::bring_across(manager, paths, &older)
+            .and_then(|()| images::check(manager, paths, &older, Some(&mut *remote), confirmed));
         let removed = checked.and_then(|()| remove_there(paths, &mut *remote, &older));
         manager.lock().live = Some(remote);
         removed?;
     } else {
+        images::bring_across(manager, paths, &older)?;
         images::check(manager, paths, &older, None, confirmed)?;
     }
     for slot in &older {
@@ -204,7 +205,10 @@ fn remove_here(slot: &Paths) -> Result<(), AppError> {
         gone(&dir)?;
     }
     let files = [slot.sync_state(), slot.dropbox_secret(), slot.biometric()];
-    for file in files.into_iter().chain([slot.local().join(STALE)]) {
+    for file in files
+        .into_iter()
+        .chain([slot.local().join(STALE), slot.local().join(PAGES_DONE)])
+    {
         fsx::remove_optional(&file)?;
     }
     Ok(())
