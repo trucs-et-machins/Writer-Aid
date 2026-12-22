@@ -25,6 +25,7 @@ mod locked_blob;
 mod orphans;
 mod passphrase;
 mod pins;
+mod pins_kept;
 mod pins_race;
 mod place_guard;
 mod race_images;

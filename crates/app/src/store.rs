@@ -145,6 +145,29 @@ impl VaultStore {
         self.pending = self.pending.saturating_add(1);
         Ok(())
     }
+
+    /// Stores a version set aside here as it is, with the lineage it came with. It counts as an
+    /// unsynced write, as any write does.
+    pub(crate) fn keep_version(
+        &mut self,
+        object: Object,
+        plain: &[u8],
+        lineage: Lineage,
+    ) -> Result<(), StoreError> {
+        let id = Id::<()>::from_bytes(object.id);
+        self.vault
+            .write(object.kind, &id, plain)
+            .map_err(|err| StoreError::Write(err.to_string()))?;
+        self.heads.insert(
+            object.key(),
+            Head {
+                lineage,
+                ours: false,
+            },
+        );
+        self.pending = self.pending.saturating_add(1);
+        Ok(())
+    }
 }
 
 impl Store for VaultStore {

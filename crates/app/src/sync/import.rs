@@ -8,9 +8,11 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use wa_domain::{Id, MarkRecord, PageRecord, PinRecord, RelationRecord, Timestamp};
+use wa_sync::lineage::Lineage;
 use wa_vault::{ObjectKind, fsx};
 
 use super::keep::{self, Version};
+use super::peek;
 use crate::error::AppError;
 use crate::load::Object;
 use crate::paths::Paths;
@@ -132,9 +134,10 @@ fn import(
     Ok(true)
 }
 
-/// Imports one pin set aside (ADR 0029). A pin nothing here holds is stored as it is; a pin the
-/// held one covers goes. A live pin that lost stays set aside. A removal sets a live pin it did
-/// not see aside, then buries it; a live pin the removal covers goes.
+/// Imports one pin set aside (ADR 0029). A pin nothing here holds is stored as it is, with its
+/// lineage, so that a later version is judged against it. A pin the held one covers goes. A
+/// live pin that lost stays set aside. A removal sets a live pin it did not see aside, then buries it;
+/// a live pin the removal covers goes.
 fn import_pin(
     open: &mut Unlocked,
     paths: &Paths,
@@ -146,16 +149,17 @@ fn import_pin(
     };
     let (folder, name) = object.parts();
     let current = fsx::read_optional(&open.vault().dir().join(folder).join(name))?;
+    if current.is_none() {
+        return store_arrived(open, (object, file, sealed), lineage, record);
+    }
     let here = current.as_deref().unwrap_or_default();
     let (held, holds) = keep::read(open.vault(), object, here);
-    if current.is_some() && !matches!(held, Version::Pin(_)) {
+    if !matches!(held, Version::Pin(_)) {
         return Ok(false);
     }
-    match record {
-        PinRecord::Live(pin) => {
-            if current.is_none() {
-                open.workspace.pins().take_in(*pin, now)?;
-            } else if !holds.is_some_and(|holds| holds.covers(&lineage)) {
+    match &record {
+        PinRecord::Live(_) => {
+            if !holds.is_some_and(|holds| holds.covers(&lineage)) {
                 return Ok(true);
             }
         },
@@ -169,6 +173,26 @@ fn import_pin(
             }
         },
     }
+    fsx::remove_optional(file)?;
+    Ok(true)
+}
+
+/// Stores a set-aside pin that nothing here holds, as it is, and applies it to the open
+/// workspace; the file goes once that is stored.
+fn store_arrived(
+    open: &mut Unlocked,
+    (object, file, sealed): (Object, &Path, &[u8]),
+    lineage: Lineage,
+    record: PinRecord,
+) -> Result<bool, AppError> {
+    let Ok(Some(plain)) = peek::open_theirs(open.vault(), object, sealed) else {
+        return Ok(false);
+    };
+    open.workspace
+        .store_mut()
+        .keep_version(object, &plain, lineage)
+        .map_err(wa_api::ApiError::from)?;
+    open.workspace.pins().apply(record);
     fsx::remove_optional(file)?;
     Ok(true)
 }

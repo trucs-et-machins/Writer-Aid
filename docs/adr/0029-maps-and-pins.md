@@ -37,8 +37,11 @@
     wins.
 - **Until the conflict slice lands:** a losing pin, and also a live pin against a marker,
   stays in `local/conflicts/` as it was, and is not counted as unreadable. Nothing is
-  dropped, and nothing is written over the winner. A pin set aside there that nothing holds
-  is imported at the next unlock or round, so it stops blocking Remove-old.
+  dropped, and nothing is written over the winner. A version set aside there that nothing
+  holds (a live pin or a removal) is stored as it was, with its lineage, at the next unlock or
+  round, so it stops blocking Remove-old and a removal decides a version it saw whichever
+  file is read first. A version set aside against a damaged or newer file stays set aside and
+  that file is not replaced.
 - **Not in this record yet:** conflict copies, calls and the screen. Those come in later PRs of milestone B, each with its own
   rules. Until the feature gate is opened, nothing creates a pin outside tests.
 - **Older builds (0.6.1):** it lists five folders and ignores `pins/`, so a pin is invisible
