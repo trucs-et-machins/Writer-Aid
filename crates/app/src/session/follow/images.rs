@@ -22,35 +22,7 @@ use wa_vault::{
 pub(crate) const IMAGE_KINDS: [ObjectKind; 2] = [ObjectKind::Blob, ObjectKind::Attachment];
 
 /// What a carry did, counted over every file it looked at.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Carried {
-    /// Files newly written into the new folder.
-    pub(crate) written: u32,
-    /// Files the new folder already holds, opened and left alone.
-    pub(crate) present: u32,
-    /// Damaged copies set aside under `kept/` before the good one was written.
-    pub(crate) repaired: u32,
-    /// Files that cannot be opened as their object; they stay and are retried.
-    pub(crate) unreadable: u32,
-    /// Reads or writes that failed; they stay and are retried.
-    pub(crate) failed: u32,
-}
-
-impl Carried {
-    /// Files still to bring across at a later start.
-    pub(crate) const fn pending(self) -> u32 {
-        self.unreadable.saturating_add(self.failed)
-    }
-
-    /// Adds `other`'s counts to these.
-    pub(crate) const fn add(&mut self, other: Self) {
-        self.written = self.written.saturating_add(other.written);
-        self.present = self.present.saturating_add(other.present);
-        self.repaired = self.repaired.saturating_add(other.repaired);
-        self.unreadable = self.unreadable.saturating_add(other.unreadable);
-        self.failed = self.failed.saturating_add(other.failed);
-    }
-}
+pub(crate) use super::carried::Carried;
 
 /// Seals again every object of `kinds` that `old` holds and `new` does not open, and every
 /// image set aside in `old_kept` (a race that was lost, ADR 0026). `new_kept` receives
@@ -124,6 +96,14 @@ fn stash_one(
     wa_vault::fsx::write_atomic(&name, &sealed).map_err(VaultError::from)
 }
 
+/// Counts a file written into the new folder; a blob's id is kept for the picture states.
+fn wrote(carried: &mut Carried, kind: ObjectKind, id: &[u8; 16]) {
+    count(&mut carried.written);
+    if kind == ObjectKind::Blob {
+        carried.rewritten.insert(*id);
+    }
+}
+
 /// Carries one object of the old folder.
 fn carry_one(
     (old, new, new_kept): (&Vault, &Vault, &Path),
@@ -155,7 +135,7 @@ fn carry_one(
         Ok(_) => {},
     }
     match write_new_object(new, kind, &object, &plain) {
-        Ok(()) => count(&mut carried.written),
+        Ok(()) => wrote(carried, kind, id),
         Err(VaultError::AlreadyExists) => count(&mut carried.present),
         Err(_) => count(&mut carried.failed),
     }
@@ -193,7 +173,7 @@ fn carry_file(
         Err(_) => return count(&mut carried.failed),
     };
     match write_new_object(new, kind, &object, &plain) {
-        Ok(()) => count(&mut carried.written),
+        Ok(()) => wrote(carried, kind, id),
         Err(VaultError::AlreadyExists) => count(&mut carried.present),
         Err(_) => count(&mut carried.failed),
     }

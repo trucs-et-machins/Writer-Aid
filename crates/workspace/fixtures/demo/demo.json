@@ -812,5 +812,17 @@
       "back": "cousin of",
       "note": ""
     }
+  ],
+  "maps": [
+    {
+      "key": "harbour_map",
+      "title": "Saltwick Harbour map",
+      "image": {"key": "harbour_picture", "width": 1200, "height": 800},
+      "pins": [
+        {"key": "harbour_pin_archive", "page": "archive", "x": 2500, "y": 3000, "label": "Archive door"},
+        {"key": "harbour_pin_harbor", "page": "harbor", "x": 6200, "y": 5400, "label": ""},
+        {"key": "harbour_pin_maren", "page": "maren", "x": 8100, "y": 2200, "label": "Maren's boat"}
+      ]
+    }
   ]
 }

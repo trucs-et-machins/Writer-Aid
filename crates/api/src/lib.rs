@@ -20,6 +20,7 @@ mod image;
 mod import;
 mod inbox;
 mod ledger;
+mod maps;
 mod marks;
 mod mentions;
 mod organize;
@@ -65,6 +66,9 @@ pub use image::{
 pub use import::{ImportFiles, ImportFromFolder, ImportReport};
 pub use inbox::{Capture, FileCapture, FileMode, ListInbox};
 pub use ledger::{Ledger, LedgerEnd, LedgerSetup, ListLedger};
+pub use maps::{
+    MapGet, MapList, MapPicture, MapRemoveImage, MapSetImage, MapSummary, MapView, PictureState,
+};
 pub use marks::{
     AddMark, DeleteMark, EditMark, ListMarks, MarkRow, MarkSpan, PageMarks, ReadPage, ReadPages,
     SetMarkDone,
@@ -80,7 +84,9 @@ pub use pages::{
     Backlink, Binder, CreatePage, Crumb, EditableMeta, GetPage, KindGroup, PageSummary, PageView,
     RefreshPage, SaveBody, SaveMeta, Saved, TreeNode, Wiki,
 };
-pub use pins::{PageGone, PinRefusal};
+pub use pins::{
+    MapPins, PageGone, PinDraft, PinOnPage, PinRef, PinRefusal, PinRemove, PinSave, PinView,
+};
 pub use progress::{GetBridge, SetBridge, SetLastOpen, WeekStats, WordTotal};
 pub use rekey::{
     CancelRekey, ChangePassphrase, ConfirmNewWords, ConfirmRemoveOldVault, GetNewWords, GetRekey,

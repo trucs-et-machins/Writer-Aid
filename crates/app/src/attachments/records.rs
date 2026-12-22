@@ -1,22 +1,23 @@
 //! The picture records of the open vault: read at unlock, brought up to date when sync installs
 //! a file, and dropped with the vault at lock. Blobs are never opened here.
 
-#![cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the lookups and picture_of get their callers with the import (F4b)"
-    )
-)]
-
+#[cfg(test)]
+use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io;
 use std::path::Path;
 
-use wa_domain::{AttachmentRecord, BlobFile, Id, PictureState, picture_state};
+use wa_domain::{AttachmentRecord, BlobFile, Id, ImageId, PictureState, picture_state};
 use wa_vault::{ObjectKind, Vault, VaultError, read_stored, stored_ids};
+use wa_workspace::PictureFact;
 use zeroize::Zeroizing;
+
+#[cfg(test)]
+thread_local! {
+    /// Picture checks made on this thread, for the tests that count them.
+    pub(crate) static CHECKS: Cell<usize> = const { Cell::new(0) };
+}
 
 /// The picture records of the open vault, by raw id, and the files that did not read.
 pub(crate) struct Records {
@@ -27,6 +28,8 @@ pub(crate) struct Records {
     /// Whether the picture folder could be listed. When it could not, nothing is held and no
     /// picture reads as removed: every picture counts as not read.
     listed: bool,
+    /// Pictures whose blob failed to read or to match its record, until a new blob arrives.
+    damaged: BTreeSet<[u8; 16]>,
 }
 
 impl Default for Records {
@@ -35,19 +38,25 @@ impl Default for Records {
             found: BTreeMap::new(),
             unreadable: BTreeSet::new(),
             listed: true,
+            damaged: BTreeSet::new(),
         }
     }
 }
 
 impl Records {
-    /// Whether the picture folder could be listed when these were read.
-    pub(crate) const fn listed(&self) -> bool {
-        self.listed
-    }
-
     /// The record of picture `id`, if one reads.
     pub(crate) fn get(&self, id: &[u8; 16]) -> Option<&AttachmentRecord> {
         self.found.get(id)
+    }
+
+    /// Every record that reads, by raw id.
+    pub(crate) fn iter(&self) -> impl Iterator<Item = (&[u8; 16], &AttachmentRecord)> {
+        self.found.iter()
+    }
+
+    /// Whether the picture folder could be listed when these were read.
+    pub(crate) const fn listed(&self) -> bool {
+        self.listed
     }
 
     /// How many records read.
@@ -90,6 +99,26 @@ impl Records {
     pub(crate) fn forget(&mut self, id: [u8; 16]) {
         self.found.remove(&id);
         self.unreadable.remove(&id);
+    }
+
+    /// Remembers that the blob of picture `id` did not read or did not match its record.
+    pub(crate) fn mark_damaged(&mut self, id: [u8; 16]) {
+        self.damaged.insert(id);
+    }
+
+    /// Keeps the damage held by `old`, except for the ids of `rewritten`, whose blob was written.
+    pub(crate) fn keep_damage(&mut self, old: &Self, rewritten: &BTreeSet<[u8; 16]>) {
+        self.damaged = old.damaged.difference(rewritten).copied().collect();
+    }
+
+    /// Forgets the damage of picture `id`, as a new blob for it arrived.
+    pub(crate) fn clear_damaged(&mut self, id: [u8; 16]) {
+        self.damaged.remove(&id);
+    }
+
+    /// Whether picture `id` is known to be damaged.
+    pub(crate) fn is_damaged(&self, id: &[u8; 16]) -> bool {
+        self.damaged.contains(id)
     }
 }
 
@@ -144,11 +173,16 @@ pub(crate) fn read_with(
     records
 }
 
-/// Where picture `id` stands. Only the blob's file name is checked; the blob is not opened, so
-/// `Damaged` is never reported here.
+/// Where picture `id` stands. Only the blob's file name is checked; the blob is opened only by
+/// the read that marks it `Damaged` (see [`Records::mark_damaged`]).
 pub(crate) fn picture_of(vault: &Vault, records: &Records, id: &[u8; 16]) -> PictureState {
-    if !records.listed {
+    #[cfg(test)]
+    CHECKS.with(|checks| checks.set(checks.get() + 1));
+    if !records.listed() {
         return PictureState::NotYet;
+    }
+    if records.is_damaged(id) {
+        return PictureState::Damaged;
     }
     let blob = if vault.holds_file(ObjectKind::Blob, &Id::<()>::from_bytes(*id)) {
         BlobFile::Present
@@ -156,4 +190,39 @@ pub(crate) fn picture_of(vault: &Vault, records: &Records, id: &[u8; 16]) -> Pic
         BlobFile::Absent
     };
     picture_state(records.get(id), blob)
+}
+
+/// What the workspace needs of each picture on record: its state and size. Reads the records
+/// and checks blob file names only; no blob is opened.
+pub(crate) fn facts(vault: &Vault, records: &Records) -> Vec<(ImageId, PictureFact)> {
+    records
+        .iter()
+        .filter_map(|(id, _)| {
+            fact_of(vault, records, id).map(|fact| (Id::<()>::from_bytes(*id), fact))
+        })
+        .collect()
+}
+
+/// The fact of one picture on record, or none when no record of it reads.
+pub(crate) fn fact_of(vault: &Vault, records: &Records, id: &[u8; 16]) -> Option<PictureFact> {
+    let record = records.get(id)?;
+    let (width, height) = match record {
+        AttachmentRecord::Live(picture) => (picture.width, picture.height),
+        AttachmentRecord::Gone(_) | AttachmentRecord::Other(_) => (0, 0),
+    };
+    Some(PictureFact {
+        state: wire(picture_of(vault, records, id)),
+        width,
+        height,
+    })
+}
+
+/// The state of a picture as the workspace and the UI name it.
+const fn wire(state: PictureState) -> wa_api::PictureState {
+    match state {
+        PictureState::Here => wa_api::PictureState::Here,
+        PictureState::NotYet => wa_api::PictureState::NotYet,
+        PictureState::Removed => wa_api::PictureState::Removed,
+        PictureState::Damaged => wa_api::PictureState::Damaged,
+    }
 }

@@ -16,7 +16,7 @@ use crate::tests::PASSPHRASE;
 const SHA: &str = "ab00000000000000000000000000000000000000000000000000000000000001";
 
 /// A live picture record of `id`, as its file holds it.
-fn live(id: [u8; 16]) -> Vec<u8> {
+pub(super) fn live(id: [u8; 16]) -> Vec<u8> {
     let picture = Attachment {
         id: Some(Id::from_bytes(id)),
         name: Some(format!("Map {}", id[0])),
@@ -32,7 +32,7 @@ fn live(id: [u8; 16]) -> Vec<u8> {
 }
 
 /// The gone marker of `id`, as its file holds it.
-fn gone(id: [u8; 16]) -> Vec<u8> {
+pub(super) fn gone(id: [u8; 16]) -> Vec<u8> {
     let marker = wa_domain::AttachmentTombstone {
         id: Some(Id::from_bytes(id)),
         deleted: Timestamp::from_millis(9),
@@ -42,7 +42,7 @@ fn gone(id: [u8; 16]) -> Vec<u8> {
 }
 
 /// Writes the attachment file of `id` in the open vault, the way a download leaves it.
-fn file(device: &Device, id: [u8; 16], bytes: &[u8]) {
+pub(super) fn file(device: &Device, id: [u8; 16], bytes: &[u8]) {
     let mut inner = device.manager.lock();
     let open = inner.session.unlocked_mut().unwrap();
     open.vault()
@@ -51,7 +51,7 @@ fn file(device: &Device, id: [u8; 16], bytes: &[u8]) {
 }
 
 /// Writes a blob file of junk, not sealed, for picture `id`.
-fn junk_blob(vault: &Vault, id: [u8; 16]) {
+pub(super) fn junk_blob(vault: &Vault, id: [u8; 16]) {
     let folder = vault.dir().join("blobs");
     fs::create_dir_all(&folder).unwrap();
     let name = format!("{}.wa", Id::<()>::from_bytes(id));
@@ -59,7 +59,7 @@ fn junk_blob(vault: &Vault, id: [u8; 16]) {
 }
 
 /// Tells the open session that sync installed the file of `id`, as the sync does.
-fn installed(device: &Device, id: [u8; 16]) -> bool {
+pub(super) fn installed(device: &Device, id: [u8; 16]) -> bool {
     let mut inner = device.manager.lock();
     let open = inner.session.unlocked_mut().unwrap();
     open.fold(Object {
@@ -83,7 +83,7 @@ fn state(device: &Device, n: u8) -> PictureState {
     picture_of(&shared, &open.images, &[n; 16])
 }
 
-fn relock_and_unlock(device: &Device) {
+pub(super) fn relock_and_unlock(device: &Device) {
     device.ask(&LockVault).unwrap();
     unlock(device, PASSPHRASE).unwrap();
 }

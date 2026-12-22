@@ -6,10 +6,12 @@
 use std::fs;
 
 use secrecy::SecretString;
+use serde_json::json;
 use wa_api::{
     ApiError, ConfirmRemoveOldVault, LockVault, RemoteKind, RemoveOldRefusal, RemoveOldVault,
+    Request,
 };
-use wa_domain::Id;
+use wa_domain::{Id, Timestamp};
 use wa_vault::{ObjectKind, Vault, read_stored, write_new_object};
 
 use super::super::Device;
@@ -205,4 +207,35 @@ fn a_damaged_new_copy_is_set_aside_and_written_again_before_the_check() {
         .kept()
         .join(format!("blobs-{}-damaged.wa", Id::<()>::from_bytes(IMAGE)));
     assert_eq!(fs::read(set_aside).unwrap(), b"damaged");
+}
+
+#[test]
+fn the_published_state_follows_the_picture_into_the_new_generation() {
+    let cloud = Cloud::default();
+    let (laptop, _phone, _tablet) = rekeyed(&cloud, "live", |_| {});
+    let mut inner = laptop.manager.lock();
+    let open = inner.session.unlocked_mut().unwrap();
+    let mut send = |name: &str, args| {
+        open.workspace
+            .handle(
+                &Request {
+                    name: name.to_owned(),
+                    args,
+                },
+                Timestamp::from_millis(1_000),
+            )
+            .unwrap()
+    };
+    let page = send(
+        "page.create",
+        json!({"kind": "map", "title": "Harbour", "parent": null, "after": null}),
+    );
+    send(
+        "map.set_image",
+        json!({"id": page, "base": null, "image": Id::<()>::from_bytes(IMAGE)}),
+    );
+    assert_eq!(
+        send("map.get", json!({"id": page}))["picture"]["state"],
+        "here"
+    );
 }
