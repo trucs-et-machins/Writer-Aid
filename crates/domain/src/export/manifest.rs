@@ -56,6 +56,12 @@ pub struct ExportManifest {
     /// How many reading marks its marks file holds; left out when none (added in 0.5).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub marks: Option<u32>,
+    /// How many map pages it holds; left out when none (added in 0.7).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub maps: Option<u32>,
+    /// How many map pictures are not in it (pictures are never written yet); left out when none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub images_left_out: Option<u32>,
     /// A line for whoever opens the folder.
     #[serde(default)]
     pub note: String,

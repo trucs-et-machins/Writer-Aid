@@ -3,9 +3,10 @@
 use serde_json::Value;
 use wa_api::{
     ApiError, Call, ConnectFolder, DisconnectRemote, DropboxBegin, DropboxFinish, DropboxPending,
-    DropboxStart, ExportToFolder, GetSettings, ImportFromFolder, OldBuilds, OpenDropboxConsole,
-    OpenLink, PickImage, RemoteKind, Request, SaveManuscript, SessionState, SetSettings, SyncNow,
-    SyncPhase, SyncProblem, SyncStatus, UnreadableVersions, decode_args, encode_reply, is_app_key,
+    DropboxStart, ExportCheck, ExportToFolder, GetSettings, ImportFromFolder, OldBuilds,
+    OpenDropboxConsole, OpenLink, PickImage, RemoteKind, Request, SaveManuscript, SessionState,
+    SetSettings, SyncNow, SyncPhase, SyncProblem, SyncStatus, UnreadableVersions, decode_args,
+    encode_reply, is_app_key,
 };
 use wa_domain::Timestamp;
 
@@ -102,11 +103,13 @@ pub fn answer(
             demo.sync = idle(RemoteKind::None, None);
             encode_reply::<DisconnectRemote>(&demo.sync)
         },
-        ExportToFolder::NAME | ImportFromFolder::NAME | SaveManuscript::NAME | PickImage::NAME => {
-            Err(ApiError::Unsupported(
-                "the browser demo cannot read or write files".to_owned(),
-            ))
-        },
+        ExportToFolder::NAME
+        | ExportCheck::NAME
+        | ImportFromFolder::NAME
+        | SaveManuscript::NAME
+        | PickImage::NAME => Err(ApiError::Unsupported(
+            "the browser demo cannot read or write files".to_owned(),
+        )),
         _ => return None,
     };
     Some(reply)

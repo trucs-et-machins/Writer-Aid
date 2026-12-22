@@ -53,8 +53,8 @@ pub use devices::{
 };
 pub use dictionary::{AddWord, ClearDictionary, GetDictionary, RemoveWord};
 pub use export::{
-    CompileManuscript, ExportBackup, ExportMarkdown, ExportToFolder, ExportedFiles, ManuscriptDocx,
-    SaveManuscript,
+    BackupCheck, CompileManuscript, ExportBackup, ExportCheck, ExportMarkdown, ExportToFolder,
+    ExportedFiles, ManuscriptDocx, SaveManuscript,
 };
 pub use find::{LooseEndRow, LooseEnds, SearchText, SearchTitles, TextHit, TitleHit};
 pub use folder::{OpenLink, PickFolder};

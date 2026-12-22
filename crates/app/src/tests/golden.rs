@@ -15,6 +15,7 @@ mod older;
 mod open;
 mod rekey;
 mod relations;
+mod released;
 mod story;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -34,7 +35,7 @@ use crate::sync::rekeyed::generation;
 
 /// Every released fixture, and the SHA-256 of its lines of `MANIFEST.sha256` (each line
 /// with its newline, in order). Changing a fixture and its lines needs a change here too.
-const RELEASED: [(&str, &str); 14] = [
+const RELEASED: [(&str, &str); 15] = [
     (
         "export-1-a",
         "ea55be56baed732301784920c1afaf611d5f0f63f8d34cf7ee163cc7c8406b59",
@@ -90,6 +91,10 @@ const RELEASED: [(&str, &str); 14] = [
     (
         "format-3-b",
         "06e145f27e8ca60b3af2411b5d23c526fe1750fab07536335fd3ef7a522cf82d",
+    ),
+    (
+        "export-1-d",
+        "ee5e90f0cae721622af7a121ff0ce7ccce3d2664e139491151c206c503f87732",
     ),
 ];
 
@@ -224,27 +229,4 @@ fn copied(name: &str, fence: Fence) -> Device {
 fn fixtures_are_only_ever_added() {
     assert!(!manifest().is_empty(), "there are fixtures");
     assert_eq!(hashes(), manifest(), "changed, removed or not listed");
-}
-
-#[test]
-fn every_released_fixture_is_pinned_in_code() {
-    let text = manifest_text();
-    let mut found = BTreeMap::new();
-    for name in fixtures() {
-        let lines = text
-            .lines()
-            .filter(|line| line.contains(&format!("  {name}/")));
-        let joined = lines.fold(String::new(), |mut all, line| {
-            all.push_str(line);
-            all.push('\n');
-            all
-        });
-        found.insert(name, content_hash(joined.as_bytes()));
-    }
-    let pinned = RELEASED.map(|(name, hash)| (name.to_owned(), hash.to_owned()));
-    assert_eq!(
-        found,
-        BTreeMap::from(pinned),
-        "a fixture changed, or is not pinned"
-    );
 }

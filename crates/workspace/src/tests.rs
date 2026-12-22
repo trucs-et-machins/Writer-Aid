@@ -3,6 +3,8 @@
 mod backlinks;
 mod backup;
 mod backup_edges;
+mod backup_guard;
+mod backup_maps;
 mod backup_meta_gen;
 mod backup_meta_props;
 mod backup_props;

@@ -27,6 +27,8 @@
   - **Fixtures:** `crates/app/fixtures/golden/export-*` hold exports of a release (demo world,
     made-up text), pinned in `RELEASED` and guarded by `cargo xtask fixtures` like vaults.
     Every release must import each of them whole.
+  - **Amendment (0.7, ADR 0029):** map pages keep their picture id in the `map` key. Pictures are
+    not in backups yet; the manifest counts the map pictures left out (`images_left_out`).
 - **Changing it:** a new optional front matter key or manifest key is additive. Anything a
   format 1 reader would get wrong (a renamed key, another layout, a changed meaning) is
   format 2: raise `EXPORT_FORMAT`, keep reading 1, add a fixture. See

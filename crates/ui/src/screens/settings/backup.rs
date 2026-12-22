@@ -3,15 +3,21 @@
 
 use leptos::prelude::{
     AddAnyAttr, ClassAttribute, CollectView, Effect, ElementChild, Get, GetUntracked, IntoView,
-    RwSignal, Set, With, WithUntracked, component, view,
+    RwSignal, Set, Update, With, WithUntracked, component, view,
 };
 use leptos::task::spawn_local;
-use wa_api::{ExportToFolder, ImportFromFolder, ImportReport};
+use wa_api::{BackupCheck, ExportCheck, ImportFromFolder, ImportReport};
 use wa_domain::{ExportScope, PageId, SkippedFile};
 
 use super::folder::FolderField;
 use crate::components::{Button, ButtonStyle, Dialog, Icon};
 use crate::state::{AppState, use_app};
+
+pub mod gate;
+pub mod waiting;
+
+use gate::{Export, Write};
+use waiting::{Waiting, WaitingExport, write_files};
 
 /// What the dialog is asked to do.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,6 +42,10 @@ pub fn BackupDialog(
     let open = RwSignal::new(false);
     let path = RwSignal::new(String::new());
     let skipped = RwSignal::new(Vec::<SkippedFile>::new());
+    let waiting = Waiting {
+        export: RwSignal::new(Export::default()),
+        open: RwSignal::new(false),
+    };
     Effect::new(move |_| {
         let wanted = ask.with(Option::is_some);
         if open.get_untracked() != wanted {
@@ -56,7 +66,7 @@ pub fn BackupDialog(
             return;
         }
         open.set(false);
-        run(app, request, target, skipped);
+        run(app, request, target, skipped, waiting);
     };
     view! {
         <Dialog open=open headline=move || words().0 icon="lock_open">
@@ -71,6 +81,7 @@ pub fn BackupDialog(
                 <Button variant=ButtonStyle::Text on:click=go>{move || words().2}</Button>
             </div>
         </Dialog>
+        <WaitingExport waiting=waiting />
         <Skipped files=skipped />
     }
 }
@@ -89,17 +100,36 @@ const fn texts(ask: Option<Ask>) -> (&'static str, &'static str, &'static str) {
     }
 }
 
-/// Sends the call; tells the writer how it went.
-fn run(app: AppState, ask: Ask, path: String, skipped: RwSignal<Vec<SkippedFile>>) {
+/// Sends the call; tells the writer how it went. An export is checked first and waits in
+/// `waiting` when something is left out.
+fn run(
+    app: AppState,
+    ask: Ask,
+    path: String,
+    skipped: RwSignal<Vec<SkippedFile>>,
+    waiting: Waiting,
+) {
     spawn_local(async move {
         match ask {
             Ask::Export(root) => {
                 let scope = root.map_or(ExportScope::Vault, |root| ExportScope::Subtree { root });
-                match app.call(&ExportToFolder { path, scope }).await {
-                    Ok(files) => app
-                        .toasts
-                        .show(format!("Exported {files} files, not encrypted.")),
-                    Err(error) => app.toasts.error(&error),
+                let check = match app
+                    .call(&ExportCheck {
+                        scope: scope.clone(),
+                    })
+                    .await
+                {
+                    Ok(check) => check,
+                    Err(error) => return app.toasts.error(&error),
+                };
+                let write = Write { path, scope };
+                let released = waiting
+                    .export
+                    .try_update(|g| g.checked(write, check_warning(check)))
+                    .flatten();
+                match released {
+                    Some(released) => write_files(app, released),
+                    None => waiting.open.set(true),
                 }
             },
             Ask::Import(parent) => match app.call(&ImportFromFolder { path, parent }).await {
@@ -112,6 +142,17 @@ fn run(app: AppState, ask: Ask, path: String, skipped: RwSignal<Vec<SkippedFile>
             },
         }
     });
+}
+
+/// What the backup leaves out, said before the write; `None` when nothing is left out.
+pub fn check_warning(check: BackupCheck) -> Option<String> {
+    let mut parts = Vec::new();
+    match check.maps_without_image {
+        0 => {},
+        1 => parts.push("1 map picture is not in this backup.".to_owned()),
+        n => parts.push(format!("{n} map pictures are not in this backup.")),
+    }
+    (!parts.is_empty()).then(|| parts.join(" "))
 }
 
 /// "Imported 12 pages and 2 snapshots.", with the skipped count when there are any.
@@ -131,6 +172,11 @@ pub fn summary(report: &ImportReport) -> String {
         let marks = plural(report.marks, "mark");
         format!("Imported {pages}, {snapshots} and {marks}.")
     };
+    match report.maps_without_image {
+        0 => {},
+        1 => text = format!("{text} 1 map has no picture."),
+        n => text = format!("{text} {n} maps have no picture."),
+    }
     if let Ok(left) = u32::try_from(report.skipped.len())
         && left > 0
     {
@@ -173,39 +219,5 @@ fn Skipped(files: RwSignal<Vec<SkippedFile>>) -> impl IntoView {
 }
 
 #[cfg(test)]
-mod tests {
-    use wa_api::ImportReport;
-    use wa_domain::SkippedFile;
-
-    use super::summary;
-
-    #[test]
-    fn the_summary_counts() {
-        let mut report = ImportReport {
-            pages: 1,
-            snapshots: 2,
-            ..ImportReport::default()
-        };
-        assert_eq!(
-            summary(&report),
-            "Imported 1 page and 2 snapshots.",
-            "plain"
-        );
-        report.skipped.push(SkippedFile {
-            file: "a.md".into(),
-            reason: "x".into(),
-        });
-        assert_eq!(
-            summary(&report),
-            "Imported 1 page and 2 snapshots. 1 file left out.",
-            "left out"
-        );
-        report.marks = 3;
-        report.skipped.clear();
-        assert_eq!(
-            summary(&report),
-            "Imported 1 page, 2 snapshots and 3 marks.",
-            "marks"
-        );
-    }
-}
+#[path = "backup/tests.rs"]
+mod tests;
