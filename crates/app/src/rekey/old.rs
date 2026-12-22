@@ -5,6 +5,7 @@ use wa_api::{ApiError, RekeyStatus, RemoteKind};
 use wa_sync::{FORMAT_DIR, FORMAT3_DIR, Remote, Scope, SyncError, SyncState, Versioned};
 use wa_vault::{Format, HEADER_FILE, Header, Moved, Vault, fsx};
 
+use super::images;
 use super::{journal, place, status};
 use crate::error::AppError;
 use crate::paths::{Paths, Slot};
@@ -51,12 +52,17 @@ pub(crate) fn after_round(manager: &SessionManager, remote: &mut dyn Remote) -> 
 }
 
 /// `rekey.remove_old`: removes every older generation's files from the sync place (their
-/// stubs stay, so older versions still stop) and this device's older copies.
+/// stubs stay, so older versions still stop) and this device's older copies. `confirmed`
+/// lists the lost images the writer confirmed; `rekey.remove_old` passes none.
 ///
 /// # Errors
 /// Refused before the re-key is complete here, while what this device wrote under an old
-/// key waits to be brought over, or while a device in the list has not followed.
-pub(crate) fn remove_old(manager: &SessionManager) -> Result<RekeyStatus, AppError> {
+/// key waits to be brought over, while a device in the list has not followed, or while an
+/// image is kept aside, missing, or lost and not confirmed ([`images::check`]).
+pub(crate) fn remove_old(
+    manager: &SessionManager,
+    confirmed: &[String],
+) -> Result<RekeyStatus, AppError> {
     let paths = &manager.paths;
     let rounds = manager.rounds();
     if paths.active() != Format::V3 || journal::load(paths).is_some() {
@@ -80,9 +86,13 @@ pub(crate) fn remove_old(manager: &SessionManager) -> Result<RekeyStatus, AppErr
             .live
             .take()
             .ok_or_else(|| AppError::invalid("sync must work to remove the old folder"))?;
-        let removed = remove_there(paths, &mut *remote, &older);
+        let checked = images::shared_listing(&mut *remote, paths)
+            .and_then(|shared| images::check(manager, paths, &older, Some(&shared), confirmed));
+        let removed = checked.and_then(|()| remove_there(paths, &mut *remote, &older));
         manager.lock().live = Some(remote);
         removed?;
+    } else {
+        images::check(manager, paths, &older, None, confirmed)?;
     }
     for slot in &older {
         remove_here(slot)?;

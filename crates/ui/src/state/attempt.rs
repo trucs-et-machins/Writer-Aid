@@ -66,7 +66,8 @@ pub fn reason(error: &ApiError) -> String {
         | ApiError::BadSecret
         | ApiError::NotFound
         | ApiError::UnknownCall(_)
-        | ApiError::Storage(_) => error_text(error),
+        | ApiError::Storage(_)
+        | ApiError::RemoveOld(_) => error_text(error),
     }
 }
 

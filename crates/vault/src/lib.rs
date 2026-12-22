@@ -50,4 +50,5 @@ pub use vault::peek::seal_object;
 pub use vault::rekey::{
     moved_stub, moved_stub_of, moved_stub_onward, open_previous, recovery_phrase, rekey,
 };
+pub use vault::stored::{has_stored, read_stored, stored_ids};
 pub use zeroize::Zeroizing;

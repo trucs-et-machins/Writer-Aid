@@ -18,6 +18,7 @@ use crate::load::Object;
 use crate::paths::Paths;
 use crate::sync::rekeyed;
 
+mod images;
 mod lost;
 
 pub(crate) use lost::stash_lost;
@@ -56,6 +57,13 @@ pub(crate) fn unlock(
         return Ok(None);
     };
     carry_secret(&old, &new, &old_paths, &new_paths)?;
+    let carried = images::carry(&old, &new, &images::IMAGE_KINDS)?;
+    if carried.unreadable > 0 {
+        log::warn!(
+            "{} images could not be carried over and stay in the old folder",
+            carried.unreadable
+        );
+    }
     let stale = serde_json::to_vec(&before.vault_id()).map_err(|_err| AppError::Malformed)?;
     fsx::write_atomic(&new_paths.local().join(STALE), &stale)?;
     paths.activate(&new_paths.slot())?;

@@ -3,6 +3,7 @@
 //! what it never sent as copies; an unfinished re-key changes nothing for anyone.
 
 mod flow;
+mod images;
 mod interrupted;
 mod passphrase;
 mod safety;

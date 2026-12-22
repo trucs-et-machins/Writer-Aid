@@ -34,6 +34,7 @@ sequenceDiagram
 | `relations.rs` | `relation.list` (one page, both ways), `relation.all` (grouped by page, characters first), `relation.save` (a change carries `base`; changed since → `Invalid`), `relation.remove` | workspace |
 | `progress.rs` | `stats.week`, `stats.words` (words outside the trash, read-only), `bridge.get/set/last_open` | workspace |
 | `devices.rs` | `devices.list` (this device first; `build`, `seen`, how each answered this device's last request), `devices.lock_others` (cooperative; ADR 0020) | workspace |
+| `rekey.rs` | `rekey.change_passphrase/start/resume/cancel/status/words/confirm/remove_old`; `rekey.remove_old_confirmed` (`ConfirmRemoveOldVault`) removes the old folder after the writer confirms the lost images that `remove_old` refused for (`ApiError::RemoveOld(RemoveOldRefusal)`, ADR 0027) | app |
 | `sync.rs` | `sync.now/connect_folder/dropbox_begin/dropbox_pending/dropbox_finish/dropbox_console/disconnect/unreadable_versions` | app |
 | `settings.rs` | `settings.get/set` (`quick_lock`: 30 s idle, lock in the background; `tables`: wiki table columns and sort per kind, keys only; `keyboard_learning`: Android IME flag, `refused` when missing; `manuscript`: the writer's name, contact and font for the `.docx`, this device only) | app |
 | `share.rs` | `share.take` → `SharedReport` (counts only: filed, held, open the capture screen); Android share sheet, [ADR 0024](../../docs/adr/0024-shared-text-in-memory.md) | app (shell) |

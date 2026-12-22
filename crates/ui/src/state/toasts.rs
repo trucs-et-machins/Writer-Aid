@@ -86,6 +86,10 @@ pub fn error_text(error: &ApiError) -> String {
         ApiError::Storage(_) => "Could not save. Check the free space, then try again.".to_owned(),
         ApiError::Sync(_) => "Sync did not finish. Your words are safe on this device.".to_owned(),
         ApiError::Unsupported(why) => format!("Not available here: {why}."),
+        ApiError::RemoveOld(_) => {
+            "The old folder was kept: an image is not safe to remove yet. Nothing was removed."
+                .to_owned()
+        },
     }
 }
 
