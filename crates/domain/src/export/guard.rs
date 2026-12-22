@@ -20,7 +20,7 @@ fn page(id: &str, meta: &Value, body: &str) -> Page {
     serde_json::from_value(json).unwrap()
 }
 
-/// The pages: one with a story date, a calendar, a map and unknown keys; one plain.
+/// The pages: one with a story date, a calendar and unknown keys; one plain.
 fn pages() -> BTreeMap<PageId, Page> {
     let dated = page(
         "00000000000000000000000001",
@@ -94,7 +94,7 @@ fn text_of(files: &[crate::export::ExportFile]) -> String {
 }
 
 #[test]
-fn a_backup_with_story_date_calendar_map_unknown_keys_and_marks_is_as_before() {
+fn a_backup_with_story_date_calendar_unknown_keys_and_marks_is_as_before() {
     let pages = pages();
     let mark = mark();
     let scope = ExportScope::Vault;
