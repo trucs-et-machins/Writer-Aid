@@ -37,6 +37,7 @@ struct State {
     refuse_blobs: bool,
     fail_blobs_io: bool,
     log: Vec<(String, String)>,
+    round_hook: Option<Box<dyn FnMut() -> bool + Send>>,
 }
 
 impl Cloud {
@@ -72,6 +73,34 @@ impl Cloud {
     /// The remote goes offline after `calls` more calls.
     pub(crate) fn cut_after(&self, calls: usize) {
         self.0.lock().unwrap().calls_left = Some(calls);
+    }
+
+    /// Runs `hook` before the next remote call made while a round is `Syncing`; the hook
+    /// answers true once it has run, and is then dropped.
+    pub(crate) fn on_round_call(&self, hook: impl FnMut() -> bool + Send + 'static) {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .round_hook = Some(Box::new(hook));
+    }
+
+    /// Runs the armed round hook, outside the state lock, if it is still armed.
+    fn fire(&self) {
+        let taken = self
+            .0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .round_hook
+            .take();
+        let Some(mut hook) = taken else {
+            return;
+        };
+        if !hook() {
+            self.0
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .round_hook = Some(hook);
+        }
     }
 
     /// The remote works again.
@@ -171,6 +200,7 @@ impl Cloud {
 
 impl Remote for Cloud {
     fn list(&mut self) -> Result<Vec<RemoteEntry>, RemoteError> {
+        self.fire();
         let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         state.lists += 1;
         state.log.push(("list".to_owned(), String::new()));
@@ -179,11 +209,13 @@ impl Remote for Cloud {
     }
 
     fn get(&mut self, path: &str) -> Result<(Vec<u8>, String), RemoteError> {
+        self.fire();
         self.log_request("get", path, false)?;
         self.call(|files| files.get(path))
     }
 
     fn put(&mut self, path: &str, bytes: &[u8], expect: &Expect) -> Result<String, RemoteError> {
+        self.fire();
         self.log_request("put", path, true)?;
         let rev = self.call(|files| files.put(path, bytes, expect))?;
         let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
@@ -198,6 +230,7 @@ impl Remote for Cloud {
     }
 
     fn delete(&mut self, path: &str, rev: &str) -> Result<(), RemoteError> {
+        self.fire();
         self.log_request("delete", path, false)?;
         self.call(|files| files.delete(path, rev))
     }
