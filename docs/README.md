@@ -28,12 +28,15 @@ flowchart LR
 | Decisions | [adr/](adr/) | ADRs 0001 to 0028 |
 | Research | [stack](research/2026-11-stack.md), [tooling](research/2026-11-tooling.md), [sync-crypto](research/2026-11-sync-crypto.md), [feature-debate](research/2026-11-feature-debate.md) | Evidence behind the ADRs |
 | Guides | [install](guides/install.md) | Install, first start, the warnings: for friends |
+| Guides | [build your own AppImage](guides/build-appimage.md) | Linux without an RPM or DEB: one command |
 | Guides | [getting-started](guides/getting-started.md) | Set up a Fedora/Nobara machine |
 | Guides | [dropbox-setup](guides/dropbox-setup.md) | Connect Dropbox; your own app; register the shared app |
 | Guides | [releases](guides/releases.md) | Publish a version; go back to an older one |
 | Guides | [dependency updates](guides/dependency-updates.md) | Renovate, the weekly task, security exceptions |
 | Guides | [GitHub settings](guides/github-settings.md) | Settings for the public repository: rulesets, Actions, security |
 | Guides | [add a call](guides/add-a-call.md), [add a page kind](guides/add-a-page-kind.md), [change the vault format](guides/change-the-vault-format.md), [plain-text backup](guides/plaintext-backup.md), [add a remote](architecture/sync.md), add a screen (in `crates/ui/AGENTS.md`), [Android](guides/android.md) | Recipes for common changes |
+| Releases | [CHANGELOG](../CHANGELOG.md), [0.6](changelog/0.6.md), [0.5](changelog/0.5.md), [0.4](changelog/0.4.md), [0.3](changelog/0.3.md), [0.1–0.2](changelog/0.1-0.2.md) | What changed in each version |
+| Tour | [screenshot gallery](gallery/README.md), [v0.1 slide deck](tour/index.html) (open in a browser, arrow keys) | What the app looks like, desktop and phone |
 
 ## ADR index
 
@@ -71,4 +74,3 @@ flowchart LR
 ## Doc rules
 
 Docs at most 150 lines (ADRs 40). One diagram plus a table beats paragraphs. Mermaid labels with special characters are quoted. Mark v0.2 items clearly.
-| Tour | [screenshot gallery](gallery/README.md), [v0.1 slide deck](tour/index.html) (open in a browser, arrow keys) | What the app looks like, desktop and phone |

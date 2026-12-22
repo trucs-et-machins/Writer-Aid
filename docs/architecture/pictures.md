@@ -54,8 +54,7 @@ and no lock line was edited by hand.
 
 `crates/app/src/images/tests/`: synthetic pictures built in memory (PNG with `png`; JPEG and WebP
 with the encoders in ADR 0028) and committed fixture bytes for what an encoder cannot make. Fixtures
-come
-from libjpeg's `cjpeg` and `jpegtran`, libwebp's `cwebp` and ImageMagick; doc comments say how.
+come from libjpeg's `cjpeg` and `jpegtran`, libwebp's `cwebp` and ImageMagick; doc comments say how.
 Expected pixels come from the source formula, never from the decoder under test. Lossy WebP is
 checked within 8 levels on a smooth pattern (8 x, 8 y, 4 (x + y)); non-interleaved JPEG fixtures
 (baseline, one component per scan, with and without restart markers) use the same pattern. The

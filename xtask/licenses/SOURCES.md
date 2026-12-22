@@ -23,6 +23,8 @@ Git commits are pinned; release files are named by version. Fetched on 2026-12-2
 | `installer/jackson-core-FastDoubleParser-NOTICE.txt` | jackson-core 2.15.3 (FastDoubleParser) | same jar, member `META-INF/FastDoubleParser-NOTICE` |
 | `installer/jackson-core-bigint-LICENSE.txt` | jackson-core 2.15.3 (bigint) | same jar, member `META-INF/bigint-LICENSE` |
 | `installer/apache-2.0.txt` | Apache Software Foundation | https://www.apache.org/licenses/LICENSE-2.0.txt (no version) |
+| `installer/wix-3.14.1-LICENSE.txt` | WiX Toolset 3.14.1 (commit b40e9a32c24033e11b77baf2c91a704382f898ed), fetched 2026-12-22 | https://raw.githubusercontent.com/wixtoolset/wix3/b40e9a32c24033e11b77baf2c91a704382f898ed/LICENSE.TXT |
+| `installer/wix-3.14.1-source.txt` | Our wording | Source: the release asset `wix-3.14.1-source.zip`, built from the same commit (`release.yml`) |
 | `installer/android-libraries.txt` | Android app libraries | Our list of names and versions from the app's package list. No single origin URL |
 | `rust/MIT.txt`, `rust/Apache-2.0.txt`, `rust/Unicode-3.0.txt` | Rust 1.100.0, `share/doc/rust/licenses` | Toolchain 1.100.0, channel manifest https://static.rust-lang.org/dist/channel-rust-1.100.0.toml (rust-docs). Not in the `minimal` profile, so kept here. The MIT copyright holder is the constant `HOLDER` in `licenses_rust.rs`. `rust/COPYRIGHT-holder.txt` is the line copied from the toolchain's `COPYRIGHT.html` (`share/doc/rust`), and a test checks the constant against it. The origin has no year, so the year placeholder is replaced at generation time |
 
