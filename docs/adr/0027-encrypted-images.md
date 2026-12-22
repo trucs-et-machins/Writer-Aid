@@ -120,11 +120,15 @@
   the other devices below `FIRST_IMAGE_BUILD` (this device is never listed), and `image.import`
   refuses with `OldDevices` until `anyway` is sent. The refusal writes nothing and keeps the picked
   token. `image.import` calls `attachments::first::admit(manager, anyway)` before it writes, and
-  `pin.save` (PR 14) makes the same call. It runs the check, and when `anyway` passes a refusal it remembers the vault id in this
-  device's settings (`import_anyway`; the id only, never in the vault). The same choice then passes
-  for that vault on this device without asking again. A device listed while a picture is being cleaned
-  does not stop the import: the check ran before the picture was taken, and the picture is kept.
-  Once a picture or pin is in, nothing is asked again and nothing refuses: a device that joins later,
-  or that goes back to an older version, is not asked about and is not refused. Such a device cannot
-  read the pictures. A failing settings write is logged and does not undo the import. The import
-  writes this device's file as a text save does, so a device that only imports is listed.
+  `pin.save` (PR 14) makes the same call. When the writer goes on with `anyway`, the vault id is
+  remembered in this device's settings (`import_anyway`; the id only, never in the vault) as soon
+  as that happens, also if the picture is then refused or the write fails. The same choice then
+  passes for that vault on this device without asking again. A device listed while a picture is
+  being cleaned does not stop the import: the check ran before the picture was taken, and the
+  picture is kept. Once a picture or pin is in, nothing is asked again and nothing refuses: a
+  device that joins later, that goes back to an older version, or that the writer went on with can
+  change the passphrase without carrying pictures or pins. Its own "Remove old folder" then deletes
+  the old ones from the place. What protects them is another updated device that has them. A
+  failing settings write is logged and does not undo the import. The import writes this device's
+  file as a text save does, so a device that only imports is listed. The override question is
+  settled by the approved plan for milestone B.

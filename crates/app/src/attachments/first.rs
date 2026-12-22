@@ -107,8 +107,9 @@ pub(crate) fn admit(manager: &SessionManager, anyway: bool) -> Result<(), AppErr
     Ok(())
 }
 
-/// Keeps the writer's "import anyway" choice for `vault` on this device, after its picture is
-/// in. A settings write that fails is logged; the picture stays.
+/// Keeps the writer's "import anyway" choice for `vault` on this device as soon as the writer
+/// goes on with `anyway`, also when the picture is then refused or the write fails. A settings
+/// write that fails is logged.
 pub(crate) fn remember(manager: &SessionManager, inner: &mut Inner, vault: VaultId) {
     let mut next = inner.settings.clone();
     next.import_anyway.push(vault);
