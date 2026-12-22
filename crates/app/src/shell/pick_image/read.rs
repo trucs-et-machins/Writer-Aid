@@ -84,12 +84,44 @@ const fn wire(refusal: Refusal) -> PictureRefusal {
         Refusal::Svg => PictureRefusal::Svg,
         Refusal::Animated => PictureRefusal::Animated,
         Refusal::Cmyk => PictureRefusal::Cmyk,
-        Refusal::TooLargeDecoded | Refusal::TooLargeProgressive | Refusal::TransparentTooLarge => {
-            PictureRefusal::TooLargeDecoded
-        },
+        Refusal::TooLargeDecoded | Refusal::TooLargeProgressive => PictureRefusal::TooLargeDecoded,
+        Refusal::TransparentTooLarge => PictureRefusal::TransparentTooBig,
         Refusal::UnsupportedJpeg
         | Refusal::TooManyScans
         | Refusal::Unreadable
         | Refusal::CannotWrite => PictureRefusal::Unreadable,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Refusal, wire};
+    use wa_api::PictureRefusal;
+
+    #[test]
+    fn every_gate_refusal_maps_to_one_wire_refusal() {
+        let mapped = [
+            (Refusal::TooBig, PictureRefusal::TooBig),
+            (Refusal::NotAPicture, PictureRefusal::NotAPicture),
+            (Refusal::Svg, PictureRefusal::Svg),
+            (Refusal::Animated, PictureRefusal::Animated),
+            (Refusal::Cmyk, PictureRefusal::Cmyk),
+            (Refusal::TooLargeDecoded, PictureRefusal::TooLargeDecoded),
+            (
+                Refusal::TooLargeProgressive,
+                PictureRefusal::TooLargeDecoded,
+            ),
+            (
+                Refusal::TransparentTooLarge,
+                PictureRefusal::TransparentTooBig,
+            ),
+            (Refusal::UnsupportedJpeg, PictureRefusal::Unreadable),
+            (Refusal::TooManyScans, PictureRefusal::Unreadable),
+            (Refusal::Unreadable, PictureRefusal::Unreadable),
+            (Refusal::CannotWrite, PictureRefusal::Unreadable),
+        ];
+        for (refusal, wire_form) in mapped {
+            assert_eq!(wire(refusal), wire_form, "{refusal:?}");
+        }
     }
 }
