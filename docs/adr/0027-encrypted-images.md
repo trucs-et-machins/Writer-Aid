@@ -64,8 +64,6 @@
   carry, the device check, the v0.6.1 run, and backups. Backups hold no images in v1
   (owner's choice, open below).
 - **Open for the owner:**
-  - Override of the first-import device check: a one-time warning, or a hard refusal until
-    every listed device is updated?
   - Images in plaintext backups: recommended not in v1, documented.
 - **Tests (this PR):** a blob cannot open as another kind or another id; the cap at the
   exact limit and one byte over, on write and on read; write-once refuses a second write
@@ -116,11 +114,17 @@
   `story_maps::PICTURES_ON`, which is off, so no real vault can create a picture yet. The import
   counts one pending write per file (blob and record). `sha2` moved from dev-dependencies to dependencies of `wa-app` (already
   in the lock and in `wa-vault`; no new crate). Base64 is a 40-line encoder, not a new crate.
-- **Update (milestone B, PR 11b, device check):** the first picture (no live picture or pin in the vault) asks
-  first. `devices.old_builds` lists the other devices below `FIRST_IMAGE_BUILD` (this device never), and
-  `image.import` refuses with `OldDevices` until `anyway` is sent; the refusal keeps the picked token. The
-  choice is remembered per vault id in the device's settings (`import_anyway`, the id only, never the vault).
-  A device that joins after the first picture is not asked again, and nothing refuses it: it cannot read
-  pictures, and what it does to them on a re-key is open for the owner. A failing settings write does not
-  undo the import. The import writes this device's file as a
-  text save does, so a device that only imports is listed.
+- **Update (milestone B, PR 11b, device check):** the first picture or pin of a vault asks first.
+  "First" means the vault has no *live* picture record and no *live* pin record; a removed picture
+  (a gone marker) does not count, so the next first picture asks again. `devices.old_builds` lists
+  the other devices below `FIRST_IMAGE_BUILD` (this device is never listed), and `image.import`
+  refuses with `OldDevices` until `anyway` is sent. The refusal writes nothing and keeps the picked
+  token. `image.import` calls `attachments::first::admit(manager, anyway)` before it writes, and
+  `pin.save` (PR 14) makes the same call. It runs the check, and when `anyway` passes a refusal it remembers the vault id in this
+  device's settings (`import_anyway`; the id only, never in the vault). The same choice then passes
+  for that vault on this device without asking again. A device listed while a picture is being cleaned
+  does not stop the import: the check ran before the picture was taken, and the picture is kept.
+  Once a picture or pin is in, nothing is asked again and nothing refuses: a device that joins later,
+  or that goes back to an older version, is not asked about and is not refused. Such a device cannot
+  read the pictures. A failing settings write is logged and does not undo the import. The import
+  writes this device's file as a text save does, so a device that only imports is listed.

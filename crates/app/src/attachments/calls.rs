@@ -6,16 +6,15 @@ use wa_api::{ApiError, GetImage, ImportImage, ImportedImage, OldDevice};
 use wa_domain::{Id, Timestamp};
 use wa_vault::Zeroizing;
 
-use super::gate::Passed;
 use super::{base64, first, import, read};
 use crate::error::AppError;
 use crate::session::{Session, SessionManager, picked};
 
 /// `image.import`: takes the picked picture, cleans it, then writes it into the open vault.
 ///
-/// The device check runs first: a refusal writes nothing and keeps the token. The token is
-/// used up by any other answer. A lock during the cleaning drops the cleaned bytes and writes
-/// nothing.
+/// The device check ([`first::admit`]) runs first: a refusal writes nothing and keeps the token.
+/// The token is used up by any other answer. A lock during the cleaning drops the cleaned bytes
+/// and writes nothing.
 ///
 /// # Errors
 /// [`ApiError::TokenGone`] for an unknown token, the picture refusals, `OldDevices` for the
@@ -34,35 +33,27 @@ pub(crate) fn import_with(
     call: &ImportImage,
     clean: impl FnOnce(Zeroizing<Vec<u8>>) -> Result<import::Prepared, ApiError>,
 ) -> Result<ImportedImage, AppError> {
-    first::before_import(manager, call.anyway)?;
+    first::admit(manager, call.anyway)?;
     let (mark, raw) = picked::take(manager, &call.token)?;
     let prepared = clean(raw)?;
     let id = Id::<()>::random()
         .map_err(|_err| AppError::Api(ApiError::Storage("no randomness available".to_owned())))?;
-    store_at(
-        manager,
-        mark,
-        &prepared,
-        (id, manager.clock.now()),
-        call.anyway,
-    )
+    store_at(manager, mark, &prepared, (id, manager.clock.now()))
 }
 
 /// Writes `prepared` as file `id` into the vault open at `mark`. Every file written is counted
-/// as one pending write, also when a later file fails. The device check runs again under the
-/// lock; the device file is written as a text save writes it (WB-59).
+/// as one pending write, also when a later file fails. The device check is not repeated here:
+/// [`first::admit`] ran before the picture was taken, so a device listed during the cleaning
+/// does not lose the picture (ADR 0027). The device file is written as a text save writes it
+/// (WB-59).
 pub(crate) fn store_at(
     manager: &SessionManager,
     mark: u64,
     prepared: &import::Prepared,
     (id, created): (Id<()>, Timestamp),
-    anyway: bool,
 ) -> Result<ImportedImage, AppError> {
     let mut inner = manager.lock();
-    let vault = first::vault_id(&mut inner)?;
-    let already = first::remembered(&inner.settings, vault);
     let open = picked::open_at(&mut inner, mark)?;
-    let passed = first::check_open(open, anyway || already)?;
     let shared = open.workspace.store().shared();
     let mut written = 0;
     let stored = import::store(
@@ -76,9 +67,6 @@ pub(crate) fn store_at(
     stored?;
     if let Err(err) = open.workspace.devices().write_state(created) {
         log::warn!("this device's state could not be written after an import: {err}");
-    }
-    if passed != Passed::Clear && !already {
-        first::remember(manager, &mut inner, vault);
     }
     Ok(ImportedImage {
         id,

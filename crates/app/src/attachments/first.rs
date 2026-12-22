@@ -84,19 +84,27 @@ pub(crate) fn vault_id(inner: &mut Inner) -> Result<VaultId, AppError> {
         .ok_or(AppError::Api(ApiError::Locked))
 }
 
-/// The gate before a picture import: refuses with no write, so the picked token stays in place.
+/// The device check for one first picture or pin, the step both `image.import` and `pin.save`
+/// run before they write. `anyway` passes the check; a choice that passes a refusal is kept
+/// for this vault on this device. Nothing is written to the vault, so a refusal leaves the
+/// caller's token or draft as it was. A settings write that fails is logged and the check
+/// still passes.
 ///
 /// # Errors
 /// [`ApiError::OldDevices`] when refused, [`ApiError::Locked`] with no open vault.
-pub(crate) fn before_import(manager: &SessionManager, anyway: bool) -> Result<(), AppError> {
+pub(crate) fn admit(manager: &SessionManager, anyway: bool) -> Result<(), AppError> {
     let mut inner = manager.lock();
     let vault = vault_id(&mut inner)?;
-    let wanted = anyway || remembered(&inner.settings, vault);
+    let already = remembered(&inner.settings, vault);
     let open = inner
         .session
         .unlocked_mut()
         .ok_or(AppError::Api(ApiError::Locked))?;
-    check_open(open, wanted).map(|_passed| ())
+    let passed = check_open(open, anyway || already)?;
+    if passed != Passed::Clear && !already {
+        remember(manager, &mut inner, vault);
+    }
+    Ok(())
 }
 
 /// Keeps the writer's "import anyway" choice for `vault` on this device, after its picture is

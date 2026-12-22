@@ -45,7 +45,7 @@ fn a_lock_during_the_cleaning_writes_nothing() {
     let (mark, prepared) = cleaned_with_mark(&device);
     let folder = blobs(&device);
     device.ask(&LockVault).expect("locked");
-    let late = store_at(&device.manager, mark, &prepared, new_file(), false);
+    let late = store_at(&device.manager, mark, &prepared, new_file());
     assert!(matches!(late, Err(AppError::Api(ApiError::Locked))));
     assert_eq!(
         fs::read_dir(folder).map_or(0, Iterator::count),
@@ -61,7 +61,7 @@ fn a_mark_from_before_a_relock_writes_nothing() {
     device.ask(&LockVault).expect("locked");
     unlock(&device, PASSPHRASE).expect("unlocked again");
     let folder = blobs(&device);
-    let late = store_at(&device.manager, mark, &prepared, new_file(), false);
+    let late = store_at(&device.manager, mark, &prepared, new_file());
     assert!(matches!(late, Err(AppError::Api(ApiError::Locked))));
     assert_eq!(fs::read_dir(folder).map_or(0, Iterator::count), 0);
     assert_eq!(records_held(&device), 0, "no record");
@@ -83,7 +83,7 @@ fn a_mark_from_before_another_vault_opened_writes_nothing_there() {
         })
         .expect("creates another vault");
     let folder = blobs(&device);
-    let late = store_at(&device.manager, mark, &prepared, new_file(), false);
+    let late = store_at(&device.manager, mark, &prepared, new_file());
     assert!(matches!(late, Err(AppError::Api(ApiError::Locked))));
     assert_eq!(
         fs::read_dir(folder).map_or(0, Iterator::count),
@@ -107,8 +107,7 @@ fn a_crash_between_the_two_writes_reads_as_not_here_yet() {
             .expect("junk record");
     }
     let before = pending(&device);
-    store_at(&device.manager, mark, &prepared, (id, now), false)
-        .expect_err("the record is refused");
+    store_at(&device.manager, mark, &prepared, (id, now)).expect_err("the record is refused");
     assert_eq!(
         pending(&device),
         before + 1,

@@ -43,7 +43,7 @@ pub(super) fn created_current() -> (Device, Vec<String>) {
 }
 
 /// Writes a device file named `name` with `build` into the open vault, as another device would.
-fn old_device(device: &Device, name: &str, build: Option<&str>) {
+pub(super) fn old_device(device: &Device, name: &str, build: Option<&str>) {
     let mut inner = device.manager.lock();
     let open = inner.session.unlocked_mut().expect("open");
     let id = DeviceId::random().expect("random");
@@ -57,7 +57,11 @@ fn old_device(device: &Device, name: &str, build: Option<&str>) {
 }
 
 /// Imports a picture with the given `anyway` choice, through the inner function.
-fn import_with_choice(device: &Device, token: String, anyway: bool) -> Result<(), AppError> {
+pub(super) fn import_with_choice(
+    device: &Device,
+    token: String,
+    anyway: bool,
+) -> Result<(), AppError> {
     import(&device.manager, &ImportImage { token, anyway }).map(|_imported| ())
 }
 
@@ -218,13 +222,4 @@ fn a_live_pin_counts_as_the_first_picture() {
     live_pin(&device);
     let token = pick(&device, png());
     import_with_choice(&device, token, false).expect("a live pin is a picture already");
-}
-
-#[test]
-fn old_builds_without_an_open_vault_is_locked() {
-    let device = Device::new(crate::fence::Fence::Dev);
-    assert!(matches!(
-        old_builds(&device.manager),
-        Err(AppError::Api(ApiError::Locked))
-    ));
 }
