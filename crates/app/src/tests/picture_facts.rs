@@ -128,3 +128,72 @@ fn a_gone_marker_that_sync_installs_shows_the_picture_as_removed() {
     assert!(installed(&device, n));
     assert_eq!(shown(&device, &page)["state"], "removed");
 }
+
+/// Tells the open session that sync installed the blob of `n`, as the sync does.
+fn installed_blob(device: &Device, n: [u8; 16]) {
+    let mut inner = device.manager.lock();
+    let open = inner.session.unlocked_mut().unwrap();
+    let object = crate::load::Object {
+        kind: wa_vault::ObjectKind::Blob,
+        id: n,
+    };
+    assert!(open.fold(object));
+}
+
+/// Deletes the blob file of `n`, as if it had not arrived.
+fn remove_blob(device: &Device, n: [u8; 16]) {
+    let mut inner = device.manager.lock();
+    let open = inner.session.unlocked_mut().unwrap();
+    let file = open
+        .vault()
+        .dir()
+        .join("blobs")
+        .join(format!("{}.wa", Id::<()>::from_bytes(n)));
+    std::fs::remove_file(file).unwrap();
+}
+
+#[test]
+fn a_record_whose_blob_is_absent_is_not_yet_and_nothing_is_opened() {
+    let (device, _words) = created_current();
+    let n = [14; 16];
+    file(&device, n, &live(n));
+    junk(&device, n);
+    relock_and_unlock(&device);
+    let page = map(&device);
+    call(
+        &device,
+        "map.set_image",
+        json!({"id": page, "base": null, "image": Id::<()>::from_bytes(n)}),
+    )
+    .unwrap();
+    assert_eq!(shown(&device, &page)["state"], "here");
+    remove_blob(&device, n);
+    relock_and_unlock(&device);
+    assert_eq!(
+        shown(&device, &page)["state"],
+        "notYet",
+        "record without blob"
+    );
+}
+
+#[test]
+fn a_blob_that_arrives_in_a_later_round_turns_the_picture_here() {
+    let (device, _words) = created_current();
+    let n = [15; 16];
+    file(&device, n, &live(n));
+    junk(&device, n);
+    relock_and_unlock(&device);
+    let page = map(&device);
+    call(
+        &device,
+        "map.set_image",
+        json!({"id": page, "base": null, "image": Id::<()>::from_bytes(n)}),
+    )
+    .unwrap();
+    remove_blob(&device, n);
+    relock_and_unlock(&device);
+    assert_eq!(shown(&device, &page)["state"], "notYet");
+    junk(&device, n);
+    installed_blob(&device, n);
+    assert_eq!(shown(&device, &page)["state"], "here", "the blob arrived");
+}

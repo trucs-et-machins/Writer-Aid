@@ -152,7 +152,11 @@ impl Unlocked {
                 self.workspace.relations().apply(record);
             }),
             ObjectKind::Pin => load::fold_pin(&vault, object),
-            ObjectKind::Secret | ObjectKind::Blob => Read::Absent,
+            ObjectKind::Blob => {
+                self.publish_pictures();
+                Read::Absent
+            },
+            ObjectKind::Secret => Read::Absent,
         };
         match read {
             Read::Found(lineage) => {

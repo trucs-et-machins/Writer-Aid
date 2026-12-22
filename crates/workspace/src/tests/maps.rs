@@ -191,3 +191,18 @@ fn an_unknown_call_name_is_still_unknown() {
         "{unknown:?}"
     );
 }
+
+#[test]
+fn the_map_kind_has_its_own_wiki_label() {
+    let mut ws = fresh();
+    let (map, _spot) = map_and_spot(&mut ws, "Harbour");
+    let groups = ok(&mut ws, "wiki.list", Value::Null);
+    let group = groups
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|group| group["kind"] == "map")
+        .expect("a group for maps");
+    assert_eq!(group["label"], "Maps");
+    assert_eq!(group["pages"][0]["id"], json!(map));
+}
