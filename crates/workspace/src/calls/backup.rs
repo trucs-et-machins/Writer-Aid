@@ -1,20 +1,25 @@
-//! `export.backup` and `import.files`: the plain-text backup out, and back in as new pages
-//! (with their reading marks).
+//! `export.backup`, `export.check` and `import.files`: the plain-text backup out, and back in as
+//! new pages (with their reading marks and pins).
 
+mod check;
 mod marks;
+mod pins;
+mod place;
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use wa_api::saving::CONFLICT_TAG;
 use wa_api::{ApiError, ExportedFiles, ImportFiles, ImportReport};
 use wa_domain::{
-    BackupOptions, Behavior, EXPORT_FORMAT, ExportScope, FieldValue, MANIFEST_FILE, Page, PageId,
-    Rank, ReadBackup, SkippedFile, Snapshot, Timestamp, export_backup_marked, read_backup, rebind,
+    BackupOptions, EXPORT_FORMAT, ExportScope, FieldValue, MANIFEST_FILE, Page, PageId, ReadBackup,
+    SkippedFile, Snapshot, Timestamp, export_backup_with, read_backup, rebind,
 };
+
+pub(crate) use check::check;
+use place::place;
 
 use crate::ctx::Ctx;
 use crate::state::{State, fresh, invalid};
-use crate::tree;
 
 /// The backup of `scope`: page files, snapshot files and the manifest.
 pub(crate) fn export(
@@ -39,10 +44,13 @@ pub(crate) fn export(
         now,
     };
     let live = marks::live(state);
-    let files = export_backup_marked(&state.pages, &state.snapshots, &live, options);
+    let pinned = pins::live(state);
+    let files = export_backup_with(&state.pages, &state.snapshots, &live, &pinned, options);
     let files = files.into_iter().map(|file| (file.path, file.content));
+    let maps_without_images = check::counts(state, scope).images_left_out;
     Ok(ExportedFiles {
         files: files.collect(),
+        maps_without_images,
     })
 }
 
@@ -58,10 +66,17 @@ pub(crate) fn import(cx: &mut Ctx<'_>, call: &ImportFiles) -> Result<ImportRepor
     keep_own_templates(cx.state, &mut read, &mut skipped);
     let ids = new_ids(read.pages.iter().map(|page| page.page.id))?;
     let marked = marks::rebound(core::mem::take(&mut read.marks), &ids, cx.now)?;
+    let (pinned, pins_left) = pins::rebound(
+        core::mem::take(&mut read.pins),
+        &ids,
+        cx.now,
+        call.with_pins,
+    )?;
     orphans(&mut read, &ids, &mut skipped);
     let snapshot_ids = new_ids(read.snapshots.iter().map(|read| read.snapshot.id))?;
     let (mut pages, mut snapshots) = rebind(read, &ids, &snapshot_ids);
     drop_dangling(cx.state, &mut pages, &mut snapshots);
+    let maps_without_image = check::pictureless(&pages);
     let first = place(cx.state, &mut pages, call.parent);
     let calendars = pages
         .iter_mut()
@@ -73,11 +88,15 @@ pub(crate) fn import(cx: &mut Ctx<'_>, call: &ImportFiles) -> Result<ImportRepor
         pages: count(pages.len()),
         snapshots: count(snapshots.len()),
         marks: count(marked.len()),
+        pins: count(pinned.len()),
+        pins_left_out: count(pins_left),
+        maps_without_image,
         skipped,
         first,
     };
     write(cx, pages, snapshots)?;
     marks::write(cx, marked)?;
+    pins::write(cx, pinned)?;
     Ok(report)
 }
 
@@ -170,49 +189,6 @@ fn new_ids<K>(
         return Err(invalid("two new ids were the same; try again"));
     }
     Ok(old.into_iter().zip(new).collect())
-}
-
-/// Puts the top pages (no parent among the imported ones) under `parent` (manuscript pages)
-/// or at the top level, after what is there; they keep their ranks where nothing is.
-/// Answers the first of them.
-fn place(state: &State, pages: &mut [Page], parent: Option<PageId>) -> Option<PageId> {
-    let templates: BTreeMap<_, Behavior> = pages
-        .iter()
-        .filter_map(|page| page.meta.template.as_ref())
-        .map(|spec| (spec.kind.clone(), spec.behavior))
-        .collect();
-    let mut tops: Vec<&mut Page> = pages
-        .iter_mut()
-        .filter(|p| p.meta.parent.is_none())
-        .collect();
-    tops.sort_by(|a, b| a.meta.rank.cmp(&b.meta.rank));
-    let first = tops.first().map(|page| page.id);
-    let mut groups: BTreeMap<Option<PageId>, Vec<&mut Page>> = BTreeMap::new();
-    for page in tops {
-        let behavior = templates.get(&page.meta.kind).copied();
-        let behavior = behavior.unwrap_or_else(|| state.behavior(&page.meta.kind));
-        let manuscript = page.meta.template.is_none() && behavior == Behavior::Manuscript;
-        let target = parent.filter(|_| manuscript);
-        groups.entry(target).or_default().push(page);
-    }
-    for (target, group) in groups {
-        let here = tree::siblings(state, target, None);
-        let ranks: BTreeSet<&Rank> = group.iter().map(|page| &page.meta.rank).collect();
-        if here.is_empty() && ranks.len() == group.len() {
-            for page in group {
-                page.meta.parent = target;
-            }
-            continue;
-        }
-        let mut last = here.last().map(|page| page.meta.rank.clone());
-        for page in group {
-            let rank = Rank::between(last.as_ref(), None);
-            page.meta.parent = target;
-            page.meta.rank = rank.clone();
-            last = Some(rank);
-        }
-    }
-    first
 }
 
 /// Writes parents before children, then snapshots; each page is one whole write.

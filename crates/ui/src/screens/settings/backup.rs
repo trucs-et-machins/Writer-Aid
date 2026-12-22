@@ -6,7 +6,7 @@ use leptos::prelude::{
     RwSignal, Set, With, WithUntracked, component, view,
 };
 use leptos::task::spawn_local;
-use wa_api::{ExportToFolder, ImportFromFolder, ImportReport};
+use wa_api::{BackupCheck, ExportCheck, ExportToFolder, ImportFromFolder, ImportReport};
 use wa_domain::{ExportScope, PageId, SkippedFile};
 
 use super::folder::FolderField;
@@ -95,6 +95,22 @@ fn run(app: AppState, ask: Ask, path: String, skipped: RwSignal<Vec<SkippedFile>
         match ask {
             Ask::Export(root) => {
                 let scope = root.map_or(ExportScope::Vault, |root| ExportScope::Subtree { root });
+                match app
+                    .call(&ExportCheck {
+                        scope: scope.clone(),
+                    })
+                    .await
+                {
+                    Ok(check) => {
+                        if let Some(text) = check_warning(&check) {
+                            app.toasts.show(text);
+                        }
+                    },
+                    Err(error) => {
+                        app.toasts.error(&error);
+                        return;
+                    },
+                }
                 match app.call(&ExportToFolder { path, scope }).await {
                     Ok(files) => app
                         .toasts
@@ -112,6 +128,24 @@ fn run(app: AppState, ask: Ask, path: String, skipped: RwSignal<Vec<SkippedFile>
             },
         }
     });
+}
+
+/// What the backup leaves out or cannot be read by older apps, said before the write.
+pub fn check_warning(check: &BackupCheck) -> Option<String> {
+    let mut parts = Vec::new();
+    match check.maps_without_image {
+        0 => {},
+        1 => parts.push("1 map picture is not in this backup.".to_owned()),
+        n => parts.push(format!("{n} map pictures are not in this backup.")),
+    }
+    match check.pins {
+        0 => {},
+        1 => parts.push("1 pin: versions before 0.7 cannot import this backup.".to_owned()),
+        n => parts.push(format!(
+            "{n} pins: versions before 0.7 cannot import this backup."
+        )),
+    }
+    (!parts.is_empty()).then(|| parts.join(" "))
 }
 
 /// "Imported 12 pages and 2 snapshots.", with the skipped count when there are any.
@@ -173,39 +207,5 @@ fn Skipped(files: RwSignal<Vec<SkippedFile>>) -> impl IntoView {
 }
 
 #[cfg(test)]
-mod tests {
-    use wa_api::ImportReport;
-    use wa_domain::SkippedFile;
-
-    use super::summary;
-
-    #[test]
-    fn the_summary_counts() {
-        let mut report = ImportReport {
-            pages: 1,
-            snapshots: 2,
-            ..ImportReport::default()
-        };
-        assert_eq!(
-            summary(&report),
-            "Imported 1 page and 2 snapshots.",
-            "plain"
-        );
-        report.skipped.push(SkippedFile {
-            file: "a.md".into(),
-            reason: "x".into(),
-        });
-        assert_eq!(
-            summary(&report),
-            "Imported 1 page and 2 snapshots. 1 file left out.",
-            "left out"
-        );
-        report.marks = 3;
-        report.skipped.clear();
-        assert_eq!(
-            summary(&report),
-            "Imported 1 page, 2 snapshots and 3 marks.",
-            "marks"
-        );
-    }
-}
+#[path = "backup/tests.rs"]
+mod tests;

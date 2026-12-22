@@ -1,0 +1,70 @@
+//! The pinned fixtures (see `golden.rs`).
+
+/// Every released fixture, and the SHA-256 of its lines of `MANIFEST.sha256` (each line
+/// with its newline, in order). Changing a fixture and its lines needs a change here too.
+pub(super) const RELEASED: [(&str, &str); 16] = [
+    (
+        "export-1-a",
+        "ea55be56baed732301784920c1afaf611d5f0f63f8d34cf7ee163cc7c8406b59",
+    ),
+    (
+        "export-1-b",
+        "63c23389aa1b55682c96d87cc1c2fd58f7cd508a08fd18a7023025836aafeacb",
+    ),
+    (
+        "export-1-c",
+        "c06aee8b3d7b58b83d89cc507af9ee4b35f075ef8645defbd169c8a3f0eeb2cc",
+    ),
+    (
+        "format-2-a",
+        "95dc1ad286fd05fa6f10ee8488ae4429581946b750de1bf0ea6947a622c16d21",
+    ),
+    (
+        "format-2-b",
+        "7e384ad966974700c8a1ed09c0aa4d73277a1fc97d7104128c59787d8e506d72",
+    ),
+    (
+        "format-2-c",
+        "7914a6bbdb942e99863a69e6826ba3b83b79bd4b18861f3a74f26bec78e53cca",
+    ),
+    (
+        "format-2-d",
+        "9a84ac88951c57979a76eda2eaa4ad2190de32ff7875919a58b0914eaeb94184",
+    ),
+    (
+        "format-2-e",
+        "aa840cee44326b4be8d5fa70d385f2e12f847d47d84445740e041952b3e5e2b8",
+    ),
+    (
+        "format-2-f",
+        "a0372474f28fa28afe29c453de2bac2198342777c8a6485de99f5879720a0759",
+    ),
+    (
+        "format-2-g",
+        "169e22e0ffcd8c873ac86177f943dc7b24ec7f568aa0e6184e844ef06db73bfc",
+    ),
+    (
+        "format-2-moved",
+        "ff9aac3b903f662b5b9836cd8d435d61cac0c4fe9b94b31ea8a1c47f4d448b15",
+    ),
+    (
+        "format-2-real",
+        "bd867db0a63958fa6adc16a0a501b86a143da026f5ddadd52888fb90ebef62cd",
+    ),
+    (
+        "format-3-a",
+        "5b6c925af9f8587e69d0314e693461a2aa4faab749c8a60bf0504fb50a706c5f",
+    ),
+    (
+        "format-3-b",
+        "06e145f27e8ca60b3af2411b5d23c526fe1750fab07536335fd3ef7a522cf82d",
+    ),
+    (
+        "export-1-d",
+        "ee5e90f0cae721622af7a121ff0ce7ccce3d2664e139491151c206c503f87732",
+    ),
+    (
+        "export-2-a",
+        "dd9ddc89e4a1425fe29630c5c1b0d21914f5156bd54de71e5acbc2a39b061b74",
+    ),
+];

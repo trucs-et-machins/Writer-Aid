@@ -7,10 +7,38 @@ use wa_domain::{ExportScope, ManuscriptStyle, PageId};
 use crate::Call;
 
 /// Files produced by an export.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExportedFiles {
     /// Relative paths and contents.
     pub files: Vec<(String, String)>,
+    /// Map pictures that are not in these files (pictures are never written yet).
+    #[serde(default)]
+    pub maps_without_images: u32,
+}
+
+/// What a backup of `scope` would hold beyond its pages, answered before anything is written.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupCheck {
+    /// Map pictures that the backup leaves out.
+    pub maps_without_image: u32,
+    /// Pins the backup would write.
+    pub pins: u32,
+    /// Pictures the backup would write (0 until pictures are written).
+    pub images: u32,
+}
+
+/// Asks what a backup of `scope` holds that needs the writer's attention; writes nothing.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExportCheck {
+    /// What would be exported; the whole vault when left out.
+    #[serde(default)]
+    pub scope: ExportScope,
+}
+
+impl Call for ExportCheck {
+    const NAME: &'static str = "export.check";
+    type Reply = BackupCheck;
 }
 
 /// Builds the Obsidian-compatible Markdown export of every live page in memory (no

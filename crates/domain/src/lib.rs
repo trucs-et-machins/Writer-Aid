@@ -43,9 +43,10 @@ pub use device::lock::{
 };
 pub use device::{BridgeNote, DeviceState, LastOpen, WeekSummary, latest_bridge, week_summary};
 pub use export::{
-    BackupMark, BackupOptions, EXPORT_FORMAT, ExportFile, ExportManifest, ExportScope,
-    MANIFEST_FILE, MARKS_FILE, ManuscriptFont, ManuscriptStyle, compile_manuscript, export_backup,
-    export_backup_marked, export_markdown, manuscript_docx, manuscript_file_name,
+    BackupCounts, BackupMark, BackupOptions, BackupPin, EXPORT_FORMAT, ExportFile, ExportManifest,
+    ExportScope, MANIFEST_FILE, MARKS_FILE, ManuscriptFont, ManuscriptStyle, PINS_FILE,
+    backup_counts, compile_manuscript, export_backup, export_backup_marked, export_backup_with,
+    export_markdown, manuscript_docx, manuscript_file_name, rebind_pins, select_pins,
 };
 pub use ids::{
     DeviceId, DeviceTag, ID_TEXT_LEN, Id, IdError, ImageId, MarkId, MarkTag, PageId, PageTag,

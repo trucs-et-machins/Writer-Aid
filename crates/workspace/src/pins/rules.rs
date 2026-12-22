@@ -1,9 +1,7 @@
 //! Saving and removing a pin, and when a pin is shown (ADR 0029, with the base rule of ADR 0018).
 
 use wa_api::{ApiError, PageGone, PinRefusal};
-use wa_domain::{
-    Extra, LABEL_MAX, PINS_PER_MAP_MAX, POSITION_MAX, PageId, Pin, PinId, Timestamp, builtin,
-};
+use wa_domain::{Extra, LABEL_MAX, PINS_PER_MAP_MAX, POSITION_MAX, PageId, Pin, PinId, builtin};
 
 use crate::ctx::Ctx;
 use crate::state::{State, fresh};
@@ -23,13 +21,13 @@ pub struct PinDraft {
     pub label: String,
 }
 
-/// Adds a pin, or changes the pin `id` when `base` is the `updated` time the writer saw.
+/// Adds a pin, or changes the pin `id` when `base` is the draft the writer started from.
 /// A save clears `conflict`. Answers the saved pin's id.
 pub(crate) fn save(
     cx: &mut Ctx<'_>,
     draft: PinDraft,
     id: Option<PinId>,
-    base: Option<Timestamp>,
+    base: Option<&PinDraft>,
 ) -> Result<PinId, ApiError> {
     let kept = match id {
         Some(id) => Some(cx.state.pins.get(id).ok_or(ApiError::NotFound)?.clone()),
@@ -46,7 +44,10 @@ pub(crate) fn save(
     if kept.as_ref().is_none_or(|held| held.page != draft.page) {
         check_page(cx.state, draft.page)?;
     }
-    if kept.as_ref().is_some_and(|held| base != Some(held.updated)) {
+    if kept
+        .as_ref()
+        .is_some_and(|held| base != Some(&draft_of(held)))
+    {
         return Err(ApiError::Conflict);
     }
     if moved_in && cx.state.pins.on_map(draft.map) >= PINS_PER_MAP_MAX {
@@ -70,6 +71,17 @@ pub(crate) fn save(
     let saved = pin.id;
     cx.put_pin(pin)?;
     Ok(saved)
+}
+
+/// The draft a pin is saved from: what the writer sees of it.
+pub(crate) fn draft_of(pin: &Pin) -> PinDraft {
+    PinDraft {
+        map: pin.map,
+        page: pin.page,
+        x: u32::from(pin.x),
+        y: u32::from(pin.y),
+        label: pin.label.clone(),
+    }
 }
 
 /// Removes the pin `id` for good, leaving its marker.

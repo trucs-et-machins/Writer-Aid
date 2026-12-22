@@ -37,7 +37,7 @@ pub(super) fn held(id: PinId, map: PageId, page: PageId, conflict: bool) -> Pin 
 }
 
 /// A draft at (`x`, `y`) with `label`.
-fn draft(map: PageId, page: PageId, x: u32, y: u32, label: &str) -> PinDraft {
+pub(super) fn draft(map: PageId, page: PageId, x: u32, y: u32, label: &str) -> PinDraft {
     PinDraft {
         map,
         page,
@@ -73,9 +73,12 @@ fn a_refused_write_changes_nothing_in_memory() {
     let kept = save(&mut ws, map, spot, "the well").unwrap();
     let before = ws.pins().get(kept).cloned();
     ws.store_mut().refuse = true;
-    let edit = ws
-        .pins()
-        .save(draft(map, spot, 2, 2, "moved"), Some(kept), Some(NOW), NOW);
+    let edit = ws.pins().save(
+        draft(map, spot, 2, 2, "moved"),
+        Some(kept),
+        Some(&draft(map, spot, 1, 1, "the well")),
+        NOW,
+    );
     assert!(edit.is_err(), "the edit's write is refused");
     assert_eq!(
         ws.pins().get(kept).cloned(),
@@ -99,9 +102,12 @@ fn a_stale_base_is_refused_and_a_save_clears_conflict() {
     let mut ws = fresh();
     let (map, spot) = (map_page(&mut ws, "Coast"), spot_page(&mut ws, "Iris"));
     let id = save(&mut ws, map, spot, "a").unwrap();
-    let stale = ws
-        .pins()
-        .save(draft(map, spot, 2, 2, "b"), Some(id), Some(at(-1)), at(1));
+    let stale = ws.pins().save(
+        draft(map, spot, 2, 2, "b"),
+        Some(id),
+        Some(&draft(map, spot, 9, 9, "other")),
+        at(1),
+    );
     assert_eq!(
         stale,
         Err(ApiError::Conflict),
@@ -112,7 +118,12 @@ fn a_stale_base_is_refused_and_a_save_clears_conflict() {
     copy.label = "copy".to_owned();
     ws.pins().apply(PinRecord::Live(Box::new(copy)));
     ws.pins()
-        .save(draft(map, spot, 3, 3, "kept"), Some(id), Some(NOW), at(2))
+        .save(
+            draft(map, spot, 3, 3, "kept"),
+            Some(id),
+            Some(&draft(map, spot, 1, 1, "copy")),
+            at(2),
+        )
         .unwrap();
     let saved = ws.pins().get(id).cloned().unwrap();
     assert!(!saved.conflict, "the save clears conflict");
@@ -135,7 +146,7 @@ fn a_new_pin_is_refused_at_200_but_edits_go_on() {
         .save(
             draft(map, spot, 9, 9, "moved"),
             Some(first),
-            Some(NOW),
+            Some(&draft(map, spot, 1, 1, "")),
             at(1),
         )
         .expect("an edit at the limit works");
@@ -155,14 +166,17 @@ fn a_merged_map_over_200_keeps_every_pin_and_moves_within_it() {
         .save(
             draft(map, spot, 4, 4, "within"),
             Some(pin_n(0)),
-            Some(NOW),
+            Some(&draft(map, spot, 1, 1, "")),
             at(1),
         )
         .expect("a move inside a full map works");
     let mover = save(&mut ws, other, spot, "moving").unwrap();
-    let into_full = ws
-        .pins()
-        .save(draft(map, spot, 3, 3, ""), Some(mover), Some(NOW), at(2));
+    let into_full = ws.pins().save(
+        draft(map, spot, 3, 3, ""),
+        Some(mover),
+        Some(&draft(other, spot, 1, 1, "moving")),
+        at(2),
+    );
     assert_eq!(
         into_full,
         Err(ApiError::Pin(PinRefusal::MapFull)),
@@ -215,22 +229,4 @@ fn page_unavailable_says_not_here_trashed_or_purged() {
     assert_eq!(save(&mut ws, map, spot, ""), unavailable(PageGone::Trashed));
     page_call(&mut ws, "page.purge", spot);
     assert_eq!(save(&mut ws, map, spot, ""), unavailable(PageGone::Purged));
-}
-
-#[test]
-fn a_pin_can_be_saved_on_a_map_without_a_picture() {
-    let mut ws = fresh();
-    let (map, spot) = (map_page(&mut ws, "Coast"), spot_page(&mut ws, "Iris"));
-    assert!(ws.state.pages[&map].meta.map.is_none(), "no picture");
-    save(&mut ws, map, spot, "the well").expect("a map is a page of kind map");
-}
-
-#[test]
-fn a_page_of_another_kind_is_refused_as_a_map() {
-    let mut ws = fresh();
-    let (other, spot) = (spot_page(&mut ws, "Maren"), spot_page(&mut ws, "Iris"));
-    let err = ws
-        .pins()
-        .save(draft(other, spot, 1, 1, ""), None, None, NOW);
-    assert_eq!(err, Err(ApiError::NotFound), "a character is not a map");
 }
