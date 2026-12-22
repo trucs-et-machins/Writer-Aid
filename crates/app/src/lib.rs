@@ -11,6 +11,7 @@ mod export;
 mod fence;
 mod files;
 mod hardening;
+pub mod images;
 mod import;
 mod load;
 mod paths;

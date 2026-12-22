@@ -61,6 +61,7 @@ flowchart LR
 | [0024](adr/0024-shared-text-in-memory.md) | Shared text waits in memory, never on disk |
 | [0025](adr/0025-setup-payoff-ledger.md) | Setups and payoffs, as marks of two new kinds |
 | [0026](adr/0026-second-rekey.md) | A second (and later) re-key, still format 3 |
+| [0028](adr/0028-image-crates.md) | Image crates for untrusted pictures |
 
 ## Doc rules
 
