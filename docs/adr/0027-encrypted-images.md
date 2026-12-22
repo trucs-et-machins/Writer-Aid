@@ -101,5 +101,11 @@
 - **Update (2026-12-22, PR 89 device check):** `crates/app/src/attachments/gate.rs` holds the
   device check: a listed device whose build is below `FIRST_IMAGE_BUILD` (`0.7.0`), or has no
   readable build, refuses the first image or pin unless the writer passes `anyway` once. No
-  caller yet, so it is `#[expect(dead_code)]` on its module. The real v0.6.1 run (scenes a–e)
-  is not in this PR; it stays open.
+  caller yet, so it is `#[expect(dead_code)]` on its module.
+- **Update (2026-12-22, PR 8 proof with the real v0.6.1 tag, scenes a–e, headless, synthetic vault):**
+  - a. Three images on the new app, synced; v0.6.1 joined and exchanged pages both ways over three rounds, all syncs Idle. No image file changed. No loss.
+  - b. v0.6.1 re-keyed while the new app was away; the new app followed. All three images open in the new generation. No loss.
+  - c. v0.6.1 tried "Remove old folder" before the new app followed: refused ("has not unlocked with the new passphrase yet"), nothing removed. The new app then followed; its images open in v3 and are in the place's v3 folder. No loss here. Not driven: a removal that passes its guard while images exist only in the old folder (the guard reads device follow flags, not images).
+  - d. Both re-keyed one after the other, not truly at once (each step syncs first). v0.6.1's re-key was refused ("another device re-keyed this vault first"); the new app's images open in v3. No loss. A concurrent race was not driven.
+  - e. The real v0.6.1 device file (build `0.6.1`) is read as old by the device check. No loss.
+  - Caveat: this branch still builds as `0.6.1` (`note_seen` writes the package version), so until the release bumps it to `0.7.0` the check would count the new app's own device as old. In scene e two rows with no build (dev vault, not checked further) also counted as old.
