@@ -106,7 +106,7 @@ sequenceDiagram
 - **Images follow a re-key** (`session/follow/images.rs`, ADR 0027): the stale import (after a round) carries blobs, then metadata, into the new folder, one file at a time, never failing the pages; `stale-pages.done` marks the pages done, the note stays while an image is pending; a synced blob opens as its own object before install (`sync/keep/image.rs`), and an orphan blob (no metadata) is checked by remove-old (`rekey/images/survey.rs`). A gone image's blob is not carried. A damaged blob is set aside under `kept/` (`sync/keep/image.rs`) and never overwritten.
 - **Change and re-key from here** (`rekey/`, ADR 0020, 0026): `rekey.change_passphrase` (format 3
   only) retires every other slot, then syncs. `rekey.start` holds `rounds`, sends what waits,
-  stages in `v3/local/rekey/`, journals (`rekey.json`, no key; `skipped` names the images left out), sends with `Expect::Absent` (a refused blob is left for a later sync; `rekey/unsent.rs` lets such blobs through the gate),
+  stages in `v3/local/rekey/`, journals (`rekey.json`, no key; `skipped` names the images left out), sends with `Expect::Absent` (a refused blob is logged and left for a later sync),
   switches (format 2: `v3/vault.json`, then the `v2/` stub; format 3: `v3/<id>/vault.json`, then
   the stub over the old header, `Expect::Rev`), renames the stage into the new slot and writes
   `active` last; `rekey.resume` needs the new passphrase. Both turn fingerprint unlock off.

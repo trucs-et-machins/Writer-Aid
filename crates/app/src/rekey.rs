@@ -14,7 +14,6 @@ mod journal;
 mod old;
 mod place;
 mod run;
-mod unsent;
 mod words;
 
 use serde_json::Value;
