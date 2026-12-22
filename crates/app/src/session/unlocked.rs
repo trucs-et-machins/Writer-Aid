@@ -138,6 +138,7 @@ impl Unlocked {
             ObjectKind::Relation => load::fold_one(&vault, object, |record| {
                 self.workspace.relations().apply(record);
             }),
+            ObjectKind::Pin => load::fold_pin(&vault, object),
             ObjectKind::Secret | ObjectKind::Blob => Read::Absent,
         };
         match read {
@@ -167,7 +168,11 @@ impl Unlocked {
                 self.workspace.relations().forget(Id::from_bytes(object.id));
             },
             ObjectKind::Attachment => self.images.forget(object.id),
-            ObjectKind::Page | ObjectKind::Device | ObjectKind::Secret | ObjectKind::Blob => {},
+            ObjectKind::Page
+            | ObjectKind::Device
+            | ObjectKind::Secret
+            | ObjectKind::Blob
+            | ObjectKind::Pin => {},
         }
     }
 }

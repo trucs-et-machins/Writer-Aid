@@ -164,7 +164,7 @@ fn bury(open: &mut Unlocked, object: Object, now: Timestamp) -> Result<(), AppEr
         // Picture metadata and bytes never reach here: `keep::read` has no version for kinds 7
         // and 8, so `import` returns before a marker is buried. Sync installs them and `fold`
         // re-reads the held record; a write-once pair never goes to `local/conflicts`.
-        ObjectKind::Attachment | ObjectKind::Blob => {},
+        ObjectKind::Attachment | ObjectKind::Blob | ObjectKind::Pin => {},
     }
     Ok(())
 }

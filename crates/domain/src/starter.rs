@@ -113,6 +113,7 @@ fn template_page(starter: &Starter, rank: Rank, now: Timestamp) -> Result<Page, 
         trashed: None,
         story_date: None,
         calendar: None,
+        map: None,
         extra: BTreeMap::new(),
     };
     Ok(Page {

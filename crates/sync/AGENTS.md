@@ -70,9 +70,9 @@ flowchart LR
   are a clash (`same_image` = `Some(false)`): the sync stops on that path, never choosing.
   Attachments are write-once: a live copy beats a `Gone` one on either side.
 - **Blob hash cache**: a stored hash is reused only if length, inode, mtime and ctime match, the hash was taken more than 2 s after the file's mtime (coarse-clock margin), and the hash time is not in the future. Windows' std has no file id or change time, so there every blob is read. Any missing field or damaged cache means reading again. `state.json` is unchanged because v0.6.1 refuses unknown keys (`deny_unknown_fields`); the cache is in a sidecar.
-- Only layout paths sync (`vault.json`, `pages|snapshots|devices|relations|marks/<id>.wa`); the
+- Only layout paths sync (`vault.json`, `pages|snapshots|devices|relations|marks|attachments|blobs|pins/<id>.wa`); the
   rest is ignored. Builds 0.3.0 and older know neither `relations/` nor `marks/` and so ignore
-  them (ADR 0018, 0019).
+  them (ADR 0018, 0019). Builds 0.6.1 and older ignore `pins/` too (ADR 0029).
 - Two headers that both changed are merged by the sink; neither passphrase is dropped.
 - A sink that answers `Conflict` leaves that path for a later round.
 - A file one side cannot read or write (`RemoteEntry::unreadable`, `Io` naming it,

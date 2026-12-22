@@ -10,7 +10,7 @@ use crate::error::SyncError;
 /// The vault header, the only synced file outside a folder.
 pub(crate) const HEADER: &str = "vault.json";
 /// Folders whose `<id>.wa` files are synced.
-pub(crate) const DIRS: [&str; 7] = [
+pub(crate) const DIRS: [&str; 8] = [
     "pages",
     "snapshots",
     "devices",
@@ -18,6 +18,7 @@ pub(crate) const DIRS: [&str; 7] = [
     "marks",
     "attachments",
     "blobs",
+    "pins",
 ];
 const ID_LEN: usize = 26;
 const ID_ALPHABET: &str = "0123456789abcdefghjkmnpqrstvwxyz";
@@ -153,6 +154,16 @@ mod tests {
             RELEASED_0_3_0.iter().all(|dir| DIRS.contains(dir)),
             "older folders"
         );
+    }
+
+    /// The folders 0.6.1 syncs (before attachments, blobs and pins): it ignores the rest.
+    const RELEASED_0_6_1: [&str; 5] = ["pages", "snapshots", "devices", "relations", "marks"];
+
+    #[test]
+    fn builds_0_6_1_ignore_pins_and_this_one_syncs_them() {
+        let file = format!("pins/{ID}.wa");
+        assert!(!is_synced_in(&file, &RELEASED_0_6_1), "0.6.1 skips pins");
+        assert!(is_synced(&file), "this build syncs pins");
     }
 
     #[test]
