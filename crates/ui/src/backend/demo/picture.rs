@@ -2,7 +2,9 @@
 //! reads no files).
 
 use serde_json::Value;
-use wa_api::{ApiError, DropImage, GetImage, ImportImage, Request, decode_args, encode_reply};
+use wa_api::{
+    ApiError, Call as _, DropImage, GetImage, ImportImage, Request, decode_args, encode_reply,
+};
 
 /// An 8 by 8 synthetic PNG, base64 encoded: a colour gradient, no photograph.
 const BUNDLED_PNG: &str = "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAbElEQVR42hXNQRUAUQhCUaMYhShGeVGIQhSizB+XXA7ODDtouIHBQ4YOM8suWm5h8ZKl+0CskDiBsIioHhx76LiDw0eO3oN/4FVf+J8h0PduzBqZ8x/bxNQPwgaFy192SGgelC0q13/CJaXlA8Z7WAFXOTbyAAAAAElFTkSuQmCC";
