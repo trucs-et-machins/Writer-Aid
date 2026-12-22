@@ -1,77 +1,118 @@
-# ADR 0028: Image crates for untrusted pictures
+# ADR 0028: Codecs for untrusted pictures
 
-- **Status:** accepted (2026-12-22), C-F2a. Numbered 0028 because 0027 is the encrypted-images
-  decision of scope A. `tauri-plugin-fs` in section 3 lands in a later PR (C-F1).
+- **Status:** accepted (2026-12-22). Numbered 0028 because 0027 is the encrypted-images
+  decision. Replaces the earlier draft that used the `image` crate; that draft never reached
+  `main`.
 - **Context:** A picture the writer picks is untrusted input. The app must recognise it from
   its bytes, refuse what it cannot take safely, and decode the rest to 8-bit RGB or RGBA
   before anything is stored. Only PNG, JPEG and WebP are accepted.
 
 ## Decision
 
-1. **One image crate, with only three codecs.** `image` 0.25.10 in `crates/app` only, with
-   `default-features = false` and features `png`, `jpeg`, `webp`. No GIF, TIFF, BMP, EXR,
-   AVIF, SVG or other decoder is built, so none can be reached.
-2. **New crates in the lock.** `image` brings `image-webp` 0.2.5, `moxcms` 0.8.1,
-   `pxfm` 0.1.30, `byteorder-lite` 0.1.0, `zune-jpeg` 0.5.15 and `zune-core` 0.5.4.
-   `image-webp` also needs `quick-error` 2.0.1, a second version beside the 1.2.3 already
-   locked. `png` 0.18.1 was already in the lock. Cargo also re-pointed the existing
-   `cssparser-macros` 0.7.1 from `syn` 2.0.119 to `syn` 3.0.10, which was already locked
-   (its requirement is `>=2, <4`); no lock line was edited by hand.
-3. **Versions.** Each is at least 14 days old on 2026-12-22 (Cargo 1.100 refuses younger
-   versions). Eligible versions were chosen on purpose: `moxcms` 0.8.2 (2026-12-11) and
-   `zune-jpeg` 0.5.17 (2026-12-16) are too young; `zune-core` 0.5.5 (2026-12-15) too.
-4. **Licences** (all on `deny.toml`'s allow-list, or satisfied by an `OR` option): `image`
-   MIT OR Apache-2.0; `image-webp` MIT OR Apache-2.0; `moxcms` BSD-3-Clause OR Apache-2.0;
-   `pxfm` BSD-3-Clause OR Apache-2.0; `byteorder-lite` Unlicense OR MIT (MIT chosen);
-   `zune-jpeg` MIT OR Apache-2.0 OR Zlib; `zune-core` MIT OR Apache-2.0 OR Zlib.
-5. **Not used:** `kamadak-exif` (BSD-2-Clause, not on the allow-list) and `img-parts`. EXIF
-   is dropped by re-encoding, not by parsing.
+1. **Three codecs, no umbrella crate.** `png` 0.18.1, `image-webp` 0.2.5 and `jpeg-decoder`
+   0.3.2 are normal dependencies of `wa-app`. `jpeg-decoder` has default features off and
+   `platform_independent` on, so its SIMD code is compiled out and the crate is built with
+   `forbid(unsafe_code)`. `jpeg-encoder` 0.7.1 (default features, never `simd`) is a
+   dev-dependency here, used only to make test pictures; the next PR makes it a normal one.
+2. **Our own gate in front of the codecs.** Everything is decided from the bytes before any
+   pixel is decoded (`crates/app/src/images/`). The JPEG marker walk is ours: about 230 lines
+   in `jpeg/walk.rs`, reading the frame header and counting scans.
+3. **Output.** Always 8-bit RGB or RGBA (`Picture`). JPEG grey (L8) is repeated into RGB;
+   PNG 16-bit samples are rounded to 8 bits as `round(v / 257)`. No metadata is kept.
+   Orientation, colour profiles, shrinking, encoding and the import command are not in this
+   decision; they come in later PRs.
 
-## Guards the crate does not give us
+## Why not `image`
 
-- **CMYK JPEG.** `image` maps CMYK input to RGB before decoding and calls the result a
-  "late failure" in its own code, and the hidden colour space is not public. The gate reads
-  the component count of the first frame header itself and refuses four components.
-- **Animation.** APNG and animated WebP are detected with `is_apng` and `has_animation`
-  before any pixel is decoded.
-- **Size.** The decoder's `total_bytes()` (the source's own decoded size) plus the 8-bit copy
-  is refused above 160 MiB, before decoding. The copy is 3 bytes a pixel for RGB and 4 for
-  RGBA, and is made only when the source is not already 8-bit RGB or RGBA. Example factors:
-  8-bit grey 8192 × 4608 is 37.7 MB + 113 MB = 151 MB, accepted; 8-bit grey 12000 × 12000
-  (a 183 KB file class) is 144 MB + 432 MB, refused; 16-bit grey 8192 × 4608 is 75.5 MB + 113
-  MB = 189 MB, refused; 8-bit RGBA 8192 × 4608 needs no copy, 144 MiB, accepted. Sums are in
-  checked arithmetic. The same 160 MiB is the decoder's `max_alloc`.
-- **Compressed PNG metadata.** `PngDecoder::new` has no limit, and the `png` crate inflates an
-  iCCP profile with the limit as its bound, then drops the profile on error. Built with
-  `with_limits`, a 1.14 MB iCCP bomb (1,137,597 bytes, about 180 MB inflated) is capped at
-  160 MiB and the picture still decodes; without it the inflation is unbounded (a 0.5 MB file
-  reached 534 MB in the checker's probe). zTXt and iTXt are not inflated by decoding at all:
-  `png` 0.18.1 `src/text_metadata.rs:257-275` (zTXt) and `:430` (iTXt) keep the compressed
-  bytes, inflating only in `decompress_text`, and `src/decoder/stream.rs:1856-1858` charges
-  the compressed length against the limit.
-- **Other decoders.** The JPEG and WebP constructors allocate no pixel buffer. `image-webp`
-  0.2.5 `src/decoder.rs:361` runs `read_data` from `new_with_options`; `:504` reads the ANIM
-  chunk with a cap of 6 bytes, and `:622-630` refuses a larger chunk. ICC, EXIF and XMP are
-  uncapped but the gate never reads them; alpha is read during decode, after the size check.
-  A test checks that a declared 2 GB chunk gives an error; it does not measure allocation.
-- **Messages.** Decoder error text is dropped, since it can echo input; refusals are fixed
-  strings with no file name. The peak memory of a real 8192 × 4608 decode is not measured yet
-  (a later PR adds it).
+`image` 0.25.10 with its `png`, `jpeg` and `webp` features brings more than the gate needs.
+Measured on the lock (lines of `.rs`, `unsafe` lines):
+
+| Package | Lines | Unsafe | Note |
+|---|---|---|---|
+| `moxcms` 0.8.1 | 42,813 | 344 | colour transforms; the gate never builds one |
+| `pxfm` 0.1.30 | 102,970 | 224 | maths, used only by `moxcms` |
+| `zune-jpeg` 0.5.15 | 9,737 | 79 | wrong pixels, see below |
+| `zune-core` 0.5.4 | 3,282 | 0 | used by `zune-jpeg` |
+| `image` 0.25.10 | 37,680 | 6 | the wrapper |
+
+Together 196,482 lines and 653 unsafe lines. The set chosen here adds 22,945 lines and 17
+unsafe lines (`image-webp` 0, `jpeg-decoder` 16, `byteorder-lite` 1, `quick-error` 0).
+
+`zune-jpeg` 0.5.15 decoded 190 of 2,581 test pictures with a mean error above 6 levels against
+libjpeg (the reference); `jpeg-decoder` 0.3.2 decoded all 2,581 within the same bound. The failures were on files with non-interleaved scans (and their restart-marker variants). The app re-encodes what it decodes, so a wrong decode would be stored for good. Pillow (libjpeg-turbo) was the reference for both. `zune-jpeg` 0.5.17 was
+too young (2026-12-16) to be eligible on 2026-12-22.
+
+In a prototype, PNG and WebP output matched `image` within one level on the same files (16-bit rounding was the only difference), so the switch costs no visible quality.
+
+## Licences
+
+All on `deny.toml`'s allow-list except one: `jpeg-encoder` is `(MIT OR Apache-2.0) AND IJG`.
+A `[[licenses.exceptions]]` entry allows IJG for that crate only; it is not added to the
+global list. The IJG licence is free for any use; its duties for a binary are to say the
+software is "based in part on the work of the Independent JPEG Group", to keep no-warranty
+text and not to use IJG's name for publicity. Those duties attach to the next PR, where
+`jpeg-encoder` ships; this PR ships no IJG code.
+
+Borrowed code that is not stated in the packages' licence files (checked by reading, see
+`LICENCES.md`): `jpeg-decoder` derives its colour formula from libjpeg-turbo (IJG); `image-webp`
+has code based on libwebp (BSD-3-Clause) and follows RFC 6386 (BSD-3-Clause). Their notices
+are a separate change and are not in this PR.
+
+Licence names: `byteorder-lite` is `Unlicense OR MIT` (MIT chosen); `image-webp`,
+`jpeg-decoder` and `quick-error` are MIT or Apache-2.0; `png` was already shipped.
 
 ## Vetting
 
-Status: **open.** `cargo vet --locked` fails on eight packages with no `safe-to-deploy` audit:
-`image`, `image-webp`, `moxcms`, `pxfm`, `byteorder-lite`, `quick-error` 2.0.1, `zune-core`,
-`zune-jpeg`. A refresh of the imported audits did not cover them. The weekly procedure in
-[dependency updates](../guides/dependency-updates.md) allows exemptions only for patch or
-minor bumps of crates already in `main`'s lock, so none is added here, and no review is
-claimed. Either an audit lands upstream or the owner decides the exemption.
+`cargo vet --locked` passes with five new exemptions, approved by the owner on 2026-12-22:
+`image-webp` 0.2.5, `byteorder-lite` 0.1.0, `quick-error` 2.0.1, `jpeg-decoder` 0.3.2
+(`safe-to-deploy`) and `jpeg-encoder` 0.7.1 (`safe-to-run`, dev-only). `png` already had one.
+The exemption count in `quality/budget.toml` is 512.
+
+Checked for this decision: no `build.rs`, no network, process or environment access in these crates; no RUSTSEC advisory against them. `jpeg-decoder`'s SSSE3 code was
+read and is compiled out; `image-webp` has no `unsafe`.
+
+## Guards
+
+- **Input.** Over 25 MiB: refused. Markup (after an optional BOM): refused. Format from the
+  magic bytes only; anything else: refused as not a picture.
+- **Decoded size.** Source buffer plus 8-bit copy, checked arithmetic, before allocation:
+  over 160 MiB refused. Copies are made for 16-bit samples and for grey pictures expanded to
+  RGB; RGB and RGBA at 8 bits need none.
+- **JPEG.** Refused from the markers before decoding: 12-bit, arithmetic, lossless,
+  hierarchical, component counts other than 1 or 3 (four components are reported as CMYK); more than 100
+  scans; a size over 160 MiB; progressive output plus coefficients over 400 MiB (coefficients
+  counted at 2 bytes each, over whole MCUs). A file with no end-of-image marker is truncated
+  and refused. Progressive files are accepted. Only 8-bit RGB and grey output are accepted,
+  and no colour transform is set by hand.
+- **PNG.** The `png` crate's allocation limit is set to the same 160 MiB. Expansion of
+  palettes, low bit depths and transparency is done by the decoder (`EXPAND`); 16-bit samples
+  are rounded by us. Text and metadata chunks are not inflated (the `png` crate keeps them
+  compressed). An animation chunk (`acTL`, APNG) is refused.
+- **WebP.** The decoder's memory limit is set to 160 MiB, which covers metadata chunks.
+  Lossy, lossless and alpha are accepted; animation is refused.
+- **Messages.** Decoder error texts are dropped; refusals are fixed strings with no file
+  name, no content and no path.
+
+## Known risk
+
+`image-webp` issue 197: a crafted lossless file of about 5 MB can make the decoder use about
+700 MB (lossless Huffman groups are not covered by any limit in that crate). The owner has
+accepted this for now. The gate's size check reads the header only; the crate's internal group tables are not visible to it. Remove this entry when the upstream issue is fixed.
+
+## Tests
+
+`crates/app/src/images/tests/`: synthetic pictures built in memory (PNG with the `png`
+crate, JPEG and WebP with the encoders above), and committed fixture bytes for the cases
+an encoder cannot make. Fixtures are made with libjpeg's `cjpeg` and `jpegtran`, libwebp's
+`cwebp` and ImageMagick, and their doc comments say how. Expected pixels come from the source
+formula, never from the decoder under test. Lossy WebP is checked within 24 levels, because
+the quality-90 fixture misses by up to 17 at the saturated edge. The decompression bombs
+(iCCP and zTXt/iTXt) and the declared-size refusals are kept.
 
 ## Consequences
 
-- The gate is the only route from picked bytes to decoded pixels; `wa-app` is the only
-  crate that depends on `image`.
-- Later PRs add `tauri-plugin-fs` as a direct dependency (C-F1, same ADR family): the
-  version already in the lock, with its plugin registered for Android only.
-- Updates to `image` go through the normal 14-day rule; a decoder security fix follows the
-  high or critical exception in ADR 0007.
+- `wa-app` is the only crate that depends on these codecs. The gate is the only route from
+  picked bytes to decoded pixels.
+- Look again at `zune-jpeg` in 2027. It may then pass the same corpus and its non-interleaved
+  bug may be closed; switching costs one module, but the marker walk stays.
+- A decoder security fix follows the high or critical exception in ADR 0007.

@@ -1,22 +1,28 @@
-use image::DynamicImage;
-
 use super::decode::decode;
-use super::jpeg;
-use super::{MAX_INPUT_BYTES, Refusal};
+use super::{Channels, MAX_INPUT_BYTES, Refusal};
 
 mod bombs;
 mod build;
+mod deflate;
+mod fixtures_jpeg;
+mod fixtures_png_webp;
+mod jpeg_cases;
+mod png_cases;
+mod png_samples;
+mod webp_cases;
 use build::*;
+use fixtures_png_webp::INTERLACED_RGBA;
 
 #[test]
 fn accepts_small_png_jpeg_and_webp() {
     let png = decode(&png_rgba(16, 8)).expect("PNG accepted");
-    assert!(matches!(png, DynamicImage::ImageRgba8(_)));
+    assert_eq!(png.channels(), Channels::Rgba);
     assert_eq!((png.width(), png.height()), (16, 8));
     let jpeg = decode(&jpeg_rgb(16, 8)).expect("JPEG accepted");
-    assert!(matches!(jpeg, DynamicImage::ImageRgb8(_)));
+    assert_eq!(jpeg.channels(), Channels::Rgb);
     assert_eq!((jpeg.width(), jpeg.height()), (16, 8));
-    decode(&webp_lossless(16, 8)).expect("WebP accepted");
+    let webp = decode(&webp_lossless(16, 8)).expect("WebP accepted");
+    assert_eq!(webp.channels(), Channels::Rgba);
 }
 
 #[test]
@@ -47,10 +53,12 @@ fn refuses_input_over_25_mib_before_decoding() {
 
 #[test]
 fn sixteen_bit_png_becomes_eight_bit() {
-    let DynamicImage::ImageRgba8(rgba) = decode(&png_rgba16(4, 4)).expect("accepted") else {
-        panic!("expected 8-bit RGBA");
-    };
-    assert_eq!(rgba.get_pixel(0, 0).0, [0x12, 0x56, 0x9A, 0xFF]);
+    let picture = decode(&png_rgba16(4, 4)).expect("accepted");
+    assert_eq!(picture.channels(), Channels::Rgba);
+    assert_eq!(
+        picture.pixels().get(..4),
+        Some(&[0x12, 0x56, 0x9A, 0xFF][..])
+    );
 }
 
 #[test]
@@ -61,7 +69,7 @@ fn refuses_animated_png_and_webp() {
 
 #[test]
 fn refuses_cmyk_jpeg_from_its_frame_header() {
-    assert_eq!(jpeg::components(&jpeg_rgb(16, 16)), Some(3));
+    decode(&jpeg_rgb(16, 16)).expect("colour JPEG accepted");
     assert_eq!(decode(&four_component_jpeg(16, 16)), Err(Refusal::Cmyk));
 }
 
@@ -114,12 +122,33 @@ fn reasons_name_no_file() {
         Refusal::Svg,
         Refusal::Animated,
         Refusal::Cmyk,
+        Refusal::UnsupportedJpeg,
+        Refusal::TooManyScans,
         Refusal::TooLargeDecoded,
+        Refusal::TooLargeProgressive,
         Refusal::Unreadable,
     ];
     for refusal in all {
         let text = refusal.to_string();
         assert_ne!(text, "");
         assert!(!text.contains(['/', '\\', '.']), "{text}");
+    }
+}
+
+#[test]
+fn interlaced_png_decodes_to_its_source_pattern() {
+    let picture = decode(INTERLACED_RGBA).expect("interlaced accepted");
+    assert_eq!(picture.channels(), Channels::Rgba);
+    assert_eq!((picture.width(), picture.height()), (16, 16));
+    for (index, pixel) in picture.pixels().chunks(4).enumerate() {
+        let (x, y) = (index % 16, index / 16);
+        let alpha = if (x + y).is_multiple_of(3) { 128 } else { 255 };
+        let want = [
+            u8::try_from(17 * x).expect("pattern"),
+            u8::try_from(17 * y).expect("pattern"),
+            u8::try_from(8 * (x + y)).expect("pattern"),
+            alpha,
+        ];
+        assert_eq!(pixel, want, "pixel {x},{y}");
     }
 }

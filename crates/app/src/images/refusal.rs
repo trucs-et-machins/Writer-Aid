@@ -11,8 +11,14 @@ pub(crate) enum Refusal {
     Animated,
     /// The JPEG uses four colour components (CMYK or YCCK).
     Cmyk,
+    /// The JPEG is 12-bit, arithmetic, lossless or has an unusual component count.
+    UnsupportedJpeg,
+    /// The JPEG has more than [`MAX_SCANS`](super::MAX_SCANS) scans.
+    TooManyScans,
     /// The header declares more decoded bytes than [`MAX_DECODED_BYTES`](super::MAX_DECODED_BYTES).
     TooLargeDecoded,
+    /// A progressive JPEG would need more than [`MAX_PROGRESSIVE_BYTES`](super::MAX_PROGRESSIVE_BYTES).
+    TooLargeProgressive,
     /// The file is truncated, corrupted or uses a feature this build cannot decode.
     Unreadable,
 }
@@ -26,7 +32,10 @@ impl Refusal {
             Self::Svg => "vector and markup files are not accepted as pictures",
             Self::Animated => "animated pictures are not accepted",
             Self::Cmyk => "CMYK pictures are not accepted",
+            Self::UnsupportedJpeg => "this kind of JPEG is not accepted",
+            Self::TooManyScans => "the JPEG has more than 100 scans",
             Self::TooLargeDecoded => "the picture is over 160 MiB decoded",
+            Self::TooLargeProgressive => "the progressive JPEG needs over 400 MiB to decode",
             Self::Unreadable => "the picture is damaged or cannot be read",
         }
     }

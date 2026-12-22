@@ -1,32 +1,39 @@
-/// The number of colour components in the first frame header, read before any scan data.
-///
-/// `None` when no frame header comes first, or the bytes are not a JPEG stream.
-pub(super) fn components(bytes: &[u8]) -> Option<u8> {
-    let mut at = 2;
-    if bytes.get(..2)? != [0xFF, 0xD8] {
-        return None;
-    }
-    loop {
-        if *bytes.get(at)? != 0xFF {
-            return None;
-        }
-        let marker = *bytes.get(at + 1)?;
-        match marker {
-            0xFF => at += 1,
-            0x01 | 0xD0..=0xD8 => at += 2,
-            0xDA | 0xD9 => return None,
-            _ => {
-                if is_frame(marker) {
-                    return bytes.get(at + 9).copied();
-                }
-                let len = u16::from_be_bytes([*bytes.get(at + 2)?, *bytes.get(at + 3)?]);
-                at += 2 + usize::from(len);
-            },
-        }
-    }
-}
+//! JPEG pictures: the marker walk refuses by header first, then `jpeg-decoder` decodes 8-bit output.
 
-/// Whether a marker starts a frame header (SOF), excluding DHT, JPG and DAC.
-const fn is_frame(marker: u8) -> bool {
-    matches!(marker, 0xC0..=0xCF) && !matches!(marker, 0xC4 | 0xC8 | 0xCC)
+mod walk;
+
+use jpeg_decoder::{Decoder, PixelFormat};
+
+use super::convert::grey_to_rgb;
+use super::limits::decoder_budget;
+use super::{Channels, Picture, Refusal};
+
+/// Decodes a baseline, extended or progressive 8-bit JPEG with one or three components.
+///
+/// Refuses from the markers before decoding. Only 8-bit RGB and grey output are accepted, and
+/// no colour transform is set by hand: the decoder applies the one the file declares.
+///
+/// # Errors
+///
+/// Returns the [`Refusal`] for a JPEG outside the gate or damaged data.
+pub(super) fn decode(bytes: &[u8]) -> Result<Picture, Refusal> {
+    let frame = walk::inspect(bytes)?;
+    let mut decoder = Decoder::new(bytes);
+    decoder.set_max_decoding_buffer_size(decoder_budget());
+    decoder.read_info().ok().ok_or(Refusal::Unreadable)?;
+    let info = decoder.info().ok_or(Refusal::Unreadable)?;
+    if u32::from(info.width) != frame.width || u32::from(info.height) != frame.height {
+        return Err(Refusal::Unreadable);
+    }
+    let raw = decoder.decode().ok().ok_or(Refusal::Unreadable)?;
+    match info.pixel_format {
+        PixelFormat::RGB24 => Ok(Picture::new(frame.width, frame.height, Channels::Rgb, raw)),
+        PixelFormat::L8 => Ok(Picture::new(
+            frame.width,
+            frame.height,
+            Channels::Rgb,
+            grey_to_rgb(&raw),
+        )),
+        PixelFormat::L16 | PixelFormat::CMYK32 => Err(Refusal::Unreadable),
+    }
 }

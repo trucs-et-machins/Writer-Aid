@@ -1,9 +1,7 @@
 //! Synthetic pictures built in memory; no photographs are committed.
 
-use image::codecs::jpeg::JpegEncoder;
-use image::codecs::png::PngEncoder;
-use image::codecs::webp::WebPEncoder;
-use image::{ExtendedColorType, ImageEncoder};
+use jpeg_encoder::{ColorType as JpegColor, Encoder as JpegEncoder};
+use png::{BitDepth, ColorType as PngColor, Info};
 
 fn pixels(width: u32, height: u32) -> usize {
     usize::try_from(width).expect("width fits") * usize::try_from(height).expect("height fits")
@@ -13,14 +11,35 @@ fn len_u32(len: usize) -> u32 {
     u32::try_from(len).expect("chunk under 4 GiB")
 }
 
+/// Encodes raw samples as a PNG with the given colour type and depth; `data` is packed as PNG
+/// stores it (big-endian for 16 bits, bits packed MSB first below 8).
+pub(super) fn png_with(
+    width: u32,
+    height: u32,
+    color: PngColor,
+    depth: BitDepth,
+    data: &[u8],
+) -> Vec<u8> {
+    let mut info = Info::with_size(width, height);
+    info.color_type = color;
+    info.bit_depth = depth;
+    png_info(info, data)
+}
+
+/// Encodes raw samples as a PNG described by `info` (palette, transparency, interlacing).
+pub(super) fn png_info(info: Info<'static>, data: &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+    let encoder = png::Encoder::with_info(&mut out, info).expect("info is valid");
+    let mut writer = encoder.write_header().expect("header written");
+    writer.write_image_data(data).expect("data written");
+    writer.finish().expect("finished");
+    out
+}
+
 /// A solid 8-bit RGBA PNG.
 pub(super) fn png_rgba(width: u32, height: u32) -> Vec<u8> {
     let data = [12, 34, 56, 255].repeat(pixels(width, height));
-    let mut out = Vec::new();
-    PngEncoder::new(&mut out)
-        .write_image(&data, width, height, ExtendedColorType::Rgba8)
-        .expect("encodes");
-    out
+    png_with(width, height, PngColor::Rgba, BitDepth::Eight, &data)
 }
 
 /// A solid 16-bit RGBA PNG whose samples are 0x1234, 0x5678, 0x9ABC and 0xFFFF.
@@ -28,31 +47,40 @@ pub(super) fn png_rgba16(width: u32, height: u32) -> Vec<u8> {
     let samples = [0x1234_u16, 0x5678, 0x9ABC, 0xFFFF].repeat(pixels(width, height));
     let data: Vec<u8> = samples
         .iter()
-        .flat_map(|sample| sample.to_ne_bytes())
+        .flat_map(|sample| sample.to_be_bytes())
         .collect();
+    png_with(width, height, PngColor::Rgba, BitDepth::Sixteen, &data)
+}
+
+/// A JPEG of the given colour type from raw samples, baseline or progressive.
+pub(super) fn jpeg_with(
+    width: u32,
+    height: u32,
+    color: JpegColor,
+    data: &[u8],
+    progressive: bool,
+) -> Vec<u8> {
     let mut out = Vec::new();
-    PngEncoder::new(&mut out)
-        .write_image(&data, width, height, ExtendedColorType::Rgba16)
-        .expect("encodes");
+    let mut encoder = JpegEncoder::new(&mut out, 90);
+    encoder.set_progressive(progressive);
+    let w = u16::try_from(width).expect("width fits a JPEG frame");
+    let h = u16::try_from(height).expect("height fits a JPEG frame");
+    encoder.encode(data, w, h, color).expect("encodes");
     out
 }
 
 /// A solid RGB JPEG at quality 90.
 pub(super) fn jpeg_rgb(width: u32, height: u32) -> Vec<u8> {
     let data = [200, 40, 40].repeat(pixels(width, height));
-    let mut out = Vec::new();
-    JpegEncoder::new_with_quality(&mut out, 90)
-        .write_image(&data, width, height, ExtendedColorType::Rgb8)
-        .expect("encodes");
-    out
+    jpeg_with(width, height, JpegColor::Rgb, &data, false)
 }
 
 /// A lossless RGBA WebP.
 pub(super) fn webp_lossless(width: u32, height: u32) -> Vec<u8> {
     let data = [10, 20, 30, 255].repeat(pixels(width, height));
     let mut out = Vec::new();
-    WebPEncoder::new_lossless(&mut out)
-        .write_image(&data, width, height, ExtendedColorType::Rgba8)
+    image_webp::WebPEncoder::new(&mut out)
+        .encode(&data, width, height, image_webp::ColorType::Rgba8)
         .expect("encodes");
     out
 }
@@ -88,57 +116,6 @@ pub(super) fn png_with_chunk(kind: &[u8], body: &[u8]) -> Vec<u8> {
     png
 }
 
-/// A zlib stream that inflates to 1 + 258 × `matches` zero bytes, in about 13 bits per 258 bytes.
-pub(super) fn zlib_zeros(matches: u32) -> Vec<u8> {
-    let mut bits = Bits::default();
-    bits.value(1, 1);
-    bits.value(1, 2);
-    bits.code(0x30, 8);
-    for _ in 0..matches {
-        bits.code(0xC5, 8);
-        bits.code(0, 5);
-    }
-    bits.code(0, 7);
-    let count = 1 + 258 * u64::from(matches);
-    let adler = (u32::try_from(count % 65_521).expect("below 65521") << 16) | 1;
-    let mut out = vec![0x78, 0x01];
-    out.extend(bits.out);
-    out.extend(adler.to_be_bytes());
-    out
-}
-
-/// LSB-first bit packing for DEFLATE.
-#[derive(Default)]
-struct Bits {
-    out: Vec<u8>,
-    count: usize,
-}
-
-impl Bits {
-    fn bit(&mut self, bit: u32) {
-        if self.count.is_multiple_of(8) {
-            self.out.push(0);
-        }
-        if bit != 0 {
-            let last = self.out.len() - 1;
-            self.out[last] |= 1 << (self.count % 8);
-        }
-        self.count += 1;
-    }
-
-    fn value(&mut self, value: u32, width: u32) {
-        for index in 0..width {
-            self.bit((value >> index) & 1);
-        }
-    }
-
-    fn code(&mut self, code: u32, width: u32) {
-        for index in (0..width).rev() {
-            self.bit((code >> index) & 1);
-        }
-    }
-}
-
 /// A PNG with an `acTL` chunk after IHDR, which makes it an APNG.
 pub(super) fn apng(width: u32, height: u32) -> Vec<u8> {
     let mut png = png_rgba(width, height);
@@ -147,15 +124,10 @@ pub(super) fn apng(width: u32, height: u32) -> Vec<u8> {
     png
 }
 
-/// A JPEG whose first frame header declares four components, as CMYK files do.
+/// A JPEG with four colour components (CMYK), as such files are written.
 pub(super) fn four_component_jpeg(width: u32, height: u32) -> Vec<u8> {
-    let mut jpeg = jpeg_rgb(width, height);
-    let sof = jpeg
-        .windows(2)
-        .position(|pair| pair == [0xFF, 0xC0])
-        .expect("baseline frame header");
-    jpeg[sof + 9] = 4;
-    jpeg
+    let data = [0, 80, 80, 0].repeat(pixels(width, height));
+    jpeg_with(width, height, JpegColor::Cmyk, &data, false)
 }
 
 /// A WebP with the animation flag, one frame and an `ANIM` chunk.

@@ -2,12 +2,11 @@
 
 use std::io::Cursor;
 
-use image::ImageDecoder;
-use image::codecs::png::PngDecoder;
-
 use super::super::Refusal;
-use super::super::decode::{decode, png_decoder};
+use super::super::decode::decode;
+use super::super::limits::decoder_budget;
 use super::build::*;
+use super::deflate::zlib_zeros;
 
 /// A 1x1 PNG whose iCCP profile inflates to about 180 MB, above the 160 MiB limit.
 fn iccp_bomb() -> Vec<u8> {
@@ -19,16 +18,24 @@ fn iccp_bomb() -> Vec<u8> {
 #[test]
 fn iccp_inflation_is_capped_by_the_decode_limit() {
     let bytes = iccp_bomb();
-    let mut capped = png_decoder(&bytes).expect("header");
-    assert_eq!(capped.icc_profile().expect("no error"), None);
-    let mut uncapped = PngDecoder::new(Cursor::new(bytes.as_slice())).expect("header");
-    assert!(uncapped.icc_profile().expect("no error").is_some());
+    let limits = png::Limits {
+        bytes: decoder_budget(),
+    };
+    let capped = png::Decoder::new_with_limits(Cursor::new(bytes.as_slice()), limits)
+        .read_info()
+        .expect("header");
+    assert!(capped.info().icc_profile.is_none());
+    let unlimited = png::Limits { bytes: usize::MAX };
+    let uncapped = png::Decoder::new_with_limits(Cursor::new(bytes.as_slice()), unlimited)
+        .read_info()
+        .expect("header");
+    assert!(uncapped.info().icc_profile.is_some());
 }
 
 #[test]
 fn iccp_bomb_still_decodes_to_its_picture() {
-    let image = decode(&iccp_bomb()).expect("the profile is dropped, the picture is kept");
-    assert_eq!((image.width(), image.height()), (1, 1));
+    let picture = decode(&iccp_bomb()).expect("the profile is dropped, the picture is kept");
+    assert_eq!((picture.width(), picture.height()), (1, 1));
 }
 
 #[test]
@@ -39,8 +46,8 @@ fn compressed_text_bombs_are_not_inflated_at_decode() {
     let mut itxt = b"p\0\x01\0\0\0".to_vec();
     itxt.extend(&zlib);
     for (kind, body) in [(&b"zTXt"[..], ztxt), (&b"iTXt"[..], itxt)] {
-        let image = decode(&png_with_chunk(kind, &body)).expect("text is not decoded");
-        assert_eq!((image.width(), image.height()), (1, 1));
+        let picture = decode(&png_with_chunk(kind, &body)).expect("text is not decoded");
+        assert_eq!((picture.width(), picture.height()), (1, 1));
     }
 }
 
