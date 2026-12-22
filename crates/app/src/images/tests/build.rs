@@ -57,16 +57,86 @@ pub(super) fn webp_lossless(width: u32, height: u32) -> Vec<u8> {
     out
 }
 
-/// A PNG with a valid signature, IHDR, an empty IDAT and IEND: the size it declares, nothing else.
+/// An 8-bit RGBA PNG header with an empty IDAT and IEND: the size it declares, nothing else.
 pub(super) fn png_header(width: u32, height: u32) -> Vec<u8> {
-    let mut data = width.to_be_bytes().to_vec();
-    data.extend(height.to_be_bytes());
-    data.extend([8, 6, 0, 0, 0]);
-    let mut out = b"\x89PNG\r\n\x1a\n".to_vec();
-    out.extend(png_chunk(b"IHDR", &data));
+    png_header_as(width, height, 8, 6)
+}
+
+/// A PNG header with the given bit depth and colour type, and an empty IDAT and IEND.
+pub(super) fn png_header_as(width: u32, height: u32, depth: u8, colour: u8) -> Vec<u8> {
+    let mut out = png_ihdr(width, height, depth, colour);
     out.extend(png_chunk(b"IDAT", &[0x78, 0x9C, 0x03, 0, 0, 0, 0, 1]));
     out.extend(png_chunk(b"IEND", &[]));
     out
+}
+
+/// The PNG signature and IHDR only.
+pub(super) fn png_ihdr(width: u32, height: u32, depth: u8, colour: u8) -> Vec<u8> {
+    let mut data = width.to_be_bytes().to_vec();
+    data.extend(height.to_be_bytes());
+    data.extend([depth, colour, 0, 0, 0]);
+    let mut out = b"\x89PNG\r\n\x1a\n".to_vec();
+    out.extend(png_chunk(b"IHDR", &data));
+    out
+}
+
+/// A 1x1 RGBA PNG with one extra chunk placed right after IHDR.
+pub(super) fn png_with_chunk(kind: &[u8], body: &[u8]) -> Vec<u8> {
+    let mut png = png_rgba(1, 1);
+    let chunk = png_chunk(kind, body);
+    png.splice(33..33, chunk);
+    png
+}
+
+/// A zlib stream that inflates to 1 + 258 × `matches` zero bytes, in about 13 bits per 258 bytes.
+pub(super) fn zlib_zeros(matches: u32) -> Vec<u8> {
+    let mut bits = Bits::default();
+    bits.value(1, 1);
+    bits.value(1, 2);
+    bits.code(0x30, 8);
+    for _ in 0..matches {
+        bits.code(0xC5, 8);
+        bits.code(0, 5);
+    }
+    bits.code(0, 7);
+    let count = 1 + 258 * u64::from(matches);
+    let adler = (u32::try_from(count % 65_521).expect("below 65521") << 16) | 1;
+    let mut out = vec![0x78, 0x01];
+    out.extend(bits.out);
+    out.extend(adler.to_be_bytes());
+    out
+}
+
+/// LSB-first bit packing for DEFLATE.
+#[derive(Default)]
+struct Bits {
+    out: Vec<u8>,
+    count: usize,
+}
+
+impl Bits {
+    fn bit(&mut self, bit: u32) {
+        if self.count.is_multiple_of(8) {
+            self.out.push(0);
+        }
+        if bit != 0 {
+            let last = self.out.len() - 1;
+            self.out[last] |= 1 << (self.count % 8);
+        }
+        self.count += 1;
+    }
+
+    fn value(&mut self, value: u32, width: u32) {
+        for index in 0..width {
+            self.bit((value >> index) & 1);
+        }
+    }
+
+    fn code(&mut self, code: u32, width: u32) {
+        for index in (0..width).rev() {
+            self.bit((code >> index) & 1);
+        }
+    }
 }
 
 /// A PNG with an `acTL` chunk after IHDR, which makes it an APNG.

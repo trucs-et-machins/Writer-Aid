@@ -1,8 +1,10 @@
 use image::DynamicImage;
 
+use super::decode::decode;
 use super::jpeg;
-use super::{MAX_INPUT_BYTES, Refusal, decode};
+use super::{MAX_INPUT_BYTES, Refusal};
 
+mod bombs;
 mod build;
 use build::*;
 

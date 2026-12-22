@@ -11,7 +11,8 @@ mod export;
 mod fence;
 mod files;
 mod hardening;
-pub mod images;
+#[expect(dead_code, reason = "the picture gate has no caller until the next PR")]
+mod images;
 mod import;
 mod load;
 mod paths;

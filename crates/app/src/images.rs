@@ -7,6 +7,5 @@ mod refusal;
 #[cfg(test)]
 mod tests;
 
-pub use decode::decode;
-pub use limits::{MAX_DECODED_BYTES, MAX_INPUT_BYTES};
-pub use refusal::Refusal;
+pub(crate) use limits::{MAX_DECODED_BYTES, MAX_INPUT_BYTES};
+pub(crate) use refusal::Refusal;

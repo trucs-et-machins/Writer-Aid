@@ -3,7 +3,7 @@ use std::io::Cursor;
 use image::codecs::jpeg::JpegDecoder;
 use image::codecs::png::PngDecoder;
 use image::codecs::webp::WebPDecoder;
-use image::{DynamicImage, ImageDecoder, ImageError, ImageFormat, Limits};
+use image::{ColorType, DynamicImage, ImageDecoder, ImageError, ImageFormat, Limits};
 
 use super::jpeg;
 use super::{MAX_DECODED_BYTES, MAX_INPUT_BYTES, Refusal};
@@ -11,12 +11,12 @@ use super::{MAX_DECODED_BYTES, MAX_INPUT_BYTES, Refusal};
 /// Recognises, checks and decodes an untrusted picture to 8-bit RGB or RGBA.
 ///
 /// The format comes from the bytes only. Animation and CMYK are refused from the headers, and
-/// the decoded size is read from the header before any pixel is decoded.
+/// the decoded size, including the 8-bit copy, is read from the header before any pixel is decoded.
 ///
 /// # Errors
 ///
 /// Returns the [`Refusal`] that says why the bytes are not accepted.
-pub fn decode(bytes: &[u8]) -> Result<DynamicImage, Refusal> {
+pub(crate) fn decode(bytes: &[u8]) -> Result<DynamicImage, Refusal> {
     if bytes.len() > MAX_INPUT_BYTES {
         return Err(Refusal::TooBig);
     }
@@ -37,8 +37,16 @@ fn looks_like_markup(bytes: &[u8]) -> bool {
     body.iter().find(|byte| !byte.is_ascii_whitespace()) == Some(&b'<')
 }
 
+/// The limit every decoder runs under: decoded bytes, and the decoder's own allocations.
+fn limits() -> Limits {
+    let mut limits = Limits::no_limits();
+    limits.max_alloc = Some(MAX_DECODED_BYTES);
+    limits
+}
+
 fn decode_png(bytes: &[u8]) -> Result<DynamicImage, Refusal> {
-    let decoder = PngDecoder::new(Cursor::new(bytes)).map_err(|err| map_error(&err))?;
+    let decoder =
+        PngDecoder::with_limits(Cursor::new(bytes), limits()).map_err(|err| map_error(&err))?;
     if decoder.is_apng().map_err(|err| map_error(&err))? {
         return Err(Refusal::Animated);
     }
@@ -63,14 +71,27 @@ fn decode_jpeg(bytes: &[u8]) -> Result<DynamicImage, Refusal> {
 
 /// Applies the size limit from the header, then decodes and converts to 8-bit.
 fn decode_checked(mut decoder: impl ImageDecoder) -> Result<DynamicImage, Refusal> {
-    let mut limits = Limits::no_limits();
-    limits.max_alloc = Some(MAX_DECODED_BYTES);
-    decoder.set_limits(limits).map_err(|err| map_error(&err))?;
-    if decoder.total_bytes() > MAX_DECODED_BYTES {
+    decoder
+        .set_limits(limits())
+        .map_err(|err| map_error(&err))?;
+    let copy = conversion_bytes(decoder.color_type(), decoder.dimensions());
+    let needed = copy.and_then(|copy| decoder.total_bytes().checked_add(copy));
+    if needed.is_none_or(|needed| needed > MAX_DECODED_BYTES) {
         return Err(Refusal::TooLargeDecoded);
     }
     let image = DynamicImage::from_decoder(decoder).map_err(|err| map_error(&err))?;
     Ok(to_8bit(image))
+}
+
+/// Bytes of the 8-bit RGB or RGBA copy made after decoding; zero when none is made.
+fn conversion_bytes(color: ColorType, (width, height): (u32, u32)) -> Option<u64> {
+    if matches!(color, ColorType::Rgb8 | ColorType::Rgba8) {
+        return Some(0);
+    }
+    let channels = if color.has_alpha() { 4 } else { 3 };
+    u64::from(width)
+        .checked_mul(u64::from(height))?
+        .checked_mul(channels)
 }
 
 /// Keeps 8-bit RGB or RGBA; 16-bit and grey sources are converted by `image`.

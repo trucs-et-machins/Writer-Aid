@@ -1,6 +1,6 @@
 /// Why a picture was not accepted. Carries no file name and no picture content.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Refusal {
+pub(crate) enum Refusal {
     /// The file is larger than [`MAX_INPUT_BYTES`](super::MAX_INPUT_BYTES).
     TooBig,
     /// The bytes are not a PNG, JPEG or WebP picture.
@@ -19,7 +19,7 @@ pub enum Refusal {
 
 impl Refusal {
     /// A fixed English reason, safe to show or log.
-    pub const fn reason(self) -> &'static str {
+    pub(crate) const fn reason(self) -> &'static str {
         match self {
             Self::TooBig => "the picture file is over 25 MiB",
             Self::NotAPicture => "the file is not a PNG, JPEG or WebP picture",

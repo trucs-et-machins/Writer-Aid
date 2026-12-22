@@ -1,0 +1,94 @@
+//! Compressed metadata, decoded-size expansion and malformed headers, all made in memory.
+
+use std::io::Cursor;
+
+use image::codecs::png::PngDecoder;
+use image::{ImageDecoder, Limits};
+
+use super::super::decode::decode;
+use super::super::{MAX_DECODED_BYTES, Refusal};
+use super::build::*;
+
+/// A 1x1 PNG whose iCCP profile inflates to about 180 MB, above the 160 MiB limit.
+fn iccp_bomb() -> Vec<u8> {
+    let mut body = b"p\0\0".to_vec();
+    body.extend(zlib_zeros(700_000));
+    png_with_chunk(b"iCCP", &body)
+}
+
+#[test]
+fn iccp_inflation_is_capped_by_the_decode_limit() {
+    let bytes = iccp_bomb();
+    let mut limits = Limits::no_limits();
+    limits.max_alloc = Some(MAX_DECODED_BYTES);
+    let mut capped =
+        PngDecoder::with_limits(Cursor::new(bytes.as_slice()), limits).expect("header");
+    assert_eq!(capped.icc_profile().expect("no error"), None);
+    let mut uncapped = PngDecoder::new(Cursor::new(bytes.as_slice())).expect("header");
+    assert!(uncapped.icc_profile().expect("no error").is_some());
+}
+
+#[test]
+fn iccp_bomb_still_decodes_to_its_picture() {
+    let image = decode(&iccp_bomb()).expect("the profile is dropped, the picture is kept");
+    assert_eq!((image.width(), image.height()), (1, 1));
+}
+
+#[test]
+fn compressed_text_bombs_are_not_inflated_at_decode() {
+    let zlib = zlib_zeros(700_000);
+    let mut ztxt = b"p\0\0".to_vec();
+    ztxt.extend(&zlib);
+    let mut itxt = b"p\0\x01\0\0\0".to_vec();
+    itxt.extend(&zlib);
+    for (kind, body) in [(&b"zTXt"[..], ztxt), (&b"iTXt"[..], itxt)] {
+        let image = decode(&png_with_chunk(kind, &body)).expect("text is not decoded");
+        assert_eq!((image.width(), image.height()), (1, 1));
+    }
+}
+
+#[test]
+fn grey_expanded_to_rgb_counts_the_copy() {
+    assert_eq!(
+        decode(&png_header_as(12_000, 12_000, 8, 0)),
+        Err(Refusal::TooLargeDecoded)
+    );
+    assert_eq!(
+        decode(&png_header_as(8_192, 8_192, 8, 0)),
+        Err(Refusal::TooLargeDecoded)
+    );
+    assert_ne!(
+        decode(&png_header_as(8_192, 4_608, 8, 0)),
+        Err(Refusal::TooLargeDecoded)
+    );
+}
+
+#[test]
+fn sixteen_bit_grey_at_8192_by_4608_is_refused() {
+    assert_eq!(
+        decode(&png_header_as(8_192, 4_608, 16, 0)),
+        Err(Refusal::TooLargeDecoded)
+    );
+}
+
+#[test]
+fn huge_declared_idat_is_unreadable_not_a_panic() {
+    let mut bytes = png_ihdr(4, 4, 8, 6);
+    bytes.extend([0x7F, 0xFF, 0xFF, 0xFF]);
+    bytes.extend(b"IDAT");
+    bytes.extend([0; 8]);
+    assert_eq!(decode(&bytes), Err(Refusal::Unreadable));
+}
+
+#[test]
+fn huge_declared_webp_chunk_is_an_error_not_an_allocation() {
+    let still = webp_lossless(4, 4);
+    let mut bytes = still[..12].to_vec();
+    bytes.extend(b"ABCD");
+    bytes.extend(0x7FFF_FFF0_u32.to_le_bytes());
+    bytes.extend(&still[12..]);
+    let size = u32::try_from(bytes.len() - 8).expect("small");
+    bytes[4..8].copy_from_slice(&size.to_le_bytes());
+    let refusal = decode(&bytes).err();
+    assert!(refusal.is_some());
+}
