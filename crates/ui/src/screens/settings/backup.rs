@@ -122,7 +122,11 @@ fn run(
                     Ok(check) => check,
                     Err(error) => return app.toasts.error(&error),
                 };
-                let write = Write { path, scope };
+                let write = Write {
+                    path,
+                    scope,
+                    pins: check.pins,
+                };
                 let released = waiting
                     .export
                     .try_update(|g| g.checked(write, check_warning(check)))
@@ -142,6 +146,19 @@ fn run(
             },
         }
     });
+}
+
+/// What an export says once written: the files, and the pins it holds, which only version 0.7
+/// or later can import.
+pub fn export_words(files: u32, pins: u32) -> String {
+    let written = format!("Exported {files} files, not encrypted.");
+    match pins {
+        0 => written,
+        1 => format!("{written} 1 pin included. Only version 0.7 or later can import this backup."),
+        n => format!(
+            "{written} {n} pins included. Only version 0.7 or later can import this backup."
+        ),
+    }
 }
 
 /// What the backup leaves out, said before the write; `None` when nothing is left out.
@@ -176,6 +193,11 @@ pub fn summary(report: &ImportReport) -> String {
         0 => {},
         1 => text = format!("{text} 1 map has no picture."),
         n => text = format!("{text} {n} maps have no picture."),
+    }
+    match report.pins_left_out {
+        0 => {},
+        1 => text = format!("{text} 1 pin was not imported."),
+        n => text = format!("{text} {n} pins were not imported."),
     }
     if let Ok(left) = u32::try_from(report.skipped.len())
         && left > 0
