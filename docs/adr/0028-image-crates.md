@@ -50,10 +50,10 @@ A `[[licenses.exceptions]]` entry allows IJG for that crate only; it is not adde
 global list. The IJG licence is free for any use, and its duties apply now, since the shipped
 `jpeg-decoder` carries IJG-derived code: the binary must say the software is "based in part on
 the work of the Independent JPEG Group", keep the no-warranty text, and not use IJG's name for
-publicity. The notices file entries and that credit sentence arrive with pull request 92 and must be in the same release as this change.
+publicity. The notices file entries and that credit sentence ship with this change; they were added by pull request 92, now in the base branch.
 
 Borrowed code that is not stated in the packages' licence files (checked by reading, see
-`LICENCES.md`): `jpeg-decoder` derives its colour formula from libjpeg-turbo (IJG); `image-webp` has code based on libwebp (BSD-3-Clause) and follows RFC 6386 (BSD-3-Clause). Their notice texts are in pull request 92.
+`LICENCES.md`): `jpeg-decoder` derives its colour formula from libjpeg-turbo (IJG); `image-webp` has code based on libwebp (BSD-3-Clause) and follows RFC 6386 (BSD-3-Clause). Their notice texts ship with this change, in the same generated notices file.
 
 Licence names: `byteorder-lite` is `Unlicense OR MIT` (MIT chosen); `image-webp`,
 `jpeg-decoder` and `quick-error` are MIT or Apache-2.0; `png` was already shipped.
@@ -97,7 +97,7 @@ read and is compiled out; `image-webp` has no `unsafe`.
 ## Known risk
 
 `image-webp` issue 197: lossless Huffman groups are not covered by any limit in that crate.
-Measured on the release build on this computer, two runs differ: a 5.0 MB crafted file peaked at about 690 MB, taking 0.5 to 0.8 s; a 25.5 MB crafted file peaked at about 870 MB, taking 0.9 to 1.2 s. The gate's size check reads the header only and cannot see
+Measured on the release build on this computer, repeated runs differ: a 5.0 MB crafted file peaked at about 690 MB, taking 0.5 to 0.8 s; a 25.5 MB crafted file peaked at about 870 MB, taking 0.9 to 1.4 s. The gate's size check reads the header only and cannot see
 the groups. The owner has accepted this for now. Remove this entry when the upstream issue is
 fixed.
 
