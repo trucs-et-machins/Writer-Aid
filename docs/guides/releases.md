@@ -22,6 +22,7 @@ flowchart LR
 | `writer-aid_X.Y.Z_amd64.deb` / `_arm64.deb` | Debian, Ubuntu, Mint (PC / ARM) |
 | `writer-aid_X.Y.Z_x64-setup.exe` | Windows 10 and 11: the installer to use |
 | `writer-aid_X.Y.Z_x64.msi` | Windows, for admins who deploy MSI packages |
+| `wix-3.14.1-source.zip` | Nobody needs it to install: source and licence (MS-RL) of the WiX parts inside the MSI |
 | `writer-aid_X.Y.Z_universal.dmg` | macOS 10.13 or newer, Intel and Apple silicon |
 | `writer-aid-X.Y.Z.apk` | Android 10 or newer |
 | `SHA256SUMS`, `writer-aid.cdx.json` | Checksums of every file; list of components (SBOM) |

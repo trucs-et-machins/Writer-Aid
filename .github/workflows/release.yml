@@ -242,6 +242,19 @@ jobs:
         with:
           path: assets
           merge-multiple: true
+      - name: Source of the WiX parts inside the MSI
+        # WiX adds its own helper to the MSI, under the Microsoft Reciprocal License: whoever
+        # passes it on gives its source and licence too. Both are in this archive.
+        # desktop-bundles.sh fails when Tauri moves to another WiX than this one.
+        env:
+          WIX_COMMIT: b40e9a32c24033e11b77baf2c91a704382f898ed # wix3141rtm
+        run: |
+          curl --fail --silent --show-error --location --retry 3 \
+            --output assets/wix-3.14.1-source.zip \
+            "https://github.com/wixtoolset/wix3/archive/$WIX_COMMIT.zip"
+          unzip -l assets/wix-3.14.1-source.zip > "$RUNNER_TEMP/wix.txt"
+          grep -q '/LICENSE.TXT$' "$RUNNER_TEMP/wix.txt"
+          grep -q '/src/ext/UIExtension/ca/' "$RUNNER_TEMP/wix.txt"
       - name: Checksums
         working-directory: assets
         run: |

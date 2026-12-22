@@ -63,6 +63,11 @@ case "${RUNNER_OS:-Linux}" in
     fi
     ;;
   Windows)
+    # The release publishes the source of this WiX version beside the MSI (release.yml).
+    if [ ! -d "$LOCALAPPDATA/tauri/WixTools314" ]; then
+      echo "::error::Tauri no longer uses WiX 3.14.1: update the WiX source in release.yml"
+      exit 1
+    fi
     take "writer-aid_${version}_x64-setup.exe" "$bundle"/nsis/*-setup.exe
     take "writer-aid_${version}_x64.msi" "$bundle"/msi/*.msi
     ;;
