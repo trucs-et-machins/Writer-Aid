@@ -64,9 +64,18 @@ fn a_picture_carried_by_the_stale_import_is_held_without_a_new_unlock() {
     let old_id = Vault::read_header(&older).unwrap().vault_id();
     let note = serde_json::to_vec(&old_id).unwrap();
     fsx::write_atomic(&phone.manager.paths.local().join(STALE), &note).unwrap();
-    for folder in ["attachments", "blobs"] {
-        cloud.discard_raw(&format!("v2/{folder}/{}", picture_name()));
+    let new_copies = |keys: Vec<String>| {
+        keys.into_iter()
+            .filter(|key| key.starts_with("v3/") && key.contains(&picture_name()))
+            .collect::<Vec<_>>()
+    };
+    for key in new_copies(cloud.raw().into_keys().collect()) {
+        cloud.discard_raw(&key);
     }
+    assert!(
+        new_copies(cloud.raw().into_keys().collect()).is_empty(),
+        "the place lost the picture"
+    );
     forget_picture_in_new_folder(&phone);
     assert_eq!(held(&phone), 0, "nothing held before the import");
     sync(&phone, &cloud);
