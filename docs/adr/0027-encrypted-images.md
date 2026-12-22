@@ -99,3 +99,15 @@
   Accepted: two neighbouring blobs that always get a 5xx hold up the later ones in a round.
   Not here: showing waiting images on the sync screen, and the folder remote reading every
   blob each round.
+- **Update (2026-12-22, PR 89 device check):** `crates/app/src/attachments/gate.rs` holds the
+  device check: a listed device whose build is below `FIRST_IMAGE_BUILD` (`0.7.0`), or has no
+  readable build, refuses the first image or pin unless the writer passes `anyway` once. No
+  caller yet, so it is `#[expect(dead_code)]` on its module.
+- **Update (2026-12-22, proof with the real v0.6.1):** tag v0.6.1 against this version, headless, synthetic vaults without demo devices, a shared FOLDER as the sync place.
+  - a, b (on a vault with demo devices). v0.6.1 joins and syncs for 3 rounds: image files unchanged. v0.6.1 re-keys while the new app is away: it follows, 3 of 3 images open.
+  - c. v0.6.1 "Remove old folder" before the new app followed: refused, a listed device is behind.
+  - c2. The new app has followed, but its images haven't reached the new part of the place: v0.6.1's removal goes through. The new app opens 3 of 3 and uploads them again; a device that joined in between gets them then.
+  - c3. The same with a device v0.6.1 doesn't have on its list: the images come back when that device returns.
+  - d2. Both re-key offline and meet: one generation wins, 4 of 4 images are in it, the one made after the re-key included.
+  - No image was lost. NOT driven: Dropbox. There v0.6.1 lists the old part recursively (`dropbox.rs` `list`, `rekey/old.rs`), so by its code its removal DELETES the image files of the old part, where the folder remote leaves them. An image is lost then only if no updated device holds it. This is why the device check comes before the first image.
+  - A device's file is written after a text save only: a device that only imports images stays unlisted. The import must write it (next milestone).
