@@ -4,6 +4,7 @@
 
 mod flow;
 mod images;
+mod images_chain;
 mod interrupted;
 mod passphrase;
 mod safety;

@@ -33,9 +33,15 @@ struct State {
     files: MemoryRemote,
     calls_left: Option<usize>,
     cut_after_put: Option<String>,
+    lists: usize,
 }
 
 impl Cloud {
+    /// How many listings the place has answered so far.
+    pub(crate) fn listings(&self) -> usize {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).lists
+    }
+
     /// The remote goes offline after `calls` more calls.
     pub(crate) fn cut_after(&self, calls: usize) {
         self.0.lock().unwrap().calls_left = Some(calls);
@@ -122,6 +128,7 @@ impl Cloud {
 
 impl Remote for Cloud {
     fn list(&mut self) -> Result<Vec<RemoteEntry>, RemoteError> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).lists += 1;
         self.call(MemoryRemote::list)
     }
 
