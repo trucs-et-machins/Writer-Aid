@@ -15,7 +15,6 @@ use crate::state::State;
 /// # Errors
 /// The refusals of [`save_pin`], and the old-build refusal when it applies.
 pub(crate) fn save(cx: &mut Ctx<'_>, call: PinSave) -> Result<PinId, ApiError> {
-    // PR 11b: the old-build check of the first pin goes here, before any write.
     let base = call.base.map(to_draft);
     save_pin(cx, to_draft(call.draft), call.id, base.as_ref())
 }

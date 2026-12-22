@@ -7,6 +7,7 @@ use wa_api::{ApiError, Request};
 use wa_domain::{Id, Timestamp};
 
 use super::Device;
+use super::image_gate::created_current;
 use super::image_import::import_now;
 use super::images_held::{file, gone, installed, junk_blob, live, relock_and_unlock};
 
@@ -46,7 +47,7 @@ fn shown(device: &Device, map: &Value) -> Value {
 
 #[test]
 fn at_unlock_a_picture_is_here_from_its_record_without_opening_its_blob() {
-    let (device, _words) = Device::created();
+    let (device, _words) = created_current();
     let n = [10; 16];
     file(&device, n, &live(n));
     junk(&device, n);
@@ -66,7 +67,7 @@ fn at_unlock_a_picture_is_here_from_its_record_without_opening_its_blob() {
 
 #[test]
 fn after_an_import_the_picture_is_here_and_can_be_set_on_a_map() {
-    let (device, _words) = Device::created();
+    let (device, _words) = created_current();
     let imported = import_now(&device);
     let page = map(&device);
     call(
@@ -85,7 +86,7 @@ fn after_an_import_the_picture_is_here_and_can_be_set_on_a_map() {
 
 #[test]
 fn a_record_that_sync_installs_makes_the_picture_settable_only_then() {
-    let (device, _words) = Device::created();
+    let (device, _words) = created_current();
     relock_and_unlock(&device);
     let page = map(&device);
     let n = [12; 16];
@@ -110,7 +111,7 @@ fn a_record_that_sync_installs_makes_the_picture_settable_only_then() {
 
 #[test]
 fn a_gone_marker_that_sync_installs_shows_the_picture_as_removed() {
-    let (device, _words) = Device::created();
+    let (device, _words) = created_current();
     let n = [13; 16];
     file(&device, n, &live(n));
     junk(&device, n);

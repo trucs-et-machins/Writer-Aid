@@ -15,6 +15,8 @@ mod golden;
 mod header;
 #[cfg(unix)]
 mod header_writes;
+mod image_gate;
+mod image_gate_states;
 mod image_import;
 mod image_import_states;
 mod image_permission;
@@ -38,6 +40,7 @@ mod newer;
 mod no_global;
 mod own_key;
 mod picture_facts;
+mod pin_first;
 mod pins;
 mod pins_unlock;
 mod prefix;

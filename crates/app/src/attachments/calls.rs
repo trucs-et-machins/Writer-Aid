@@ -1,22 +1,25 @@
-//! The picture calls the session answers: `image.import` and `image.get`. The picked picture
-//! is cleaned with no session lock held; the write happens only if the same vault is still open.
+//! The picture calls the session answers: `image.import`, `image.get` and `devices.old_builds`.
+//! The picked picture is cleaned with no session lock held; the write happens only if the same
+//! vault is still open.
 
-use wa_api::{ApiError, GetImage, ImportImage, ImportedImage};
+use wa_api::{ApiError, GetImage, ImportImage, ImportedImage, OldDevice};
 use wa_domain::{Id, Timestamp};
 use wa_vault::Zeroizing;
 
-use super::{base64, import, read};
+use super::{base64, first, import, read};
 use crate::error::AppError;
 use crate::session::{Session, SessionManager, picked};
 
 /// `image.import`: takes the picked picture, cleans it, then writes it into the open vault.
 ///
-/// The token is used up by this call, whatever it answers. A lock during the cleaning drops
-/// the cleaned bytes and writes nothing.
+/// The device check ([`first::admit`]) runs first: a refusal writes nothing and keeps the token.
+/// The token is used up by any other answer. A lock during the cleaning drops the cleaned bytes
+/// and writes nothing.
 ///
 /// # Errors
-/// [`ApiError::TokenGone`] for an unknown token, the picture refusals, [`ApiError::Locked`]
-/// when the vault was locked or replaced meanwhile, [`ApiError::Storage`] for a failed write.
+/// [`ApiError::TokenGone`] for an unknown token, the picture refusals, `OldDevices` for the
+/// first picture while an older device is listed, [`ApiError::Locked`] when the vault was
+/// locked or replaced meanwhile, [`ApiError::Storage`] for a failed write.
 pub(crate) fn import(
     manager: &SessionManager,
     call: &ImportImage,
@@ -30,6 +33,7 @@ pub(crate) fn import_with(
     call: &ImportImage,
     clean: impl FnOnce(Zeroizing<Vec<u8>>) -> Result<import::Prepared, ApiError>,
 ) -> Result<ImportedImage, AppError> {
+    first::admit(manager, call.anyway)?;
     let (mark, raw) = picked::take(manager, &call.token)?;
     let prepared = clean(raw)?;
     let id = Id::<()>::random()
@@ -38,7 +42,10 @@ pub(crate) fn import_with(
 }
 
 /// Writes `prepared` as file `id` into the vault open at `mark`. Every file written is counted
-/// as one pending write, also when a later file fails.
+/// as one pending write, also when a later file fails. The device check is not repeated here:
+/// [`first::admit`] ran before the picture was taken, so a device listed during the cleaning
+/// does not lose the picture (ADR 0027). The device file is written as a text save writes it
+/// (WB-59).
 pub(crate) fn store_at(
     manager: &SessionManager,
     mark: u64,
@@ -47,10 +54,10 @@ pub(crate) fn store_at(
 ) -> Result<ImportedImage, AppError> {
     let mut inner = manager.lock();
     let open = picked::open_at(&mut inner, mark)?;
-    let vault = open.workspace.store().shared();
+    let shared = open.workspace.store().shared();
     let mut written = 0;
     let stored = import::store(
-        &vault,
+        &shared,
         &mut open.images,
         prepared,
         (id, created),
@@ -59,6 +66,9 @@ pub(crate) fn store_at(
     open.workspace.store_mut().count_writes(written);
     open.publish_pictures();
     stored?;
+    if let Err(err) = open.workspace.devices().write_state(created) {
+        log::warn!("this device's state could not be written after an import: {err}");
+    }
     Ok(ImportedImage {
         id,
         width: prepared.width,
@@ -77,4 +87,24 @@ pub(crate) fn get(manager: &SessionManager, call: &GetImage) -> Result<String, A
     };
     let plain = read::bytes_of(open.vault(), &open.images, *call.id.as_bytes())?;
     Ok(base64::encode(&plain))
+}
+
+/// `devices.old_builds`: the other devices that would refuse the first picture now. Empty
+/// when nothing would be refused (see [`wa_api::OldBuilds`]).
+///
+/// # Errors
+/// [`ApiError::Locked`] with no open vault.
+pub(crate) fn old_builds(manager: &SessionManager) -> Result<Vec<OldDevice>, AppError> {
+    let mut inner = manager.lock();
+    let vault = first::vault_id(&mut inner)?;
+    let already = first::remembered(&inner.settings, vault);
+    let open = inner
+        .session
+        .unlocked_mut()
+        .ok_or(AppError::Api(ApiError::Locked))?;
+    match first::check_open(open, already) {
+        Ok(_passed) => Ok(Vec::new()),
+        Err(AppError::Api(ApiError::OldDevices { devices })) => Ok(devices),
+        Err(err) => Err(err),
+    }
 }

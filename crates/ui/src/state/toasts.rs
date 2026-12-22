@@ -109,6 +109,10 @@ pub fn error_text(error: &ApiError) -> String {
         ApiError::PictureDamaged => "That picture is damaged and cannot be shown.".to_owned(),
         ApiError::Pin(refusal) => pin_text(*refusal),
         ApiError::Conflict => "This changed on another device. Look at it again, then save.".to_owned(),
+        ApiError::OldDevices { devices: _devices } => {
+            "Older devices must update before the first picture or pin. Update them, or choose to import anyway."
+                .to_owned()
+        },
         ApiError::RemoveOld(_) => {
             "Some pictures are not safe to remove yet. Nothing was removed. Sync this device, then try again."
                 .to_owned()

@@ -61,12 +61,17 @@ pub type ImageId = wa_domain::Id<()>;
 /// Stores the picked picture under `token` as a new picture of the open vault.
 ///
 /// Answers [`ImportedImage`]. The token is used up by a success, a refusal, a storage failure
-/// and a drop; a lock drops the picture too. Errors: [`ApiError::TokenGone`](crate::ApiError)
-/// when no picture has that token, and the picture refusals.
+/// and a drop; a lock drops the picture too. An `OldDevices` refusal leaves the
+/// token in place, so the writer can answer with `anyway` without picking again. Errors:
+/// [`ApiError::TokenGone`](crate::ApiError) when no picture has that token, the picture
+/// refusals, `OldDevices` for the first picture while an older device is listed.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ImportImage {
     /// The token [`PickImage`] answered.
     pub token: String,
+    /// Goes on past the device check for the first picture of this vault (remembered here).
+    #[serde(default)]
+    pub anyway: bool,
 }
 
 impl Call for ImportImage {
@@ -122,9 +127,16 @@ mod tests {
         assert_eq!(DropImage::NAME, "image.drop");
         let import = crate::Request::new(&ImportImage {
             token: "t".to_owned(),
+            anyway: false,
         })
         .expect("packs");
-        assert_eq!(import.args, serde_json::json!({"token": "t"}));
+        assert_eq!(
+            import.args,
+            serde_json::json!({"token": "t", "anyway": false})
+        );
+        let older: ImportImage =
+            serde_json::from_value(serde_json::json!({"token": "t"})).expect("decodes");
+        assert!(!older.anyway, "a call without anyway is not anyway");
     }
 
     #[test]

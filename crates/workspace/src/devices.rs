@@ -157,6 +157,15 @@ impl<S: Store> Devices<'_, S> {
         Ok(true)
     }
 
+    /// Writes this device's file now, as a text save does, so a device that only imports
+    /// pictures is listed too. Unlike [`Devices::note_seen`], it writes even with no file yet.
+    ///
+    /// # Errors
+    /// Fails if the store refuses the write.
+    pub fn write_state(&mut self, now: wa_domain::Timestamp) -> Result<(), ApiError> {
+        self.workspace.cx(now).update_device(|_device| {})
+    }
+
     /// The device list, as `devices.list` answers it.
     pub fn list(&self) -> DeviceList {
         list(&self.workspace.state)

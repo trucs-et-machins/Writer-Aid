@@ -3,10 +3,7 @@
 
 pub(crate) mod base64;
 pub(crate) mod calls;
-#[expect(
-    dead_code,
-    reason = "no caller until the image import calls the device check (PR #89 and after)"
-)]
+pub(crate) mod first;
 mod gate;
 pub(crate) mod import;
 pub(crate) mod read;
