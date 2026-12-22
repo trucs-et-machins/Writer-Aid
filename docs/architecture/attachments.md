@@ -86,7 +86,7 @@ unlock a present blob reads as here until somebody opens it.
   it; a new pick replaces it. An unknown token answers `TokenGone`.
 - **Name:** the record gets the placeholder name `Picture` (the domain requires a name); the
   file name is never kept.
-- **Pending:** an import counts one write until a sync round takes it off.
+- **Pending:** an import counts one write per file (the blob and the record) until a sync round takes each one off; a file written before a failure still counts.
 - **Read** (`image.get`): the state comes from the record and the blob file; the bytes are
   refused before they are read when the record is over 8 MiB, and leave only when their length
   and SHA-256 match the record. Base64 text goes to the UI.

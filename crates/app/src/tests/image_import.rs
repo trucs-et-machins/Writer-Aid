@@ -120,7 +120,11 @@ fn an_import_stores_a_blob_and_a_record_and_reads_back() {
         Some("Picture"),
         "no file name is kept"
     );
-    assert_eq!(pending(&device), before + 1, "one write to sync");
+    assert_eq!(
+        pending(&device),
+        before + 2,
+        "two files, two writes to sync"
+    );
     let shown = get(&device.manager, &GetImage { id: imported.id }).expect("read");
     let stored = {
         let mut inner = device.manager.lock();
@@ -170,7 +174,7 @@ fn a_new_pick_replaces_the_picture_held_before() {
 
 #[test]
 fn a_picture_that_is_not_a_picture_is_refused_with_its_reason() {
-    let refused = prepare(b"not a picture at all".to_vec());
+    let refused = prepare(Zeroizing::new(b"not a picture at all".to_vec()));
     assert!(
         matches!(refused, Err(ApiError::Picture(_))),
         "a picture refusal"

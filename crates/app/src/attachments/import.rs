@@ -1,6 +1,6 @@
 //! Import of a picked picture (ADR 0027): cleaned first, then written as a blob (write-once),
-//! then its metadata record. A failure between the two writes leaves no record, so the picture
-//! reads as not here yet.
+//! then its metadata record. Each file is one pending write. A failure between the two writes
+//! leaves no record, so the picture reads as not here yet.
 
 use wa_api::{ApiError, PictureRefusal};
 use wa_domain::{Attachment, Extra, Id, STORED_MAX, Timestamp};
@@ -25,12 +25,13 @@ pub(crate) struct Prepared {
     mime: &'static str,
 }
 
-/// Cleans the picked bytes. A refusal is the picture's own fixed word.
+/// Cleans the picked bytes, which stay wiped-on-drop throughout. A refusal is the picture's
+/// own fixed word.
 ///
 /// # Errors
 /// [`ApiError::Picture`] when the picture is refused, including one that is still over the
 /// stored limit after cleaning.
-pub(crate) fn prepare(raw: Vec<u8>) -> Result<Prepared, ApiError> {
+pub(crate) fn prepare(raw: Zeroizing<Vec<u8>>) -> Result<Prepared, ApiError> {
     let CleanImage {
         bytes,
         format,
@@ -56,7 +57,8 @@ pub(crate) fn prepare(raw: Vec<u8>) -> Result<Prepared, ApiError> {
 /// The name a new picture gets until the writer names it: the file name is never kept.
 const PLACEHOLDER_NAME: &str = "Picture";
 
-/// Writes the blob of `prepared` under a new id, then its live record. Returns the id.
+/// Writes the blob of `prepared` as file `id`, then its live record. `written` counts the
+/// files written, so a failure after the blob still counts the blob as one pending write.
 ///
 /// # Errors
 /// [`AppError`] for a write that fails; a blob written before a failed record stays unreferenced
@@ -65,11 +67,11 @@ pub(crate) fn store(
     vault: &Vault,
     records: &mut Records,
     prepared: &Prepared,
-    created: Timestamp,
-) -> Result<Id<()>, AppError> {
-    let id = Id::<()>::random()
-        .map_err(|_err| AppError::Api(ApiError::Storage("no randomness available".to_owned())))?;
+    (id, created): (Id<()>, Timestamp),
+    written: &mut u32,
+) -> Result<(), AppError> {
     write_new_object(vault, ObjectKind::Blob, &id, &prepared.bytes)?;
+    *written += 1;
     let picture = Attachment {
         id: Some(id),
         name: Some(PLACEHOLDER_NAME.to_owned()),
@@ -82,5 +84,6 @@ pub(crate) fn store(
         extra: Extra::new(),
     };
     put_live(vault, records, &picture)?;
-    Ok(id)
+    *written += 1;
+    Ok(())
 }

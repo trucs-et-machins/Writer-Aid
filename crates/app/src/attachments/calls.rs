@@ -2,6 +2,8 @@
 //! is cleaned with no session lock held; the write happens only if the same vault is still open.
 
 use wa_api::{ApiError, GetImage, ImportImage, ImportedImage};
+use wa_domain::{Id, Timestamp};
+use wa_vault::Zeroizing;
 
 use super::{base64, import, read};
 use crate::error::AppError;
@@ -19,23 +21,43 @@ pub(crate) fn import(
     manager: &SessionManager,
     call: &ImportImage,
 ) -> Result<ImportedImage, AppError> {
-    let (mark, mut raw) = picked::take(manager, &call.token)?;
-    let prepared = import::prepare(std::mem::take(&mut *raw))?;
-    store_at(manager, mark, &prepared)
+    import_with(manager, call, import::prepare)
 }
 
-/// Writes `prepared` into the vault open at `mark`, and counts it as one write to sync.
+/// [`import()`] with the cleaning step given: the session lock is free while `clean` runs.
+pub(crate) fn import_with(
+    manager: &SessionManager,
+    call: &ImportImage,
+    clean: impl FnOnce(Zeroizing<Vec<u8>>) -> Result<import::Prepared, ApiError>,
+) -> Result<ImportedImage, AppError> {
+    let (mark, raw) = picked::take(manager, &call.token)?;
+    let prepared = clean(raw)?;
+    let id = Id::<()>::random()
+        .map_err(|_err| AppError::Api(ApiError::Storage("no randomness available".to_owned())))?;
+    store_at(manager, mark, &prepared, (id, manager.clock.now()))
+}
+
+/// Writes `prepared` as file `id` into the vault open at `mark`. Every file written is counted
+/// as one pending write, also when a later file fails.
 pub(crate) fn store_at(
     manager: &SessionManager,
     mark: u64,
     prepared: &import::Prepared,
+    (id, created): (Id<()>, Timestamp),
 ) -> Result<ImportedImage, AppError> {
-    let created = manager.clock.now();
     let mut inner = manager.lock();
     let open = picked::open_at(&mut inner, mark)?;
     let vault = open.workspace.store().shared();
-    let id = import::store(&vault, &mut open.images, prepared, created)?;
-    open.workspace.store_mut().count_write();
+    let mut written = 0;
+    let stored = import::store(
+        &vault,
+        &mut open.images,
+        prepared,
+        (id, created),
+        &mut written,
+    );
+    open.workspace.store_mut().count_writes(written);
+    stored?;
     Ok(ImportedImage {
         id,
         width: prepared.width,

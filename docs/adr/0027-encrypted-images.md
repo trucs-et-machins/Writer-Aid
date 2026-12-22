@@ -114,5 +114,5 @@
 - **Update (milestone B, PR 11a, import and read):** `image.import`, `image.get` and `image.drop` are in
   `crates/app/src/attachments/` (`calls.rs`, `import.rs`, `read.rs`), behind the switch
   `story_maps::PICTURES_ON`, which is off, so no real vault can create a picture yet. The import
-  counts one pending write. `sha2` moved from dev-dependencies to dependencies of `wa-app` (already
+  counts one pending write per file (blob and record). `sha2` moved from dev-dependencies to dependencies of `wa-app` (already
   in the lock and in `wa-vault`; no new crate). Base64 is a 40-line encoder, not a new crate.
