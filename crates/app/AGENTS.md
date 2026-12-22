@@ -103,7 +103,7 @@ sequenceDiagram
   through every older slot owed). Empty devices join the vault in use. Before each format 3
   round `rekeyed::outrun` reads the chain from `v3/vault.json`: a generation that lost to
   another re-key stops, stages the winner, and sets its writes aside (`follow/lost.rs`).
-- **Images follow a re-key** (`session/follow/images.rs`, ADR 0027): the stale import (after a round) carries blobs, then metadata, into the new folder, one file at a time, never failing the pages; `stale-pages.done` marks the pages done, the note stays while an image is pending.
+- **Images follow a re-key** (`session/follow/images.rs`, ADR 0027): the stale import (after a round) carries blobs, then metadata, into the new folder, one file at a time, never failing the pages; `stale-pages.done` marks the pages done, the note stays while an image is pending; a synced blob opens as its own object before install (`sync/keep/image.rs`), and an orphan blob (no metadata) is checked by remove-old (`rekey/images/survey.rs`).
 - **Change and re-key from here** (`rekey/`, ADR 0020, 0026): `rekey.change_passphrase` (format 3
   only) retires every other slot, then syncs. `rekey.start` holds `rounds`, sends what waits,
   stages in `v3/local/rekey/`, journals (`rekey.json`, no key), sends with `Expect::Absent`,

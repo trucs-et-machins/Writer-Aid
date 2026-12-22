@@ -1,0 +1,63 @@
+//! Images (ADR 0027) as the sync asks about them. A downloaded blob must open as its own
+//! object before it is installed. Two copies of one image, after a re-key carried it by two
+//! devices, are the same image. Attachment metadata is the same when its contents are.
+
+use serde_json::Value;
+use wa_sync::{Content, SyncError};
+use wa_vault::Vault;
+
+use crate::load::Object;
+use crate::sync::peek;
+
+/// Checks a blob downloaded as `path` before it is installed: it must open as the blob
+/// `object` of `vault`. A damaged one is a failure of that file; one met without a key
+/// waits for an unlock.
+pub(crate) fn check(
+    vault: &Vault,
+    object: Object,
+    path: &str,
+    theirs: &[u8],
+) -> Result<(), SyncError> {
+    match peek::open_theirs(vault, object, theirs) {
+        Ok(Some(_plain)) => Ok(()),
+        _ => Err(SyncError::unreadable(path, "damaged")),
+    }
+}
+
+/// Whether two blobs of one id both open as that blob: the same image, whatever its nonce.
+pub(crate) fn same_blob(vault: &Vault, object: Object, ours: &[u8], theirs: &[u8]) -> bool {
+    opens(vault, object, ours) && opens(vault, object, theirs)
+}
+
+/// Whether two sealed attachment records hold the same contents; neither may be damaged.
+pub(crate) fn same_contents(vault: &Vault, object: Object, ours: &[u8], theirs: &[u8]) -> bool {
+    let plain = |sealed| match peek::open_theirs(vault, object, sealed) {
+        Ok(Some(plain)) => Some(plain),
+        _ => None,
+    };
+    matches!((plain(ours), plain(theirs)), (Some(a), Some(b)) if a == b)
+}
+
+/// The sync state an attachment record stands for: a gone marker is a removal, a live
+/// record is a live one; anything else is left to the key holder (`Sealed`).
+pub(crate) fn content(vault: &Vault, object: Object, sealed: &[u8]) -> Content {
+    match peek::open_theirs(vault, object, sealed) {
+        Ok(Some(plain)) => match serde_json::from_slice::<Value>(&plain) {
+            Ok(json) => match json.get("state").and_then(Value::as_str) {
+                Some("gone") => Content::Gone,
+                Some("live") => Content::Live,
+                _ => Content::Sealed,
+            },
+            Err(_) => Content::Sealed,
+        },
+        Ok(None) => Content::Unreadable,
+        Err(_) => Content::Sealed,
+    }
+}
+
+fn opens(vault: &Vault, object: Object, sealed: &[u8]) -> bool {
+    matches!(peek::open_theirs(vault, object, sealed), Ok(Some(_)))
+}
+
+#[cfg(test)]
+mod tests;

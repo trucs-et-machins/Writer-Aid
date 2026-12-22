@@ -8,7 +8,8 @@ use wa_api::RemoteKind;
 use wa_domain::VaultId;
 use wa_sync::{Remote, SyncError, Versioned};
 use wa_vault::{
-    HEADER_FILE, Header, Vault, VaultError, fsx, has_foreign_objects, has_objects, same_vault,
+    Format, HEADER_FILE, Header, Vault, VaultError, fsx, has_foreign_objects, has_objects,
+    same_vault,
 };
 
 use super::rekeyed;
@@ -151,4 +152,9 @@ pub(super) fn only_downloads(paths: &Paths) -> bool {
 pub(crate) fn forget_join(paths: &Paths) -> Result<(), AppError> {
     fsx::remove_optional(&paths.join_marker())?;
     Ok(())
+}
+
+/// Whether `header` is of format 3, whose join needs the vault key.
+pub(super) fn format_3(header: &[u8]) -> bool {
+    Header::parse(header).is_ok_and(|header| header.format() == Format::V3)
 }

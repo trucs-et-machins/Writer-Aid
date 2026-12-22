@@ -1,5 +1,7 @@
 //! The survey of images this device knows, and where each stands in the new generation.
 
+mod kept;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -14,7 +16,7 @@ use wa_vault::{
 use crate::error::AppError;
 use crate::paths::Paths;
 use crate::session::SessionManager;
-use crate::session::follow::images::image_of_name;
+use kept::{kept_ids, set_aside};
 
 /// The lost images the writer confirmed, in this device's `local/` (a JSON list of ids).
 pub(super) const CONFIRMED: &str = "lost-images.json";
@@ -62,10 +64,15 @@ pub(super) fn survey(
             }
         }
     }
+    let orphans = orphan_blobs(&copies, &gone, &mut ids)?;
     let mut known = Vec::new();
     for (id, mut image) in ids {
-        let here = opens(current, ObjectKind::Attachment, &id, None)?
-            && opens(current, ObjectKind::Blob, &id, None)?;
+        let here = if orphans.contains(&id) {
+            opens(current, ObjectKind::Blob, &id, None)?
+        } else {
+            opens(current, ObjectKind::Attachment, &id, None)?
+                && opens(current, ObjectKind::Blob, &id, None)?
+        };
         let old_copy = old_copy(&copies, &id, &mut image)?;
         known.push(Known {
             id,
@@ -139,6 +146,25 @@ fn opens(
     }
 }
 
+/// The blobs of the older folders that no metadata names (ADR 0027): a blob can arrive before
+/// its metadata. They are added to `ids` and returned, so each one is checked like an image.
+fn orphan_blobs(
+    copies: &[(Vault, PathBuf)],
+    gone: &BTreeSet<[u8; 16]>,
+    ids: &mut BTreeMap<[u8; 16], LostImage>,
+) -> Result<BTreeSet<[u8; 16]>, AppError> {
+    let mut orphans = BTreeSet::new();
+    for (old, _) in copies {
+        for id in stored_ids(old, ObjectKind::Blob)? {
+            if !gone.contains(&id) && !ids.contains_key(&id) {
+                orphans.insert(id);
+                ids.insert(id, unknown_image(id));
+            }
+        }
+    }
+    Ok(orphans)
+}
+
 /// Whether an older folder or set-aside file holds bytes of `id` that open; the size of
 /// those bytes goes in `image` when it has none yet.
 fn old_copy(
@@ -168,34 +194,6 @@ fn old_copy(
 /// The length of the blob file of `object` in `folder`, 0 if none.
 fn blob_len(folder: &Path, object: &Id<()>) -> u64 {
     fs::metadata(folder.join(format!("{object}.wa"))).map_or(0, |meta| meta.len())
-}
-
-/// The ids of the image files set aside in `kept`.
-fn kept_ids(kept: &Path) -> Vec<[u8; 16]> {
-    let Ok(entries) = fs::read_dir(kept) else {
-        return Vec::new();
-    };
-    entries
-        .filter_map(|entry| {
-            let name = entry.ok()?.file_name();
-            image_of_name(name.to_str()?).map(|(_kind, id)| id)
-        })
-        .collect()
-}
-
-/// The files set aside in `kept` for the image `id`.
-fn set_aside(kept: &Path, id: &[u8; 16]) -> Vec<PathBuf> {
-    let object = Id::<()>::from_bytes(*id).to_string();
-    let Ok(entries) = fs::read_dir(kept) else {
-        return Vec::new();
-    };
-    entries
-        .filter_map(|entry| {
-            let path = entry.ok()?.path();
-            let name = path.file_name()?.to_str()?;
-            (image_of_name(name).is_some() && name.contains(&object)).then_some(path)
-        })
-        .collect()
 }
 
 /// Whether the place's listing holds both the metadata and the blob of `id`.

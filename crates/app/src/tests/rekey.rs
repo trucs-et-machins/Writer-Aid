@@ -9,6 +9,7 @@ mod image_states;
 mod images;
 mod images_chain;
 mod interrupted;
+mod orphans;
 mod passphrase;
 mod race_images;
 mod safety;

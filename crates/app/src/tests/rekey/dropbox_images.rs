@@ -3,7 +3,7 @@
 
 use std::fs;
 
-use wa_api::{ApiError, RemoveOldRefusal, RemoveOldVault};
+use wa_api::RemoveOldVault;
 use wa_domain::Id;
 use wa_sync::dropbox::{DropboxRemote, RefreshToken};
 use wa_vault::Vault;
@@ -45,17 +45,12 @@ fn place_image(device: &Device, fake: &FakeDropbox) {
 }
 
 #[test]
-fn an_image_missing_from_the_dropbox_listing_refuses_remove_old() {
+fn an_image_missing_from_the_dropbox_folder_is_sent_before_remove_old_checks() {
     let cloud = Cloud::default();
     let (laptop, _phone, _tablet) = rekeyed(&cloud, "live", |_| {});
     let fake = place(&cloud, 2);
     link(&laptop, &fake);
-    let refused = laptop.ask(&RemoveOldVault).unwrap_err();
-    assert_eq!(
-        refused,
-        ApiError::RemoveOld(RemoveOldRefusal::NotCopied { count: 1 }),
-        "the folder does not list the image: it is not copied yet"
-    );
+    laptop.ask(&RemoveOldVault).unwrap();
 }
 
 #[test]

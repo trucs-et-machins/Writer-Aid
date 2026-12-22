@@ -14,7 +14,6 @@ use super::super::join::unlock;
 use super::super::remote::Cloud;
 use super::images::{IMAGE, new_image_opens, rekeyed, without_sync_place};
 use super::{NEW, sync};
-use crate::session::follow::STALE;
 
 /// The blob file of the image in the folder `vault`.
 fn blob_in(vault: &Path) -> std::path::PathBuf {
@@ -45,14 +44,15 @@ fn a_pending_image_is_tried_once_per_unlock() {
     sync(&phone, &cloud);
     sync(&phone, &cloud);
     assert_eq!(passes(&phone), 1, "later rounds of this unlock do not");
-    assert!(
-        phone.manager.paths.local().join(STALE).is_file(),
-        "the image still waits"
-    );
+    assert!(new_image_opens(&phone), "the image came from the place");
     phone.ask(&LockVault).unwrap();
     unlock(&phone, NEW).unwrap();
     sync(&phone, &cloud);
-    assert_eq!(passes(&phone), 1, "the next unlock tries once more");
+    assert_eq!(
+        passes(&phone),
+        0,
+        "nothing is pending any more: no pass runs"
+    );
 }
 
 #[test]
