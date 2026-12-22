@@ -4,6 +4,7 @@
 
 mod blob_io;
 mod blob_refused;
+mod carried_held;
 #[cfg(unix)]
 mod carry_refused;
 mod damaged_meta;

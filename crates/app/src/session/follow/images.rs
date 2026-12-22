@@ -13,7 +13,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use wa_domain::Id;
+use wa_domain::{AttachmentRecord, Id};
 use wa_vault::{
     ObjectKind, Vault, VaultError, read_kept, read_stored, stored_ids, write_new_object,
 };
@@ -83,8 +83,7 @@ fn removed_here(old: &Vault, id: &[u8; 16]) -> bool {
     let Ok(Some(plain)) = read_stored(old, ObjectKind::Attachment, &object) else {
         return false;
     };
-    serde_json::from_slice::<serde_json::Value>(&plain)
-        .is_ok_and(|json| json.get("state").and_then(serde_json::Value::as_str) == Some("gone"))
+    AttachmentRecord::read(&plain).is_ok_and(|record| record.is_gone())
 }
 
 /// Seals the images of a generation that lost a race (ADR 0026) under `older`, into `kept`

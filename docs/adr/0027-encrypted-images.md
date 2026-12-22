@@ -90,8 +90,9 @@
   Sync and re-key now treat image blobs differently from pages. A blob that does not open
   is set aside under `kept/`, never written over; a blob that opens on one side and not on
   the other is kept as it opens. Two copies of one image that both open and differ are a
-  clash, and the sync refuses to choose. Attachments are write-once: a copy that is gone
-  on one side loses to the live copy on the other. A blob the place refuses does not stop a
+  clash, and the sync refuses to choose. Attachments are write-once: a gone copy on one
+  side wins over a live copy on the other, and no copy of the live one is kept (`crates/sync/src/engine/merge.rs`,
+  `crates/sync/src/engine/attachment_tests.rs`). A blob the place refuses does not stop a
   re-key: the new folder gets it, a later sync sends it, and remove-old waits (`NotCopied`)
   until the place takes it. An image that is lost everywhere is named in the start reply
   (`skipped_images`), not silently dropped.
@@ -102,10 +103,11 @@
   device check: a listed device whose build is below `FIRST_IMAGE_BUILD` (`0.7.0`), or has no
   readable build, refuses the first image or pin unless the writer passes `anyway` once. No
   caller yet, so it is `#[expect(dead_code)]` on its module.
-- **Update (2026-12-22, PR 8 proof with the real v0.6.1 tag, scenes a–e, headless, synthetic vault):**
-  - a. Three images on the new app, synced; v0.6.1 joined and exchanged pages both ways over three rounds, all syncs Idle. No image file changed. No loss.
-  - b. v0.6.1 re-keyed while the new app was away; the new app followed. All three images open in the new generation. No loss.
-  - c. v0.6.1 tried "Remove old folder" before the new app followed: refused ("has not unlocked with the new passphrase yet"), nothing removed. The new app then followed; its images open in v3 and are in the place's v3 folder. No loss here. Not driven: a removal that passes its guard while images exist only in the old folder (the guard reads device follow flags, not images).
-  - d. Both re-keyed one after the other, not truly at once (each step syncs first). v0.6.1's re-key was refused ("another device re-keyed this vault first"); the new app's images open in v3. No loss. A concurrent race was not driven.
-  - e. The real v0.6.1 device file (build `0.6.1`) is read as old by the device check. No loss.
-  - Caveat: this branch still builds as `0.6.1` (`note_seen` writes the package version), so until the release bumps it to `0.7.0` the check would count the new app's own device as old. In scene e two rows with no build (dev vault, not checked further) also counted as old.
+- **Update (2026-12-22, proof with the real v0.6.1):** tag v0.6.1 against this version, headless, synthetic vaults without demo devices, a shared FOLDER as the sync place.
+  - a, b (on a vault with demo devices). v0.6.1 joins and syncs for 3 rounds: image files unchanged. v0.6.1 re-keys while the new app is away: it follows, 3 of 3 images open.
+  - c. v0.6.1 "Remove old folder" before the new app followed: refused, a listed device is behind.
+  - c2. The new app has followed, but its images haven't reached the new part of the place: v0.6.1's removal goes through. The new app opens 3 of 3 and uploads them again; a device that joined in between gets them then.
+  - c3. The same with a device v0.6.1 doesn't have on its list: the images come back when that device returns.
+  - d2. Both re-key offline and meet: one generation wins, 4 of 4 images are in it, the one made after the re-key included.
+  - No image was lost. NOT driven: Dropbox. There v0.6.1 lists the old part recursively (`dropbox.rs` `list`, `rekey/old.rs`), so by its code its removal DELETES the image files of the old part, where the folder remote leaves them. An image is lost then only if no updated device holds it. This is why the device check comes before the first image.
+  - A device's file is written after a text save only: a device that only imports images stays unlisted. The import must write it (next milestone).
