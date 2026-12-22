@@ -5,7 +5,7 @@ use core::time::Duration;
 use leptos::prelude::{
     Callback, GetValue, RwSignal, SetValue, StoredValue, Update, With, set_timeout,
 };
-use wa_api::ApiError;
+use wa_api::{ApiError, PageGone, PinRefusal};
 
 /// How long a toast stays without an action, and with one.
 const PLAIN: Duration = Duration::from_secs(4);
@@ -74,6 +74,22 @@ impl Toasts {
     }
 }
 
+/// What to tell the writer when a pin is refused. Never names the label or the page.
+fn pin_text(refusal: PinRefusal) -> String {
+    match refusal {
+        PinRefusal::MapFull => "This map already has 200 pins. Remove one first.".to_owned(),
+        PinRefusal::OutsideImage => "That spot is outside the picture.".to_owned(),
+        PinRefusal::LabelTooLong => "That label is over 80 characters. Shorten it.".to_owned(),
+        PinRefusal::PageUnavailable(PageGone::NotHere) => {
+            "That page is not on this device yet. Sync will bring it.".to_owned()
+        },
+        PinRefusal::PageUnavailable(PageGone::Trashed) => {
+            "That page is in the trash. Restore it first.".to_owned()
+        },
+        PinRefusal::PageUnavailable(PageGone::Purged) => "That page was deleted.".to_owned(),
+    }
+}
+
 /// A calm sentence for an error. Never repeats details that could hold writing.
 pub fn error_text(error: &ApiError) -> String {
     match error {
@@ -91,6 +107,8 @@ pub fn error_text(error: &ApiError) -> String {
         ApiError::PictureNotHere => "That picture is not on this device yet. Sync will bring it.".to_owned(),
         ApiError::PictureRemoved => "That picture was removed.".to_owned(),
         ApiError::PictureDamaged => "That picture is damaged and cannot be shown.".to_owned(),
+        ApiError::Pin(refusal) => pin_text(*refusal),
+        ApiError::Conflict => "This changed on another device. Look at it again, then save.".to_owned(),
         ApiError::OldDevices { devices: _devices } => {
             "Older devices must update before the first picture or pin. Update them, or choose to import anyway."
                 .to_owned()
@@ -104,9 +122,19 @@ pub fn error_text(error: &ApiError) -> String {
 
 #[cfg(test)]
 mod tests {
-    use wa_api::ApiError;
+    use wa_api::{ApiError, PageGone, PinRefusal};
 
     use super::error_text;
+
+    #[test]
+    fn a_refused_pin_says_what_to_do() {
+        let full = error_text(&ApiError::Pin(PinRefusal::MapFull));
+        assert!(full.contains("Remove one"), "{full}");
+        let trashed = error_text(&ApiError::Pin(PinRefusal::PageUnavailable(
+            PageGone::Trashed,
+        )));
+        assert!(trashed.contains("Restore"), "{trashed}");
+    }
 
     #[test]
     fn details_stay_out_of_messages() {

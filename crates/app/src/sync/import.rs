@@ -57,6 +57,9 @@ pub(crate) fn import_kept(inner: &mut Inner, paths: &Paths, now: Timestamp) {
     if let Err(err) = open.workspace.relations().sweep(now) {
         log::warn!("relationships of purged pages wait for the next round: {err}");
     }
+    if let Err(err) = open.workspace.pins().sweep(now) {
+        log::warn!("pins of purged pages wait for the next round: {err}");
+    }
     if open.workspace.store().pending() != pending {
         inner.sync.last_write = Some(now);
     }

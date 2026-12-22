@@ -38,8 +38,7 @@
 - **Until the conflict slice lands:** a losing pin, and also a live pin against a marker,
   is stashed in `local/conflicts/` and counted as unreadable on every round. Nothing is
   dropped, and nothing is written over the winner.
-- **Not in this record yet:** rules for saving, removing, purging and sweeping pins, conflict
-  copies, calls and the screen. Those come in later PRs of milestone B, each with its own
+- **Not in this record yet:** conflict copies, calls and the screen. Those come in later PRs of milestone B, each with its own
   rules. Until the feature gate is opened, nothing creates a pin outside tests.
 - **Older builds (0.6.1):** it lists five folders and ignores `pins/`, so a pin is invisible
   to it. A map page shows as an empty note under its bare key `map`. It does not copy pins
@@ -55,6 +54,13 @@
 - **Alternatives:** pins inside the map's text (one file, one clash per edit, shown as raw
   text by 0.6.1); maps as records outside the page tree (no trash, snapshots, search or
   export for free).
+
+## Rules for saving, removing and sweeping (PR 12)
+
+- A save or removal reaches memory only after the store accepted the write.
+- A save takes the draft the writer started from (map, page, x, y, label) as `base`; a held pin that differs answers `Conflict`. A save clears `conflict`.
+- Trash hides a pin without writing. A purge of its page or map marks it, except a `conflict` copy.
+- The sweep marks only pins whose page or map has a purge marker; one that has not arrived yet stays.
 
 ## Pins follow a re-key (10b)
 

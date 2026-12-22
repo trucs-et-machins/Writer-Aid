@@ -11,6 +11,8 @@ use crate::time::Timestamp;
 pub const POSITION_MAX: u16 = 10_000;
 /// Longest label of a pin, in characters.
 pub const LABEL_MAX: usize = 80;
+/// Most pins a map holds when a new pin is saved; a merge may leave more.
+pub const PINS_PER_MAP_MAX: usize = 200;
 
 /// The picture of a map page. Its absence means the map has no picture yet.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

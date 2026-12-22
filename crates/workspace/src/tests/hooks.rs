@@ -185,14 +185,14 @@ fn debug_output_never_shows_writing() {
     let empty = format!("{:?}", Loaded::default());
     assert_eq!(
         empty,
-        "Loaded { pages: 0, tombstones: 0, snapshots: 0, devices: 0, marks: 0, relations: 0 }",
+        "Loaded { pages: 0, tombstones: 0, snapshots: 0, devices: 0, marks: 0, relations: 0, pins: 0 }",
         "counts"
     );
     assert_eq!(
         format!("{:?}", MemoryStore::default())
             .matches(": 0")
             .count(),
-        12,
+        15,
         "all empty"
     );
 }

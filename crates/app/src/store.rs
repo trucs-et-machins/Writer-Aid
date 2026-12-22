@@ -6,8 +6,8 @@ use std::sync::Arc;
 
 use serde::Serialize;
 use wa_domain::{
-    DeviceState, Id, MarkRecord, Page, PageId, PageRecord, Relation, RelationRecord,
-    RelationTombstone, Snapshot, SnapshotRecord, SnapshotTombstone, Tombstone,
+    DeviceState, Id, MarkRecord, Page, PageId, PageRecord, Pin, PinRecord, PinTombstone, Relation,
+    RelationRecord, RelationTombstone, Snapshot, SnapshotRecord, SnapshotTombstone, Tombstone,
 };
 use wa_sync::lineage::{Dot, Lineage};
 use wa_vault::{ObjectKind, Vault};
@@ -202,5 +202,15 @@ impl Store for VaultStore {
     fn put_relation_tombstone(&mut self, tombstone: &RelationTombstone) -> Result<(), StoreError> {
         let record = RelationRecord::Gone(Box::new(tombstone.clone()));
         self.put(ObjectKind::Relation, &tombstone.id, &record, Parent::Held)
+    }
+
+    fn put_pin(&mut self, pin: &Pin) -> Result<(), StoreError> {
+        let record = PinRecord::Live(Box::new(pin.clone()));
+        self.put(ObjectKind::Pin, &pin.id, &record, Parent::Held)
+    }
+
+    fn put_pin_tombstone(&mut self, tombstone: &PinTombstone) -> Result<(), StoreError> {
+        let record = PinRecord::Gone(Box::new(tombstone.clone()));
+        self.put(ObjectKind::Pin, &tombstone.id, &record, Parent::Held)
     }
 }

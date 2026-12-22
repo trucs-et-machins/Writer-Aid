@@ -4,8 +4,8 @@ mod memory;
 
 use wa_api::ApiError;
 use wa_domain::{
-    DeviceState, MarkRecord, Page, PageId, Relation, RelationTombstone, Snapshot,
-    SnapshotTombstone, Tombstone,
+    DeviceState, MarkRecord, Page, PageId, Pin, PinTombstone, Relation, RelationTombstone,
+    Snapshot, SnapshotTombstone, Tombstone,
 };
 
 pub use memory::MemoryStore;
@@ -69,6 +69,18 @@ pub trait Store {
     /// # Errors
     /// Returns a [`StoreError`] if the relationship could not be saved.
     fn put_relation(&mut self, relation: &Relation) -> Result<(), StoreError>;
+
+    /// Saves a pin, replacing its previous version (ADR 0029).
+    ///
+    /// # Errors
+    /// Returns a [`StoreError`] if the pin could not be saved.
+    fn put_pin(&mut self, pin: &Pin) -> Result<(), StoreError>;
+
+    /// Replaces a pin by the marker of its removal (ADR 0029).
+    ///
+    /// # Errors
+    /// Returns a [`StoreError`] if the marker could not be saved.
+    fn put_pin_tombstone(&mut self, tombstone: &PinTombstone) -> Result<(), StoreError>;
 
     /// Replaces a relationship by the marker of its removal (ADR 0018).
     ///

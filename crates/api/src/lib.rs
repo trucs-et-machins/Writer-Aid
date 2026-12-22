@@ -24,6 +24,7 @@ mod marks;
 mod mentions;
 mod organize;
 mod pages;
+mod pins;
 mod progress;
 mod rekey;
 mod relations;
@@ -79,6 +80,7 @@ pub use pages::{
     Backlink, Binder, CreatePage, Crumb, EditableMeta, GetPage, KindGroup, PageSummary, PageView,
     RefreshPage, SaveBody, SaveMeta, Saved, TreeNode, Wiki,
 };
+pub use pins::{PageGone, PinRefusal};
 pub use progress::{GetBridge, SetBridge, SetLastOpen, WeekStats, WordTotal};
 pub use rekey::{
     CancelRekey, ChangePassphrase, ConfirmNewWords, ConfirmRemoveOldVault, GetNewWords, GetRekey,
@@ -180,6 +182,12 @@ pub enum ApiError {
     /// No picture was picked under this token: it was used, dropped, locked away or replaced.
     #[error("the picked picture is no longer held")]
     TokenGone,
+    /// A pin was refused; the reason is a fixed word.
+    #[error("the pin was refused")]
+    Pin(PinRefusal),
+    /// The item changed on another device since the version this request was built on.
+    #[error("it changed on another device")]
+    Conflict,
     /// The picture's bytes are not in this device yet; sync brings them.
     #[error("the picture is not here yet")]
     PictureNotHere,
