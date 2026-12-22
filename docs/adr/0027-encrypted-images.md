@@ -64,8 +64,6 @@
   carry, the device check, the v0.6.1 run, and backups. Backups hold no images in v1
   (owner's choice, open below).
 - **Open for the owner:**
-  - Override of the first-import device check: a one-time warning, or a hard refusal until
-    every listed device is updated?
   - Images in plaintext backups: recommended not in v1, documented.
 - **Tests (this PR):** a blob cannot open as another kind or another id; the cap at the
   exact limit and one byte over, on write and on read; write-once refuses a second write
@@ -111,8 +109,28 @@
   - d2. Both re-key offline and meet: one generation wins, 4 of 4 images are in it, the one made after the re-key included.
   - No image was lost. NOT driven: Dropbox. There v0.6.1 lists the old part recursively (`dropbox.rs` `list`, `rekey/old.rs`), so by its code its removal DELETES the image files of the old part, where the folder remote leaves them. An image is lost then only if no updated device holds it. This is why the device check comes before the first image.
   - A device's file is written after a text save only: a device that only imports images stays unlisted. The import must write it (next milestone).
+
+Pins follow a re-key by the same rule: see [ADR 0029](0029-maps-and-pins.md), section "Pins follow a re-key".
 - **Update (milestone B, PR 11a, import and read):** `image.import`, `image.get` and `image.drop` are in
   `crates/app/src/attachments/` (`calls.rs`, `import.rs`, `read.rs`), behind the switch
   `story_maps::PICTURES_ON`, which is off, so no real vault can create a picture yet. The import
   counts one pending write per file (blob and record). `sha2` moved from dev-dependencies to dependencies of `wa-app` (already
   in the lock and in `wa-vault`; no new crate). Base64 is a 40-line encoder, not a new crate.
+- **Update (milestone B, PR 11b, device check):** the first picture or pin of a vault asks first.
+  "First" means the vault has no *live* picture record and no *live* pin record; a removed picture
+  (a gone marker) does not count, so the next first picture asks again. `devices.old_builds` lists
+  the other devices below `FIRST_IMAGE_BUILD` (this device is never listed), and `image.import`
+  refuses with `OldDevices` until `anyway` is sent. The refusal writes nothing and keeps the picked
+  token. `image.import` calls `attachments::first::admit(manager, anyway)` before it writes, and
+  `pin.save` (PR 14) makes the same call. When the writer goes on with `anyway`, the vault id is
+  remembered in this device's settings (`import_anyway`; the id only, never in the vault) as soon
+  as that happens, also if the picture is then refused or the write fails. The same choice then
+  passes for that vault on this device without asking again. A device listed while a picture is
+  being cleaned does not stop the import: the check ran before the picture was taken, and the
+  picture is kept. Once a picture or pin is in, nothing is asked again and nothing refuses: a
+  device that joins later, that goes back to an older version, or that the writer went on with can
+  change the passphrase without carrying pictures or pins. Its own "Remove old folder" then deletes
+  the old ones from the place. What protects them is another updated device that has them. A
+  failing settings write is logged and does not undo the import. The import writes this device's
+  file as a text save does, so a device that only imports is listed. The override question is
+  settled by the approved plan for milestone B.

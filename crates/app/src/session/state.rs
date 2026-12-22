@@ -73,6 +73,10 @@ pub(crate) fn set_settings(manager: &SessionManager, settings: Settings) -> Resu
         ));
     }
     let mut inner = manager.lock();
+    let settings = Settings {
+        import_anyway: inner.settings.import_anyway.clone(),
+        ..settings
+    };
     files::write_json(&manager.paths.settings(), &settings)?;
     inner.settings = settings;
     Ok(())

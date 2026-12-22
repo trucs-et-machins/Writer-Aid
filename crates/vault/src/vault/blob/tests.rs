@@ -164,6 +164,22 @@ fn blob_file_one_byte_over_the_limit_is_refused_before_it_is_read() {
 }
 
 #[test]
+fn pin_file_one_byte_over_the_limit_is_refused_before_it_is_read() {
+    let dir = tempfile::tempdir().unwrap();
+    let vault = vault(dir.path());
+    let pin = id(12);
+    let path = path_of(dir.path(), ObjectKind::Pin, &pin);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let cap = size::envelope_max(ObjectKind::Attachment);
+    fsx::write_atomic(&path, &vec![0_u8; cap + 1]).unwrap();
+    let read = vault.read(ObjectKind::Pin, &pin);
+    assert!(
+        matches!(read, Err(VaultError::Damaged)),
+        "oversize pin file refused"
+    );
+}
+
+#[test]
 fn attachment_metadata_cap_holds_at_the_limit_and_one_byte_over() {
     let dir = tempfile::tempdir().unwrap();
     let vault = vault(dir.path());

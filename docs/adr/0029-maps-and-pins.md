@@ -61,3 +61,21 @@
 - A save takes the draft the writer started from (map, page, x, y, label) as `base`; a held pin that differs answers `Conflict`. A save clears `conflict`.
 - Trash hides a pin without writing. A purge of its page or map marks it, except a `conflict` copy.
 - The sweep marks only pins whose page or map has a purge marker; one that has not arrived yet stays.
+
+## Pins follow a re-key (10b)
+
+- Catch-up: after a re-key, every pin file of an older generation that the new one does not
+  hold is sealed again into the new vault folder, from where sync uploads it. Live pins,
+  markers and records this build cannot read are all carried as they are. Records keep their
+  lineage because the plaintext is copied unchanged. A pin the new folder already holds is
+  never overwritten, whatever its content. Pins set aside in an older `kept/` are carried
+  the same way. Counting and retry are those of pictures ([ADR 0027](0027-encrypted-images.md)).
+- Remove-old: the survey covers pins as it covers pictures. It refuses while a pin of an older
+  folder, or set aside in an older or this `kept/`, is in neither the new generation nor
+  confirmed. A marker is not a pin to keep. A pin lost everywhere takes the existing
+  confirm path, listed by id only, never with a label.
+- Place check: a pin file of an older scope that the new generation of the place lacks
+  refuses removal of that scope, as an image does.
+- Limits of this record: a pin set aside in this device's own `kept/` that cannot be
+  imported stays there and keeps Remove-old refused until the conflict slice decides it.
+

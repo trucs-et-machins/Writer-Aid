@@ -2,7 +2,7 @@
 //! arrived, one with values out of range or an unknown state is kept byte for byte, and a
 //! marker reaches the other device. Nothing here creates a pin.
 
-use wa_api::SyncNow;
+use wa_api::{LockVault, SyncNow};
 use wa_domain::Id;
 use wa_vault::ObjectKind;
 
@@ -197,4 +197,46 @@ fn a_pin_over_the_attachment_cap_is_refused_before_it_is_written() {
     let big = vec![b'x'; (64 << 10) + 1];
     assert!(write_at(&laptop, PIN, &big).is_err(), "refused");
     assert_eq!(read_at(&laptop, PIN), None, "nothing written");
+}
+
+/// A file over the pin cap, written on disk by another device: its length alone is over it.
+fn over_cap_on_disk(device: &Device) -> Vec<u8> {
+    let mut inner = device.manager.lock();
+    let Some(open) = inner.session.unlocked_mut() else {
+        panic!("the device is unlocked");
+    };
+    let dir = open.vault().dir().join("pins");
+    std::fs::create_dir_all(&dir).unwrap();
+    let bytes = vec![0_u8; wa_vault::envelope_max(ObjectKind::Pin) + 1];
+    wa_vault::fsx::write_atomic(&dir.join(format!("{PIN}.wa")), &bytes).unwrap();
+    bytes
+}
+
+fn disk_bytes(device: &Device) -> Vec<u8> {
+    let mut inner = device.manager.lock();
+    let Some(open) = inner.session.unlocked_mut() else {
+        panic!("the device is unlocked");
+    };
+    std::fs::read(open.vault().dir().join("pins").join(format!("{PIN}.wa"))).unwrap()
+}
+
+#[test]
+fn a_pin_file_over_the_cap_is_refused_on_unlock_and_kept() {
+    let cloud = Cloud::default();
+    let (_laptop, phone) = pair(&cloud);
+    let bytes = over_cap_on_disk(&phone);
+    phone.ask(&LockVault).unwrap();
+    unlock(&phone, PASSPHRASE).unwrap();
+    assert!(unreadable(&phone) >= 1, "refused and counted");
+    assert_eq!(disk_bytes(&phone), bytes, "kept byte for byte");
+}
+
+#[test]
+fn a_pin_file_over_the_cap_from_another_device_is_refused_on_a_sync_round() {
+    let cloud = Cloud::default();
+    let (laptop, phone) = pair(&cloud);
+    let bytes = over_cap_on_disk(&laptop);
+    rounds(&[&laptop, &phone]);
+    assert!(unreadable(&phone) >= 1, "refused and counted");
+    assert_eq!(disk_bytes(&phone), bytes, "kept byte for byte");
 }

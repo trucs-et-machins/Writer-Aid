@@ -55,6 +55,13 @@ impl Records {
         self.found.len()
     }
 
+    /// Whether a live picture record is held.
+    pub(crate) fn has_live(&self) -> bool {
+        self.found
+            .values()
+            .any(|record| matches!(record, AttachmentRecord::Live(_)))
+    }
+
     /// How many files did not read.
     pub(crate) fn unreadable_count(&self) -> usize {
         self.unreadable.len()

@@ -20,6 +20,7 @@ use crate::sync::rekeyed;
 
 pub(crate) mod images;
 mod lost;
+pub(crate) mod pins;
 
 pub(crate) use lost::stash_lost;
 
@@ -118,15 +119,7 @@ pub(crate) fn import_stale(inner: &mut Inner, paths: &Paths) {
             Err(err) => return log::warn!("versions written under the old key wait: {err}"),
         }
     }
-    let mut carried = images::Carried::default();
-    for (old, old_paths) in &copies {
-        carried.add(images::carry(
-            old,
-            open.vault(),
-            (&old_paths.kept(), &paths.kept()),
-            &images::IMAGE_KINDS,
-        ));
-    }
+    let carried = pins::carry_all(&copies, open.vault(), paths);
     open.pass_done(carried.written);
     if carried.pending() > 0 {
         return log::warn!("{} images wait for a later start", carried.pending());
@@ -213,7 +206,9 @@ fn carry(
     (source, tag): (&Path, &str),
     paths: &Paths,
 ) -> Result<bool, AppError> {
-    let Some(object) = object.filter(|object| object.kind != ObjectKind::Device) else {
+    let Some(object) =
+        object.filter(|object| !matches!(object.kind, ObjectKind::Device | ObjectKind::Pin))
+    else {
         return Ok(false);
     };
     let Some(sealed) = fsx::read_optional(source)? else {
