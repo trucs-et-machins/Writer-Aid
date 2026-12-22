@@ -1,8 +1,7 @@
 # wa-app — Tauri shell: session, lock, sync loop
 
-The UI calls one command, `call(Request)`. This crate answers vault, sync, settings and
-folder export and import calls and hands every other call to `Workspace::handle`. All logic lives in
-`SessionManager`, which never touches Tauri: tests drive it on temporary folders.
+The UI calls one command, `call(Request)`. This crate answers vault, sync, settings and folder export and import calls and hands
+every other call to `Workspace::handle`. All logic lives in `SessionManager`, which never touches Tauri: tests drive it on temporary folders.
 
 | File | What lives there |
 |---|---|
@@ -16,6 +15,7 @@ folder export and import calls and hands every other call to `Workspace::handle`
 | `biometric.rs`, `biometric/` | Fingerprint unlock without Tauri ([ADR 0023](../../docs/adr/0023-fingerprint-unlock.md)): `local/biometric.json` (stamp, sealed key, wrapped secret; 0600), `enable`/`unlock` with the key store as closures, `Refusal`; `hex.rs`; tests with a fake key store |
 | `shell/biometric.rs`, `shell/keystore.rs`, `shell/share.rs`, `shell/folders.rs` | `biometric.*` calls; the `keystore` and `share` plugins (Android; desktop: none), called from Rust only; folder pickers |
 | `hardening.rs` | ADR 0011: `RLIMIT_CORE` 0 and not dumpable at startup (Linux, Android; Android debug stays dumpable) |
+| `images/` | Untrusted pictures ([ADR 0028](../../docs/adr/0028-image-crates.md)): `decode.rs` recognises PNG, JPEG, WebP from the magic bytes, refuses markup and sizes before decoding; `png.rs`, `webp.rs` decoders with limits and 8-bit output; `jpeg.rs` decoder over `jpeg/walk.rs`, which reads the markers and refuses 12-bit, arithmetic, lossless, CMYK, over 100 scans and oversized frames before decoding; `convert.rs` 16-bit and grey conversion; `picture.rs` the decoded 8-bit result; `refusal.rs` typed refusals, no file name; `limits.rs` 25 MiB, 160 MiB, 400 MiB progressive, 100 scans; tests in `images/tests/` (synthetic pictures and committed fixture bytes) |
 | `attachments.rs`, `attachments/gate.rs` | Device check before the first image or pin: a listed device below `FIRST_IMAGE_BUILD` (or unreadable build) refuses unless `anyway` ([ADR 0027](../../docs/adr/0027-encrypted-images.md)); no caller yet |
 | `typed_path.rs` | Typed folder paths: `~`, `~/`, `~\` (Windows), full paths; `is_within` ignores case on Windows and macOS |
 | `fence.rs`, `paths.rs` (`paths/slot.rs`: one slot per key generation, `older`, `holding`, `next`), `files.rs`, `export.rs`, `import.rs`, `timers.rs`, `clock.rs`, `error.rs` | Dev-vault fence; folders; local JSON and device id; plain-text export; reading a backup folder (`.md`, manifest and marks file, no hidden entries or links, 16 MiB a file, 512 MiB in all); auto-lock and sync threads; time; `AppError` |
