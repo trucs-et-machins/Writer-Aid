@@ -86,6 +86,7 @@ pub fn error_text(error: &ApiError) -> String {
         ApiError::Storage(_) => "Could not save. Check the free space, then try again.".to_owned(),
         ApiError::Sync(_) => "Sync did not finish. Your words are safe on this device.".to_owned(),
         ApiError::Unsupported(why) => format!("Not available here: {why}."),
+        ApiError::Picture(_) => "That picture cannot be used. Try another file.".to_owned(),
         ApiError::RemoveOld(_) => {
             "Some pictures are not safe to remove yet. Nothing was removed. Sync this device, then try again."
                 .to_owned()

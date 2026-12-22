@@ -9,18 +9,31 @@ use super::{MAX_INPUT_BYTES, Picture, Refusal, jpeg, png, webp};
 ///
 /// Returns the [`Refusal`] that says why the bytes are not accepted.
 pub(crate) fn decode(bytes: &[u8]) -> Result<Picture, Refusal> {
+    match kind(bytes)? {
+        Format::Png => png::decode(bytes),
+        Format::Jpeg => jpeg::decode(bytes),
+        Format::WebP => webp::decode(bytes),
+    }
+}
+
+/// Checks the kind of a picture from its leading bytes only; nothing is decoded.
+///
+/// # Errors
+///
+/// Returns the [`Refusal`] that says why the bytes are not a picture this gate decodes.
+pub(crate) fn recognise(bytes: &[u8]) -> Result<(), Refusal> {
+    kind(bytes).map(|_format| ())
+}
+
+/// The format of accepted bytes: size, markup and magic numbers are checked, in that order.
+fn kind(bytes: &[u8]) -> Result<Format, Refusal> {
     if bytes.len() > MAX_INPUT_BYTES {
         return Err(Refusal::TooBig);
     }
     if looks_like_markup(bytes) {
         return Err(Refusal::Svg);
     }
-    match format(bytes) {
-        Some(Format::Png) => png::decode(bytes),
-        Some(Format::Jpeg) => jpeg::decode(bytes),
-        Some(Format::WebP) => webp::decode(bytes),
-        None => Err(Refusal::NotAPicture),
-    }
+    format(bytes).ok_or(Refusal::NotAPicture)
 }
 
 /// The picture formats the gate decodes.

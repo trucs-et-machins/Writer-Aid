@@ -35,7 +35,8 @@ pub(crate) struct Inner {
     pub(crate) token_sealed: bool,
     /// The remote, kept between rounds so it keeps its access token; dropped at lock.
     pub(crate) live: Option<Box<dyn Remote + Send>>,
-    /// How many times the vault was locked; a remote opened before a lock is dropped.
+    /// How many times the open vault changed (locked or replaced); a remote opened before a
+    /// change is dropped, and a picture picked before one is refused.
     pub(crate) locks: u64,
     /// Another device asked this one to lock; dropped at lock (ADR 0020).
     pub(crate) obey: Option<Obey>,

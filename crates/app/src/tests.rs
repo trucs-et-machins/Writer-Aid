@@ -15,6 +15,9 @@ mod golden;
 mod header;
 #[cfg(unix)]
 mod header_writes;
+mod image_permission;
+mod image_pick;
+mod image_read;
 mod images_held;
 mod import;
 pub(crate) mod join;
@@ -40,6 +43,7 @@ mod remote;
 mod rescue;
 mod review4;
 mod review4_place;
+mod round_kept;
 mod screen;
 mod second;
 mod session;

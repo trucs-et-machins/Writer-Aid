@@ -16,6 +16,7 @@ mod find;
 mod folder;
 mod graph;
 mod history;
+mod image;
 mod import;
 mod inbox;
 mod ledger;
@@ -55,6 +56,7 @@ pub use find::{LooseEndRow, LooseEnds, SearchText, SearchTitles, TextHit, TitleH
 pub use folder::{OpenLink, PickFolder};
 pub use graph::{GetGraph, Graph, GraphEdge, GraphKind, GraphNode};
 pub use history::{FreezeDraft, ListSnapshots, RestoreSnapshot, SnapshotInfo, TakeSnapshot};
+pub use image::{ImagePick, PickImage, PictureRefusal};
 pub use import::{ImportFiles, ImportFromFolder, ImportReport};
 pub use inbox::{Capture, FileCapture, FileMode, ListInbox};
 pub use ledger::{Ledger, LedgerEnd, LedgerSetup, ListLedger};
@@ -168,6 +170,9 @@ pub enum ApiError {
     /// `rekey.remove_old` refused; the reason says what to do.
     #[error("the old folder is kept: an image is not safe to remove")]
     RemoveOld(RemoveOldRefusal),
+    /// A picture was refused; the reason is a fixed word, never the file name or content.
+    #[error("the picture was refused")]
+    Picture(PictureRefusal),
 }
 
 /// Decodes the arguments of a request into the call type `C`.
