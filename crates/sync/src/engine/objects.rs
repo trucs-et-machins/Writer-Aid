@@ -76,14 +76,51 @@ pub(super) fn objects(
     let (shared, lacking): (Vec<&String>, Vec<&String>) = paths
         .iter()
         .partition(|path| local.contains_key(*path) && remote.contains_key(*path));
-    for path in lacking.into_iter().chain(shared) {
+    let mut order: Vec<&String> = lacking.into_iter().chain(shared).collect();
+    order.sort_by_key(|path| layout::is_blob(path.as_str()));
+    let mut offline_streak = 0;
+    for path in order {
         let scanned = local.get(path).map(String::as_str);
         let entry = remote.get(path);
-        one(round, path, None, |round| {
-            reconcile(round, path, scanned, entry)
-        })?;
+        let step = |at: &mut Round<'_>| reconcile(at, path, scanned, entry);
+        if !layout::is_blob(path) {
+            one(round, path, None, step)?;
+        } else if offline_streak >= BLOB_OFFLINE_LIMIT {
+            skip(round, path);
+        } else {
+            offline_streak = blob_step(round, path, step, offline_streak)?;
+        }
     }
     Ok(())
+}
+
+/// Offline results in a row after which the other blobs of a round wait. A rate limit (429)
+/// or server trouble is mapped to Offline too, so one blob that always gets a 5xx would
+/// otherwise stop the rest.
+const BLOB_OFFLINE_LIMIT: u8 = 2;
+
+/// Runs the step of one image blob and returns the Offline streak after it. A blob that
+/// fails is named failed and tried in the next round. An Offline result adds one to the
+/// streak; any other result, a success included, resets it. Protocol and Unreadable are about
+/// that one file, so they never stop the others.
+fn blob_step(
+    round: &mut Round<'_>,
+    path: &str,
+    step: impl FnOnce(&mut Round<'_>) -> Result<(), SyncError>,
+    streak: u8,
+) -> Result<u8, SyncError> {
+    match one(round, path, None, step) {
+        Err(SyncError::Offline(_)) => {
+            fail(round, path);
+            Ok(streak.saturating_add(1))
+        },
+        Err(SyncError::Protocol(_)) => {
+            fail(round, path);
+            Ok(0)
+        },
+        Err(err) => Err(err),
+        Ok(()) => Ok(0),
+    }
 }
 
 /// Takes in the conflict files of sync tools. Those of an original that failed wait, and

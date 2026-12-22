@@ -14,46 +14,46 @@ use crate::encode::{base64url, header_json};
 use crate::{Http, HttpResponse, SyncError};
 
 /// The app key every test client uses.
-pub(super) const APP_KEY: &str = "test-app-key";
+pub(crate) const APP_KEY: &str = "test-app-key";
 /// The code Dropbox "shows" to the user.
-pub(super) const CODE: &str = "pasted-code";
+pub(crate) const CODE: &str = "pasted-code";
 /// Entries per listing page, small enough to force follow-up requests.
 const PAGE_SIZE: usize = 2;
 
 /// What the fake server holds, and how it misbehaves.
 #[derive(Debug, Default)]
-pub(super) struct Server {
+pub(crate) struct Server {
     /// Files by Dropbox path: content and revision.
-    pub(super) files: BTreeMap<String, (Vec<u8>, String)>,
+    pub(crate) files: BTreeMap<String, (Vec<u8>, String)>,
     /// Access tokens accepted; clear it to expire them all.
-    pub(super) access: BTreeSet<String>,
+    pub(crate) access: BTreeSet<String>,
     /// The only refresh token accepted.
-    pub(super) refresh: String,
+    pub(crate) refresh: String,
     /// The PKCE challenge of the pending sign-in.
-    pub(super) challenge: String,
+    pub(crate) challenge: String,
     /// Statuses returned, in order, before anything else is looked at.
-    pub(super) statuses: VecDeque<u16>,
+    pub(crate) statuses: VecDeque<u16>,
     /// Refuse every access token, even fresh ones.
-    pub(super) refuse_access: bool,
+    pub(crate) refuse_access: bool,
     /// Tokens granted so far.
-    pub(super) grants: u32,
+    pub(crate) grants: u32,
     /// URLs requested so far, with their lowercase headers.
-    pub(super) requests: Vec<(String, BTreeMap<String, String>)>,
+    pub(crate) requests: Vec<(String, BTreeMap<String, String>)>,
     /// Folders listed so far, and whether recursively.
-    pub(super) lists: Vec<(String, bool)>,
+    pub(crate) lists: Vec<(String, bool)>,
     /// Paths whose metadata was asked for so far.
-    pub(super) probes: Vec<String>,
+    pub(crate) probes: Vec<String>,
     /// Error summaries answered (409) for the metadata of these lowercase paths.
-    pub(super) refusals: BTreeMap<String, String>,
+    pub(crate) refusals: BTreeMap<String, String>,
     writes: u64,
 }
 
 /// An [`Http`] answering like Dropbox; clones share one [`Server`].
 #[derive(Debug, Clone)]
-pub(super) struct Fake(Rc<RefCell<Server>>);
+pub(crate) struct Fake(Rc<RefCell<Server>>);
 
 impl Fake {
-    pub(super) fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let server = Server {
             refresh: "refresh-0".to_owned(),
             ..Server::default()
@@ -61,7 +61,7 @@ impl Fake {
         Self(Rc::new(RefCell::new(server)))
     }
 
-    pub(super) fn server(&self) -> RefMut<'_, Server> {
+    pub(crate) fn server(&self) -> RefMut<'_, Server> {
         self.0.borrow_mut()
     }
 }
@@ -218,7 +218,7 @@ impl Server {
     }
 }
 
-pub(super) fn reply(status: u16, body: &Value) -> HttpResponse {
+pub(crate) fn reply(status: u16, body: &Value) -> HttpResponse {
     HttpResponse {
         status,
         headers: BTreeMap::new(),

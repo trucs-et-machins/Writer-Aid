@@ -23,13 +23,15 @@ flowchart LR
 | File | What lives there |
 |---|---|
 | `engine.rs`, `engine/sink.rs` | `sync_once`/`sync_until` (`ROUND_LIMIT`), `SyncReport`, per-path dispatch; `ConflictSink`, `Content` |
-| `engine/objects.rs` | Every path in order; a path that fails alone, or is past the deadline, waits |
+| `engine/objects.rs` | Every path in order, image blobs last; a path that fails alone, or is past the deadline, waits; a blob the remote refuses waits and stops the other blobs of the round |
 | `lineage.rs`, `lineage/stamp.rs` | `Lineage`, `Dot`, `Relation`: proof of which version is built on which (ADR 0013) |
 | `engine/plan.rs` | The table deciding between two versions |
 | `engine/steps.rs`, `engine/merge.rs` | Transfers; objects both sides hold |
 | `engine/header.rs`, `engine/shadow.rs` | `vault.json`, first and last; sync-tool conflict files |
 | `layout.rs` | Which paths sync (`DIRS`); mapping `*.sync-conflict-*` / `(conflicted copy)` names back |
 | `local.rs`, `state.rs` | Working-copy access; the persisted three-way base; `SyncState::unsent` (files not sent yet) |
+| `local/blob_cache.rs` | Blob hashes with their stamps, kept in `<state file>.blobs` (never in `state.json`) |
+| `http.rs`, `http/` | `Http::post_capped`: a reply over the cap is refused on `Content-Length`, and the read stops at it |
 | `remote.rs`, `error.rs` | `Remote`, `RemoteEntry`, `Expect`; `SyncError` (alias `RemoteError`, names files, never their folders) |
 | `versioned.rs` | `Versioned`, `FORMAT_DIR`: the place seen through this format's folder `v2/`; `other_folder`/`other_header`: the one rule for other formats |
 | `folder.rs`, `folder/listing.rs`, `memory.rs` | Folder remote (SHA-256 revisions; listing `v2/`, `v3/` with each generation's `vault.json`, other formats' headers); in-memory remote with `Fault` injection |
@@ -61,6 +63,8 @@ flowchart LR
 - `FolderRemote` never creates its root. Every name of a path it touches passes
   `fsx::plain_name` (stricter on Windows). Tests that make files unreadable by mode are `cfg(unix)`.
 - **Never overwrite blindly.** Every `put` carries an `Expect`; every `delete` a revision.
+- **Image blobs** (`blobs/<id>.wa`, `layout::is_blob`) are not in `DIRS` yet. The rules below apply to them as soon as the folder joins: a round sends and receives every other file first, blobs last. An Offline, Protocol or Unreadable error on one blob names it failed (tried next round); the first such error in a round stops the other blobs, so a gone remote is asked once. Pages go on. A blob download is capped at `wa_vault::envelope_max(Blob)` (`dropbox::download_cap`); other downloads keep the 256 MiB limit.
+- **Blob hash cache**: a stored hash is reused only if length, inode, mtime and ctime match, the hash was taken more than 2 s after the file's mtime (coarse-clock margin), and the hash time is not in the future. Windows' std has no file id or change time, so there every blob is read. Any missing field or damaged cache means reading again. `state.json` is unchanged because v0.6.1 refuses unknown keys (`deny_unknown_fields`); the cache is in a sidecar.
 - Only layout paths sync (`vault.json`, `pages|snapshots|devices|relations|marks/<id>.wa`); the
   rest is ignored. Builds 0.3.0 and older know neither `relations/` nor `marks/` and so ignore
   them (ADR 0018, 0019).
