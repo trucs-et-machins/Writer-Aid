@@ -24,6 +24,7 @@ mod interrupted;
 mod locked_blob;
 mod orphans;
 mod passphrase;
+mod pins;
 mod place_guard;
 mod race_images;
 mod safety;

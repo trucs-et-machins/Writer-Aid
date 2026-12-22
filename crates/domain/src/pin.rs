@@ -123,6 +123,24 @@ mod tests {
     }
 
     #[test]
+    fn a_ten_thousand_character_label_reads() {
+        let label = "x".repeat(10_000);
+        let text = LIVE.replace("\"the well\"", &format!("\"{label}\""));
+        let record: PinRecord = serde_json::from_str(&text).unwrap();
+        let PinRecord::Live(pin) = record else {
+            panic!("a live pin");
+        };
+        assert_eq!(pin.label.len(), 10_000, "kept whole");
+    }
+
+    #[test]
+    fn a_position_beyond_u16_is_a_newer_record() {
+        let text = LIVE.replace("\"x\":2500", "\"x\":70000");
+        let read: Result<PinRecord, _> = serde_json::from_str(&text);
+        read.expect_err("does not fit a u16: read as newer");
+    }
+
+    #[test]
     fn marker_keeps_unknown_keys() {
         let text = r#"{"state":"gone","id":"00000000000000000000000003","deleted":5,"note":"x"}"#;
         let record: PinRecord = serde_json::from_str(text).unwrap();

@@ -111,3 +111,5 @@
   - d2. Both re-key offline and meet: one generation wins, 4 of 4 images are in it, the one made after the re-key included.
   - No image was lost. NOT driven: Dropbox. There v0.6.1 lists the old part recursively (`dropbox.rs` `list`, `rekey/old.rs`), so by its code its removal DELETES the image files of the old part, where the folder remote leaves them. An image is lost then only if no updated device holds it. This is why the device check comes before the first image.
   - A device's file is written after a text save only: a device that only imports images stays unlisted. The import must write it (next milestone).
+
+Pins follow a re-key by the same rule: see [ADR 0029](0029-maps-and-pins.md), section "Pins follow a re-key".
