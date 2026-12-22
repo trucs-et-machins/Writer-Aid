@@ -6,6 +6,10 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 
 ## Unreleased
 
+### Added
+
+- Settings → About → Open-source licenses now also lists the code borrowed into the app, the installer parts and the Rust standard library. The About page credits the Independent JPEG Group.
+
 ## 0.6.1 — 2026-12-21
 
 ### Changed
