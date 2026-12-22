@@ -3,6 +3,7 @@
 use super::{Round, ours, skip, still};
 use crate::encode::content_hash;
 use crate::error::SyncError;
+use crate::layout;
 use crate::local;
 use crate::remote::Expect;
 use crate::state::Base;
@@ -77,6 +78,9 @@ pub(super) fn install(
     theirs: &[u8],
     rev: String,
 ) -> Result<(), SyncError> {
+    if layout::is_blob(path) {
+        round.sink.check(path, theirs)?;
+    }
     local::write(round.root, path, theirs)?;
     round.sink.installed(path);
     agree(round, path, theirs, rev)?;
@@ -129,7 +133,9 @@ pub(super) type Fetched = Option<(Vec<u8>, String)>;
 /// Gets and checks a remote file; one that vanished or may not be used is skipped.
 pub(super) fn fetch(round: &mut Round<'_>, path: &str) -> Result<Fetched, SyncError> {
     let checked = round.remote.get(path).and_then(|(theirs, rev)| {
-        round.sink.check(path, &theirs)?;
+        if !layout::is_blob(path) {
+            round.sink.check(path, &theirs)?;
+        }
         Ok((theirs, rev))
     });
     match checked {

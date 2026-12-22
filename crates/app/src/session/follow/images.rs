@@ -195,14 +195,7 @@ fn set_aside(new: &Vault, kept: &Path, kind: ObjectKind, id: &[u8; 16]) -> io::R
     let folder = kind.folder().unwrap_or_default();
     let object = Id::<()>::from_bytes(*id);
     let from = new.dir().join(folder).join(format!("{object}.wa"));
-    fs::create_dir_all(kept)?;
-    let to = (0..u32::MAX)
-        .map(|n| match n {
-            0 => kept.join(format!("{folder}-{object}-damaged.wa")),
-            n => kept.join(format!("{folder}-{object}-damaged-{n}.wa")),
-        })
-        .find(|path| !path.exists())
-        .ok_or(io::ErrorKind::AlreadyExists)?;
+    let to = crate::paths::free_damaged_name(kept, kind, id)?;
     fs::rename(from, to)
 }
 

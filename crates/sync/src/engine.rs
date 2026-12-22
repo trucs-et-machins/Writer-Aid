@@ -18,6 +18,8 @@ mod blob_tests;
 #[cfg(test)]
 mod blocked_tests;
 #[cfg(test)]
+mod damaged_blob_tests;
+#[cfg(test)]
 mod failed_tests;
 #[cfg(test)]
 mod fault_tests;

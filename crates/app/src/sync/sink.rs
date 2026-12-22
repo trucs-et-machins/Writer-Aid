@@ -115,7 +115,9 @@ impl ConflictSink for Sink<'_, '_> {
     }
 
     fn inspect(&self, path: &str, version: &[u8]) -> Content {
-        if let Some(object) = Object::parse(path).filter(|it| it.kind == ObjectKind::Attachment) {
+        if let Some(object) = Object::parse(path)
+            .filter(|it| matches!(it.kind, ObjectKind::Attachment | ObjectKind::Blob))
+        {
             return self
                 .with_vault(|vault| image::content(vault, object, version))
                 .unwrap_or(Content::Sealed);
@@ -158,8 +160,7 @@ impl ConflictSink for Sink<'_, '_> {
 
     fn same_image(&self, path: &str, ours: &[u8], theirs: &[u8]) -> Option<bool> {
         let blob = Object::parse(path).filter(|it| it.kind == ObjectKind::Blob)?;
-        self.with_vault(|vault| image::same_blob(vault, blob, ours, theirs))
-            .flatten()
+        self.with_vault(|vault| image::same_blob(vault, blob, ours, theirs))?
     }
 
     fn is_borrowed(&self, path: &str) -> bool {

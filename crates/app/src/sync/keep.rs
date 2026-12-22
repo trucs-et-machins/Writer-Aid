@@ -80,7 +80,11 @@ pub(super) fn keep(
     }
     let (version, lineage) = read(open.vault(), object, sealed);
     let (Some(lineage), false) = (lineage, matches!(version, Version::Unknown)) else {
-        stash(paths, object, sealed)?;
+        if object.kind == ObjectKind::Blob {
+            image::set_aside(paths, object, sealed)?;
+        } else {
+            stash(paths, object, sealed)?;
+        }
         return Ok(None);
     };
     if let Version::Mark(record) = version {

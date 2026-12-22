@@ -3,7 +3,7 @@ use wa_domain::Id;
 use wa_sync::Content;
 use wa_vault::{KdfParams, ObjectKind, Profile, Vault, seal_object};
 
-use super::{check, content, same_blob, same_contents};
+use super::{blob_content, check, content, same_blob, same_contents};
 use crate::load::Object;
 
 const ID: [u8; 16] = [7; 16];
@@ -101,4 +101,14 @@ fn a_gone_attachment_marker_is_a_removal_that_travels() {
     assert_eq!(content(&vault, kind, &live), Content::Live);
     assert_eq!(content(&vault, kind, &odd), Content::Sealed);
     assert_eq!(content(&vault, kind, b"junk"), Content::Unreadable);
+}
+
+#[test]
+fn a_blob_is_live_when_it_opens_and_unreadable_when_damaged() {
+    let dir = tempfile::tempdir().unwrap();
+    let vault = vault(dir.path());
+    let good = sealed(&vault, ObjectKind::Blob, b"picture bytes");
+    let blob = object(ObjectKind::Blob);
+    assert_eq!(blob_content(&vault, blob, &good), Content::Live);
+    assert_eq!(blob_content(&vault, blob, b"damaged"), Content::Unreadable);
 }

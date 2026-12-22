@@ -4,9 +4,11 @@
 
 use serde_json::Value;
 use wa_sync::{Content, SyncError};
-use wa_vault::Vault;
+use wa_vault::{ObjectKind, Vault, fsx};
 
+use crate::error::AppError;
 use crate::load::Object;
+use crate::paths::Paths;
 use crate::sync::peek;
 
 /// Checks a blob downloaded as `path` before it is installed: it must open as the blob
@@ -44,9 +46,31 @@ pub(crate) fn same_contents(vault: &Vault, object: Object, ours: &[u8], theirs: 
     matches!((plain(ours), plain(theirs)), (Some(a), Some(b)) if a == b)
 }
 
+/// Sets a damaged image blob aside under `kept/`, named as the re-key carry names one, so the
+/// good copy can take its place.
+pub(crate) fn set_aside(paths: &Paths, object: Object, sealed: &[u8]) -> Result<(), AppError> {
+    let name = crate::paths::free_damaged_name(&paths.kept(), ObjectKind::Blob, &object.id)?;
+    fsx::write_atomic(&name, sealed)?;
+    log::warn!("sync set a damaged image aside under local/kept");
+    Ok(())
+}
+
+/// What a blob version is for the sync: `Live` when it opens as this blob, `Unreadable` when
+/// it is damaged, `Sealed` when this vault cannot tell.
+pub(crate) fn blob_content(vault: &Vault, object: Object, sealed: &[u8]) -> Content {
+    match peek::open_theirs(vault, object, sealed) {
+        Ok(Some(_plain)) => Content::Live,
+        Ok(None) => Content::Unreadable,
+        Err(_) => Content::Sealed,
+    }
+}
+
 /// The sync state an attachment record stands for: a gone marker is a removal, a live
 /// record is a live one; anything else is left to the key holder (`Sealed`).
 pub(crate) fn content(vault: &Vault, object: Object, sealed: &[u8]) -> Content {
+    if object.kind == ObjectKind::Blob {
+        return blob_content(vault, object, sealed);
+    }
     match peek::open_theirs(vault, object, sealed) {
         Ok(Some(plain)) => match serde_json::from_slice::<Value>(&plain) {
             Ok(json) => match json.get("state").and_then(Value::as_str) {
