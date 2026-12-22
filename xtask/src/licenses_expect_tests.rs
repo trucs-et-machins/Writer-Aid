@@ -28,6 +28,7 @@ const JACKSON_DATABIND: &str = "Jackson NOTICE (jackson-databind 2.15.3)";
 const JACKSON_CORE: &str = "Jackson NOTICE (jackson-core 2.15.3)";
 const ANDROID: &str = "AndroidX, Material and Kotlin libraries (Android)";
 const RUST: &str = "Rust standard library 1.100.0";
+const WIX: &str = "WiX Toolset 3.14.1 (helper and dialogs in the Windows msi)";
 
 /// (label, line): the line must be under a block whose "Used by" names the label.
 const EXPECTED: &[(&str, &str)] = &[
@@ -82,6 +83,14 @@ const EXPECTED: &[(&str, &str)] = &[
     ),
     (RUST, "Version 2.0, January 2004"),
     (RUST, "UNICODE LICENSE V3"),
+    (
+        WIX,
+        "This software is released under the Microsoft Reciprocal License (MS-RL)",
+    ),
+    (
+        WIX,
+        "Its source is published beside the msi in each release as wix-3.14.1-source.zip.",
+    ),
 ];
 
 /// Collapses all whitespace, so spacing differences between copies do not matter.
@@ -135,6 +144,22 @@ fn every_expected_line_sits_under_its_own_label() {
     for (label, line) in EXPECTED.iter().copied() {
         assert!(holds(&out, label, line), "{label}: {line}");
     }
+}
+
+#[test]
+fn the_wix_commit_in_release_yml_is_the_one_in_sources() {
+    let workflow = std::fs::read_to_string(root().join(".github/workflows/release.yml")).unwrap();
+    let sources = std::fs::read_to_string(root().join("xtask/licenses/SOURCES.md")).unwrap();
+    let pinned = workflow
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("WIX_COMMIT:"))
+        .and_then(|rest| rest.split_whitespace().next())
+        .expect("release.yml pins WIX_COMMIT");
+    assert!(sources.contains(pinned), "SOURCES.md lacks {pinned}");
+    assert!(
+        workflow.contains("wix-3.14.1-source.zip"),
+        "release.yml names another WiX source"
+    );
 }
 
 #[test]

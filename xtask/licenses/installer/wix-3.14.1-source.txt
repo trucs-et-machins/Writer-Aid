@@ -1,0 +1,1 @@
+Its source is published beside the msi in each release as wix-3.14.1-source.zip.
