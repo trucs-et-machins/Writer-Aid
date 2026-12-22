@@ -195,31 +195,44 @@ mod unix {
 
     use wa_domain::Id;
 
-    use super::{IMAGE, new_image_opens, rekeyed};
-    use crate::tests::Device;
-    use crate::tests::rekey::sync;
+    use super::super::sync;
+    use super::{
+        IMAGE, NEW, PASSPHRASE, confirm, lock_others, new_image_opens, picture_on, relock, start,
+        three, unlock,
+    };
+    use crate::session::follow::PAGES_DONE;
     use crate::tests::remote::Cloud;
+
+    /// Sets the mode of the file of the image in the old folder `dir`.
+    fn set_blob(dir: &std::path::Path, mode: u32) {
+        let file = dir.join(format!("{}.wa", Id::<()>::from_bytes(IMAGE)));
+        fs::set_permissions(&file, fs::Permissions::from_mode(mode)).unwrap();
+    }
 
     #[test]
     fn an_unreadable_old_blob_does_not_block_pages_and_comes_across_later() {
         let cloud = Cloud::default();
-        let locked_blob = |phone: &Device| {
-            let file = phone
-                .manager
-                .paths
-                .vault()
-                .join("blobs")
-                .join(format!("{}.wa", Id::<()>::from_bytes(IMAGE)));
-            fs::set_permissions(&file, fs::Permissions::from_mode(0o000)).unwrap();
-        };
-        let (_laptop, phone, _tablet) = rekeyed(&cloud, "live", locked_blob);
-        assert!(new_image_opens(&phone), "the image came from the place");
-        let file = phone.manager.paths.older()[0]
-            .vault()
-            .join("blobs")
-            .join(format!("{}.wa", Id::<()>::from_bytes(IMAGE)));
-        fs::set_permissions(&file, fs::Permissions::from_mode(0o644)).unwrap();
+        let (laptop, phone, tablet) = three(&cloud);
+        for device in [&laptop, &phone, &tablet] {
+            sync(device, &cloud);
+        }
+        lock_others(&laptop, &[&phone, &tablet]);
+        picture_on(&phone, "live");
+        let old_blobs = phone.manager.paths.vault().join("blobs");
+        set_blob(&old_blobs, 0o000);
+        start(&laptop).unwrap();
+        confirm(&laptop);
         sync(&phone, &cloud);
-        assert!(new_image_opens(&phone), "it comes across at a later start");
+        unlock(&phone, PASSPHRASE).unwrap();
+        relock(&phone, NEW).unwrap();
+        sync(&phone, &cloud);
+        assert!(
+            phone.manager.paths.local().join(PAGES_DONE).is_file(),
+            "pages came across"
+        );
+        assert!(!new_image_opens(&phone), "the unreadable image waits");
+        set_blob(&old_blobs, 0o644);
+        sync(&phone, &cloud);
+        assert!(new_image_opens(&phone), "it comes across at the next sync");
     }
 }
