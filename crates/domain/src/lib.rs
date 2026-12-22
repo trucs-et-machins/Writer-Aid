@@ -48,8 +48,8 @@ pub use export::{
     export_backup_marked, export_markdown, manuscript_docx, manuscript_file_name,
 };
 pub use ids::{
-    DeviceId, DeviceTag, ID_TEXT_LEN, Id, IdError, MarkId, MarkTag, PageId, PageTag, PinId, PinTag,
-    RelationId, RelationTag, SnapshotId, SnapshotTag, VaultId, VaultTag,
+    DeviceId, DeviceTag, ID_TEXT_LEN, Id, IdError, ImageId, MarkId, MarkTag, PageId, PageTag,
+    PinId, PinTag, RelationId, RelationTag, SnapshotId, SnapshotTag, VaultId, VaultTag,
 };
 pub use import::{
     ReadBackup, ReadPage, ReadSnapshot, SkippedFile, read_backup, rebind, rebind_marks,

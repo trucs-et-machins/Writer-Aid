@@ -177,6 +177,15 @@ mod tests {
     }
 
     #[test]
+    fn page_without_map_serializes_as_on_the_base_branch() {
+        let text = r#"{"kind":"scene","title":"Night","rank":"V","created":1,"updated":2,
+            "mood":{"weather":"rain"},"pov":["a","b"]}"#;
+        let meta: PageMeta = serde_json::from_str(text).unwrap();
+        let literal = r#"{"kind":"scene","title":"Night","parent":null,"rank":"V","status":null,"synopsis":"","tags":[],"aliases":[],"fields":{},"template":null,"created":1,"updated":2,"trashed":null,"mood":{"weather":"rain"},"pov":["a","b"]}"#;
+        assert_eq!(serde_json::to_string(&meta).unwrap(), literal);
+    }
+
+    #[test]
     fn page_without_map_writes_no_map_key() {
         let meta: PageMeta = serde_json::from_str(STORED).unwrap();
         assert!(meta.map.is_none());

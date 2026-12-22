@@ -85,3 +85,116 @@ fn a_marker_reaches_the_other_device() {
     rounds(&[&laptop, &phone]);
     assert_eq!(read_raw(&phone), MARKER.as_bytes());
 }
+
+/// The id a pin file is named by; the test files are fixed, so a bad name is a bug here.
+fn file_id(file: &str) -> Id<()> {
+    let Ok(id) = Id::<()>::parse(file) else {
+        panic!("a pin file name");
+    };
+    id
+}
+
+/// Writes `plain` as the pin file named `file`, whatever id its record says.
+fn write_at(device: &Device, file: &str, plain: &[u8]) -> Result<(), wa_vault::VaultError> {
+    with_vault(device, |vault| {
+        vault.write(ObjectKind::Pin, &file_id(file), plain)
+    })
+}
+
+fn read_at(device: &Device, file: &str) -> Option<Vec<u8>> {
+    with_vault(device, |vault| {
+        match vault.read(ObjectKind::Pin, &file_id(file)) {
+            Ok(found) => found.map(|bytes| bytes.to_vec()),
+            Err(err) => panic!("the pin file reads: {err}"),
+        }
+    })
+}
+
+/// Runs `run` on the vault of an unlocked device.
+fn with_vault<T>(device: &Device, run: impl FnOnce(&wa_vault::Vault) -> T) -> T {
+    let mut inner = device.manager.lock();
+    let Some(open) = inner.session.unlocked_mut() else {
+        panic!("the device is unlocked");
+    };
+    run(open.vault())
+}
+
+fn unreadable(device: &Device) -> u32 {
+    let mut inner = device.manager.lock();
+    inner.session.unlocked_mut().unwrap().unreadable_files()
+}
+
+/// A pin whose record says id `B`, written under the file of id `A`.
+const OTHER_ID: &str = "0123456789abcdefghjkmnpqrt";
+/// A relationship-shaped record, filed under the pin folder.
+const RELATION_SHAPED: &str = r#"{"state":"live","id":"0123456789abcdefghjkmnpqrv","from":"00000000000000000000000001","to":"00000000000000000000000002","label":"mentor of","back":"student of","created":1,"updated":2}"#;
+const FAR_X: &str = r#"{"state":"live","id":"0123456789abcdefghjkmnpqrs","map":"00000000000000000000000001","page":"00000000000000000000000002","x":70000,"y":1,"created":1,"updated":2}"#;
+
+#[test]
+fn a_pin_under_another_id_or_a_relation_shape_is_kept_and_counted() {
+    let cloud = Cloud::default();
+    let (laptop, phone) = pair(&cloud);
+    let by_b = format!(
+        r#"{{"state":"live","id":"{OTHER_ID}","map":"00000000000000000000000001","page":"00000000000000000000000002","x":1,"y":1,"created":1,"updated":2}}"#
+    );
+    write_at(&laptop, PIN, by_b.as_bytes()).unwrap();
+    write_at(
+        &laptop,
+        "0123456789abcdefghjkmnpqrv",
+        RELATION_SHAPED.as_bytes(),
+    )
+    .unwrap();
+    rounds(&[&laptop, &phone]);
+    assert!(unreadable(&phone) >= 2, "both skipped and counted");
+    assert_eq!(
+        read_at(&phone, PIN).as_deref(),
+        Some(by_b.as_bytes()),
+        "kept"
+    );
+    assert_eq!(
+        read_at(&phone, "0123456789abcdefghjkmnpqrv").as_deref(),
+        Some(RELATION_SHAPED.as_bytes()),
+        "kept, not overwritten"
+    );
+}
+
+#[test]
+fn a_position_beyond_u16_is_kept_and_counted() {
+    let cloud = Cloud::default();
+    let (laptop, phone) = pair(&cloud);
+    write_at(&laptop, PIN, FAR_X.as_bytes()).unwrap();
+    rounds(&[&laptop, &phone]);
+    assert!(unreadable(&phone) >= 1, "counted, not a panic");
+    assert_eq!(
+        read_at(&phone, PIN).as_deref(),
+        Some(FAR_X.as_bytes()),
+        "kept"
+    );
+}
+
+#[test]
+fn a_ten_thousand_character_label_reads() {
+    let cloud = Cloud::default();
+    let (laptop, phone) = pair(&cloud);
+    let label = "x".repeat(10_000);
+    let text = format!(
+        r#"{{"state":"live","id":"{PIN}","map":"00000000000000000000000001","page":"00000000000000000000000002","x":5,"y":5,"label":"{label}","created":1,"updated":2}}"#
+    );
+    write_at(&laptop, PIN, text.as_bytes()).unwrap();
+    rounds(&[&laptop, &phone]);
+    assert_eq!(unreadable(&phone), 0, "reads");
+    assert_eq!(
+        read_at(&phone, PIN).as_deref(),
+        Some(text.as_bytes()),
+        "kept"
+    );
+}
+
+#[test]
+fn a_pin_over_the_attachment_cap_is_refused_before_it_is_written() {
+    let cloud = Cloud::default();
+    let (laptop, _phone) = pair(&cloud);
+    let big = vec![b'x'; (64 << 10) + 1];
+    assert!(write_at(&laptop, PIN, &big).is_err(), "refused");
+    assert_eq!(read_at(&laptop, PIN), None, "nothing written");
+}

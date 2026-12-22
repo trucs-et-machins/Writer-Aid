@@ -21,8 +21,23 @@
   - `pins/` joins the synced folders and `ObjectKind::SYNCED` (kind 9), after the picture
     folders of [ADR 0027](0027-encrypted-images.md). Records are read at unlock like
     relationships; a file whose id does not match its name is skipped and counted.
-  - Values out of range and labels too long are not refused when read. Only a new save
-    refuses them (later PRs), so a record from elsewhere is never dropped.
+  - Reading accepts `x` and `y` up to 65 535 (a `u16`). A larger value is a record this
+    version cannot read: a newer record, kept byte for byte and counted as unreadable.
+  - Reading accepts any label length the file cap allows. Only a new save refuses a label
+    over 80 characters or a position over 10 000 (later PRs), so a record from elsewhere is
+    never dropped.
+  - Cap: one pin file holds at most 64 KiB of content, the cap of attachment metadata
+    (kind 7, `ATTACHMENT_CONTENT_MAX`). The vault refuses a longer write before it is
+    sealed, and refuses a longer file before it is read.
+  - Limit: 200 pins per map, checked when a new pin is saved (later PR). After a merge the
+    count may exceed 200; every pin is kept.
+  - Conflicts (coming with the conflict slice, from CONTRACT.md): two devices move the same
+    pin, and each keeps a copy flagged `conflict`; a pin moved on one device while the other
+    removed it unseen survives as a `conflict` copy; a removal made after seeing the move
+    wins.
+- **Until the conflict slice lands:** a losing pin, and also a live pin against a marker,
+  is stashed in `local/conflicts/` and counted as unreadable on every round. Nothing is
+  dropped, and nothing is written over the winner.
 - **Not in this record yet:** rules for saving, removing, purging and sweeping pins, conflict
   copies, calls and the screen. Those come in later PRs of milestone B, each with its own
   rules. Until the feature gate is opened, nothing creates a pin outside tests.

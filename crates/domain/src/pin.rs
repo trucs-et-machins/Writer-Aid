@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::ids::{Id, PageId, PinId};
+use crate::ids::{ImageId, PageId, PinId};
 use crate::page::Extra;
 use crate::time::Timestamp;
 
@@ -17,7 +17,7 @@ pub const LABEL_MAX: usize = 80;
 pub struct MapSpec {
     /// The picture, as stored under `attachments/` and `blobs/`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub image: Option<Id<()>>,
+    pub image: Option<ImageId>,
     /// Keys this version does not know; written back untouched.
     #[serde(flatten)]
     pub extra: Extra,
@@ -40,7 +40,7 @@ pub struct Pin {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub label: String,
     /// Whether sync kept this pin from a version that lost a conflict.
-    #[serde(default, skip_serializing_if = "is_false")]
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
     pub conflict: bool,
     /// When it was made.
     pub created: Timestamp,
@@ -49,14 +49,6 @@ pub struct Pin {
     /// Keys this version does not know; written back untouched.
     #[serde(flatten)]
     pub extra: Extra,
-}
-
-#[expect(
-    clippy::trivially_copy_pass_by_ref,
-    reason = "serde passes skipped fields by reference"
-)]
-const fn is_false(flag: &bool) -> bool {
-    !*flag
 }
 
 /// Marker left in a pin's file once it was removed, or its map or page purged.
