@@ -6,13 +6,13 @@ use super::super::picture::area_bytes;
 
 /// The first frame's size and component count.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct Frame {
+pub(in super::super) struct Frame {
     /// Width in pixels.
-    pub(super) width: u32,
+    pub(in super::super) width: u32,
     /// Height in pixels.
-    pub(super) height: u32,
+    pub(in super::super) height: u32,
     /// Colour components: 1 (grey) or 3 (RGB).
-    pub(super) components: u8,
+    pub(in super::super) components: u8,
 }
 
 /// Walks every marker to the end of the picture and checks the frame and the scan count.
@@ -20,7 +20,7 @@ pub(super) struct Frame {
 /// # Errors
 ///
 /// Returns the [`Refusal`] for an unsupported JPEG, too many scans, a size over budget or damage.
-pub(super) fn inspect(bytes: &[u8]) -> Result<Frame, Refusal> {
+pub(in super::super) fn inspect(bytes: &[u8]) -> Result<Frame, Refusal> {
     if bytes.get(..2) != Some(&[0xFF, 0xD8]) {
         return Err(Refusal::Unreadable);
     }

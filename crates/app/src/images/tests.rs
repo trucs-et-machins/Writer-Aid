@@ -5,6 +5,7 @@ mod bombs;
 mod build;
 mod deflate;
 mod fixtures_jpeg;
+mod fixtures_jpeg_ni;
 mod fixtures_png_webp;
 mod jpeg_cases;
 mod png_cases;

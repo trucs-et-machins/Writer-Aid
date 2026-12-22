@@ -38,8 +38,7 @@ Measured on the lock (lines of `.rs`, `unsafe` lines):
 Together 196,482 lines and 653 unsafe lines. The set chosen here adds 22,945 lines and 17
 unsafe lines (`image-webp` 0, `jpeg-decoder` 16, `byteorder-lite` 1, `quick-error` 0).
 
-`zune-jpeg` 0.5.15 decoded 190 of 2,581 test pictures with a mean error above 6 levels against
-libjpeg (the reference); `jpeg-decoder` 0.3.2 decoded all 2,581 within the same bound. The failures were on files with non-interleaved scans (and their restart-marker variants). The app re-encodes what it decodes, so a wrong decode would be stored for good. Pillow (libjpeg-turbo) was the reference for both. `zune-jpeg` 0.5.17 was
+`zune-jpeg` 0.5.15 decoded 200 of 2,581 test pictures wrong (mean error above 6 levels) against libjpeg (the reference); `jpeg-decoder` 0.3.2 decoded all 2,581 within the same bound. The failures were on files with non-interleaved scans (and their restart-marker variants). The app re-encodes what it decodes, so a wrong decode would be stored for good. Pillow (libjpeg-turbo) was the reference for both. `zune-jpeg` 0.5.17 was
 too young (2026-12-16) to be eligible on 2026-12-22.
 
 In a prototype, PNG and WebP output matched `image` within one level on the same files (16-bit rounding was the only difference), so the switch costs no visible quality.
@@ -48,15 +47,14 @@ In a prototype, PNG and WebP output matched `image` within one level on the same
 
 All on `deny.toml`'s allow-list except one: `jpeg-encoder` is `(MIT OR Apache-2.0) AND IJG`.
 A `[[licenses.exceptions]]` entry allows IJG for that crate only; it is not added to the
-global list. The IJG licence is free for any use; its duties for a binary are to say the
-software is "based in part on the work of the Independent JPEG Group", to keep no-warranty
-text and not to use IJG's name for publicity. Those duties attach to the next PR, where
-`jpeg-encoder` ships; this PR ships no IJG code.
+global list. The IJG licence is free for any use, and its duties apply now, since the shipped
+`jpeg-decoder` carries IJG-derived code: the binary must say the software is "based in part on
+the work of the Independent JPEG Group", keep the no-warranty text, and not use IJG's name for
+publicity. The notices file entries and that credit sentence come with pull request 92, merged
+before this one; this PR relies on them.
 
 Borrowed code that is not stated in the packages' licence files (checked by reading, see
-`LICENCES.md`): `jpeg-decoder` derives its colour formula from libjpeg-turbo (IJG); `image-webp`
-has code based on libwebp (BSD-3-Clause) and follows RFC 6386 (BSD-3-Clause). Their notices
-are a separate change and are not in this PR.
+`LICENCES.md`): `jpeg-decoder` derives its colour formula from libjpeg-turbo (IJG); `image-webp` has code based on libwebp (BSD-3-Clause) and follows RFC 6386 (BSD-3-Clause). Their notice texts are in pull request 92.
 
 Licence names: `byteorder-lite` is `Unlicense OR MIT` (MIT chosen); `image-webp`,
 `jpeg-decoder` and `quick-error` are MIT or Apache-2.0; `png` was already shipped.
@@ -84,10 +82,11 @@ read and is compiled out; `image-webp` has no `unsafe`.
   counted at 2 bytes each, over whole MCUs). A file with no end-of-image marker is truncated
   and refused. Progressive files are accepted. Only 8-bit RGB and grey output are accepted,
   and no colour transform is set by hand.
-- **PNG.** The `png` crate's allocation limit is set to the same 160 MiB. Expansion of
+- **PNG.** The `png` crate's allocation limit is set to the same 160 MiB. Text and iCCP chunks
+  are skipped unread (`set_ignore_text_chunk`, `set_ignore_iccp_chunk`); a later change that
+  needs the profile will read it with its own limit. Expansion of
   palettes, low bit depths and transparency is done by the decoder (`EXPAND`); 16-bit samples
-  are rounded by us. Text and metadata chunks are not inflated (the `png` crate keeps them
-  compressed). An animation chunk (`acTL`, APNG) is refused.
+  are rounded by us. An animation chunk (`acTL`, APNG) is refused.
 - **WebP.** The decoder's memory limit is set to 160 MiB, which covers metadata chunks.
   Lossy, lossless and alpha are accepted; animation is refused.
 - **Messages.** Decoder error texts are dropped; refusals are fixed strings with no file
@@ -95,9 +94,18 @@ read and is compiled out; `image-webp` has no `unsafe`.
 
 ## Known risk
 
-`image-webp` issue 197: a crafted lossless file of about 5 MB can make the decoder use about
-700 MB (lossless Huffman groups are not covered by any limit in that crate). The owner has
-accepted this for now. The gate's size check reads the header only; the crate's internal group tables are not visible to it. Remove this entry when the upstream issue is fixed.
+`image-webp` issue 197: lossless Huffman groups are not covered by any limit in that crate.
+Measured on the release build: a 5.0 MB crafted file peaked at 685 MB in 0.5 s, and a 25.5 MB
+crafted file at 866 MB in 0.9 s. The gate's size check reads the header only and cannot see
+the groups. The owner has accepted this for now. Remove this entry when the upstream issue is
+fixed.
+
+## Lock file
+
+The base branch's `Cargo.lock` was the starting point; `cargo metadata --offline` then added
+`byteorder-lite` 0.1.0, `image-webp` 0.2.5, `jpeg-decoder` 0.3.2, `jpeg-encoder` 0.7.1 and
+`quick-error` 2.0.1. Cargo also moved `cssparser-macros` 0.7.1 from `syn` 2.0.119 to `syn`
+3.0.10 by its own resolution; that result is kept, and no lock line was edited by hand.
 
 ## Tests
 
@@ -105,8 +113,9 @@ accepted this for now. The gate's size check reads the header only; the crate's 
 crate, JPEG and WebP with the encoders above), and committed fixture bytes for the cases
 an encoder cannot make. Fixtures are made with libjpeg's `cjpeg` and `jpegtran`, libwebp's
 `cwebp` and ImageMagick, and their doc comments say how. Expected pixels come from the source
-formula, never from the decoder under test. Lossy WebP is checked within 24 levels, because
-the quality-90 fixture misses by up to 17 at the saturated edge. The decompression bombs
+formula, never from the decoder under test. Lossy WebP is checked within 8 levels on a smooth
+pattern (8 x, 8 y, 4 (x + y)). The non-interleaved JPEG fixtures (baseline, one component per
+scan, with and without restart markers) come from the same pattern. The decompression bombs
 (iCCP and zTXt/iTXt) and the declared-size refusals are kept.
 
 ## Consequences

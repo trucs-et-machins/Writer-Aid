@@ -2,7 +2,7 @@
 
 use std::io::Cursor;
 
-use png::{BitDepth, ColorType, Decoder, DecodingError, Limits, Transformations};
+use png::{BitDepth, ColorType, Decoder, DecodingError, Limits, Reader, Transformations};
 
 use super::convert::{grey_alpha_to_rgba, grey_to_rgb, sixteen_to_eight};
 use super::limits::decoder_budget;
@@ -16,12 +16,7 @@ use super::{Channels, MAX_DECODED_BYTES, Picture, Refusal};
 ///
 /// Returns the [`Refusal`] for animation, a decoded size over the budget, or damaged data.
 pub(super) fn decode(bytes: &[u8]) -> Result<Picture, Refusal> {
-    let limits = Limits {
-        bytes: decoder_budget(),
-    };
-    let mut decoder = Decoder::new_with_limits(Cursor::new(bytes), limits);
-    decoder.set_transformations(Transformations::EXPAND);
-    let mut reader = decoder.read_info().map_err(|err| map_error(&err))?;
+    let mut reader = open(bytes)?;
     if reader.info().animation_control().is_some() {
         return Err(Refusal::Animated);
     }
@@ -36,6 +31,24 @@ pub(super) fn decode(bytes: &[u8]) -> Result<Picture, Refusal> {
         .map_err(|err| map_error(&err))?;
     let (channels, pixels) = to_eight_bit(buffer, color, sixteen)?;
     Ok(Picture::new(width, height, channels, pixels))
+}
+
+/// Reads the header under the budget, with text and iCCP chunks skipped unread (never inflated).
+///
+/// The profile is not read here; a later change that needs it will read it with its own limit.
+///
+/// # Errors
+///
+/// Returns the [`Refusal`] for damaged headers.
+pub(super) fn open(bytes: &[u8]) -> Result<Reader<Cursor<&[u8]>>, Refusal> {
+    let limits = Limits {
+        bytes: decoder_budget(),
+    };
+    let mut decoder = Decoder::new_with_limits(Cursor::new(bytes), limits);
+    decoder.set_transformations(Transformations::EXPAND);
+    decoder.set_ignore_text_chunk(true);
+    decoder.set_ignore_iccp_chunk(true);
+    decoder.read_info().map_err(|err| map_error(&err))
 }
 
 /// Whether the decoded colour type carries an alpha channel.

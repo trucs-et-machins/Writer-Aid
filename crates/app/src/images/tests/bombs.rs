@@ -4,7 +4,6 @@ use std::io::Cursor;
 
 use super::super::Refusal;
 use super::super::decode::decode;
-use super::super::limits::decoder_budget;
 use super::build::*;
 use super::deflate::zlib_zeros;
 
@@ -15,16 +14,31 @@ fn iccp_bomb() -> Vec<u8> {
     png_with_chunk(b"iCCP", &body)
 }
 
+/// A 1x1 PNG whose iCCP profile inflates to about 15 MB, under the limit, so only the skip
+/// (not the limit) keeps it unread.
+fn iccp_within_budget() -> Vec<u8> {
+    let mut body = b"p\0\0".to_vec();
+    body.extend(zlib_zeros(60_000));
+    png_with_chunk(b"iCCP", &body)
+}
+
 #[test]
-fn iccp_inflation_is_capped_by_the_decode_limit() {
+fn a_profile_within_the_budget_is_still_not_read() {
+    let bytes = iccp_within_budget();
+    let reader = super::super::png::open(&bytes).expect("header");
+    assert!(reader.info().icc_profile.is_none());
+}
+
+#[test]
+fn compressed_profile_is_never_inflated_at_decode() {
     let bytes = iccp_bomb();
-    let limits = png::Limits {
-        bytes: decoder_budget(),
-    };
-    let capped = png::Decoder::new_with_limits(Cursor::new(bytes.as_slice()), limits)
-        .read_info()
-        .expect("header");
-    assert!(capped.info().icc_profile.is_none());
+    let reader = super::super::png::open(&bytes).expect("header");
+    assert!(reader.info().icc_profile.is_none());
+}
+
+#[test]
+fn the_profile_bomb_inflates_when_read_without_the_gate() {
+    let bytes = iccp_bomb();
     let unlimited = png::Limits { bytes: usize::MAX };
     let uncapped = png::Decoder::new_with_limits(Cursor::new(bytes.as_slice()), unlimited)
         .read_info()

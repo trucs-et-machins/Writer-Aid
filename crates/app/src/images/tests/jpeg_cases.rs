@@ -2,9 +2,12 @@
 //! pattern, and the markers the gate refuses (12-bit, arithmetic, lossless, scans, sizes).
 
 use super::super::decode::decode;
+use super::super::jpeg::agrees;
+use super::super::jpeg::walk::{Frame, inspect};
 use super::super::{Channels, Picture, Refusal};
 use super::build::{jpeg_rgb, jpeg_with};
 use super::fixtures_jpeg::{GREY, PROGRESSIVE_GREY, PROGRESSIVE_RGB, RESTART_RGB, SEQUENTIAL_RGB};
+use super::fixtures_jpeg_ni::{NON_INTERLEAVED_RESTART_RGB, NON_INTERLEAVED_RGB};
 use jpeg_encoder::ColorType;
 
 /// Largest difference from the source allowed for a quality-100 JPEG of the pattern.
@@ -151,4 +154,43 @@ fn encoder_output_for_grey_and_progressive_is_accepted() {
     let grey = jpeg_with(16, 16, ColorType::Luma, &grey_pattern(), true);
     decode(&grey).expect("grey accepted");
     decode(&jpeg_rgb(16, 16)).expect("colour accepted");
+}
+
+#[test]
+fn non_interleaved_scans_match_the_source_pattern() {
+    for bytes in [NON_INTERLEAVED_RGB, NON_INTERLEAVED_RESTART_RGB] {
+        let picture = decode(bytes).expect("accepted");
+        assert_near(&picture, &colour_pattern(), Channels::Rgb);
+    }
+}
+
+#[test]
+fn a_second_frame_after_a_small_one_is_refused() {
+    let body = frame(0xC0, 8, 1, 7000, 7000);
+    let bytes = stream(&frame(0xC0, 8, 1, 16, 16), &body);
+    assert_eq!(inspect(&bytes), Err(Refusal::UnsupportedJpeg));
+}
+
+#[test]
+fn zero_width_or_height_is_unreadable() {
+    assert_eq!(
+        inspect(&stream(&frame(0xC0, 8, 3, 16, 0), &[])),
+        Err(Refusal::Unreadable)
+    );
+    assert_eq!(
+        inspect(&stream(&frame(0xC0, 8, 3, 0, 16), &[])),
+        Err(Refusal::Unreadable)
+    );
+}
+
+#[test]
+fn the_decoder_size_must_match_the_walked_size() {
+    let frame = Frame {
+        width: 16,
+        height: 16,
+        components: 3,
+    };
+    assert!(agrees(frame, 16, 16));
+    assert!(!agrees(frame, 16, 17));
+    assert!(!agrees(frame, 17, 16));
 }

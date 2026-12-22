@@ -1,6 +1,6 @@
 //! JPEG pictures: the marker walk refuses by header first, then `jpeg-decoder` decodes 8-bit output.
 
-mod walk;
+pub(super) mod walk;
 
 use jpeg_decoder::{Decoder, PixelFormat};
 
@@ -22,7 +22,7 @@ pub(super) fn decode(bytes: &[u8]) -> Result<Picture, Refusal> {
     decoder.set_max_decoding_buffer_size(decoder_budget());
     decoder.read_info().ok().ok_or(Refusal::Unreadable)?;
     let info = decoder.info().ok_or(Refusal::Unreadable)?;
-    if u32::from(info.width) != frame.width || u32::from(info.height) != frame.height {
+    if !agrees(frame, info.width, info.height) {
         return Err(Refusal::Unreadable);
     }
     let raw = decoder.decode().ok().ok_or(Refusal::Unreadable)?;
@@ -36,4 +36,9 @@ pub(super) fn decode(bytes: &[u8]) -> Result<Picture, Refusal> {
         )),
         PixelFormat::L16 | PixelFormat::CMYK32 => Err(Refusal::Unreadable),
     }
+}
+
+/// Whether the decoder's header size is the size the marker walk read.
+pub(super) fn agrees(frame: walk::Frame, width: u16, height: u16) -> bool {
+    u32::from(width) == frame.width && u32::from(height) == frame.height
 }
