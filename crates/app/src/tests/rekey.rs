@@ -13,6 +13,7 @@ mod images_sync;
 mod interrupted;
 mod orphans;
 mod passphrase;
+mod place_guard;
 mod race_images;
 mod safety;
 mod second;

@@ -15,8 +15,10 @@
 
 mod survey;
 
+use std::collections::BTreeSet;
+
 use wa_api::{ApiError, LostImage, RemoveOldRefusal};
-use wa_sync::{Remote, Versioned};
+use wa_sync::{Remote, RemoteEntry, Versioned};
 
 use wa_vault::fsx;
 
@@ -108,6 +110,52 @@ fn confirm(paths: &Paths, lost: Vec<LostImage>, confirmed: &[String]) -> Result<
 
 const fn refusal(reason: RemoveOldRefusal) -> AppError {
     AppError::Api(ApiError::RemoveOld(reason))
+}
+
+/// Refuses while an image in one of the older scopes of the place, which remove-old is about
+/// to delete, is not in the new generation of the place by listing. An image the writer
+/// confirmed lost, or that is kept here, is exempt. No listing is made without such an image.
+///
+/// # Errors
+/// [`RemoveOldRefusal::NotCopied`] with the count; listing errors.
+pub(crate) fn refuse_unplaced(
+    paths: &Paths,
+    remote: &mut dyn Remote,
+    going: &[Vec<RemoteEntry>],
+    confirmed: &[String],
+) -> Result<(), AppError> {
+    let ids: BTreeSet<&str> = going
+        .iter()
+        .flatten()
+        .filter_map(|entry| image_id(&entry.path))
+        .collect();
+    if ids.is_empty() {
+        return Ok(());
+    }
+    let shared = shared_listing(remote, paths)?;
+    let known = read_confirmed(&paths.local())?;
+    let missing = ids
+        .iter()
+        .filter(|id| !confirmed.iter().chain(&known).any(|c| c == *id))
+        .filter(|id| !both_in(&shared, id))
+        .count();
+    match u32::try_from(missing) {
+        Ok(count) if count > 0 => Err(refusal(RemoveOldRefusal::NotCopied { count })),
+        _ => Ok(()),
+    }
+}
+
+/// The id of an image file of the place, from `attachments/<id>.wa` or `blobs/<id>.wa`.
+fn image_id(path: &str) -> Option<&str> {
+    path.strip_prefix("attachments/")
+        .or_else(|| path.strip_prefix("blobs/"))?
+        .strip_suffix(".wa")
+}
+
+/// Whether a listing holds both files of the image `id`.
+fn both_in(listed: &[String], id: &str) -> bool {
+    listed.iter().any(|p| p == &format!("attachments/{id}.wa"))
+        && listed.iter().any(|p| p == &format!("blobs/{id}.wa"))
 }
 
 /// Brings across, before the check, what the older folders hold and the new generation does
