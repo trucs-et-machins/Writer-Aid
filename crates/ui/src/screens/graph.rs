@@ -14,7 +14,6 @@ pub mod card;
 pub mod draw;
 pub mod follow;
 pub mod gesture;
-pub mod glide;
 pub mod keys;
 pub mod labels;
 pub mod legend;
@@ -29,7 +28,6 @@ pub mod side;
 pub mod stage;
 pub mod ties;
 pub mod view;
-pub mod wheel;
 
 use leptos::either::EitherOf3;
 use leptos::prelude::{

@@ -9,8 +9,8 @@ use leptos::prelude::{
 use super::axis::{Span, clamp_scroll};
 use super::input::Hit;
 use crate::screens::graph::gesture::Pointers;
-use crate::screens::graph::stage::measure;
-use crate::screens::graph::view::Point;
+use crate::view::camera::Point;
+use crate::view::stage::measure;
 
 /// The field's live state.
 #[derive(Clone, Copy, Debug)]

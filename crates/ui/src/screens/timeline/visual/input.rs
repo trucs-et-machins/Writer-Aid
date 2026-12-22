@@ -6,8 +6,8 @@
 
 use crate::screens::graph::gesture::Gesture;
 use crate::screens::graph::keys::Key;
-use crate::screens::graph::view::Point;
-use crate::screens::graph::wheel::{Wheel, wheel};
+use crate::view::camera::Point;
+use crate::view::wheel::{Wheel, wheel};
 
 /// Pixels a line of wheel scrolling moves.
 const LINE: f64 = 16.0;
