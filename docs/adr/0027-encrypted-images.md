@@ -14,14 +14,15 @@
      unchanged envelope (`WAV2`, the same padding, the same key). A new kind byte is
      additive under the guide's table, so no format bump. Kind 9 is reserved for pins
      (ADR 0029). Details: [attachments](../architecture/attachments.md).
-  2. **Blobs are write-once.** `Vault::write_new` creates a blob only if no file of that
+  2. **Blobs are write-once.** `write_new_object` creates a blob only if no file of that
      name exists. `Vault::write` refuses a blob with `WriteOnce`. An image is never
      replaced; a changed picture is a new blob with a new id.
   3. **Size caps, checked before a file is read or written.** A blob holds at most 16 MiB
      of content, metadata at most 64 KiB. Content over the cap is refused before sealing;
      a file longer than the largest envelope of its kind is refused before it is opened.
      The largest stored blob file is about 16.5 MiB, because Padmé padding adds up to 1/32
-     at that size. The 8 MiB limit on the cleaned picture is set by the image pipeline,
+     at that size. Transport and download limits must use the largest valid envelope of the
+     kind (about 16.5 MiB for a blob), not 16 MiB, so no valid blob is refused in transit. The 8 MiB limit on the cleaned picture is set by the image pipeline,
      not by the vault.
   4. **Kinds 7 and 8 are not synced yet.** They are not in `ObjectKind::SYNCED` nor in
      the sync folder list, so no release writes or reads these folders. Until a later PR
@@ -47,6 +48,9 @@
       unreadable, the app lists it by name; the writer confirms; the app remembers that
       confirmation locally (never in the vault); remove-old then goes on.
 - **Consequences:**
+  - Before kinds 7 and 8 join `ObjectKind::SYNCED` and the sync folder list, proof that the
+    last released app skips `attachments/` and `blobs/` (the real v0.6.1 run) is a condition.
+    It is not a condition for this PR, which adds no sync.
   - Format 2 and 3 readers are unchanged: the folder layout, `vault.json` and keys are the
     same. A kind 7 or 8 envelope has its own kind byte, so opening it as another kind fails
     (`Damaged`), as does opening it under another id.

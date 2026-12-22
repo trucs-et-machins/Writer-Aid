@@ -18,7 +18,7 @@ to it. The byte format is the contract: [vault format](../../docs/architecture/v
 | `header/v3.rs` | format 3 `predecessor`, `previous_keys` (older keys wrapped under the current one), the `Moved` stub (`onward_id`: the later generation it names) |
 | `envelope.rs` | `ObjectKind`, envelope seal/open (magic from the key's format), address checks |
 | `envelope/size.rs` | per-kind content caps and largest envelope (ADR 0027): checked before a read or a write |
-| `vault/blob.rs` | write-once objects (`write_new`), the `writable` check of `write` (blobs refuse replacement) |
+| `vault/blob.rs` | write-once objects (`write_new_object`), the `writable` check of `write` (blobs refuse replacement) |
 | `padding.rs` | Padmé sizes, `MAX_PAYLOAD` |
 | `header.rs` | `Header` (`vault.json`), `Profile`; unlock against `key_check` |
 | `header/merge.rs` | `merge_headers` (keeps every passphrase), `same_vault` |
@@ -30,7 +30,7 @@ to it. The byte format is the contract: [vault format](../../docs/architecture/v
 | `survey.rs` | `has_objects`, `has_foreign_objects`, `named_vault`: told without a key |
 | `hex.rs` | lowercase hex for `vault.json` |
 | `fsx.rs` | atomic writes, `write_new` (never replaces; locks the folder, no hard link: Android forbids them; Windows cannot lock a folder, so there a hard link from a temp file of its own decides), `write_existing` (never creates folders), `write_private` (0600/0700 on Unix; Windows relies on the per-user profile folder), renames retried on Windows while another program holds the file; `fsx/name.rs` `plain_name` (also no `:`, device names, trailing dots on Windows); **public API used by `wa-sync`: keep it stable** |
-| `vectors.rs` | fixed test vectors, mirrored in the format doc |
+| `vectors.rs` | fixed test vectors, listed in `docs/architecture/vault-test-vectors.md` |
 | `fuzzing.rs` | entry points for `fuzz/`, compiled only with `--cfg fuzzing` |
 
 ## API in one breath

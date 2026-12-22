@@ -35,3 +35,5 @@ The same vault key, vault id `aa` × 16, payload `Call me Ishmael.`, and envelop
 | SHA-256 of envelope | `f9431af011b85c4a31d05b8070bf6e3333a85a7bd1426cd86285cf6fadad520e` | `6495f9df05f93dc66299c52c4c96e2680f32fcfcb3d4d02a834f05066127ce57` |
 
 Both are checked in `crates/vault/src/vectors.rs`. Opening either as a page fails.
+
+To repeat the independent check: `python3 crates/vault/vectors/check_envelopes.py` (needs the `cryptography` package); it prints the values above.

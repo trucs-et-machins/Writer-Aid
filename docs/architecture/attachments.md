@@ -11,7 +11,7 @@ changing any of it.
 | Kind byte | Kind | Folder | Holds | Written |
 |---|---|---|---|---|
 | 7 | `Attachment` | `attachments/` | An image's metadata: live `{state:"live", id, name, mime, width, height, bytes, sha256, created, extra}`, or marker `{state:"gone", id, deleted}` | Like any record, replaced by a newer version. *Shape comes later (the app).* |
-| 8 | `Blob` | `blobs/` | The cleaned image bytes, at most 16 MiB of content | Once only: `Vault::write_new`. Never replaced. |
+| 8 | `Blob` | `blobs/` | The cleaned image bytes, at most 16 MiB of content | Once only: `write_new_object`. Never replaced. |
 
 - Neither kind is in `ObjectKind::SYNCED` or in the sync folder list (`crates/sync/src/layout.rs`,
   `DIRS`). No release reads or writes these folders yet; the sync carry comes in a later PR.
@@ -35,7 +35,7 @@ changing any of it.
 
 ## Write once
 
-- `Vault::write_new(kind, id, data)` creates the file only if no file of that name exists. Of
+- `write_new_object(vault, kind, id, data)` creates the file only if no file of that name exists. Of
   several callers, in any process, exactly one succeeds (`fsx::write_new` locks the folder;
   Windows uses a hard link from a temp file). The loser gets `AlreadyExists` and the file stays.
 - `Vault::write` refuses a write-once kind with `WriteOnce`. A changed picture is a new blob
@@ -63,7 +63,7 @@ blobs); the eager download; the device check.
 ## Tests
 
 - A blob cannot open as another kind or another id; a page cannot open as a blob.
-- Write-once: a second `write_new` is refused and the first bytes stay; a plain `write` is refused.
+- Write-once: a second `write_new_object` is refused and the first bytes stay; a plain `write` is refused.
 - Caps: the exact limit and one byte over, on write (16 MiB and 64 KiB) and on read (the file).
 - Vectors for kinds 7 and 8 in [vault test vectors](vault-test-vectors.md), checked against an
   independent Python implementation.
