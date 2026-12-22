@@ -65,3 +65,17 @@ fn two_damaged_copies_of_one_blob_fail_and_neither_is_replaced() {
     let (on_remote, _rev) = remote.get(&path).unwrap();
     assert_eq!(on_remote, BROKEN, "the remote copy is not replaced");
 }
+
+#[test]
+fn a_damaged_blob_only_on_the_remote_is_named_failed_and_never_written() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut laptop = Replica::new(dir.path(), "laptop");
+    let mut phone = Replica::new(dir.path(), "phone");
+    let mut remote = MemoryRemote::default();
+    let path = blob(1);
+    laptop.write(&path, BROKEN);
+    laptop.sync(&mut remote).unwrap();
+    let report = phone.sync(&mut remote).unwrap();
+    assert_eq!(report.failed, vec![path.clone()], "{report:?}");
+    assert_eq!(phone.read(&path), None, "nothing is written into the vault");
+}

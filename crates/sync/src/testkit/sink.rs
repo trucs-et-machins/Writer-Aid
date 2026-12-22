@@ -118,6 +118,9 @@ impl ConflictSink for Kept {
     }
 
     fn check(&mut self, path: &str, theirs: &[u8]) -> Result<(), SyncError> {
+        if crate::layout::is_blob(path) && theirs.starts_with(DAMAGED) {
+            return Err(SyncError::unreadable(path, "damaged"));
+        }
         let damaged = path == HEADER && theirs.starts_with(DAMAGED);
         if theirs.starts_with(FOREIGN) || damaged {
             return Err(SyncError::Refused);
