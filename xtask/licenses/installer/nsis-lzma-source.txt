@@ -1,0 +1,2 @@
+NSIS's LZMA compression module (Source/clzma.cpp in the NSIS 3.13 source package) is licensed under the Common Public License version 1.0, see https://nsis.sourceforge.io/License.
+Its source code: https://sourceforge.net/projects/nsis/files/NSIS%203/3.13/nsis-3.13-src.tar.bz2/download

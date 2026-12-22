@@ -135,11 +135,16 @@ pub(crate) fn group(components: &[Component]) -> Vec<Group> {
 
 const RULE: &str = "================================";
 
+/// The credit to the Independent JPEG Group, in the notices and on the About page.
+pub(crate) const IJG_SENTENCE: &str =
+    "This software is based in part on the work of the Independent JPEG Group.";
+
 /// The whole file: a short introduction, where to get MPL-2.0 sources, then every text.
 pub(crate) fn render(components: usize, mpl_sources: &[String], groups: &[Group]) -> String {
     let intro = format!(
         "Writer Aid: open-source licenses\n\n\
          Writer Aid is free software under the MIT or Apache-2.0 license, at your option.\n\
+         {IJG_SENTENCE}\n\
          It is built with {components} open-source components, listed below with the \
          {} license texts they come with.\n",
         groups.len()
