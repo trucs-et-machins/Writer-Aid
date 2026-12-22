@@ -25,9 +25,15 @@ mod gate;
 mod gates;
 mod help;
 mod licenses;
+mod licenses_borrowed;
 mod licenses_cargo;
+#[cfg(test)]
+#[cfg(test)]
+mod licenses_expect_tests;
 mod licenses_files;
+mod licenses_installer;
 mod licenses_npm;
+mod licenses_rust;
 #[cfg(test)]
 mod licenses_tests;
 mod licenses_text;

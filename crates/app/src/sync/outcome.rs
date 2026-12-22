@@ -30,7 +30,7 @@ pub(super) fn conclude(
                 changed = refresh_header(manager, inner);
             }
             changed |= notice(inner, manager.clock.now());
-            if report.failed.is_empty() {
+            if report.failed.iter().all(|path| wa_sync::is_blob(path)) {
                 import_stale(inner, &manager.paths);
             }
             log_report(report);

@@ -27,6 +27,7 @@ pub fn About() -> impl IntoView {
                 supporting="Writer Aid is MIT or Apache-2.0. See the notices of the code, fonts and icons it is built with."
                 href="/settings/licenses"
             />
+            <p class="wa-about__credit">"This software is based in part on the work of the Independent JPEG Group."</p>
         </Section>
     }
 }

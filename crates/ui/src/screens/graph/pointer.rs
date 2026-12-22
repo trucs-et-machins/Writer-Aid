@@ -13,7 +13,8 @@ use web_sys::PointerEvent;
 use super::gesture::{Gesture, Pointers, Release};
 use super::scene::Scene;
 use super::select::Selection;
-use super::stage::{Stage, local};
+use super::stage::Stage;
+use crate::view::stage::local;
 
 /// How long a finger rests on a dot before its card shows.
 const HOLD: Duration = Duration::from_millis(480);
@@ -93,7 +94,8 @@ pub fn moved(event: &PointerEvent, at: Stage, scene: Scene) {
     at.camera.update(|c| {
         *c = match gesture {
             Gesture::Pinch(factor, middle, dx, dy) => {
-                c.pan(dx, dy).zoom(factor, middle, width, height)
+                c.pan(dx, dy)
+                    .zoom(factor, middle, (width, height), at.scales)
             },
             Gesture::Pan(dx, dy) | Gesture::Link(dx, dy) => c.pan(dx, dy),
         };

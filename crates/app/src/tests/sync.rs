@@ -134,12 +134,15 @@ fn disconnecting_forgets_the_remote() {
         laptop.manager.paths.sync_state().is_file(),
         "a sync base exists"
     );
+    let cache = wa_sync::blob_cache_path(laptop.manager.paths.sync_state());
+    wa_vault::fsx::write_atomic(&cache, b"{}").unwrap();
     let after = laptop.ask(&DisconnectRemote).unwrap();
     assert_eq!(after.remote, RemoteKind::None, "disconnected");
     assert!(
         !laptop.manager.paths.sync_state().exists(),
         "its base is gone"
     );
+    assert!(!cache.exists(), "its blob hashes are gone with it");
     let idle = laptop.ask(&SyncNow).unwrap();
     assert_eq!(
         idle.remote,

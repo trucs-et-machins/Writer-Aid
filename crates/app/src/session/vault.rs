@@ -153,6 +153,10 @@ pub(crate) fn open(
         let inner = &mut *guard;
         let pending = inner.sync.pending_locked.saturating_add(extra);
         let unlocked = Unlocked::load(vault, &inner.device, pending)?;
+        if matches!(inner.session, Session::Unlocked(_)) {
+            // An open vault is replaced (recovery): that is a change of session, as a lock is.
+            inner.locks = inner.locks.wrapping_add(1);
+        }
         inner.session = Session::Unlocked(Box::new(unlocked));
         inner.activity = manager.clock.now();
         inner.background = None;

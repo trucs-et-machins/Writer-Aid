@@ -4,6 +4,7 @@
 //! here by the session manager; every other call goes to `wa-workspace`.
 //! Read `AGENTS.md` next to this crate before changing anything.
 
+mod attachments;
 mod biometric;
 mod clock;
 mod error;
@@ -11,6 +12,8 @@ mod export;
 mod fence;
 mod files;
 mod hardening;
+#[expect(dead_code, reason = "picture cleaning has no caller until the import")]
+mod images;
 mod import;
 mod load;
 mod paths;

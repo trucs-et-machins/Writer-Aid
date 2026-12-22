@@ -14,7 +14,7 @@ use super::input::Hit;
 use super::model::Model;
 use super::place::{Item, Lanes, Metrics, View, visible};
 use super::stage::{Stage, lengths};
-use crate::screens::graph::view::Point;
+use crate::view::camera::Point;
 
 /// What is open in the side panel.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

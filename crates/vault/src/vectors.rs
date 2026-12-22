@@ -1,4 +1,4 @@
-//! Fixed test vectors; the same values are listed in `docs/architecture/vault-format.md`.
+//! Fixed test vectors; the same values are listed in `docs/architecture/vault-test-vectors.md`.
 
 use secrecy::SecretString;
 use sha2::{Digest as _, Sha256};
@@ -92,6 +92,90 @@ fn page_envelope() {
         hex::encode(&Sha256::digest(&sealed)),
         ENVELOPE_SHA256,
         "whole envelope"
+    );
+}
+
+#[test]
+fn attachment_envelope() {
+    let key = master()
+        .object_key(&VaultId::from_bytes(VAULT), Profile::Synthetic)
+        .unwrap();
+    let address = Address {
+        kind: ObjectKind::Attachment,
+        vault: VAULT,
+        object: [0xCC; 16],
+    };
+    let sealed = envelope::seal_with_nonce(&key, &address, &[0x44; 24], b"Call me Ishmael.");
+    let sealed = sealed.unwrap();
+    assert_eq!(sealed.len(), 4173, "61 + 4096 + 16 bytes");
+    assert_eq!(
+        hex::encode(&sealed[..61]),
+        "5741563207aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaacccccccccccccccccccccccccccccccc444444444444444444444444444444444444444444444444",
+        "header, also the AAD"
+    );
+    assert_eq!(
+        hex::encode(&sealed[sealed.len() - 16..]),
+        "aa2d385403c550748d7d3f1e412285c4",
+        "Poly1305 tag"
+    );
+    assert_eq!(
+        hex::encode(&Sha256::digest(&sealed)),
+        "f9431af011b85c4a31d05b8070bf6e3333a85a7bd1426cd86285cf6fadad520e",
+        "whole envelope"
+    );
+    assert!(
+        envelope::open(
+            &key,
+            &Address {
+                kind: ObjectKind::Page,
+                ..address
+            },
+            &sealed
+        )
+        .is_err(),
+        "never opens as a page"
+    );
+}
+
+#[test]
+fn blob_envelope() {
+    let key = master()
+        .object_key(&VaultId::from_bytes(VAULT), Profile::Synthetic)
+        .unwrap();
+    let address = Address {
+        kind: ObjectKind::Blob,
+        vault: VAULT,
+        object: [0xDD; 16],
+    };
+    let sealed = envelope::seal_with_nonce(&key, &address, &[0x44; 24], b"Call me Ishmael.");
+    let sealed = sealed.unwrap();
+    assert_eq!(sealed.len(), 4173, "61 + 4096 + 16 bytes");
+    assert_eq!(
+        hex::encode(&sealed[..61]),
+        "5741563208aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaadddddddddddddddddddddddddddddddd444444444444444444444444444444444444444444444444",
+        "header, also the AAD"
+    );
+    assert_eq!(
+        hex::encode(&sealed[sealed.len() - 16..]),
+        "f1f5c0d63f86bf6349205b1b7c96034e",
+        "Poly1305 tag"
+    );
+    assert_eq!(
+        hex::encode(&Sha256::digest(&sealed)),
+        "6495f9df05f93dc66299c52c4c96e2680f32fcfcb3d4d02a834f05066127ce57",
+        "whole envelope"
+    );
+    assert!(
+        envelope::open(
+            &key,
+            &Address {
+                kind: ObjectKind::Page,
+                ..address
+            },
+            &sealed
+        )
+        .is_err(),
+        "never opens as a page"
     );
 }
 

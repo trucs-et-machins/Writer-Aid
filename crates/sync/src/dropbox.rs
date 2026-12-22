@@ -5,7 +5,9 @@ mod oauth;
 mod secret;
 
 #[cfg(test)]
-mod fake;
+mod cap_tests;
+#[cfg(test)]
+pub(crate) mod fake;
 #[cfg(test)]
 mod refusal_tests;
 #[cfg(test)]
@@ -56,14 +58,26 @@ impl<H: Http> DropboxRemote<H> {
         headers: &[(&str, &str)],
         body: &[u8],
     ) -> Result<HttpResponse, SyncError> {
+        self.call_with(url, headers, body, None)
+    }
+
+    /// [`Self::call`]; with `cap`, a reply longer than that is refused.
+    fn call_with(
+        &mut self,
+        url: &str,
+        headers: &[(&str, &str)],
+        body: &[u8],
+        cap: Option<u64>,
+    ) -> Result<HttpResponse, SyncError> {
+        let post = Post { url, headers, body };
         if let Some(access) = &self.access {
-            let response = send(&mut self.http, access, url, headers, body)?;
+            let response = send(&mut self.http, access, &post, cap)?;
             if response.status != 401 {
                 return Ok(response);
             }
         }
         let access = refresh(&mut self.http, &self.app_key, &self.refresh_token)?;
-        let response = send(&mut self.http, &access, url, headers, body)?;
+        let response = send(&mut self.http, &access, &post, cap)?;
         self.access = Some(access);
         if response.status == 401 {
             Err(SyncError::Auth)
@@ -117,18 +131,33 @@ impl<H: Http> DropboxRemote<H> {
     }
 }
 
+/// One request: where it goes, its headers and its body.
+struct Post<'a> {
+    url: &'a str,
+    headers: &'a [(&'a str, &'a str)],
+    body: &'a [u8],
+}
+
 fn send(
     http: &mut dyn Http,
     access: &AccessToken,
-    url: &str,
-    headers: &[(&str, &str)],
-    body: &[u8],
+    post: &Post<'_>,
+    cap: Option<u64>,
 ) -> Result<HttpResponse, SyncError> {
     let bearer = Secret::bearer(access.secret());
-    let mut all = Vec::with_capacity(headers.len() + 1);
+    let mut all = Vec::with_capacity(post.headers.len() + 1);
     all.push(("Authorization", bearer.expose()));
-    all.extend_from_slice(headers);
-    http.post(url, &all, body)
+    all.extend_from_slice(post.headers);
+    match cap {
+        Some(cap) => http.post_capped(post.url, &all, post.body, cap),
+        None => http.post(post.url, &all, post.body),
+    }
+}
+
+/// The most a download of `path` may read: the largest envelope of an image blob. Other
+/// files have the general limit of the HTTP layer.
+fn download_cap(path: &str) -> Option<u64> {
+    crate::layout::is_blob(path).then(crate::layout::blob_limit)
 }
 
 impl<H> fmt::Debug for DropboxRemote<H> {
@@ -161,7 +190,8 @@ impl<H: Http> Remote for DropboxRemote<H> {
     /// A download Dropbox refuses or answers oddly is `Unreadable`: that one file waits.
     fn get(&mut self, path: &str) -> Result<(Vec<u8>, String), RemoteError> {
         let arg = api::download_arg(path);
-        let response = self.call(api::DOWNLOAD, &[("Dropbox-API-Arg", &arg)], &[])?;
+        let cap = download_cap(path);
+        let response = self.call_with(api::DOWNLOAD, &[("Dropbox-API-Arg", &arg)], &[], cap)?;
         let only_this = |err: SyncError| {
             if let SyncError::Protocol(reason) = &err {
                 return SyncError::unreadable(path, reason);

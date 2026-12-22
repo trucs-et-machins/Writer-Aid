@@ -223,3 +223,12 @@
 .wa-divider--inset {
   margin-inline: var(--wa-space-4);
 }
+
+.wa-about__credit {
+  margin: 0;
+  padding: var(--wa-space-1) var(--wa-space-4) var(--wa-space-3)
+    calc(var(--wa-space-4) + var(--wa-size-icon) + var(--wa-space-3));
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--wa-type-body-medium);
+  letter-spacing: var(--md-sys-typescale-body-medium-tracking);
+}

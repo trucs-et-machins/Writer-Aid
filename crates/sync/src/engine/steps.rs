@@ -3,6 +3,7 @@
 use super::{Round, ours, skip, still};
 use crate::encode::content_hash;
 use crate::error::SyncError;
+use crate::layout;
 use crate::local;
 use crate::remote::Expect;
 use crate::state::Base;
@@ -77,6 +78,16 @@ pub(super) fn install(
     theirs: &[u8],
     rev: String,
 ) -> Result<(), SyncError> {
+    if layout::is_blob(path) {
+        match round.sink.check(path, theirs) {
+            Ok(()) => {},
+            Err(SyncError::Conflict(_)) => {
+                skip(round, path);
+                return Ok(());
+            },
+            Err(err) => return Err(err),
+        }
+    }
     local::write(round.root, path, theirs)?;
     round.sink.installed(path);
     agree(round, path, theirs, rev)?;
@@ -95,13 +106,43 @@ pub(super) fn agree(
     round.state.set_base(path, Base { hash, rev })
 }
 
+/// Two copies of one image blob with other bytes (ADR 0027): when the sink says both open as
+/// that image, ours stays and the remote's revision is agreed, with no copy and no write.
+/// `false` when they are not, or ours changed; the caller merges then. A blob left for later
+/// counts as handled.
+pub(super) fn same_blob(
+    round: &mut Round<'_>,
+    path: &str,
+    scanned: &str,
+) -> Result<bool, SyncError> {
+    let Some(ours) = ours(round, path, scanned)? else {
+        return Ok(false);
+    };
+    let Some((theirs, rev)) = fetch(round, path)? else {
+        return Ok(true);
+    };
+    match round.sink.same_image(path, &ours, &theirs) {
+        Some(true) => {
+            agree(round, path, &ours, rev)?;
+            Ok(true)
+        },
+        Some(false) => Err(SyncError::unreadable(
+            path,
+            "two copies of one image hold different contents",
+        )),
+        None => Ok(false),
+    }
+}
+
 /// A downloaded file and its revision, or `None` when it was left for later.
 pub(super) type Fetched = Option<(Vec<u8>, String)>;
 
 /// Gets and checks a remote file; one that vanished or may not be used is skipped.
 pub(super) fn fetch(round: &mut Round<'_>, path: &str) -> Result<Fetched, SyncError> {
     let checked = round.remote.get(path).and_then(|(theirs, rev)| {
-        round.sink.check(path, &theirs)?;
+        if !layout::is_blob(path) {
+            round.sink.check(path, &theirs)?;
+        }
         Ok((theirs, rev))
     });
     match checked {

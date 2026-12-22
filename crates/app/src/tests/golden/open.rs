@@ -52,7 +52,7 @@ pub(super) fn assert_records(vault: &Vault, expected: &Expected) {
                 ObjectKind::Device => understood::<DeviceState>(vault, object),
                 ObjectKind::Mark => understood::<MarkRecord>(vault, object),
                 ObjectKind::Relation => understood::<RelationRecord>(vault, object),
-                ObjectKind::Secret => None,
+                ObjectKind::Secret | ObjectKind::Attachment | ObjectKind::Blob => None,
             };
             let lineage = lineage.unwrap();
             assert!(lineage.next().is_some(), "{folder}/{name}: a sound stamp");

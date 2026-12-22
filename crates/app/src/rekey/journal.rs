@@ -26,6 +26,9 @@ pub(super) struct Journal {
     /// The new vault is in use; its words wait to be confirmed.
     #[serde(default)]
     pub(super) words: bool,
+    /// Ids (never names) of the images the re-key left out: damaged or missing when copied.
+    #[serde(default)]
+    pub(super) skipped: Vec<String>,
 }
 
 fn file(paths: &Paths) -> PathBuf {

@@ -1,12 +1,13 @@
 //! Where one installation keeps its files.
 
 use std::path::{Path, PathBuf};
+use std::{fs, io};
 
-use wa_domain::VaultId;
+use wa_domain::{Id, VaultId};
 
 pub(crate) use self::slot::Slot;
 use wa_sync::{FORMAT_DIR, FORMAT3_DIR};
-use wa_vault::{Format, fsx};
+use wa_vault::{Format, ObjectKind, fsx};
 
 /// Written in `v3/local/` once this device followed a re-key: from then on `v3/` is used.
 /// Empty, the generation in use is in `v3/vault/`; holding a vault id, in `v3/<id>/vault/`.
@@ -87,7 +88,7 @@ impl Paths {
     }
 
     /// Makes `slot`, a format 3 one, the slot in use: written last when moving there.
-    pub(crate) fn activate(&self, slot: &Slot) -> std::io::Result<()> {
+    pub(crate) fn activate(&self, slot: &Slot) -> io::Result<()> {
         let text = match slot {
             Slot::Later(id) => id.to_string(),
             Slot::V2 | Slot::V3 => String::new(),
@@ -188,6 +189,25 @@ impl Paths {
 }
 
 mod slot;
+
+/// A free name in `kept/` for a damaged image file of `kind` and `id`: `<folder>-<id>-damaged.wa`,
+/// then `-damaged-<n>`. Creates `kept/`.
+pub(crate) fn free_damaged_name(
+    kept: &Path,
+    kind: ObjectKind,
+    id: &[u8; 16],
+) -> io::Result<PathBuf> {
+    let folder = kind.folder().unwrap_or_default();
+    let object = Id::<()>::from_bytes(*id);
+    fs::create_dir_all(kept)?;
+    (0..u32::MAX)
+        .map(|n| match n {
+            0 => kept.join(format!("{folder}-{object}-damaged.wa")),
+            n => kept.join(format!("{folder}-{object}-damaged-{n}.wa")),
+        })
+        .find(|path| !path.exists())
+        .ok_or_else(|| io::Error::from(io::ErrorKind::AlreadyExists))
+}
 
 #[cfg(test)]
 mod tests {

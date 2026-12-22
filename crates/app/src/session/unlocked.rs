@@ -7,6 +7,7 @@ use wa_domain::{Id, Page, PageId, PageRecord};
 use wa_vault::{ObjectKind, Vault};
 use wa_workspace::Workspace;
 
+use crate::attachments::{self, Records};
 use crate::error::AppError;
 use crate::files::DeviceInfo;
 use crate::load::{self, Object, Read};
@@ -28,6 +29,13 @@ pub(crate) struct Unlocked {
     /// Vault files that could not be read: damaged, or from a newer app. They are never
     /// written by an edit.
     unread: BTreeSet<(&'static str, [u8; 16])>,
+    /// Image carries run since this unlock (ADR 0027): once one has run, a pending image
+    /// waits for the next unlock.
+    pub(crate) image_passes: u32,
+    /// Picture metadata read at unlock and kept up to date by sync; gone with the vault at lock.
+    pub(crate) images: Records,
+    /// The picture picked last, held in memory until a new pick, a lock or an import (ADR 0028).
+    pub(crate) picked: Option<super::picked::Picked>,
 }
 
 impl Unlocked {
@@ -60,6 +68,12 @@ impl Unlocked {
             .map(|page| page.id)
             .collect();
         let generation = (vault.vault_id(), vault.format() == wa_vault::Format::V3);
+        let images = attachments::read_records(&vault);
+        log::info!(
+            "picture records read: {}, {} files not read",
+            images.len(),
+            images.unreadable_count()
+        );
         let mut store = VaultStore::new(vault, pending);
         for (object, lineage) in lineages {
             store.holds(object, lineage);
@@ -73,7 +87,19 @@ impl Unlocked {
             unreadable: 0,
             floor,
             unread: skipped.into_iter().map(Object::key).collect(),
+            image_passes: 0,
+            images,
+            picked: None,
         })
+    }
+
+    /// Counts a carry pass. When `written` images went into the vault, the picture records are
+    /// read again, so the open session holds them without a new unlock.
+    pub(crate) fn pass_done(&mut self, written: u32) {
+        self.image_passes = self.image_passes.saturating_add(1);
+        if written > 0 {
+            self.images = attachments::read_records(self.vault());
+        }
     }
 
     /// The unlocked vault.
@@ -91,6 +117,7 @@ impl Unlocked {
     pub(crate) fn fold(&mut self, object: Object) -> bool {
         let vault = self.workspace.store().shared();
         let read = match object.kind {
+            ObjectKind::Attachment => return self.images.refresh(&vault, object.id),
             ObjectKind::Page => load::fold_one(&vault, object, |record: PageRecord| {
                 if let PageRecord::Live(page) = &record
                     && is_open_conflict(page)
@@ -111,7 +138,7 @@ impl Unlocked {
             ObjectKind::Relation => load::fold_one(&vault, object, |record| {
                 self.workspace.relations().apply(record);
             }),
-            ObjectKind::Secret => Read::Absent,
+            ObjectKind::Secret | ObjectKind::Blob => Read::Absent,
         };
         match read {
             Read::Found(lineage) => {
@@ -123,18 +150,24 @@ impl Unlocked {
             Read::Newer | Read::Unreadable => {
                 self.unread.insert(object.key());
                 self.workspace.store_mut().cannot_read(object);
-                match object.kind {
-                    ObjectKind::Snapshot => {
-                        self.workspace.forget_snapshot(Id::from_bytes(object.id));
-                    },
-                    ObjectKind::Mark => self.workspace.marks().forget(Id::from_bytes(object.id)),
-                    ObjectKind::Relation => {
-                        self.workspace.relations().forget(Id::from_bytes(object.id));
-                    },
-                    ObjectKind::Page | ObjectKind::Device | ObjectKind::Secret => {},
-                }
+                self.forget(object);
                 false
             },
+        }
+    }
+
+    /// Drops what the workspace held for an object that cannot be read now.
+    fn forget(&mut self, object: Object) {
+        match object.kind {
+            ObjectKind::Snapshot => {
+                self.workspace.forget_snapshot(Id::from_bytes(object.id));
+            },
+            ObjectKind::Mark => self.workspace.marks().forget(Id::from_bytes(object.id)),
+            ObjectKind::Relation => {
+                self.workspace.relations().forget(Id::from_bytes(object.id));
+            },
+            ObjectKind::Attachment => self.images.forget(object.id),
+            ObjectKind::Page | ObjectKind::Device | ObjectKind::Secret | ObjectKind::Blob => {},
         }
     }
 }

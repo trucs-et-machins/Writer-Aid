@@ -26,8 +26,9 @@ More: [architecture overview](docs/architecture/overview.md), [threat model](doc
 ## Install
 
 From [Releases](https://github.com/trucs-et-machins/Writer-Aid/releases): the `-setup.exe`
-(Windows), the `.dmg` (macOS), the RPM (Fedora, Nobara), DEB (Debian, Ubuntu) or AppImage
-(any Linux), or the APK (Android). Windows and macOS warn once at the first start (the
+(Windows), the `.dmg` (macOS), the RPM (Fedora, Nobara) or DEB (Debian,
+Ubuntu), or the APK (Android). Any other Linux: [build your own AppImage](docs/guides/build-appimage.md)
+with one command. Windows and macOS warn once at the first start (the
 app is not signed yet): [what to click](docs/guides/releases.md#install-for-friends).
 On Linux, check the download:
 

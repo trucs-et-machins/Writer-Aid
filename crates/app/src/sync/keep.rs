@@ -51,7 +51,7 @@ pub(super) fn read(vault: &Vault, object: Object, sealed: &[u8]) -> (Version, Op
         ObjectKind::Device => parse(&plain, Version::Device),
         ObjectKind::Mark => parse(&plain, Version::Mark),
         ObjectKind::Relation => parse(&plain, Version::Relation),
-        ObjectKind::Secret => None,
+        ObjectKind::Secret | ObjectKind::Attachment | ObjectKind::Blob => None,
     };
     parsed.map_or((Version::Unknown, None), |(version, lineage)| {
         (version, Some(lineage))
@@ -73,9 +73,18 @@ pub(super) fn keep(
     (object, sealed, instead): (Object, &[u8], &[u8]),
     now: Timestamp,
 ) -> Result<Option<(Object, bool)>, AppError> {
+    if object.kind == ObjectKind::Attachment
+        && image::same_contents(open.vault(), object, sealed, instead)
+    {
+        return Ok(None);
+    }
     let (version, lineage) = read(open.vault(), object, sealed);
     let (Some(lineage), false) = (lineage, matches!(version, Version::Unknown)) else {
-        stash(paths, object, sealed)?;
+        if object.kind == ObjectKind::Blob {
+            image::set_aside(paths, object, sealed)?;
+        } else {
+            stash(paths, object, sealed)?;
+        }
         return Ok(None);
     };
     if let Version::Mark(record) = version {
@@ -219,6 +228,15 @@ pub(super) fn stash(paths: &Paths, object: Object, sealed: &[u8]) -> Result<(), 
 }
 
 pub(super) mod header;
+pub(super) mod image;
 mod relation;
+
+/// The error that stops the round before the version is touched.
+pub(super) fn refused(path: &str) -> SyncError {
+    SyncError::Io {
+        path: path.to_owned(),
+        source: std::io::Error::other("the version could not be kept"),
+    }
+}
 #[cfg(test)]
 mod tests;
