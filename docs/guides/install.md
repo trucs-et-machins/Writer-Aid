@@ -12,7 +12,7 @@ open the newest release, then **Assets**, and pick your file (`X.Y.Z` is the ver
 | macOS 10.13 or newer (Intel or Apple) | `writer-aid_X.Y.Z_universal.dmg` |
 | Fedora, Nobara | `writer-aid-X.Y.Z.x86_64.rpm` (`.aarch64.rpm` on an ARM computer) |
 | Debian, Ubuntu, Mint | `writer-aid_X.Y.Z_amd64.deb` (`_arm64.deb` on ARM) |
-| Any other Linux (2024 or newer) | `writer-aid_X.Y.Z_amd64.AppImage` (`_arm64` on ARM) |
+| Any other Linux (2024 or newer) | None: [build your own AppImage](build-appimage.md) with one command |
 | Android 10 or newer | `writer-aid-X.Y.Z.apk` |
 
 Not sure? Almost every PC is `x86_64`/`amd64`; ARM is mostly small boards and some laptops.
@@ -25,8 +25,6 @@ Not sure? Almost every PC is `x86_64`/`amd64`; ARM is mostly small boards and so
 - **Fedora, Nobara**: double-click the `.rpm` (it opens Software), or in a terminal:
   `sudo dnf install ./writer-aid-*.rpm`.
 - **Debian, Ubuntu**: double-click the `.deb`, or `sudo apt install ./writer-aid_*.deb`.
-- **AppImage**: right-click → Properties → allow it to run as a program, or in a terminal
-  `chmod +x writer-aid_*.AppImage`. Then double-click it. Nothing else to install.
 - **Android**: download the `.apk` on the phone and tap it in the notification or in
   **Files**. Android asks to allow **Install unknown apps** for that browser or Files app:
   open **Settings**, turn it on, go back, tap **Install**.
