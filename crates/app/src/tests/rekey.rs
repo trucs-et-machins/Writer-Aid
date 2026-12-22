@@ -15,6 +15,7 @@ mod safety;
 mod second;
 mod second_safety;
 mod second_split;
+mod sidecar;
 mod tombstones;
 
 use std::fs;

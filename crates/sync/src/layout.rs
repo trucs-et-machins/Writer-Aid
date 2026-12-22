@@ -1,6 +1,11 @@
 //! Which paths the engine syncs, and which sync-tool conflict files stand for them.
 
+use std::fs;
 use std::path::{Path, PathBuf};
+
+use wa_vault::fsx::read_optional;
+
+use crate::error::SyncError;
 
 /// The vault header, the only synced file outside a folder.
 pub(crate) const HEADER: &str = "vault.json";
@@ -28,6 +33,43 @@ fn is_synced_in(path: &str, dirs: &[&str]) -> bool {
 /// Whether `name` may be a key generation's folder in `v3/`: a vault id.
 pub(crate) fn is_generation(name: &str) -> bool {
     is_id(name)
+}
+
+/// The folder of image blobs (ADR 0027). Not in [`DIRS`] yet: its files do not sync until
+/// the folder is added, and the rules for blobs apply from then on.
+pub(crate) const BLOB_DIR: &str = "blobs";
+
+/// True for `blobs/<id>.wa`, an image blob. Blobs are larger, come last in a round and
+/// have their hashes kept (see `local::blob_cache`).
+pub(crate) fn is_blob(path: &str) -> bool {
+    let mut parts = path.rsplit('/');
+    let file = parts.next();
+    parts.next() == Some(BLOB_DIR)
+        && file
+            .and_then(|name| name.strip_suffix(".wa"))
+            .is_some_and(is_id)
+}
+
+/// The largest a blob file may be: its largest envelope (ADR 0027).
+pub(crate) fn blob_limit() -> u64 {
+    u64::try_from(wa_vault::envelope_max(wa_vault::ObjectKind::Blob)).unwrap_or(u64::MAX)
+}
+
+/// Reads the file `file` of vault path `path`, as `read_optional` does. A blob longer than
+/// [`blob_limit`] is refused by its length, before any byte is read. `None` when missing.
+pub(crate) fn read_checked(file: &Path, path: &str) -> Result<Option<Vec<u8>>, SyncError> {
+    refuse_long_blob(file, path)?;
+    read_optional(file).map_err(|err| SyncError::io(file, err))
+}
+
+/// Refuses the blob at `file` (vault path `path`) when its length is over [`blob_limit`],
+/// judged before any byte is read. Other files and missing files pass.
+pub(crate) fn refuse_long_blob(file: &Path, path: &str) -> Result<(), SyncError> {
+    let long = is_blob(path) && fs::metadata(file).is_ok_and(|meta| meta.len() > blob_limit());
+    if long {
+        return Err(SyncError::unreadable(path, "too large"));
+    }
+    Ok(())
 }
 
 fn is_id(text: &str) -> bool {

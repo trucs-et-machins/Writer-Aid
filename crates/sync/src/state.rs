@@ -8,6 +8,7 @@ use wa_vault::fsx::{read_optional, write_atomic};
 
 use crate::error::SyncError;
 use crate::local;
+use crate::local::blob_cache::{self, BlobCache, Stamp};
 
 const VERSION: u32 = 1;
 
@@ -32,6 +33,9 @@ struct Saved {
 pub struct SyncState {
     file: PathBuf,
     saved: Saved,
+    /// Blob hashes, kept in a sidecar file: `state.json` must stay readable by builds that
+    /// refuse unknown keys.
+    blobs: BlobCache,
 }
 
 impl SyncState {
@@ -51,7 +55,23 @@ impl SyncState {
                 .filter(|loaded| loaded.version == VERSION)
                 .ok_or_else(|| SyncError::state(&file))?,
         };
-        Ok(Self { file, saved })
+        let blobs = BlobCache::load(&blob_cache::sidecar(&file));
+        Ok(Self { file, saved, blobs })
+    }
+
+    /// The blob hashes kept from earlier rounds.
+    pub(crate) const fn blobs(&self) -> &BlobCache {
+        &self.blobs
+    }
+
+    /// Replaces the blob hashes with `fresh` (the blobs this round saw), saving them if they
+    /// changed. A cache that cannot be saved only means reading the blobs again.
+    pub(crate) fn keep_blobs(&mut self, fresh: BTreeMap<String, Stamp>) {
+        if self.blobs.blobs == fresh {
+            return;
+        }
+        self.blobs = BlobCache::of(fresh);
+        let _unsaved = self.blobs.save(&blob_cache::sidecar(&self.file));
     }
 
     /// The recorded base of `path`.
@@ -70,7 +90,7 @@ impl SyncState {
     /// # Errors
     /// [`SyncError::Io`] when the working copy cannot be listed or `vault.json` read.
     pub fn unsent(&self, root: &Path) -> Result<usize, SyncError> {
-        let scan = local::scan(root)?;
+        let scan = local::scan(root, &self.blobs)?;
         let changed = scan.hashes.iter().filter(|(path, hash)| {
             self.base(path)
                 .is_none_or(|base| base.hash.as_str() != hash.as_str())
@@ -108,6 +128,12 @@ impl SyncState {
         let bytes = serde_json::to_vec(&self.saved).map_err(|_err| SyncError::state(&self.file))?;
         write_atomic(&self.file, &bytes).map_err(|err| SyncError::io(&self.file, err))
     }
+}
+
+/// The file that holds the blob hashes of the sync state saved at `state_file`. Remove it
+/// wherever the state goes: it is only a cache, and it is never read without its state.
+pub fn blob_cache_path(state_file: impl AsRef<Path>) -> PathBuf {
+    blob_cache::sidecar(state_file.as_ref())
 }
 
 #[cfg(test)]

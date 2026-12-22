@@ -5,8 +5,6 @@ use std::fs;
 use std::io;
 use std::path::Path;
 
-use wa_vault::fsx::read_optional;
-
 use crate::encode::content_hash;
 use crate::error::SyncError;
 use crate::layout;
@@ -39,13 +37,16 @@ pub(super) fn collect(
             continue;
         }
         let path = format!("{prefix}{name}");
-        listed(is_dir.and_then(|_| read_optional(&entry.path())), path, out);
+        let read = is_dir
+            .map_err(|err| SyncError::io(&entry.path(), err))
+            .and_then(|_| layout::read_checked(&entry.path(), &path));
+        listed(read, path, out);
     }
     Ok(())
 }
 
 /// Lists the file at `path` read as `read`: one that cannot be read as unreadable.
-fn listed(read: io::Result<Option<Vec<u8>>>, path: String, out: &mut Vec<RemoteEntry>) {
+fn listed(read: Result<Option<Vec<u8>>, SyncError>, path: String, out: &mut Vec<RemoteEntry>) {
     match read {
         Ok(Some(bytes)) => out.push(RemoteEntry {
             path,
@@ -92,7 +93,7 @@ pub(super) fn generations(folder: &Path, out: &mut Vec<RemoteEntry>) -> Result<(
         let header = entry.path().join(layout::HEADER);
         if plain_file(&header) {
             let path = format!("{prefix}{name}/{}", layout::HEADER);
-            listed(read_optional(&header), path, out);
+            listed(layout::read_checked(&header, &path), path, out);
         }
         for dir in layout::DIRS {
             let inside = entry.path().join(dir);

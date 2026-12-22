@@ -42,6 +42,8 @@ conflict files of such a file, and a version whose copy cannot be checked, wait.
 **Crash safety:** the base is saved after every step. Copies are fsynced before
 replacements, and their presence is checked afresh each round.
 
+Image blobs ([ADR 0027](../adr/0027-encrypted-images.md)) go last in a round. One the remote refuses waits, named in `failed`, while the rest go on; the rules are in the [sync crate guide](../../crates/sync/AGENTS.md).
+
 ## Decision table (`engine/plan.rs`)
 
 A file only one side has is copied to the other, whatever the base says. If both sides have
@@ -62,10 +64,7 @@ A copy counts while its text and details are the kept ones (not place, times, tr
 tag `conflict`). **Editing or purging one is safe**: a new one is made while any device still
 holds its version in place. Once none does, a purge is final.
 
-A copy is a page tagged `conflict` (for a device's state, only a differing "what happens
-next?" text; word counts are not kept), for a relationship one flagged `conflict`, for a mark another mark. What cannot be read, or has no key yet, is set aside
-encrypted in `local/conflicts/` and imported after unlocking, unless the vault's version is
-built on it. A file goes only after that; unreadable ones stay (`sync.unreadable_versions`).
+A copy is a page tagged `conflict` (for a device's state, only a differing "what happens next?" text; word counts are not kept), for a relationship one flagged `conflict`, for a mark another mark. What cannot be read, or has no key yet, is set aside encrypted in `local/conflicts/` and imported after unlocking, unless the vault's version is built on it. A file goes only after that; unreadable ones stay (`sync.unreadable_versions`).
 
 ## `vault.json`
 
