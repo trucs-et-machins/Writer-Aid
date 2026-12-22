@@ -105,4 +105,21 @@ mod tests {
         );
         assert_eq!(settings.auto_lock_minutes, 10, "the rest is kept");
     }
+
+    #[test]
+    fn a_file_of_v0_6_1_loads_with_no_remembered_vault() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        let old = br#"{"theme":"light","editor":{"font":"mono","font_size":24,"focus_mode":false,"typewriter":true},"auto_lock_minutes":5,"privacy_shield":true}"#;
+        wa_vault::fsx::write_atomic(&path, old).unwrap();
+        let settings = load(&path);
+        assert!(settings.import_anyway.is_empty(), "nothing remembered");
+        assert_eq!(settings.auto_lock_minutes, 5, "the rest is kept");
+    }
+
+    #[test]
+    fn an_empty_remembered_list_is_not_written() {
+        let json = serde_json::to_string(&Settings::default()).unwrap();
+        assert!(!json.contains("import_anyway"), "the v0.6.1 shape");
+    }
 }

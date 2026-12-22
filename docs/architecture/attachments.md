@@ -97,7 +97,9 @@ unlock a present blob reads as here until somebody opens it.
 
 *Comes later:* the carry of kinds 7 and 8 on re-key, into the new vault folder and never into
 `kept/`; purge (marker first, then emptying the blob); the round order (text records before
-blobs); the eager download; the device check (`image.import` with `anyway`, PR 11b).
+blobs); the eager download.
+
+*Device check (PR 11b):* the first picture or pin (no live picture or pin in the vault) asks first: `devices.old_builds` lists the other devices below `FIRST_IMAGE_BUILD`, and `image.import` refuses with `OldDevices` until `anyway` is sent. The choice is kept per vault id in this device's settings (`import_anyway`), never in the vault.
 
 ## Tests
 

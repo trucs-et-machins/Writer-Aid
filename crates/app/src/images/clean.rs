@@ -35,7 +35,12 @@ pub(crate) fn ingest(bytes: impl Into<Zeroizing<Vec<u8>>>) -> Result<CleanImage,
     drop(bytes);
     let picture = shrink::fit(picture)?;
     let picture = found.orientation.apply(picture)?;
-    let written = output::write(picture, found.profile.as_deref(), source)?;
+    let profile = found.profile;
+    let written = output::write(
+        picture,
+        profile.as_ref().map(|kept| kept.as_slice()),
+        source,
+    )?;
     Ok(CleanImage {
         bytes: written.bytes,
         format: written.format,

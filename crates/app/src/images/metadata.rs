@@ -5,6 +5,8 @@ mod jpeg;
 mod png;
 mod webp;
 
+use zeroize::Zeroizing;
+
 use super::decode::Format;
 use super::limits::MAX_PROFILE_BYTES;
 use super::orient::Orientation;
@@ -13,8 +15,8 @@ use super::orient::Orientation;
 pub(super) struct Found {
     /// The orientation to apply; 1 when there is none or it is unreadable.
     pub(super) orientation: Orientation,
-    /// The colour profile, when it is an RGB profile of at most 1 MiB.
-    pub(super) profile: Option<Vec<u8>>,
+    /// The colour profile, when it is an RGB profile of at most 1 MiB; wiped on drop.
+    pub(super) profile: Option<Zeroizing<Vec<u8>>>,
 }
 
 /// Reads the orientation and colour profile of a picture of a known `format`. Never fails: a
@@ -29,7 +31,7 @@ pub(super) fn read(bytes: &[u8], format: Format) -> Found {
         orientation: exif.map_or(Orientation::stored(), |block| {
             Orientation::from_tiff(tiff_part(&block))
         }),
-        profile: keep_profile(icc),
+        profile: keep_profile(icc.map(Zeroizing::new)),
     }
 }
 
@@ -40,7 +42,7 @@ fn tiff_part(block: &[u8]) -> &[u8] {
 
 /// Keeps a profile of at most [`MAX_PROFILE_BYTES`] whose colour space is RGB. A grey or CMYK
 /// profile is dropped, because the output is always RGB.
-fn keep_profile(icc: Option<Vec<u8>>) -> Option<Vec<u8>> {
+fn keep_profile(icc: Option<Zeroizing<Vec<u8>>>) -> Option<Zeroizing<Vec<u8>>> {
     icc.filter(|profile| {
         profile.len() <= MAX_PROFILE_BYTES
             && profile.get(16..20).is_some_and(|space| space == b"RGB ")
