@@ -10,6 +10,9 @@
 )]
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::io;
+use std::path::Path;
 
 use wa_domain::{AttachmentRecord, BlobFile, Id, PictureState, picture_state};
 use wa_vault::{ObjectKind, Vault, VaultError, read_stored, stored_ids};
@@ -87,17 +90,27 @@ impl Records {
 /// listed is logged without names and leaves nothing held, marked as not listed; the unlock
 /// goes on.
 pub(crate) fn read_records(vault: &Vault) -> Records {
-    match stored_ids(vault, ObjectKind::Attachment) {
-        Ok(ids) => read_with(&ids, |kind, id| {
-            read_stored(vault, kind, &Id::<()>::from_bytes(*id))
-        }),
-        Err(_err) => {
-            log::warn!("the picture folder could not be listed; its pictures count as not read");
-            Records {
-                listed: false,
-                ..Records::default()
-            }
+    let listed = match stored_ids(vault, ObjectKind::Attachment) {
+        Ok(ids) if folder_is_folder(&vault.dir().join("attachments")) => {
+            return read_with(&ids, |kind, id| {
+                read_stored(vault, kind, &Id::<()>::from_bytes(*id))
+            });
         },
+        _ => false,
+    };
+    log::warn!("the picture folder could not be listed; its pictures count as not read");
+    Records {
+        listed,
+        ..Records::default()
+    }
+}
+
+/// Whether the picture folder is a folder or absent. A file in its place is not listed, on
+/// every system, whatever the listing says.
+fn folder_is_folder(folder: &Path) -> bool {
+    match fs::metadata(folder) {
+        Ok(meta) => meta.is_dir(),
+        Err(err) => err.kind() == io::ErrorKind::NotFound,
     }
 }
 

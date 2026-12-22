@@ -6,6 +6,7 @@ mod tests;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 
 use wa_api::{ApiError, LostImage};
@@ -87,10 +88,22 @@ pub(super) fn survey(
 
 /// Whether an older folder or its `kept/` holds an image; older folders with none are not
 /// opened at all.
-pub(super) fn holds_images(slot: &Paths) -> bool {
+pub(super) fn holds_images(slot: &Paths) -> Result<bool, AppError> {
     let vault = slot.vault();
-    let folder = |name: &str| vault.join(name).is_dir();
-    folder("attachments") || folder("blobs") || !kept_ids(&slot.kept()).is_empty()
+    let folder = |name: &str| folder_present(&vault.join(name));
+    Ok(folder("attachments")? || folder("blobs")? || !kept_ids(&slot.kept()).is_empty())
+}
+
+/// Whether `path` is a folder. A missing one is `false`; anything else that is not a folder, or
+/// that cannot be read, refuses, so an older folder is never skipped in silence.
+pub(super) fn folder_present(path: &Path) -> Result<bool, AppError> {
+    match fs::metadata(path) {
+        Ok(meta) if meta.is_dir() => Ok(true),
+        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(false),
+        _ => Err(AppError::invalid(
+            "an older folder could not be read: nothing was removed",
+        )),
+    }
 }
 
 /// An image known only from a file set aside: no name, no size yet.
@@ -220,7 +233,7 @@ pub(super) fn older_copies(
 ) -> Result<Vec<(Vault, PathBuf)>, AppError> {
     let mut copies = Vec::new();
     for slot in older {
-        if !holds_images(slot) {
+        if !holds_images(slot)? {
             continue;
         }
         let header = Vault::read_header(&slot.vault())?;

@@ -237,3 +237,14 @@ fn picture_of_test() -> super::Attachment {
     };
     *live
 }
+
+#[test]
+fn a_gone_marker_writes_back_the_malformed_fields_it_read() {
+    let plain = br#"{"state":"gone","deleted":"x","id":"not-an-id","later":1}"#;
+    let record = AttachmentRecord::read(plain).unwrap();
+    let written: Value = serde_json::from_slice(&record.write().unwrap()).unwrap();
+    assert_eq!(written["state"], "gone");
+    assert_eq!(written["deleted"], "x");
+    assert_eq!(written["id"], "not-an-id");
+    assert_eq!(written["later"], 1);
+}
