@@ -38,7 +38,7 @@ encrypted working copy; `v2/local/` holds `device.json`, `settings.json`, `remot
 | `settings.get/set`, `export.to_folder` | export (`export.backup` of the call's scope): new, empty or earlier-export folder of the same scope (marker `.writer-aid-export` lists the files; stale ones are removed), never in the app data or sync folder; 0600/0700 |
 | `export.save_docx` | `session/manuscript.rs`: `export.docx` written as one file (`.docx` added), never in the app data or sync folder; 0600. Desktop: an empty path opens the save dialog (`shell/folders.rs`); Android: Unsupported |
 | `folder.pick` (shell) | native folder picker, before the session manager, so it works while locked; the UI has no dialog permission |
-| `import.from_folder` | reads a backup folder outside the app data into memory, then `import.files`; files it cannot read join the report's skipped list |
+| `import.from_folder` | reads a backup folder outside the app data into memory, then `import.files` with `with_pins` = `story_maps::PICTURES_ON` (off: pins are counted as left out, never created); files it cannot read join the report's skipped list |
 | every folder path | full path (Windows: `C:\…` or `\\server\share\…`), or `~` / `~/…` (`~\…` on Windows) from the home folder; other relative paths are refused |
 | anything else | the workspace; `Locked` / `NoVault` errors otherwise |
 

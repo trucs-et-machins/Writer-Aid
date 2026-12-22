@@ -3,11 +3,12 @@
 use wa_api::BackupCheck;
 use wa_domain::{BackupCounts, ExportScope, Page, backup_counts};
 
+use super::pins;
 use crate::state::State;
 
 /// The counts of the backup of `scope` as the export would write it.
 pub(super) fn counts(state: &State, scope: &ExportScope) -> BackupCounts {
-    backup_counts(&state.pages, scope)
+    backup_counts(&state.pages, &pins::live(state), scope)
 }
 
 /// Answers the check for the backup of `scope`.
@@ -15,6 +16,7 @@ pub(crate) fn check(state: &State, scope: &ExportScope) -> BackupCheck {
     let counts = counts(state, scope);
     BackupCheck {
         maps_without_image: counts.images_left_out,
+        pins: counts.pins,
         images: 0,
     }
 }

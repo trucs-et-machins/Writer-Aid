@@ -10,6 +10,8 @@ pub struct Write {
     pub path: String,
     /// What it covers.
     pub scope: ExportScope,
+    /// Pins the backup holds, said after the write.
+    pub pins: u32,
 }
 
 /// The export waiting for the writer's answer, if any.
@@ -55,6 +57,7 @@ mod tests {
 
     fn write() -> Write {
         Write {
+            pins: 0,
             path: "/chosen".to_owned(),
             scope: ExportScope::Vault,
         }

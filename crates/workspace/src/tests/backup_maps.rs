@@ -67,7 +67,10 @@ fn export_check_counts_map_pictures_and_writes_nothing() {
     let (mut ws, _coast) = mapped_vault();
     let pages = ws.state.pages.clone();
     let check = ok(&mut ws, "export.check", json!({}));
-    assert_eq!(check, json!({"mapsWithoutImage": 1, "images": 0}));
+    assert_eq!(
+        check,
+        json!({"mapsWithoutImage": 1, "images": 0, "pins": 0})
+    );
     assert_eq!(ws.state.pages, pages, "no page changed");
 }
 

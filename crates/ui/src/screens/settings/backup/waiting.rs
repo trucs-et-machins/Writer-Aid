@@ -8,6 +8,7 @@ use leptos::prelude::{
 use leptos::task::spawn_local;
 use wa_api::ExportToFolder;
 
+use super::export_words;
 use super::gate::{Export, Write};
 use crate::components::{Button, ButtonStyle, Dialog};
 use crate::state::{AppState, use_app};
@@ -63,9 +64,7 @@ pub fn write_files(app: AppState, write: Write) {
             })
             .await
         {
-            Ok(files) => app
-                .toasts
-                .show(format!("Exported {files} files, not encrypted.")),
+            Ok(files) => app.toasts.show(export_words(files, write.pins)),
             Err(error) => app.toasts.error(&error),
         }
     });
