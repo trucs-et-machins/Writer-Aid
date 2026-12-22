@@ -61,6 +61,9 @@ pub enum VaultError {
     /// The payload is larger than [`MAX_PAYLOAD`](crate::MAX_PAYLOAD).
     #[error("the object is too large to store")]
     TooLarge,
+    /// An object written once (an image blob) is never replaced: use `write_new`.
+    #[error("this object is written once and is never replaced")]
+    WriteOnce,
     /// Objects of this kind are never stored in the vault folder.
     #[error("this kind of object is not stored in the vault folder")]
     NotStored,

@@ -82,6 +82,16 @@ pub(crate) fn read_limited(path: &Path, max: usize) -> Result<Option<Vec<u8>>, V
     Ok(Some(bytes))
 }
 
+/// Reads an object file of at most `max` bytes. A longer file is refused before it is read.
+pub(crate) fn read_object(path: &Path, max: usize) -> Result<Option<Vec<u8>>, VaultError> {
+    match fs::metadata(path) {
+        Ok(meta) if meta.len() > u64::try_from(max).unwrap_or(u64::MAX) => Err(VaultError::Damaged),
+        Ok(_) => read_limited(path, max),
+        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(err) => Err(err.into()),
+    }
+}
+
 fn parse_name(name: &OsStr) -> Option<[u8; 16]> {
     let stem = name.to_str()?.strip_suffix(EXTENSION)?;
     Id::<()>::parse(stem).ok().map(|id| *id.as_bytes())

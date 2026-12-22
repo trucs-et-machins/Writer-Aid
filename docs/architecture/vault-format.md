@@ -17,6 +17,8 @@ Format 3 ([ADR 0020](../adr/0020-passphrase-change-and-rekey.md), [0026](../adr/
 | `devices/<id>.wa` | one `DeviceState` | that device only |
 | `relations/<id>.wa` | one `RelationRecord`: a relationship between two pages, or its marker | any device, like pages ([ADR 0018](../adr/0018-relationship-records.md)); builds 0.3.0 and older never list this folder |
 | `marks/<id>.wa` | one `MarkRecord`: a reading mark, or its marker once deleted or its page purged | any device, with lineage ([ADR 0019](../adr/0019-reading-marks.md)) |
+| `attachments/<id>.wa` | one image's metadata (kind 7), or its marker; not synced yet | the device that imports the image ([ADR 0027](../adr/0027-encrypted-images.md)) |
+| `blobs/<id>.wa` | one image's bytes (kind 8), written once and never replaced; not synced yet | the device that imports it ([attachments](attachments.md)) |
 
 `<id>` is the 26-character text form of a 128-bit random id. Any other name (temp
 `*.tmp-write`, conflict copies, stray files) is ignored by listing. Secrets sealed with
@@ -48,7 +50,7 @@ phrase *is* the vault key (BIP39: 256-bit entropy, checksum = first byte of SHA-
 | Offset | Bytes | Field |
 |---|---|---|
 | 0 | 4 | magic `WAV2` (`57 41 56 32`) |
-| 4 | 1 | kind: 1 page, 2 snapshot, 3 device, 4 secret, 5 relationship, 6 mark |
+| 4 | 1 | kind: 1 page, 2 snapshot, 3 device, 4 secret, 5 relationship, 6 mark, 7 image metadata, 8 image blob ([attachments](attachments.md)) |
 | 5 | 16 | vault id |
 | 21 | 16 | object id (all zero for secrets) |
 | 37 | 24 | nonce, random per write |
@@ -132,19 +134,4 @@ the objects; tombstones and wrapped previous keys are then lost.
 
 ## Test vectors
 
-Vault key `000102…1f` (bytes 0 to 31), vault id `aa` × 16, passphrase
-`correct horse battery staple`, Argon2id m = 256, t = 1, p = 1, salt `11` × 16,
-keyslot nonce `22` × 24, page id `bb` × 16, envelope nonce `33` × 24,
-payload `Call me Ishmael.` (16 bytes).
-
-| Value | Hex or text |
-|---|---|
-| objects key | `6af2d1d4a2db75445d22172564f38ba66693215b935ebc48c6dd7f3ee7e6ddde` |
-| `key_check` | `80f5838a5cc683cd67242ded09f765f5` |
-| KEK | `815e1dac74263b3a086d0000d620265888a2df906204a2ba9bb53a522813adff` |
-| `wrapped_key` | `973c3cb1…8ec72c72` (full value in the header above) |
-| envelope bytes 0–60 | `57415632 01` ‖ `aa` × 16 ‖ `bb` × 16 ‖ `33` × 24 |
-| envelope length | 4173 = 61 + 4096 + 16 |
-| tag (last 16 bytes) | `74b480c12432133735bfd744829e48d8` |
-| SHA-256 of envelope | `14efd58fe1c57b107a44d3fcbd15f2d2d4fa7e77c8858362325c4023a5125443` |
-| recovery words | abandon amount liar amount expire adjust cage candy arch gather drum bullet absurd math era live bid rhythm alien crouch range attend journey unaware |
+Moved to [vault test vectors](vault-test-vectors.md), with the vectors of kinds 7 and 8.

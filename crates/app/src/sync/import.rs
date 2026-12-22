@@ -149,7 +149,12 @@ fn bury(open: &mut Unlocked, object: Object, now: Timestamp) -> Result<(), AppEr
             .workspace
             .marks()
             .bury(Id::from_bytes(object.id), now)?,
-        ObjectKind::Page | ObjectKind::Snapshot | ObjectKind::Device | ObjectKind::Secret => {
+        ObjectKind::Page
+        | ObjectKind::Snapshot
+        | ObjectKind::Device
+        | ObjectKind::Secret
+        | ObjectKind::Attachment
+        | ObjectKind::Blob => {
             open.workspace.bury(Id::from_bytes(object.id), now)?;
         },
     }

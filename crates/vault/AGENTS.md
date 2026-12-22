@@ -17,6 +17,8 @@ to it. The byte format is the contract: [vault format](../../docs/architecture/v
 | `header/join.rs` | format 3 slot removal: tombstones tagged by the vault key, `retire_all`, the keyed `join` behind `merge_header` and `rolled_back` (the sync guard), keyless `widened` |
 | `header/v3.rs` | format 3 `predecessor`, `previous_keys` (older keys wrapped under the current one), the `Moved` stub (`onward_id`: the later generation it names) |
 | `envelope.rs` | `ObjectKind`, envelope seal/open (magic from the key's format), address checks |
+| `envelope/size.rs` | per-kind content caps and largest envelope (ADR 0027): checked before a read or a write |
+| `vault/blob.rs` | write-once objects (`write_new`), the `writable` check of `write` (blobs refuse replacement) |
 | `padding.rs` | Padmé sizes, `MAX_PAYLOAD` |
 | `header.rs` | `Header` (`vault.json`), `Profile`; unlock against `key_check` |
 | `header/merge.rs` | `merge_headers` (keeps every passphrase), `same_vault` |

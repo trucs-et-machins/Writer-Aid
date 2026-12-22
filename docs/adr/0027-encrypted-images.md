@@ -1,0 +1,68 @@
+# ADR 0027: Encrypted images, as two record kinds and no format change
+
+- **Status:** accepted (2026-12-22) for the whole images design (backlog A); built so far:
+  record kinds 7 and 8 in `crates/vault` (this PR). Everything marked *comes later* is
+  designed and not in code yet.
+- **Context:** A writer wants pictures in a vault. An image is large (up to 8 MiB stored),
+  is copied to every device, and must never be readable in the clear on disk or in the
+  cloud. The vault format is pinned by [ADR 0014](0014-vault-format-2.md) and the change
+  rules by the [format guide](../guides/change-the-vault-format.md). Adding a format
+  (format 4) would need a full copy of every vault and a new re-key path.
+- **Decision:**
+  1. **Two new record kinds, not a new format.** Kind 7 is an image's metadata, in
+     `attachments/<id>.wa`. Kind 8 is the image's bytes, in `blobs/<id>.wa`. Both use the
+     unchanged envelope (`WAV2`, the same padding, the same key). A new kind byte is
+     additive under the guide's table, so no format bump. Kind 9 is reserved for pins
+     (ADR 0029). Details: [attachments](../architecture/attachments.md).
+  2. **Blobs are write-once.** `Vault::write_new` creates a blob only if no file of that
+     name exists. `Vault::write` refuses a blob with `WriteOnce`. An image is never
+     replaced; a changed picture is a new blob with a new id.
+  3. **Size caps, checked before a file is read or written.** A blob holds at most 16 MiB
+     of content, metadata at most 64 KiB. Content over the cap is refused before sealing;
+     a file longer than the largest envelope of its kind is refused before it is opened.
+     The largest stored blob file is about 16.5 MiB, because Padmé padding adds up to 1/32
+     at that size. The 8 MiB limit on the cleaned picture is set by the image pipeline,
+     not by the vault.
+  4. **Kinds 7 and 8 are not synced yet.** They are not in `ObjectKind::SYNCED` nor in
+     the sync folder list, so no release writes or reads these folders. Until a later PR
+     adds them, an app of this version and an older one never see each other's images.
+  5. **Old apps.** *Comes later:* a re-key carries kinds 7 and 8 into the new vault
+     folder, never into `kept/`; remove-old refuses while an image known here is missing
+     from the new generation; a device check refuses the first import while a listed
+     device is below this release. The real v0.6.1 run that proves these is a separate
+     step, recorded in this ADR when done.
+  6. **Purge: marker first, then empty the blob.** *Comes later.* A purged image's
+     metadata gets a `gone` marker first; only then is the blob emptied (rewritten with
+     random bytes). A blob without a marker is never "deleted": it is "not here yet" or
+     "damaged". After a crash the next start empties every blob whose marker exists.
+  7. **No sweep of unreferenced blobs.** A blob may arrive by sync before its metadata, so
+     a sweep could delete a good image. Unreferenced bytes cost space only.
+  8. **Round order.** *Comes later.* Within one sync round, text records go before blobs,
+     so a crash or a slow blob never holds back pages.
+  9. **Eager download.** *Comes later.* Every device downloads every image; there is no
+     lazy fetch in v1. Known limit: about 160 MiB on each device for 20 maps of 8 MiB
+     (an estimate).
+  10. **The way out when images are lost everywhere.** *Comes later.* Remove-old never
+      deletes an image that is only in `kept/`. For an image lost everywhere or
+      unreadable, the app lists it by name; the writer confirms; the app remembers that
+      confirmation locally (never in the vault); remove-old then goes on.
+- **Consequences:**
+  - Format 2 and 3 readers are unchanged: the folder layout, `vault.json` and keys are the
+    same. A kind 7 or 8 envelope has its own kind byte, so opening it as another kind fails
+    (`Damaged`), as does opening it under another id.
+  - Re-keying a vault with images will need about twice the storage while the new
+    generation is staged (*comes later*, with the carry).
+  - Dropbox version history can keep purged, encrypted bytes; the user docs must say so
+    (*comes later*).
+- **Not in this PR:** the picture pipeline, UI, import and read calls, purge, sync
+  carry, the device check, the v0.6.1 run, and backups. Backups hold no images in v1
+  (owner's choice, open below).
+- **Open for the owner:**
+  - Override of the first-import device check: a one-time warning, or a hard refusal until
+    every listed device is updated?
+  - Images in plaintext backups: recommended not in v1, documented.
+- **Tests (this PR):** a blob cannot open as another kind or another id; the cap at the
+  exact limit and one byte over, on write and on read; write-once refuses a second write
+  and a replacing write; the blob is never in the synced set; the vectors for kinds 7 and 8
+  match an independent Python implementation. Golden fixtures and the existing vectors are
+  unchanged.

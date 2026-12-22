@@ -1,0 +1,69 @@
+# Attachments: encrypted images
+
+Images are stored as two record kinds of the vault, decided in
+[ADR 0027](../adr/0027-encrypted-images.md). They use the same envelope, key and folder rules as
+every other object ([vault format](vault-format.md)). Code: `crates/vault`
+(`envelope/size.rs`, `vault/blob.rs`). Read [the guide](../guides/change-the-vault-format.md) before
+changing any of it.
+
+## Kinds
+
+| Kind byte | Kind | Folder | Holds | Written |
+|---|---|---|---|---|
+| 7 | `Attachment` | `attachments/` | An image's metadata: live `{state:"live", id, name, mime, width, height, bytes, sha256, created, extra}`, or marker `{state:"gone", id, deleted}` | Like any record, replaced by a newer version. *Shape comes later (the app).* |
+| 8 | `Blob` | `blobs/` | The cleaned image bytes, at most 16 MiB of content | Once only: `Vault::write_new`. Never replaced. |
+
+- Neither kind is in `ObjectKind::SYNCED` or in the sync folder list (`crates/sync/src/layout.rs`,
+  `DIRS`). No release reads or writes these folders yet; the sync carry comes in a later PR.
+- Kind 9 is reserved for pins (ADR 0029). It is not used here.
+- Blob bytes are never read as text.
+
+## Size caps
+
+| Kind | Content cap | Largest file (envelope) |
+|---|---|---|
+| `Attachment` | 64 KiB | 61 + padded(64 KiB) + 16 |
+| `Blob` | 16 MiB | 61 + padded(16 MiB) + 16, about 16.5 MiB |
+| all others | unchanged (`MAX_PAYLOAD`, 64 MiB) | `MAX_ENVELOPE` |
+
+- **On write:** content over the cap is refused with `TooLarge` before anything is sealed or
+  written. A file is never created for it.
+- **On read:** a file longer than its kind's largest envelope is refused with `Damaged`
+  before it is opened. The read is bounded again while it runs.
+- Padmé padding is part of the envelope, so the largest blob is 16 MiB plus 512 KiB on disk
+  (padding is 1/32 at that size). Content is capped at 16 MiB, not the file.
+
+## Write once
+
+- `Vault::write_new(kind, id, data)` creates the file only if no file of that name exists. Of
+  several callers, in any process, exactly one succeeds (`fsx::write_new` locks the folder;
+  Windows uses a hard link from a temp file). The loser gets `AlreadyExists` and the file stays.
+- `Vault::write` refuses a write-once kind with `WriteOnce`. A changed picture is a new blob
+  with a new id.
+- Each blob's file name is its own random id. It is authenticated in the envelope: a blob copied
+  under another id, or into another folder, fails to open with `Damaged`. Its kind byte is
+  authenticated too, so bytes of a page or metadata cannot be opened as a blob.
+
+## Format and old apps
+
+- **No format bump.** The envelope, the magic `WAV2` (format 2) or `WAV3` (format 3), the keys
+  and `vault.json` are unchanged. Two new kind bytes are additive under the guide. Format 4
+  would need a full copy of every vault and a new re-key path, for no gain.
+- **Old apps:** a release that does not list `attachments/` or `blobs/` never sees these files.
+  Two things still need checking before any image is stored, and they come later: the Dropbox
+  listing (it lists recursively, with no folder filter) and remove-old (it deletes what the
+  listing returns). The check is the real v0.6.1 run, recorded in ADR 0027.
+
+## Not yet in code
+
+*Comes later:* the carry of kinds 7 and 8 on re-key, into the new vault folder and never into
+`kept/`; purge (marker first, then emptying the blob); the round order (text records before
+blobs); the eager download; the device check.
+
+## Tests
+
+- A blob cannot open as another kind or another id; a page cannot open as a blob.
+- Write-once: a second `write_new` is refused and the first bytes stay; a plain `write` is refused.
+- Caps: the exact limit and one byte over, on write (16 MiB and 64 KiB) and on read (the file).
+- Vectors for kinds 7 and 8 in [vault test vectors](vault-test-vectors.md), checked against an
+  independent Python implementation.
