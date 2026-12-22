@@ -63,7 +63,7 @@ flowchart TD
 | `calls/ledger.rs` | `ledger.list`; `check` (a setup's label, a payoff's live setup); `Places` (binder order, chapter numbers) ([ADR 0025](../../docs/adr/0025-setup-payoff-ledger.md)) |
 | `relations.rs`, `calls/relations.rs` | `Relations` for the app around sync; the `relation.*` calls |
 | `pins.rs`, `pins/` | `Pins` for the app around sync; `held.rs` keeps live pins with a forward (by map) and a reverse (by page) index; `rules.rs` save, remove and `shown`; `cascade.rs` the purge of pins |
-| `calls/maps.rs`, `calls/pins.rs` | `map.*` and `pin.*` calls; the first-pin old-build check has its one place in `calls/pins.rs` (`old_builds_check`, PR 11b) |
+| `calls/maps.rs`, `calls/pins.rs` | `map.*` and `pin.*` calls; the first-pin old-build check is in the app (`attachments/first.rs`), before any write |
 | `pictures.rs` | `PictureFact`: the app's state and size of each picture; the bytes stay in the app |
 | `calls/graph.rs` + `graph/` | `graph.get`: `whole` (dots, lines, hops by breadth-first search), `layout` (force layout) |
 | `marks.rs`, `calls/marks.rs`, `calls/reading.rs` | `Marks` for the app around sync; `mark.*` (never change the text); `read.pages` in binder order, `mark.list` (the queue, detached marks included) |
