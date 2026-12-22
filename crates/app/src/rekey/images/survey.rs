@@ -173,7 +173,12 @@ fn old_copy(
     image: &mut LostImage,
 ) -> Result<bool, AppError> {
     let mut found = false;
+    let (mut has_metadata, mut metadata_opens) = (false, false);
     for (old, kept) in copies {
+        if old.holds_file(ObjectKind::Attachment, &Id::<()>::from_bytes(*id)) {
+            has_metadata = true;
+            metadata_opens |= opens(old, ObjectKind::Attachment, id, None)?;
+        }
         if opens(old, ObjectKind::Blob, id, None)? {
             found = true;
         }
@@ -188,7 +193,7 @@ fn old_copy(
             .max()
             .unwrap_or(0);
     }
-    Ok(found)
+    Ok(found && (!has_metadata || metadata_opens))
 }
 
 /// The length of the blob file of `object` in `folder`, 0 if none.
