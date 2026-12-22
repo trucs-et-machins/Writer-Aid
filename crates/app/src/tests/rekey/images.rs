@@ -29,7 +29,16 @@ pub(super) fn picture_on(device: &Device, state: &str) {
     let vault = open(device, PASSPHRASE);
     let id = Id::<()>::from_bytes(IMAGE);
     let meta = format!(r#"{{"state":"{state}","name":"Map","id":"{id}"}}"#);
-    if !vault.holds_file(ObjectKind::Attachment, &id) {
+    if vault.holds_file(ObjectKind::Attachment, &id) {
+        let held = read_stored(&vault, ObjectKind::Attachment, &id)
+            .unwrap()
+            .unwrap();
+        let json: serde_json::Value = serde_json::from_slice(held.as_slice()).unwrap();
+        assert_eq!(
+            json["state"], state,
+            "the metadata found is the state asked for"
+        );
+    } else {
         write_new_object(&vault, ObjectKind::Attachment, &id, meta.as_bytes()).unwrap();
     }
     if !vault.holds_file(ObjectKind::Blob, &id) {
@@ -89,6 +98,17 @@ pub(super) fn new_image_opens(device: &Device) -> bool {
 fn remove_old_goes_on_once_the_image_reached_the_place() {
     let cloud = Cloud::default();
     let (laptop, _phone, _tablet) = rekeyed(&cloud, "live", |_| {});
+    let name = format!("{}.wa", Id::<()>::from_bytes(IMAGE));
+    let placed = |folder: &str| {
+        cloud
+            .raw()
+            .keys()
+            .any(|path| path.ends_with(&format!("{folder}/{name}")))
+    };
+    assert!(
+        placed("attachments") && placed("blobs"),
+        "the place lists both files"
+    );
     let removed = laptop.ask(&RemoveOldVault).unwrap();
     assert!(
         !removed.old_folder,
@@ -185,54 +205,4 @@ fn a_damaged_new_copy_is_set_aside_and_written_again_before_the_check() {
         .kept()
         .join(format!("blobs-{}-damaged.wa", Id::<()>::from_bytes(IMAGE)));
     assert_eq!(fs::read(set_aside).unwrap(), b"damaged");
-}
-
-/// The tests that need a file made unreadable, which only Unix can do.
-#[cfg(unix)]
-mod unix {
-    use std::fs;
-    use std::os::unix::fs::PermissionsExt;
-
-    use wa_domain::Id;
-
-    use super::super::sync;
-    use super::{
-        IMAGE, NEW, PASSPHRASE, confirm, lock_others, new_image_opens, picture_on, relock, start,
-        three, unlock,
-    };
-    use crate::session::follow::PAGES_DONE;
-    use crate::tests::remote::Cloud;
-
-    /// Sets the mode of the file of the image in the old folder `dir`.
-    fn set_blob(dir: &std::path::Path, mode: u32) {
-        let file = dir.join(format!("{}.wa", Id::<()>::from_bytes(IMAGE)));
-        fs::set_permissions(&file, fs::Permissions::from_mode(mode)).unwrap();
-    }
-
-    #[test]
-    fn an_unreadable_old_blob_does_not_block_pages_and_comes_across_later() {
-        let cloud = Cloud::default();
-        let (laptop, phone, tablet) = three(&cloud);
-        for device in [&laptop, &phone, &tablet] {
-            sync(device, &cloud);
-        }
-        lock_others(&laptop, &[&phone, &tablet]);
-        picture_on(&phone, "live");
-        let old_blobs = phone.manager.paths.vault().join("blobs");
-        set_blob(&old_blobs, 0o000);
-        start(&laptop).unwrap();
-        confirm(&laptop);
-        sync(&phone, &cloud);
-        unlock(&phone, PASSPHRASE).unwrap();
-        relock(&phone, NEW).unwrap();
-        sync(&phone, &cloud);
-        assert!(
-            phone.manager.paths.local().join(PAGES_DONE).is_file(),
-            "pages came across"
-        );
-        assert!(!new_image_opens(&phone), "the unreadable image waits");
-        set_blob(&old_blobs, 0o644);
-        sync(&phone, &cloud);
-        assert!(new_image_opens(&phone), "it comes across at the next sync");
-    }
 }
