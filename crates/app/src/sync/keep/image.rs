@@ -30,13 +30,17 @@ pub(crate) fn check(
 }
 
 /// Whether two blobs of one id are the same image, whatever their nonces: their contents
-/// are compared. `None` unless both open as that blob.
+/// are compared. `None` unless both open as that blob, or when one was emptied by a purge
+/// and the other still holds the picture: that is a removal, decided by the merge.
 pub(crate) fn same_blob(vault: &Vault, object: Object, ours: &[u8], theirs: &[u8]) -> Option<bool> {
     let open = |sealed| match peek::open_theirs(vault, object, sealed) {
         Ok(Some(plain)) => Some(plain),
         _ => None,
     };
     let (ours, theirs) = (open(ours)?, open(theirs)?);
+    if ours.is_empty() != theirs.is_empty() {
+        return None;
+    }
     Some(ours == theirs)
 }
 
@@ -76,10 +80,12 @@ fn kept_copy(kept: &Path, object: Object, sealed: &[u8]) -> bool {
         })
 }
 
-/// What a blob version is for the sync: `Live` when it opens as this blob, `Unreadable` when
-/// it is damaged, `Sealed` when this vault cannot tell.
+/// What a blob version is for the sync: `Gone` when it opens empty (a purge emptied it), `Live`
+/// when it opens as this blob, `Unreadable` when it is damaged, `Sealed` when this vault cannot
+/// tell.
 pub(crate) fn blob_content(vault: &Vault, object: Object, sealed: &[u8]) -> Content {
     match peek::open_theirs(vault, object, sealed) {
+        Ok(Some(plain)) if plain.is_empty() => Content::Gone,
         Ok(Some(_plain)) => Content::Live,
         Ok(None) => Content::Unreadable,
         Err(_) => Content::Sealed,

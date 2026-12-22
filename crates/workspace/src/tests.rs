@@ -30,6 +30,7 @@ mod organize;
 mod pages;
 mod peek;
 mod perf;
+mod picture_uses;
 mod pins;
 mod pins_cascade;
 mod pins_props;

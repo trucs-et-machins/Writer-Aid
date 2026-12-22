@@ -87,11 +87,11 @@ fn blob_plan(round: &Round<'_>, path: &str, mine: &[u8], theirs: &[u8]) -> Optio
     }
 }
 
-/// The plan when one attachment version is gone and the other live (ADR 0027): the metadata
-/// is write-once, so the gone marker replaces the live record in either direction, and no
-/// copy is kept. `None` for every other case.
+/// The plan when one attachment version is gone and the other live, or one blob is emptied by
+/// a purge and the other holds the picture (ADR 0027): the removal replaces the live copy in
+/// either direction, and no copy is kept. `None` for every other case.
 fn write_once_plan(round: &Round<'_>, path: &str, mine: &[u8], theirs: &[u8]) -> Option<Plan> {
-    if !layout::is_attachment(path) {
+    if !(layout::is_attachment(path) || layout::is_blob(path)) {
         return None;
     }
     match (

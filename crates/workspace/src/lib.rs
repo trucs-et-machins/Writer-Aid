@@ -10,6 +10,7 @@
 mod backlinks;
 mod calls;
 mod ctx;
+mod debug;
 #[cfg(feature = "demo")]
 mod demo;
 mod devices;

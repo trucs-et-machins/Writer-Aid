@@ -9,10 +9,12 @@
 
 mod add;
 mod cases;
+mod expected;
 mod export;
 mod export_meta;
 mod older;
 mod open;
+mod pictures;
 mod rekey;
 mod relations;
 mod story;
@@ -21,9 +23,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use serde::{Deserialize, Serialize};
-use serde_json::Value;
-use wa_domain::PageId;
+use expected::Expected;
 use wa_sync::content_hash;
 use wa_vault::{HEADER_FILE, Moved, Profile, Vault, fsx};
 
@@ -92,20 +92,6 @@ const RELEASED: [(&str, &str); 14] = [
         "06e145f27e8ca60b3af2411b5d23c526fe1750fab07536335fd3ef7a522cf82d",
     ),
 ];
-
-/// What a fixture must decode to, and its test-only secrets.
-#[derive(Serialize, Deserialize)]
-struct Expected {
-    /// Each opens the vault: one keyslot each.
-    test_only_passphrases: Vec<String>,
-    test_only_recovery_words: Vec<String>,
-    /// The text sealed in `secret.sealed`.
-    secret: String,
-    /// The page to edit.
-    edit: PageId,
-    /// Every record by vault path, stamp included.
-    records: BTreeMap<String, Value>,
-}
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/golden")
