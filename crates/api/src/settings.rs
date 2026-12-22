@@ -3,10 +3,11 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
-use wa_domain::{KindKey, ManuscriptStyle};
+use wa_domain::{KindKey, ManuscriptStyle, VaultId};
 
 use crate::Call;
 
+mod defaults;
 mod hat;
 mod keyboard;
 pub(crate) mod table;
@@ -205,22 +206,10 @@ pub struct Settings {
     /// Android: whether the keyboard is asked not to learn from what is typed in the app.
     #[serde(default)]
     pub keyboard_learning: KeyboardLearning,
-}
-
-impl Default for Settings {
-    fn default() -> Self {
-        Self {
-            theme: Theme::System,
-            editor: EditorPrefs::default(),
-            auto_lock_minutes: 10,
-            privacy_shield: true,
-            quick_lock: false,
-            layout: LayoutPrefs::default(),
-            manuscript: ManuscriptStyle::default(),
-            tables: BTreeMap::new(),
-            keyboard_learning: KeyboardLearning::Refused,
-        }
-    }
+    /// Vaults for which the writer chose "import anyway" for the first picture on this device.
+    /// Only the vault ids; missing in files written before this release, and omitted when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub import_anyway: Vec<VaultId>,
 }
 
 /// Asks for this device's settings.

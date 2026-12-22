@@ -89,15 +89,25 @@ pub(super) fn record_of(device: &Device, id: [u8; 16]) -> Attachment {
 /// Imports a picture picked in `device`, through the inner function (the switch is not reached).
 pub(super) fn import_now(device: &Device) -> ImportedImage {
     let token = pick(device, png());
-    import(&device.manager, &ImportImage { token }).expect("imported")
+    import(
+        &device.manager,
+        &ImportImage {
+            token,
+            anyway: false,
+        },
+    )
+    .expect("imported")
 }
 
 #[test]
 fn the_switch_refuses_the_import_before_any_write() {
-    let (device, _words) = Device::created();
+    let (device, _words) = super::image_gate::created_current();
     let token = pick(&device, png());
     let before = pending(&device);
-    let refused = device.ask(&ImportImage { token });
+    let refused = device.ask(&ImportImage {
+        token,
+        anyway: false,
+    });
     assert!(
         matches!(refused, Err(ApiError::Unsupported(_))),
         "{refused:?}"
@@ -108,7 +118,7 @@ fn the_switch_refuses_the_import_before_any_write() {
 
 #[test]
 fn an_import_stores_a_blob_and_a_record_and_reads_back() {
-    let (device, _words) = Device::created();
+    let (device, _words) = super::image_gate::created_current();
     let before = pending(&device);
     let imported = import_now(&device);
     assert_eq!((imported.width, imported.height), (4, 4));
@@ -122,8 +132,8 @@ fn an_import_stores_a_blob_and_a_record_and_reads_back() {
     );
     assert_eq!(
         pending(&device),
-        before + 2,
-        "two files, two writes to sync"
+        before + 3,
+        "two picture files and this device's file (WB-59), three writes to sync"
     );
     let shown = get(&device.manager, &GetImage { id: imported.id }).expect("read");
     let stored = {
@@ -140,23 +150,36 @@ fn an_import_stores_a_blob_and_a_record_and_reads_back() {
 
 #[test]
 fn a_token_is_used_up_by_an_import_and_by_a_drop() {
-    let (device, _words) = Device::created();
+    let (device, _words) = super::image_gate::created_current();
     let token = pick(&device, png());
     import(
         &device.manager,
         &ImportImage {
             token: token.clone(),
+            anyway: false,
         },
     )
     .expect("imported");
-    let again = import(&device.manager, &ImportImage { token });
+    let again = import(
+        &device.manager,
+        &ImportImage {
+            token,
+            anyway: false,
+        },
+    );
     assert!(matches!(
         again,
         Err(crate::error::AppError::Api(ApiError::TokenGone))
     ));
     let dropped = pick(&device, png());
     device.ask(&DropImage).expect("dropped");
-    let gone = import(&device.manager, &ImportImage { token: dropped });
+    let gone = import(
+        &device.manager,
+        &ImportImage {
+            token: dropped,
+            anyway: false,
+        },
+    );
     assert!(matches!(
         gone,
         Err(crate::error::AppError::Api(ApiError::TokenGone))
@@ -165,11 +188,25 @@ fn a_token_is_used_up_by_an_import_and_by_a_drop() {
 
 #[test]
 fn a_new_pick_replaces_the_picture_held_before() {
-    let (device, _words) = Device::created();
+    let (device, _words) = super::image_gate::created_current();
     let first = pick(&device, png());
     let second = pick(&device, png());
-    import(&device.manager, &ImportImage { token: first }).expect_err("the earlier pick is gone");
-    import(&device.manager, &ImportImage { token: second }).expect("the new pick imports");
+    import(
+        &device.manager,
+        &ImportImage {
+            token: first,
+            anyway: false,
+        },
+    )
+    .expect_err("the earlier pick is gone");
+    import(
+        &device.manager,
+        &ImportImage {
+            token: second,
+            anyway: false,
+        },
+    )
+    .expect("the new pick imports");
 }
 
 #[test]

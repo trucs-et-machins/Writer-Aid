@@ -26,7 +26,12 @@ fn png_with_profile(profile: Vec<u8>) -> Vec<u8> {
 fn a_png_profile_is_kept_byte_for_byte() {
     let profile = rgb_profile(4096);
     let clean = ingest(png_with_profile(profile.clone())).expect("accepted");
-    assert_eq!(read(&clean.bytes, Format::Png).profile, Some(profile));
+    assert_eq!(
+        read(&clean.bytes, Format::Png)
+            .profile
+            .map(|kept| kept.to_vec()),
+        Some(profile)
+    );
 }
 
 #[test]
@@ -38,14 +43,24 @@ fn a_jpeg_profile_is_kept_byte_for_byte() {
     };
     let input = jpeg_with_extras(16, 16, JpegColor::Rgb, &[7; 16 * 16 * 3], &extras);
     let clean = ingest(input).expect("accepted");
-    assert_eq!(read(&clean.bytes, Format::Jpeg).profile, Some(profile));
+    assert_eq!(
+        read(&clean.bytes, Format::Jpeg)
+            .profile
+            .map(|kept| kept.to_vec()),
+        Some(profile)
+    );
 }
 
 #[test]
 fn a_webp_profile_moves_to_the_png_output() {
     let profile = rgb_profile(4096);
     let clean = ingest(webp_extended(16, 16, Some(&profile), None, None)).expect("accepted");
-    assert_eq!(read(&clean.bytes, Format::Png).profile, Some(profile));
+    assert_eq!(
+        read(&clean.bytes, Format::Png)
+            .profile
+            .map(|kept| kept.to_vec()),
+        Some(profile)
+    );
 }
 
 #[test]
@@ -57,7 +72,12 @@ fn a_jpeg_profile_of_exactly_one_mib_is_kept() {
     };
     let input = jpeg_with_extras(16, 16, JpegColor::Rgb, &[7; 16 * 16 * 3], &extras);
     let clean = ingest(input).expect("accepted");
-    assert_eq!(read(&clean.bytes, Format::Jpeg).profile, Some(profile));
+    assert_eq!(
+        read(&clean.bytes, Format::Jpeg)
+            .profile
+            .map(|kept| kept.to_vec()),
+        Some(profile)
+    );
 }
 
 #[test]
@@ -107,14 +127,24 @@ fn a_damaged_png_profile_is_dropped_and_the_picture_accepted() {
 fn a_png_profile_of_exactly_one_mib_is_kept() {
     let profile = rgb_profile(ONE_MIB);
     let clean = ingest(png_with_profile(profile.clone())).expect("accepted");
-    assert_eq!(read(&clean.bytes, Format::Png).profile, Some(profile));
+    assert_eq!(
+        read(&clean.bytes, Format::Png)
+            .profile
+            .map(|kept| kept.to_vec()),
+        Some(profile)
+    );
 }
 
 #[test]
 fn a_png_profile_just_under_one_mib_is_kept() {
     let profile = rgb_profile(ONE_MIB - 576);
     let clean = ingest(png_with_profile(profile.clone())).expect("accepted");
-    assert_eq!(read(&clean.bytes, Format::Png).profile, Some(profile));
+    assert_eq!(
+        read(&clean.bytes, Format::Png)
+            .profile
+            .map(|kept| kept.to_vec()),
+        Some(profile)
+    );
 }
 
 #[test]
@@ -126,7 +156,12 @@ fn a_jpeg_profile_just_under_one_mib_is_kept() {
     };
     let input = jpeg_with_extras(16, 16, JpegColor::Rgb, &[7; 16 * 16 * 3], &extras);
     let clean = ingest(input).expect("accepted");
-    assert_eq!(read(&clean.bytes, Format::Jpeg).profile, Some(profile));
+    assert_eq!(
+        read(&clean.bytes, Format::Jpeg)
+            .profile
+            .map(|kept| kept.to_vec()),
+        Some(profile)
+    );
 }
 
 #[test]

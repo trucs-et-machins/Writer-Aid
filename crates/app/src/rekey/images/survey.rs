@@ -15,6 +15,7 @@ use wa_vault::{
     ObjectKind, Vault, VaultError, fsx, open_previous, read_kept, read_stored, stored_ids,
 };
 
+use super::pin_check::Kind;
 use crate::error::AppError;
 use crate::paths::Paths;
 use crate::session::SessionManager;
@@ -33,6 +34,8 @@ pub(super) struct Known {
     pub(super) here: bool,
     /// Whether an older folder or set-aside file holds bytes that open.
     pub(super) old_copy: bool,
+    /// Whether this is an image or a pin (ADR 0029).
+    pub(super) kind: Kind,
 }
 
 /// The images known here and whether each is here, and whether an older copy opens.
@@ -81,6 +84,7 @@ pub(super) fn survey(
             image,
             here,
             old_copy,
+            kind: Kind::Image,
         });
     }
     Ok(known)
