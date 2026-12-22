@@ -33,6 +33,7 @@ log.workspace = true
 tauri.workspace = true
 tauri-plugin-opener.workspace = true
 tauri-plugin-dialog.workspace = true
+tauri-plugin-fs.workspace = true
 tauri-plugin-log.workspace = true
 png = "0.18.1"
 image-webp = "0.2.5"

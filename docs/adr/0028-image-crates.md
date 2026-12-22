@@ -126,3 +126,19 @@ scan, with and without restart markers) come from the same pattern. The decompre
 - Look again at `zune-jpeg` in 2027. It may then pass the same corpus and its non-interleaved
   bug may be closed; switching costs one module, but the marker walk stays.
 - A decoder security fix follows the high or critical exception in ADR 0007.
+
+## Picking a file (`image.pick`)
+
+- The dialog plugin shows the picker from Rust (`crates/app/src/shell/pick_image.rs`); the
+  reading is `pick_image/read.rs`. Regular files only: a pipe, device or folder is refused
+  before it is opened. The size comes from the metadata, then the read stops at 25 MiB + 1;
+  a file whose length changes while it is read is refused. The kind is the gate's
+  `recognise` (magic bytes; markup refused), never the file name.
+- Android: the picker returns a content address. `tauri-plugin-fs` 2.7.1 (already in
+  `Cargo.lock` through the dialog plugin) is a direct dependency, registered on Android only.
+  Rust opens the address through the plugin's descriptor call (no copy, no base64). The
+  webview gets no file permission: `capabilities/default.json` is unchanged, and a test
+  checks it. Desktop registers nothing.
+- The picked bytes live in the open vault's state under a random token, one pick at a time
+  (`session/picked.rs`). A lock, a forget, or the next pick drops them. The vault is checked
+  before the dialog and after it, and no session lock is held while the dialog or the read runs.

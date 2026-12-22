@@ -15,6 +15,8 @@ mod golden;
 mod header;
 #[cfg(unix)]
 mod header_writes;
+mod image_pick;
+mod image_read;
 mod images_held;
 mod import;
 pub(crate) mod join;

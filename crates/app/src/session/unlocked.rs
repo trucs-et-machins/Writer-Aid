@@ -34,6 +34,8 @@ pub(crate) struct Unlocked {
     pub(crate) image_passes: u32,
     /// Picture metadata read at unlock and kept up to date by sync; gone with the vault at lock.
     pub(crate) images: Records,
+    /// The picture picked last, held in memory until a new pick, a lock or an import (ADR 0028).
+    pub(crate) picked: Option<super::picked::Picked>,
 }
 
 impl Unlocked {
@@ -87,6 +89,7 @@ impl Unlocked {
             unread: skipped.into_iter().map(Object::key).collect(),
             image_passes: 0,
             images,
+            picked: None,
         })
     }
 
