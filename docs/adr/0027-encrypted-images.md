@@ -98,3 +98,8 @@
   Accepted: two neighbouring blobs that always get a 5xx hold up the later ones in a round.
   Not here: showing waiting images on the sync screen, and the folder remote reading every
   blob each round.
+- **Update (2026-12-22, PR 89 device check):** `crates/app/src/attachments/gate.rs` holds the
+  device check: a listed device whose build is below `FIRST_IMAGE_BUILD` (`0.7.0`), or has no
+  readable build, refuses the first image or pin unless the writer passes `anyway` once. No
+  caller yet, so it is `#[expect(dead_code)]` on its module. The real v0.6.1 run (scenes a–e)
+  is not in this PR; it stays open.

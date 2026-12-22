@@ -16,6 +16,7 @@ folder export and import calls and hands every other call to `Workspace::handle`
 | `biometric.rs`, `biometric/` | Fingerprint unlock without Tauri ([ADR 0023](../../docs/adr/0023-fingerprint-unlock.md)): `local/biometric.json` (stamp, sealed key, wrapped secret; 0600), `enable`/`unlock` with the key store as closures, `Refusal`; `hex.rs`; tests with a fake key store |
 | `shell/biometric.rs`, `shell/keystore.rs`, `shell/share.rs`, `shell/folders.rs` | `biometric.*` calls; the `keystore` and `share` plugins (Android; desktop: none), called from Rust only; folder pickers |
 | `hardening.rs` | ADR 0011: `RLIMIT_CORE` 0 and not dumpable at startup (Linux, Android; Android debug stays dumpable) |
+| `attachments.rs`, `attachments/gate.rs` | Device check before the first image or pin: a listed device below `FIRST_IMAGE_BUILD` (or unreadable build) refuses unless `anyway` ([ADR 0027](../../docs/adr/0027-encrypted-images.md)); no caller yet |
 | `typed_path.rs` | Typed folder paths: `~`, `~/`, `~\` (Windows), full paths; `is_within` ignores case on Windows and macOS |
 | `fence.rs`, `paths.rs` (`paths/slot.rs`: one slot per key generation, `older`, `holding`, `next`), `files.rs`, `export.rs`, `import.rs`, `timers.rs`, `clock.rs`, `error.rs` | Dev-vault fence; folders; local JSON and device id; plain-text export; reading a backup folder (`.md`, manifest and marks file, no hidden entries or links, 16 MiB a file, 512 MiB in all); auto-lock and sync threads; time; `AppError` |
 
@@ -138,11 +139,10 @@ sequenceDiagram
 
 ## Tests and pitfalls
 
-`cargo test -p wa-app --locked` (about 130 tests, ~40 s; `tests/editor*.rs` and `screen.rs` drive the real save queue, more seeds with `WA_EDITOR_CASES`; `rescue.rs` saves to purged pages; `prefix.rs` the format folder; `golden/` the fixtures (`older.rs`: 0.5.2's frozen mark types refuse setups and payoffs, ADR 0025); `calendar.rs` the calendar on two devices; joins use `tests/remote.rs`, never the network; `tests/rekey/dropbox_*.rs` run remove-old over an in-memory Dropbox `Http` (`dropbox_http.rs`); `image_states.rs`, `race_images.rs` the image states and a rival race; `tests/canary.rs` greps every file for secrets). Desktop build:
+`cargo test -p wa-app --locked` (about 300 tests, ~40 s; `tests/editor*.rs` and `screen.rs` drive the real save queue, more seeds with `WA_EDITOR_CASES`; `rescue.rs` saves to purged pages; `prefix.rs` the format folder; `golden/` the fixtures (`older.rs`: 0.5.2's frozen mark types refuse setups and payoffs, ADR 0025); `calendar.rs` the calendar on two devices; joins use `tests/remote.rs`, never the network; `tests/rekey/dropbox_*.rs` run remove-old over an in-memory Dropbox `Http` (`dropbox_http.rs`); `image_states.rs`, `race_images.rs` the image states and a rival race; `tests/canary.rs` greps every file for secrets). Desktop build:
 `cd crates/app && cargo tauri build --debug --no-bundle -- --locked`.
 
-- `shell::context` carries the crate's one `#[expect]`: `generate_context!` expands to
-  `process::exit`, a `HashMap` and a large closure.
+- `#[expect]` sites: `shell::context` (`generate_context!`: `process::exit`, a `HashMap`, a closure) and `attachments.rs` (the gate, until its caller lands).
 - `cfg(mobile)` code (background hook, folder refusal) only compiles in the Android build.
 - Windows and macOS (`.github/workflows/cross-platform.yml`): tests that refuse writes by
   file mode are `cfg(unix)` (`header_writes.rs`, `editor::disk` is a no-op elsewhere);
