@@ -110,11 +110,17 @@ pub(super) fn same_blob(
     let Some((theirs, rev)) = fetch(round, path)? else {
         return Ok(true);
     };
-    if !round.sink.same_image(path, &ours, &theirs) {
-        return Ok(false);
+    match round.sink.same_image(path, &ours, &theirs) {
+        Some(true) => {
+            agree(round, path, &ours, rev)?;
+            Ok(true)
+        },
+        Some(false) => Err(SyncError::unreadable(
+            path,
+            "two copies of one image hold different contents",
+        )),
+        None => Ok(false),
     }
-    agree(round, path, &ours, rev)?;
-    Ok(true)
 }
 
 /// A downloaded file and its revision, or `None` when it was left for later.

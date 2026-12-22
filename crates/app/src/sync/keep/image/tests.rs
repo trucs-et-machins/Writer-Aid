@@ -49,9 +49,24 @@ fn two_copies_of_one_blob_with_other_nonces_are_the_same_image() {
     let ours = sealed(&vault, ObjectKind::Blob, b"picture bytes");
     let theirs = sealed(&vault, ObjectKind::Blob, b"picture bytes");
     assert_ne!(ours, theirs, "other nonce, other bytes");
-    assert!(same_blob(&vault, object(ObjectKind::Blob), &ours, &theirs));
+    let blob = object(ObjectKind::Blob);
+    assert_eq!(same_blob(&vault, blob, &ours, &theirs), Some(true));
     let broken = &theirs[..theirs.len() - 1];
-    assert!(!same_blob(&vault, object(ObjectKind::Blob), &ours, broken));
+    assert_eq!(
+        same_blob(&vault, blob, &ours, broken),
+        None,
+        "not both open"
+    );
+}
+
+#[test]
+fn two_blobs_of_one_id_with_other_contents_are_a_clash() {
+    let dir = tempfile::tempdir().unwrap();
+    let vault = vault(dir.path());
+    let ours = sealed(&vault, ObjectKind::Blob, b"picture bytes");
+    let other = sealed(&vault, ObjectKind::Blob, b"other bytes");
+    let blob = object(ObjectKind::Blob);
+    assert_eq!(same_blob(&vault, blob, &ours, &other), Some(false));
 }
 
 #[test]

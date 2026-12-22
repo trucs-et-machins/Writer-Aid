@@ -107,8 +107,10 @@ pub trait ConflictSink {
     fn installed(&mut self, _path: &str) {}
 
     /// Whether two versions of an image blob, ours and the remote's, are the same image (one
-    /// carried by two devices after a re-key, with other bytes). Neither is replaced then.
-    fn same_image(&self, _path: &str, _ours: &[u8], _theirs: &[u8]) -> bool {
-        false
+    /// carried by two devices after a re-key, with other bytes). `Some(true)`: the same, neither
+    /// is replaced. `Some(false)`: both open and hold different contents, so the blob fails.
+    /// `None`: not known here, the usual merge decides.
+    fn same_image(&self, _path: &str, _ours: &[u8], _theirs: &[u8]) -> Option<bool> {
+        None
     }
 }

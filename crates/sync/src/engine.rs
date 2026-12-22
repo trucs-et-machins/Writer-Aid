@@ -24,6 +24,8 @@ mod fault_tests;
 #[cfg(test)]
 mod header_tests;
 #[cfg(test)]
+mod image_clash_tests;
+#[cfg(test)]
 mod model;
 #[cfg(test)]
 mod model_harm;

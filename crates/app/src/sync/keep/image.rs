@@ -24,9 +24,15 @@ pub(crate) fn check(
     }
 }
 
-/// Whether two blobs of one id both open as that blob: the same image, whatever its nonce.
-pub(crate) fn same_blob(vault: &Vault, object: Object, ours: &[u8], theirs: &[u8]) -> bool {
-    opens(vault, object, ours) && opens(vault, object, theirs)
+/// Whether two blobs of one id are the same image, whatever their nonces: their contents
+/// are compared. `None` unless both open as that blob.
+pub(crate) fn same_blob(vault: &Vault, object: Object, ours: &[u8], theirs: &[u8]) -> Option<bool> {
+    let open = |sealed| match peek::open_theirs(vault, object, sealed) {
+        Ok(Some(plain)) => Some(plain),
+        _ => None,
+    };
+    let (ours, theirs) = (open(ours)?, open(theirs)?);
+    Some(ours == theirs)
 }
 
 /// Whether two sealed attachment records hold the same contents; neither may be damaged.
@@ -53,10 +59,6 @@ pub(crate) fn content(vault: &Vault, object: Object, sealed: &[u8]) -> Content {
         Ok(None) => Content::Unreadable,
         Err(_) => Content::Sealed,
     }
-}
-
-fn opens(vault: &Vault, object: Object, sealed: &[u8]) -> bool {
-    matches!(peek::open_theirs(vault, object, sealed), Ok(Some(_)))
 }
 
 #[cfg(test)]

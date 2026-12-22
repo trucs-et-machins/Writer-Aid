@@ -58,6 +58,8 @@ pub(crate) struct Kept {
     pub(crate) key: Key,
     /// The working copy.
     pub(super) root: PathBuf,
+    /// What `same_image` answers for every blob (`None` by default).
+    pub(crate) same_images: Option<bool>,
 }
 
 /// Whether a test sink lets a round start on an empty remote.
@@ -109,6 +111,10 @@ impl Kept {
 impl ConflictSink for Kept {
     fn may_start_empty(&self) -> bool {
         self.starts == Starts::Empty
+    }
+
+    fn same_image(&self, _path: &str, _ours: &[u8], _theirs: &[u8]) -> Option<bool> {
+        self.same_images
     }
 
     fn check(&mut self, path: &str, theirs: &[u8]) -> Result<(), SyncError> {
