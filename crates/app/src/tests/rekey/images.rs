@@ -24,7 +24,7 @@ pub(super) const IMAGE: [u8; 16] = [9; 16];
 
 /// Writes an image into the locked `device`'s folder: its metadata (`state`) and bytes, unless
 /// a sync already brought them (blobs and metadata are synced now).
-fn picture_on(device: &Device, state: &str) {
+pub(super) fn picture_on(device: &Device, state: &str) {
     device.ask(&LockVault).unwrap();
     let vault = open(device, PASSPHRASE);
     let id = Id::<()>::from_bytes(IMAGE);

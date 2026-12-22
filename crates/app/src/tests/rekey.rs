@@ -8,6 +8,8 @@ mod flow;
 mod image_states;
 mod images;
 mod images_chain;
+mod images_gone;
+mod images_sync;
 mod interrupted;
 mod orphans;
 mod passphrase;
