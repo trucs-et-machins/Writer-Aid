@@ -2,7 +2,7 @@ use wa_api::GraphNode;
 use wa_domain::{Behavior, KindKey, PageId};
 
 use super::{LABELS_MAX, Side, Sizes, label, labelled};
-use crate::screens::graph::view::Camera;
+use crate::view::camera::Camera;
 
 fn node(n: u8, title: &str, x: f64, y: f64) -> GraphNode {
     GraphNode {

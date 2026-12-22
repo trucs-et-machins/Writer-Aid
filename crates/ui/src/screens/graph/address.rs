@@ -43,7 +43,7 @@ mod tests {
     use super::{ask, centre_in, hops_in};
     use crate::screens::graph::follow::shot_of;
     use crate::screens::graph::memory::{self, Filters, keep_camera, keep_filters};
-    use crate::screens::graph::view::Camera;
+    use crate::view::camera::Camera;
 
     #[test]
     fn the_wiki_entry_opens_the_whole_graph_after_a_centred_one() {

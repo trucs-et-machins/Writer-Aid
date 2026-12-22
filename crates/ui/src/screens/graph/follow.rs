@@ -11,7 +11,8 @@ use wa_domain::{KindKey, PageId};
 use super::listen::focus;
 use super::memory::{Shot, keep_camera};
 use super::scene::{Goto, Scene};
-use super::stage::{Stage, measure, phone};
+use super::stage::{Stage, phone};
+use crate::view::stage::measure;
 
 /// The share of a phone's stage left above the panel's sheet.
 const SHEET_FREE: f64 = 0.36;
