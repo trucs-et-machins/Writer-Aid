@@ -4,6 +4,7 @@
 //! here by the session manager; every other call goes to `wa-workspace`.
 //! Read `AGENTS.md` next to this crate before changing anything.
 
+mod attachments;
 mod biometric;
 mod clock;
 mod error;

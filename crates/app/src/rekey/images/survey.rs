@@ -1,14 +1,16 @@
 //! The survey of images this device knows, and where each stands in the new generation.
 
 mod kept;
+#[cfg(test)]
+mod tests;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 
-use serde_json::Value;
 use wa_api::{ApiError, LostImage};
-use wa_domain::Id;
+use wa_domain::{AttachmentRecord, Id, read_name};
 use wa_vault::{
     ObjectKind, Vault, VaultError, fsx, open_previous, read_kept, read_stored, stored_ids,
 };
@@ -86,10 +88,22 @@ pub(super) fn survey(
 
 /// Whether an older folder or its `kept/` holds an image; older folders with none are not
 /// opened at all.
-pub(super) fn holds_images(slot: &Paths) -> bool {
+pub(super) fn holds_images(slot: &Paths) -> Result<bool, AppError> {
     let vault = slot.vault();
-    let folder = |name: &str| vault.join(name).is_dir();
-    folder("attachments") || folder("blobs") || !kept_ids(&slot.kept()).is_empty()
+    let folder = |name: &str| folder_present(&vault.join(name));
+    Ok(folder("attachments")? || folder("blobs")? || !kept_ids(&slot.kept()).is_empty())
+}
+
+/// Whether `path` is a folder. A missing one is `false`; anything else that is not a folder, or
+/// that cannot be read, refuses, so an older folder is never skipped in silence.
+pub(super) fn folder_present(path: &Path) -> Result<bool, AppError> {
+    match fs::metadata(path) {
+        Ok(meta) if meta.is_dir() => Ok(true),
+        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(false),
+        _ => Err(AppError::invalid(
+            "an older folder could not be read: nothing was removed",
+        )),
+    }
 }
 
 /// An image known only from a file set aside: no name, no size yet.
@@ -102,16 +116,12 @@ fn unknown_image(id: [u8; 16]) -> LostImage {
 }
 
 /// The image one metadata file describes; `None` for a gone marker.
-/// PR 9 replaces this read with the metadata parser.
 fn image_of(old: &Vault, id: &[u8; 16]) -> Result<Option<LostImage>, AppError> {
     let object = Id::<()>::from_bytes(*id);
     let (name, live) = match read_stored(old, ObjectKind::Attachment, &object) {
-        Ok(Some(plain)) => match serde_json::from_slice::<Value>(&plain) {
-            Ok(json) => (
-                json.get("name").and_then(Value::as_str).map(str::to_owned),
-                json.get("state").and_then(Value::as_str) != Some("gone"),
-            ),
-            Err(_) => (None, true),
+        Ok(Some(plain)) => match AttachmentRecord::read(&plain) {
+            Ok(record) => (record.name().map(str::to_owned), !record.is_gone()),
+            Err(_) => (read_name(&plain), true),
         },
         Ok(None) | Err(VaultError::Damaged) => (None, true),
         Err(err) => return Err(err.into()),
@@ -223,7 +233,7 @@ pub(super) fn older_copies(
 ) -> Result<Vec<(Vault, PathBuf)>, AppError> {
     let mut copies = Vec::new();
     for slot in older {
-        if !holds_images(slot) {
+        if !holds_images(slot)? {
             continue;
         }
         let header = Vault::read_header(&slot.vault())?;

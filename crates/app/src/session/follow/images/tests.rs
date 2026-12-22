@@ -31,6 +31,33 @@ fn old_with_image(dir: &Path) -> (Vault, Id<()>) {
     (old, id)
 }
 
+#[test]
+fn a_malformed_gone_marker_keeps_its_blob_behind() {
+    let (old_dir, new_dir) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let old = vault_in(old_dir.path(), "old");
+    let new = vault_in(new_dir.path(), "new");
+    let id = Id::<()>::from_bytes([5; 16]);
+    write_new_object(
+        &old,
+        ObjectKind::Attachment,
+        &id,
+        br#"{"state":"gone","deleted":"x"}"#,
+    )
+    .unwrap();
+    write_new_object(&old, ObjectKind::Blob, &id, b"picture bytes").unwrap();
+    run(&old, &new, &IMAGE_KINDS);
+    assert!(
+        read_stored(&new, ObjectKind::Blob, &id).unwrap().is_none(),
+        "blob not carried"
+    );
+    assert!(
+        read_stored(&new, ObjectKind::Attachment, &id)
+            .unwrap()
+            .is_none(),
+        "the metadata follows only once its blob is across, as for a well-formed marker"
+    );
+}
+
 fn run(old: &Vault, new: &Vault, kinds: &[ObjectKind]) -> Carried {
     carry(
         old,

@@ -118,7 +118,6 @@ pub(crate) fn import_stale(inner: &mut Inner, paths: &Paths) {
             Err(err) => return log::warn!("versions written under the old key wait: {err}"),
         }
     }
-    open.image_passes = open.image_passes.saturating_add(1);
     let mut carried = images::Carried::default();
     for (old, old_paths) in &copies {
         carried.add(images::carry(
@@ -128,6 +127,7 @@ pub(crate) fn import_stale(inner: &mut Inner, paths: &Paths) {
             &images::IMAGE_KINDS,
         ));
     }
+    open.pass_done(carried.written);
     if carried.pending() > 0 {
         return log::warn!("{} images wait for a later start", carried.pending());
     }
