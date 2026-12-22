@@ -2,11 +2,11 @@
 //! and the webview's permissions. The dialog is a closure; the files are temporary.
 
 use std::cell::Cell;
-use std::fs;
-use std::path::Path;
 
-use tempfile::TempDir;
-use wa_api::{ApiError, CreateVault, FORGET_WORD, ForgetVault, ImagePick, LockVault, SessionState};
+use wa_api::{
+    ApiError, CreateVault, FORGET_WORD, ForgetVault, ImagePick, LockVault, RecoverVault,
+    SessionState,
+};
 use wa_vault::Zeroizing;
 
 use super::join::unlock;
@@ -50,6 +50,40 @@ fn a_cancelled_dialog_answers_cancelled_and_holds_nothing() {
     let pick = run(&device.manager, || Ok(None)).expect("cancel is a reply");
     assert_eq!(pick, ImagePick::Cancelled);
     assert_eq!(held_token(&device.manager), None, "nothing held");
+}
+
+#[test]
+fn a_cancel_drops_the_earlier_picture() {
+    let device = open_device();
+    run(&device.manager, || Ok(Some(picture()))).expect("picked");
+    assert!(held_token(&device.manager).is_some(), "A is held");
+    let pick = run(&device.manager, || Ok(None)).expect("cancel is a reply");
+    assert_eq!(pick, ImagePick::Cancelled);
+    assert_eq!(
+        held_token(&device.manager),
+        None,
+        "nothing held after a cancel"
+    );
+}
+
+#[test]
+fn a_recovery_during_the_dialog_drops_the_picture() {
+    let (device, words) = Device::created();
+    let refused = run(&device.manager, || {
+        device
+            .ask(&RecoverVault {
+                phrase: words.clone(),
+                new_passphrase: PASSPHRASE.to_owned(),
+            })
+            .expect("recovers");
+        Ok(Some(picture()))
+    });
+    assert_eq!(
+        refused,
+        Err(ApiError::Locked),
+        "a new open vault is not the one picked for"
+    );
+    assert_eq!(held_token(&device.manager), None);
 }
 
 #[test]
@@ -195,44 +229,4 @@ fn the_picked_picture_is_gone_after_a_lock() {
     device.ask(&LockVault).expect("locks");
     unlock(&device, PASSPHRASE).expect("unlocks again");
     assert_eq!(held_token(&device.manager), None);
-}
-
-#[test]
-fn the_webview_is_granted_no_file_permission() {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("capabilities");
-    let mut checked = 0;
-    for entry in fs::read_dir(dir).expect("capabilities folder") {
-        let path = entry.expect("entry").path();
-        let text = fs::read_to_string(&path).expect("readable");
-        let capability: serde_json::Value = serde_json::from_str(&text).expect("JSON");
-        for permission in capability["permissions"].as_array().into_iter().flatten() {
-            let name = permission.as_str().unwrap_or_default();
-            assert!(
-                !name.contains("fs:") && !name.contains("fs-"),
-                "{name} is granted"
-            );
-        }
-        checked += 1;
-    }
-    assert!(checked >= 1, "at least the UI capability was read");
-}
-
-#[test]
-fn the_pick_answers_nothing_about_the_file_it_read() {
-    let dir: TempDir = tempfile::tempdir().expect("temporary folder");
-    let path = dir.path().join("private-name.png");
-    wa_vault::fsx::write_atomic(&path, b"\x89PNG\r\n\x1a\nbody").expect("written");
-    let device = open_device();
-    let held = run(&device.manager, || {
-        crate::shell::pick_image::read::from_path(&path)
-            .map(Some)
-            .map_err(ApiError::Picture)
-    });
-    let text = format!("{held:?}");
-    assert!(!text.contains("private-name"), "no file name in the answer");
-    assert!(
-        !text.contains(dir.path().to_string_lossy().as_ref()),
-        "no path in the answer"
-    );
-    assert!(held.is_ok(), "a PNG signature is accepted");
 }

@@ -32,7 +32,7 @@ pub(crate) fn run(
     let mark = picked::open_mark(manager)?;
     match choose()? {
         None => {
-            picked::still_open(manager, mark)?;
+            picked::clear(manager, mark)?;
             Ok(ImagePick::Cancelled)
         },
         Some(bytes) => Ok(ImagePick::Picked {

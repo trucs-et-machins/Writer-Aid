@@ -154,6 +154,7 @@ pub(crate) fn open(
         let pending = inner.sync.pending_locked.saturating_add(extra);
         let unlocked = Unlocked::load(vault, &inner.device, pending)?;
         inner.session = Session::Unlocked(Box::new(unlocked));
+        inner.locks = inner.locks.wrapping_add(1);
         inner.activity = manager.clock.now();
         inner.background = None;
         sync::import_kept(inner, &manager.paths, manager.clock.now());

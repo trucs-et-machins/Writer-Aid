@@ -34,10 +34,11 @@ pub(crate) fn open_mark(manager: &SessionManager) -> Result<u64, ApiError> {
     }
 }
 
-/// Checks that the vault open at `mark` is still open.
-pub(crate) fn still_open(manager: &SessionManager, mark: u64) -> Result<(), ApiError> {
+/// Drops the picked picture, if the vault open at `mark` is still open.
+pub(crate) fn clear(manager: &SessionManager, mark: u64) -> Result<(), ApiError> {
     let mut inner = manager.lock();
-    open_at(&mut inner, mark).map(|_open| ())
+    open_at(&mut inner, mark)?.picked = None;
+    Ok(())
 }
 
 /// Holds `bytes` as the picked picture and returns its token, replacing an earlier pick.

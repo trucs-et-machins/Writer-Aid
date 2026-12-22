@@ -129,16 +129,17 @@ scan, with and without restart markers) come from the same pattern. The decompre
 
 ## Picking a file (`image.pick`)
 
-- The dialog plugin shows the picker from Rust (`crates/app/src/shell/pick_image.rs`); the
-  reading is `pick_image/read.rs`. Regular files only: a pipe, device or folder is refused
-  before it is opened. The size comes from the metadata, then the read stops at 25 MiB + 1;
-  a file whose length changes while it is read is refused. The kind is the gate's
-  `recognise` (magic bytes; markup refused), never the file name.
-- Android: the picker returns a content address. `tauri-plugin-fs` 2.7.1 (already in
-  `Cargo.lock` through the dialog plugin) is a direct dependency, registered on Android only.
-  Rust opens the address through the plugin's descriptor call (no copy, no base64). The
-  webview gets no file permission: `capabilities/default.json` is unchanged, and a test
-  checks it. Desktop registers nothing.
-- The picked bytes live in the open vault's state under a random token, one pick at a time
-  (`session/picked.rs`). A lock, a forget, or the next pick drops them. The vault is checked
-  before the dialog and after it, and no session lock is held while the dialog or the read runs.
+- Desktop: the dialog plugin shows the picker from Rust. `pick_image/read.rs` checks the metadata
+  (regular files only, 25 MiB), then reads at most 25 MiB + 1 and refuses a length that changed.
+  The kind is the gate's `recognise` (magic bytes, markup refused), never the file name.
+- Window: the metadata is read before the open. A file swapped for a pipe in between would make
+  the open wait for a writer. Closing it needs a non-blocking open. The constant is behind
+  rustix's `fs` feature (not enabled), and macOS has no rustix; so it is stated here, not closed.
+- Android: `tauri-plugin-fs` 2.7.1 (already in `Cargo.lock` through the dialog plugin) is a
+  dependency for Android only. Rust opens the content address through the plugin's descriptor
+  call: no copy, no base64, no webview permission (`capabilities/default.json` unchanged, tested).
+  Untested on a phone: that call ignores a provider's start offset and length, and a slow
+  cloud-backed file blocks its thread with no time limit.
+- The picked bytes live in the open vault's state under a random token, one at a time
+  (`session/picked.rs`). A lock, a forget, a recovery, a cancel or the next pick drops them.
+  The vault is checked before and after the dialog; no session lock is held while it runs.

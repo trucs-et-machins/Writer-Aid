@@ -9,6 +9,8 @@ use crate::Call;
 ///
 /// Accepts PNG, JPEG and WebP; a new pick replaces the earlier one. Needs an open vault.
 /// Answers [`ImagePick::Cancelled`] when the writer cancels.
+///
+/// The call has no arguments: it is a unit call and encodes as `null`, as `vault.lock` does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PickImage;
 
@@ -26,7 +28,8 @@ pub enum ImagePick {
         /// Opaque text; holds no path, name or content.
         token: String,
     },
-    /// The writer cancelled the picker.
+    /// The writer cancelled the picker. Any picture picked earlier is dropped too, so the UI
+    /// has no picture after this answer.
     Cancelled,
 }
 
@@ -46,7 +49,7 @@ pub enum PictureRefusal {
     Cmyk,
     /// The picture decodes to more than 160 MiB.
     TooLargeDecoded,
-    /// A PNG with transparency is over 8 MiB.
+    /// A PNG with transparency is over 8 MiB. Produced by the import, not by the pick.
     TransparentTooBig,
     /// The file is damaged, cannot be read, or is not a regular file.
     Unreadable,
@@ -67,6 +70,15 @@ mod tests {
         assert_eq!(text, serde_json::json!({"picked": {"token": "t"}}));
         let cancelled = serde_json::to_value(ImagePick::Cancelled).expect("encodes");
         assert_eq!(cancelled, serde_json::json!("cancelled"));
+    }
+
+    #[test]
+    fn the_unit_call_is_null_on_the_wire_and_decodes_back() {
+        let request = crate::Request::new(&PickImage).expect("packs");
+        assert_eq!(request.name, "image.pick");
+        assert_eq!(request.args, serde_json::Value::Null);
+        let decoded: PickImage = crate::decode_args(&request).expect("decodes");
+        assert_eq!(decoded, PickImage);
     }
 
     #[test]

@@ -7,7 +7,7 @@ use std::path::Path;
 use wa_api::PictureRefusal;
 
 use crate::images::MAX_INPUT_BYTES;
-use crate::shell::pick_image::read::{from_file, from_path, read_capped};
+use crate::shell::pick_image::read::{buffer, from_file, from_path, read_capped, read_into};
 
 /// The start of a PNG file, then filler up to `len` bytes.
 fn png_of(len: usize) -> Vec<u8> {
@@ -21,6 +21,21 @@ fn write(dir: &Path, name: &str, bytes: &[u8]) -> std::path::PathBuf {
     let path = dir.join(name);
     wa_vault::fsx::write_atomic(&path, bytes).expect("written");
     path
+}
+
+#[test]
+fn the_buffer_is_reserved_once_and_a_read_never_moves_it() {
+    let mut bytes = buffer();
+    assert_eq!(
+        bytes.capacity(),
+        MAX_INPUT_BYTES + 1,
+        "reserved at the limit"
+    );
+    let (pointer, capacity) = (bytes.as_ptr(), bytes.capacity());
+    read_into(&mut bytes, Cursor::new(png_of(1024 * 1024)), 0).expect("read");
+    assert_eq!(bytes.len(), 1024 * 1024);
+    assert_eq!(bytes.as_ptr(), pointer, "no reallocation");
+    assert_eq!(bytes.capacity(), capacity, "same capacity");
 }
 
 #[test]
@@ -112,6 +127,8 @@ fn a_missing_file_is_unreadable_and_its_name_stays_out_of_the_answer() {
     let text = format!("{refused:?}");
     assert_eq!(refused.map(|_bytes| ()), Err(PictureRefusal::Unreadable));
     assert!(!text.contains("secret-name"), "no file name in the answer");
+    let folder = dir.path().to_string_lossy().into_owned();
+    assert!(!text.contains(&folder), "no folder in the answer");
 }
 
 #[test]

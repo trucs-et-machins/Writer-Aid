@@ -36,18 +36,35 @@ fn check_size(meta: &fs::Metadata) -> Result<(), PictureRefusal> {
     Ok(())
 }
 
-/// Reads at most 25 MiB + 1 bytes. Refuses a file over the limit, and one whose length changed
-/// while it was read (`expected` is its length when it was opened; 0 when unknown).
+/// The buffer a read fills: reserved once at the largest size a picture may have, so reading
+/// never reallocates (a reallocation would leave an unwiped copy of the bytes behind).
+pub(crate) fn buffer() -> Zeroizing<Vec<u8>> {
+    Zeroizing::new(Vec::with_capacity(MAX_INPUT_BYTES + 1))
+}
+
+/// Reads into a new [`buffer`]. Reads at most 25 MiB + 1 bytes. Refuses a file over the limit,
+/// and one whose length changed while it was read (`expected` is its length when it was
+/// opened; 0 when unknown).
 pub(crate) fn read_capped(
     source: impl Read,
     expected: u64,
 ) -> Result<Zeroizing<Vec<u8>>, PictureRefusal> {
-    let capacity = usize::try_from(expected).unwrap_or(0).min(MAX_INPUT_BYTES);
-    let mut bytes = Zeroizing::new(Vec::with_capacity(capacity));
+    let mut bytes = buffer();
+    read_into(&mut bytes, source, expected)?;
+    Ok(bytes)
+}
+
+/// Reads `source` into `bytes` under the rules of [`read_capped`].
+pub(crate) fn read_into(
+    bytes: &mut Vec<u8>,
+    source: impl Read,
+    expected: u64,
+) -> Result<(), PictureRefusal> {
+    bytes.clear();
     let limit = u64::try_from(MAX_INPUT_BYTES).unwrap_or(u64::MAX) + 1;
     let read = source
         .take(limit)
-        .read_to_end(&mut bytes)
+        .read_to_end(bytes)
         .map_err(|_err| PictureRefusal::Unreadable)?;
     if read > MAX_INPUT_BYTES {
         return Err(PictureRefusal::TooBig);
@@ -56,8 +73,7 @@ pub(crate) fn read_capped(
     if expected != 0 && read != expected {
         return Err(PictureRefusal::Unreadable);
     }
-    recognise(&bytes).map_err(wire)?;
-    Ok(bytes)
+    recognise(bytes).map_err(wire)
 }
 
 /// The wire form of a gate refusal.
