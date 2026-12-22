@@ -2,8 +2,8 @@
 //! pattern, and the markers the gate refuses (12-bit, arithmetic, lossless, scans, sizes).
 
 use super::super::decode::decode;
-use super::super::jpeg::agrees;
 use super::super::jpeg::walk::{Frame, inspect};
+use super::super::jpeg::{agrees, decode_framed};
 use super::super::{Channels, Picture, Refusal};
 use super::build::{jpeg_rgb, jpeg_with};
 use super::fixtures_jpeg::{GREY, PROGRESSIVE_GREY, PROGRESSIVE_RGB, RESTART_RGB, SEQUENTIAL_RGB};
@@ -193,4 +193,23 @@ fn the_decoder_size_must_match_the_walked_size() {
     assert!(agrees(frame, 16, 16));
     assert!(!agrees(frame, 16, 17));
     assert!(!agrees(frame, 17, 16));
+}
+
+#[test]
+fn a_walked_size_that_differs_from_the_decoders_is_refused() {
+    let wrong = Frame {
+        width: 16,
+        height: 17,
+        components: 3,
+    };
+    assert_eq!(
+        decode_framed(SEQUENTIAL_RGB, wrong).map(|_| ()),
+        Err(Refusal::Unreadable)
+    );
+    let right = Frame {
+        width: 16,
+        height: 16,
+        components: 3,
+    };
+    decode_framed(SEQUENTIAL_RGB, right).expect("matching size decodes");
 }

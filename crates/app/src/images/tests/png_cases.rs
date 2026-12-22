@@ -174,3 +174,19 @@ fn every_colour_type_and_depth_decodes_to_the_source_values() {
         assert_eq!(picture.pixels(), pixels.as_slice(), "{label}");
     }
 }
+
+#[test]
+fn text_chunks_are_skipped_unread() {
+    let mut ztxt = b"Title\0\0".to_vec();
+    ztxt.extend(super::deflate::zlib_zeros(1));
+    let bytes = super::build::png_with_chunks(&[
+        (b"tEXt", b"Title\0hello"),
+        (b"zTXt", &ztxt),
+        (b"iTXt", b"Title\0\0\0\0\0hello"),
+    ]);
+    let reader = super::super::png::open(&bytes).expect("header");
+    let info = reader.info();
+    assert_eq!(info.uncompressed_latin1_text.len(), 0);
+    assert_eq!(info.compressed_latin1_text.len(), 0);
+    assert_eq!(info.utf8_text.len(), 0);
+}

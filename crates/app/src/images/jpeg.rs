@@ -18,6 +18,11 @@ use super::{Channels, Picture, Refusal};
 /// Returns the [`Refusal`] for a JPEG outside the gate or damaged data.
 pub(super) fn decode(bytes: &[u8]) -> Result<Picture, Refusal> {
     let frame = walk::inspect(bytes)?;
+    decode_framed(bytes, frame)
+}
+
+/// Decodes the JPEG whose marker walk gave `frame`, refusing if the decoder's size differs.
+pub(super) fn decode_framed(bytes: &[u8], frame: walk::Frame) -> Result<Picture, Refusal> {
     let mut decoder = Decoder::new(bytes);
     decoder.set_max_decoding_buffer_size(decoder_budget());
     decoder.read_info().ok().ok_or(Refusal::Unreadable)?;

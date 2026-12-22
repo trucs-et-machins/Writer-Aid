@@ -199,3 +199,14 @@ fn crc32(data: &[u8]) -> u32 {
     }
     !crc
 }
+
+/// A 1x1 RGBA PNG with the given chunks, in order, placed right after IHDR.
+pub(super) fn png_with_chunks(chunks: &[(&[u8], &[u8])]) -> Vec<u8> {
+    let mut png = png_rgba(1, 1);
+    let body: Vec<u8> = chunks
+        .iter()
+        .flat_map(|(kind, data)| png_chunk(kind, data))
+        .collect();
+    png.splice(33..33, body);
+    png
+}

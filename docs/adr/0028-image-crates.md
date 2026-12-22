@@ -50,8 +50,7 @@ A `[[licenses.exceptions]]` entry allows IJG for that crate only; it is not adde
 global list. The IJG licence is free for any use, and its duties apply now, since the shipped
 `jpeg-decoder` carries IJG-derived code: the binary must say the software is "based in part on
 the work of the Independent JPEG Group", keep the no-warranty text, and not use IJG's name for
-publicity. The notices file entries and that credit sentence come with pull request 92, merged
-before this one; this PR relies on them.
+publicity. The notices file entries and that credit sentence arrive with pull request 92 and must be in the same release as this change.
 
 Borrowed code that is not stated in the packages' licence files (checked by reading, see
 `LICENCES.md`): `jpeg-decoder` derives its colour formula from libjpeg-turbo (IJG); `image-webp` has code based on libwebp (BSD-3-Clause) and follows RFC 6386 (BSD-3-Clause). Their notice texts are in pull request 92.
@@ -79,8 +78,11 @@ read and is compiled out; `image-webp` has no `unsafe`.
 - **JPEG.** Refused from the markers before decoding: 12-bit, arithmetic, lossless,
   hierarchical, component counts other than 1 or 3 (four components are reported as CMYK); more than 100
   scans; a size over 160 MiB; progressive output plus coefficients over 400 MiB (coefficients
-  counted at 2 bytes each, over whole MCUs). A file with no end-of-image marker is truncated
-  and refused. Progressive files are accepted. Only 8-bit RGB and grey output are accepted,
+  counted at 2 bytes each, over whole MCUs). The 400 MiB budget counts only that output and
+  those coefficients. The measured process peak of a 6000 by 7600 4:4:4 progressive file
+  (1.1 MB) was 542 MB, in 0.6 s, because the decoder keeps other buffers; the budget does not
+  cover them. A file with no end-of-image marker is truncated and refused. Progressive files
+  are accepted. Only 8-bit RGB and grey output are accepted,
   and no colour transform is set by hand.
 - **PNG.** The `png` crate's allocation limit is set to the same 160 MiB. Text and iCCP chunks
   are skipped unread (`set_ignore_text_chunk`, `set_ignore_iccp_chunk`); a later change that
@@ -95,8 +97,7 @@ read and is compiled out; `image-webp` has no `unsafe`.
 ## Known risk
 
 `image-webp` issue 197: lossless Huffman groups are not covered by any limit in that crate.
-Measured on the release build: a 5.0 MB crafted file peaked at 685 MB in 0.5 s, and a 25.5 MB
-crafted file at 866 MB in 0.9 s. The gate's size check reads the header only and cannot see
+Measured on the release build on this computer, two runs differ: a 5.0 MB crafted file peaked at about 690 MB, taking 0.5 to 0.8 s; a 25.5 MB crafted file peaked at about 870 MB, taking 0.9 to 1.2 s. The gate's size check reads the header only and cannot see
 the groups. The owner has accepted this for now. Remove this entry when the upstream issue is
 fixed.
 
