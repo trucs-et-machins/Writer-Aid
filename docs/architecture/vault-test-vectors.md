@@ -1,7 +1,7 @@
 # Vault test vectors
 
 Fixed values for the byte format. The code checks them in `crates/vault/src/vectors.rs`; they are
-reproduced independently in Python (the `cryptography` package, plus a short HChaCha20 for the XChaCha24 nonce). Format: [vault format](vault-format.md).
+reproduced independently for kinds 7 and 8 (see the method below). Format: [vault format](vault-format.md).
 
 ## Test vectors
 
@@ -36,4 +36,9 @@ The same vault key, vault id `aa` × 16, payload `Call me Ishmael.`, and envelop
 
 Both are checked in `crates/vault/src/vectors.rs`. Opening either as a page fails.
 
-To repeat the independent check: `python3 crates/vault/vectors/check_envelopes.py` (needs the `cryptography` package); it prints the values above.
+The values were checked once with a separate implementation that is not in the repository. To repeat the check:
+
+- Subkey: HChaCha20 over the first 16 nonce bytes (the 24-byte nonce), with the object key.
+- Seal: ChaCha20-Poly1305 with the subkey, a 12-byte nonce of 4 zero bytes followed by the last 8 nonce bytes, and the associated data = the 61 header bytes.
+- Plaintext: the 4-byte little-endian payload length, the payload, then zero bytes up to 4096.
+- Output: the 61 header bytes, the ciphertext, and the 16-byte tag.

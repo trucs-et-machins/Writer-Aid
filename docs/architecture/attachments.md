@@ -66,4 +66,4 @@ blobs); the eager download; the device check.
 - Write-once: a second `write_new_object` is refused and the first bytes stay; a plain `write` is refused.
 - Caps: the exact limit and one byte over, on write (16 MiB and 64 KiB) and on read (the file).
 - Vectors for kinds 7 and 8 in [vault test vectors](vault-test-vectors.md), checked against an
-  independent Python implementation.
+  a separate implementation (not in the repository); the method is in [vault test vectors](vault-test-vectors.md).

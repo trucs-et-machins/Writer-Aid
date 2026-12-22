@@ -68,5 +68,5 @@
 - **Tests (this PR):** a blob cannot open as another kind or another id; the cap at the
   exact limit and one byte over, on write and on read; write-once refuses a second write
   and a replacing write; the blob is never in the synced set; the vectors for kinds 7 and 8
-  match an independent Python implementation. Golden fixtures and the existing vectors are
+  were checked once with a separate implementation (not in the repository). Golden fixtures and the existing vectors are
   unchanged.

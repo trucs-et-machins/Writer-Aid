@@ -183,6 +183,8 @@ mod tests {
         assert!(over_limit(101, 100), "one byte over is refused");
     }
 
+    /// Proves the check runs before the open only as a normal user: as root the file is
+    /// readable anyway, so the test then passes even without the check.
     #[cfg(unix)]
     #[test]
     fn oversize_object_is_refused_before_it_is_opened() {
