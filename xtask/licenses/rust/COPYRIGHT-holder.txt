@@ -1,0 +1,1 @@
+The Rust Project Developers (see https://thanks.rust-lang.org)

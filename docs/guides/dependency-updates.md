@@ -50,6 +50,10 @@ Work on GitHub only through pull requests; never push to `main`. Read `AGENTS.md
 4. **Other failures** (0.x, majors): fix only when small (≤ 30 changed lines, no change of
    behaviour, no stored-format change) and `cargo xtask ci --fast` passes; otherwise
    comment with the error and label `needs-review`.
+4a. **Borrowed code**: when adding or updating a crate listed in `xtask/src/licenses_borrowed.rs`,
+   look for code it borrowed from another project (source files and headers of the new
+   version). Update that entry (version, origin, text files, each copied from its origin) in
+   the same change. `cargo xtask licenses` fails while another version of a listed crate is shipped.
 5. **Merge** each PR collected in step 1 whose checks are all green and that has no
    `needs-review` label:
    squash, keeping Renovate's Conventional Commit title.

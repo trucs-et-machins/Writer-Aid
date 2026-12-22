@@ -48,6 +48,7 @@ mod tests {
             "COPYING",
             "NOTICE",
             "COPYRIGHT",
+            "LICENSE-IJG",
         ] {
             assert!(is_license_name(name), "{name}");
         }
