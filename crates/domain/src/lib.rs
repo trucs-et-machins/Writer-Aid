@@ -17,6 +17,7 @@ mod markers;
 mod mentions;
 mod names;
 mod page;
+mod pin;
 mod rank;
 mod relation;
 mod sizes;
@@ -47,8 +48,8 @@ pub use export::{
     export_backup_marked, export_markdown, manuscript_docx, manuscript_file_name,
 };
 pub use ids::{
-    DeviceId, DeviceTag, ID_TEXT_LEN, Id, IdError, MarkId, MarkTag, PageId, PageTag, RelationId,
-    RelationTag, SnapshotId, SnapshotTag, VaultId, VaultTag,
+    DeviceId, DeviceTag, ID_TEXT_LEN, Id, IdError, MarkId, MarkTag, PageId, PageTag, PinId, PinTag,
+    RelationId, RelationTag, SnapshotId, SnapshotTag, VaultId, VaultTag,
 };
 pub use import::{
     ReadBackup, ReadPage, ReadSnapshot, SkippedFile, read_backup, rebind, rebind_marks,
@@ -62,6 +63,7 @@ pub use markers::{LooseEnd, LooseEndKind, loose_ends, strip_comments};
 pub use mentions::{Mention, find_mentions, link_spans};
 pub use names::{Found, Harvested, harvest_names};
 pub use page::{Extra, FieldValue, Page, PageMeta, PageRecord, Status, Tombstone};
+pub use pin::{LABEL_MAX, MapSpec, POSITION_MAX, Pin, PinRecord, PinTombstone};
 pub use rank::{Rank, RankError};
 pub use relation::{RELATION_PAIRS, Relation, RelationRecord, RelationTombstone};
 pub use sizes::strip_sizes;

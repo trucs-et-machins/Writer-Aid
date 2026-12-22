@@ -7,7 +7,9 @@ use std::path::Path;
 use serde::Serialize;
 use serde_json::Value;
 use wa_api::{ApiError, ConnectFolder, RecoverVault, UnreadableVersions};
-use wa_domain::{DeviceState, Id, MarkRecord, PageRecord, RelationRecord, SnapshotRecord};
+use wa_domain::{
+    DeviceState, Id, MarkRecord, PageRecord, PinRecord, RelationRecord, SnapshotRecord,
+};
 use wa_vault::{ObjectKind, SecretString, Vault, fsx};
 
 use super::super::join::{unlock, write};
@@ -52,6 +54,7 @@ pub(super) fn assert_records(vault: &Vault, expected: &Expected) {
                 ObjectKind::Device => understood::<DeviceState>(vault, object),
                 ObjectKind::Mark => understood::<MarkRecord>(vault, object),
                 ObjectKind::Relation => understood::<RelationRecord>(vault, object),
+                ObjectKind::Pin => understood::<PinRecord>(vault, object),
                 ObjectKind::Secret | ObjectKind::Attachment | ObjectKind::Blob => None,
             };
             let lineage = lineage.unwrap();

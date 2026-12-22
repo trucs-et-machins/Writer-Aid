@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use wa_domain::{Id, Page, PageId, PageRecord};
+use wa_domain::{Id, Page, PageId, PageRecord, PinRecord};
 use wa_vault::{ObjectKind, Vault};
 use wa_workspace::Workspace;
 
@@ -138,6 +138,7 @@ impl Unlocked {
             ObjectKind::Relation => load::fold_one(&vault, object, |record| {
                 self.workspace.relations().apply(record);
             }),
+            ObjectKind::Pin => load::fold_one(&vault, object, |_: PinRecord| {}),
             ObjectKind::Secret | ObjectKind::Blob => Read::Absent,
         };
         match read {
@@ -167,7 +168,11 @@ impl Unlocked {
                 self.workspace.relations().forget(Id::from_bytes(object.id));
             },
             ObjectKind::Attachment => self.images.forget(object.id),
-            ObjectKind::Page | ObjectKind::Device | ObjectKind::Secret | ObjectKind::Blob => {},
+            ObjectKind::Page
+            | ObjectKind::Device
+            | ObjectKind::Secret
+            | ObjectKind::Blob
+            | ObjectKind::Pin => {},
         }
     }
 }

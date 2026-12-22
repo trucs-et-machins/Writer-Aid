@@ -4,14 +4,18 @@
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use serde_json::Value;
-use wa_domain::{DeviceState, Id, MarkRecord, PageRecord, RelationRecord, SnapshotRecord};
+use wa_domain::{
+    DeviceState, Id, MarkRecord, PageRecord, PinRecord, RelationRecord, SnapshotRecord,
+};
 use wa_sync::content_hash;
-use wa_sync::lineage::{KEY, Lineage};
+use wa_sync::lineage::Lineage;
 use wa_vault::{ObjectKind, Vault};
 use wa_workspace::Loaded;
 
+mod decode;
+
 use crate::error::AppError;
+pub(crate) use decode::parse;
 
 /// One object file, named by a vault path such as `pages/<id>.wa`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -89,34 +93,6 @@ pub(crate) fn read<T: DeserializeOwned + Serialize>(
     }
 }
 
-/// A decrypted record and its lineage; `None` unless this version understands it and would
-/// write back everything it says (ADR 0014).
-pub(crate) fn parse<T: DeserializeOwned + Serialize>(plain: &[u8]) -> Option<(T, Lineage)> {
-    let mut json: Value = serde_json::from_slice(plain).ok()?;
-    let lineage = Lineage::of(&json);
-    json.as_object_mut()?.remove(KEY);
-    let record = T::deserialize(&json).ok()?;
-    let back = serde_json::to_value(&record).ok()?;
-    holds_all(&back, &json).then_some((record, lineage))
-}
-
-/// Whether `whole` has every value of `part`, at every level; it may have more keys.
-fn holds_all(whole: &Value, part: &Value) -> bool {
-    match (whole, part) {
-        (Value::Object(whole), Value::Object(part)) => part
-            .iter()
-            .all(|(key, value)| whole.get(key).is_some_and(|held| holds_all(held, value))),
-        (Value::Array(whole), Value::Array(part)) => {
-            whole.len() == part.len()
-                && whole
-                    .iter()
-                    .zip(part)
-                    .all(|(held, value)| holds_all(held, value))
-        },
-        (whole, part) => whole == part,
-    }
-}
-
 /// Everything the vault holds, the lineage of each version, and how many files could not
 /// be read.
 pub(crate) struct All {
@@ -168,7 +144,8 @@ pub(crate) fn load_all(vault: &Vault) -> Result<All, AppError> {
     })
 }
 
-/// Reads the device states, the relationships (markers left out, ADR 0018) and the marks.
+/// Reads the device states, the relationships (markers left out, ADR 0018), the marks and the
+/// pins (kept for their lineage; ADR 0029).
 fn load_owned(vault: &Vault, loaded: &mut Loaded, read: &mut Progress) -> Result<(), AppError> {
     each(vault, ObjectKind::Device, read, |it: DeviceState, id| {
         let fits = it.device.as_bytes() == id;
@@ -195,6 +172,9 @@ fn load_owned(vault: &Vault, loaded: &mut Loaded, read: &mut Progress) -> Result
             loaded.marks.push(it);
         }
         fits
+    })?;
+    each(vault, ObjectKind::Pin, read, |it: PinRecord, id| {
+        it.id().as_bytes() == id
     })
 }
 

@@ -38,6 +38,7 @@ pub(super) fn page(front: &Front, body: &str, now: Timestamp) -> Result<Page, Wh
         trashed: None,
         story_date,
         calendar,
+        map: None,
         extra: data.meta,
     };
     Ok(Page {

@@ -51,7 +51,7 @@ pub(super) fn read(vault: &Vault, object: Object, sealed: &[u8]) -> (Version, Op
         ObjectKind::Device => parse(&plain, Version::Device),
         ObjectKind::Mark => parse(&plain, Version::Mark),
         ObjectKind::Relation => parse(&plain, Version::Relation),
-        ObjectKind::Secret | ObjectKind::Attachment | ObjectKind::Blob => None,
+        ObjectKind::Secret | ObjectKind::Attachment | ObjectKind::Blob | ObjectKind::Pin => None,
     };
     parsed.map_or((Version::Unknown, None), |(version, lineage)| {
         (version, Some(lineage))
@@ -161,6 +161,7 @@ fn note_page(object: Object, body: String, now: Timestamp) -> Result<Page, AppEr
         trashed: None,
         story_date: None,
         calendar: None,
+        map: None,
         extra: std::collections::BTreeMap::new(),
     };
     Ok(Page {
@@ -229,6 +230,7 @@ pub(super) fn stash(paths: &Paths, object: Object, sealed: &[u8]) -> Result<(), 
 
 pub(super) mod header;
 pub(super) mod image;
+pub(super) mod pin;
 mod relation;
 
 /// The error that stops the round before the version is touched.

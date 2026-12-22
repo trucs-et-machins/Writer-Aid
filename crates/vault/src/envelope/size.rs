@@ -19,7 +19,8 @@ pub(crate) const fn content_max(kind: ObjectKind) -> usize {
         | ObjectKind::Device
         | ObjectKind::Secret
         | ObjectKind::Relation
-        | ObjectKind::Mark => MAX_PAYLOAD,
+        | ObjectKind::Mark
+        | ObjectKind::Pin => MAX_PAYLOAD,
     }
 }
 
@@ -33,7 +34,8 @@ pub fn envelope_max(kind: ObjectKind) -> usize {
         | ObjectKind::Device
         | ObjectKind::Secret
         | ObjectKind::Relation
-        | ObjectKind::Mark => MAX_ENVELOPE,
+        | ObjectKind::Mark
+        | ObjectKind::Pin => MAX_ENVELOPE,
     }
 }
 

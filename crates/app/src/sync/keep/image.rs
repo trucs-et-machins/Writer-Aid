@@ -86,11 +86,18 @@ pub(crate) fn blob_content(vault: &Vault, object: Object, sealed: &[u8]) -> Cont
     }
 }
 
+/// The kinds whose versions [`content`] judges: pictures, and pins (ADR 0029).
+pub(crate) const CONTENT_KINDS: [ObjectKind; 3] =
+    [ObjectKind::Attachment, ObjectKind::Blob, ObjectKind::Pin];
+
 /// The sync state an attachment record stands for: a gone marker is a removal, a live
 /// record is a live one; anything else is left to the key holder (`Sealed`).
 pub(crate) fn content(vault: &Vault, object: Object, sealed: &[u8]) -> Content {
     if object.kind == ObjectKind::Blob {
         return blob_content(vault, object, sealed);
+    }
+    if object.kind == ObjectKind::Pin {
+        return super::pin::content(vault, object, sealed);
     }
     match peek::open_theirs(vault, object, sealed) {
         Ok(Some(plain)) => match AttachmentRecord::read(&plain) {

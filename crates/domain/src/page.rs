@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::calendar::StoryCalendar;
 use crate::ids::PageId;
 use crate::kind::TemplateSpec;
+use crate::pin::MapSpec;
 use crate::rank::Rank;
 use crate::slug::{FieldKey, KindKey};
 use crate::story_date::StoryDate;
@@ -73,6 +74,9 @@ pub struct PageMeta {
     /// Present only on the story calendar page (kind `calendar`). Added in 0.4.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub calendar: Option<StoryCalendar>,
+    /// Present only on a map page (kind `map`), naming its picture. Added in 0.7 (ADR 0029).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub map: Option<MapSpec>,
     /// Keys this version does not know; written back untouched.
     #[serde(flatten)]
     pub extra: Extra,
@@ -149,6 +153,35 @@ mod tests {
         assert_eq!(written["pov"][1], "b", "unknown list is written back");
         let again: PageMeta = serde_json::from_value(written).unwrap();
         assert_eq!(again, meta, "a second read sees the same metadata");
+    }
+
+    #[test]
+    fn map_key_survives_a_build_that_does_not_know_it() {
+        #[derive(serde::Serialize, serde::Deserialize)]
+        struct Probe {
+            kind: crate::slug::KindKey,
+            #[serde(flatten)]
+            extra: super::Extra,
+        }
+        let text = r#"{"kind":"map","title":"Coast","rank":"V","created":1,"updated":2,
+            "map":{"image":"1pj6se48sc43j6kvzvt5g08jrt","grid":4}}"#;
+        let probe: Probe = serde_json::from_str(text).unwrap();
+        let written: serde_json::Value = serde_json::to_value(&probe).unwrap();
+        let original: serde_json::Value = serde_json::from_str(text).unwrap();
+        assert_eq!(
+            written["map"], original["map"],
+            "the map key is written back"
+        );
+        let meta: PageMeta = serde_json::from_str(text).unwrap();
+        assert!(meta.map.is_some(), "this build reads it");
+    }
+
+    #[test]
+    fn page_without_map_writes_no_map_key() {
+        let meta: PageMeta = serde_json::from_str(STORED).unwrap();
+        assert!(meta.map.is_none());
+        let written = serde_json::to_string(&meta).unwrap();
+        assert!(!written.contains("\"map\""), "no map key is written");
     }
 
     #[test]

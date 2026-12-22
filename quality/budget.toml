@@ -3,7 +3,7 @@
 # Raising a number needs a reason in the commit message.
 
 [rust]
-expect = 8
+expect = 9
 allow = 0
 unsafe = 0
 manifest_allows = 5

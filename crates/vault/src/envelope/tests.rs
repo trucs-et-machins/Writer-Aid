@@ -229,7 +229,11 @@ fn builds_0_3_0_never_list_the_relationship_or_mark_folders() {
             "{folder} unchanged"
         );
     }
-    for (kind, byte) in [(ObjectKind::Relation, 5), (ObjectKind::Mark, 6)] {
+    for (kind, byte) in [
+        (ObjectKind::Relation, 5),
+        (ObjectKind::Mark, 6),
+        (ObjectKind::Pin, 9),
+    ] {
         let new = kind.folder().unwrap();
         assert!(
             released.iter().all(|(_, folder, _)| *folder != new),
