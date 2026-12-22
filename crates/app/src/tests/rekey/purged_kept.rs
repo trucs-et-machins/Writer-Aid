@@ -87,24 +87,35 @@ fn a_purged_picture_stays_purged_and_a_kept_one_opens_after_a_re_key() {
     sync(&laptop, &cloud);
     sync(&laptop, &cloud);
 
-    laptop.ask(&LockVault).unwrap();
-    let vault = open(&laptop, NEW);
+    assert_carried(&laptop, "laptop");
+    assert_carried(&phone, "phone");
+    assert_carried(&tablet, "tablet");
+}
+
+/// Checks the new generation of `device`, which must be unlocked with the new passphrase. Every
+/// device holds the purged picture's gone marker and its blob, present and empty: a purge syncs
+/// its marker and its emptied blob to all devices, and no device has a reason to lack the blob
+/// of a purged picture, so a missing blob fails here. The kept picture's blob holds its bytes.
+fn assert_carried(device: &Device, name: &str) {
+    device.ask(&LockVault).unwrap();
+    let vault = open(device, NEW);
     let marker = read_stored(&vault, ObjectKind::Attachment, &id(PURGED_ID)).unwrap();
-    let marker = AttachmentRecord::read(&marker.expect("the marker is carried")).unwrap();
+    let marker = marker.unwrap_or_else(|| panic!("{name}: the marker is carried"));
+    let marker = AttachmentRecord::read(&marker).unwrap();
     assert!(
         matches!(marker, AttachmentRecord::Gone(_)),
-        "the purged picture is still a gone marker"
+        "{name}: the purged picture is still a gone marker"
     );
     let blob = read_stored(&vault, ObjectKind::Blob, &id(PURGED_ID)).unwrap();
     assert!(
-        blob.is_none_or(|bytes| bytes.is_empty()),
-        "no bytes of the purged picture came back"
+        blob.is_some_and(|bytes| bytes.is_empty()),
+        "{name}: the emptied blob is present and empty"
     );
     let kept = read_stored(&vault, ObjectKind::Blob, &id(KEPT_ID)).unwrap();
     assert!(
         kept.is_some_and(|bytes| bytes.as_slice() == KEPT),
-        "the kept picture opens with its bytes"
+        "{name}: the kept picture opens with its bytes"
     );
     drop(vault);
-    unlock(&laptop, NEW).unwrap();
+    unlock(device, NEW).unwrap();
 }
