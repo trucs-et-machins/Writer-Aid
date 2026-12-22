@@ -74,6 +74,7 @@ const WORDS: [&str; 8] = [
 ];
 
 /// Writes every demo page, mark (setups and payoffs too), device state and relationship through the store.
+/// The demo's pins and pictures stay in memory: no pin file is written.
 pub(crate) fn write(cx: &mut Ctx<'_>, demo: Demo) -> Result<(), ApiError> {
     marks::write(cx, &demo.pages)?;
     ledger::write(cx, &demo.pages)?;
@@ -89,7 +90,7 @@ pub(crate) fn write(cx: &mut Ctx<'_>, demo: Demo) -> Result<(), ApiError> {
         cx.put_relation(relation)?;
     }
     for pin in demo.pins {
-        cx.put_pin(pin)?;
+        cx.state.pins.insert(pin);
     }
     for (image, fact) in demo.pictures {
         cx.state.pictures.insert(image, fact);
