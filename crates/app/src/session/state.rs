@@ -15,6 +15,7 @@ use crate::error::AppError;
 use crate::export;
 use crate::files;
 use crate::import;
+use crate::story_maps;
 use crate::sync;
 use crate::typed_path::{absolute, is_within};
 
@@ -196,6 +197,7 @@ pub(crate) fn import_from_folder(
     let request = Request::new(&ImportFiles {
         files: read.files,
         parent: call.parent,
+        with_pins: story_maps::PICTURES_ON,
     })?;
     let reply = workspace_call(manager, &request)?;
     let mut report: ImportReport =

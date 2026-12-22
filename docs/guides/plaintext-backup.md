@@ -14,17 +14,16 @@ and snapshot as Markdown, readable in any editor, and importable back into a vau
 | Binder › row menu › Import a backup here… | The same, with the top pages placed last inside that page |
 | Settings › Export › Export manuscript, or Binder › book, part or chapter menu › Export manuscript… | Markdown to copy, or a standard manuscript `.docx` saved where you pick (desktop) |
 
-Restoring a whole vault: create a new vault, then import the backup at the top level. The
-new vault's own templates win over the backup's (named in the list of files left out).
-Desktop only for now; Android needs folder access first (see below).
+Restoring a whole vault: a new vault, then the backup imported at the top level; the vault's own
+templates win (named). Desktop only; Android needs folder access (below).
 
 An export goes into a new or empty folder, or replaces an earlier export **of the same
 scope** (whole vault over whole vault, the same part over itself). A part is never written
 over a whole backup, nor the other way round: "this folder holds a different backup".
 
-The `.docx` (Shunn format, `wa_domain::manuscript_docx`, a stored zip written without a
-dependency) is not a backup: one file, never imported, written outside the app's data and
-the sync folder. Name, contact and font stay in this device's settings file (plain JSON).
+The `.docx` (Shunn format, `wa_domain::manuscript_docx`) is not a backup: one file, never
+imported, written outside the app's data and the sync folder. Name, contact and font stay in
+this device's settings file (plain JSON).
 
 ## Layout (format 1)
 
@@ -32,6 +31,7 @@ the sync folder. Name, contact and font stay in this device's settings file (pla
 backup/
 ├── writer-aid-export.json            manifest: "writer-aid-export": 1, version, date, scope, counts
 ├── writer-aid-marks.json             reading marks of the exported pages (only when there are any)
+├── writer-aid-pins.json              pins of the exported maps (format 2 only, see below)
 ├── .writer-aid-export                files the app wrote (so a new export may replace them)
 ├── Manuscript/
 │   └── 01 The Salt Road/
@@ -77,6 +77,10 @@ Setups and payoffs are marks of kinds `setup` and `payoff`; a payoff also has `p
 setup's old id, which import maps to the setup's new id, or drops (an orphan) when the setup
 is not imported ([ADR 0025](../adr/0025-setup-payoff-ledger.md)).
 
+**Maps and pins (0.7).** A map keeps its picture id; pictures are not in the backup (the export asks first).
+Pins sit in `writer-aid-pins.json` with plain readable labels; a backup with pins is **format 2**, which only
+0.7 or later imports. Without pins it stays format 1, byte for byte; import leaves out pins with no page or map.
+
 **Editing a backup by hand:** edit title, tags, aliases, synopsis, status and body freely
 (a byte order mark, CRLF lines and one-line lists like `tags: [a, "b, c"]` are fine). Sheet
 field values come from the `writer-aid` line: the readable `home: "[[Port Haven]]"` lines
@@ -115,11 +119,11 @@ first page and the pages after it, and delete the partial copy before retrying.
 
 ## Change the export format
 
-Treat it like the vault format ([guide](change-the-vault-format.md)), with smaller stakes:
+Like the vault format ([guide](change-the-vault-format.md)), with smaller stakes:
 
 - **Additive** (keeps format 1): a new optional front matter key or manifest key that older
   readers may ignore. Readers must keep ignoring keys they do not know.
-- **Format 2**: renaming or removing a key, changing a value's meaning, or another layout.
+- **Format 2**: renaming or removing a key, changing a value's meaning, another layout, or pins.
   Raise `EXPORT_FORMAT`, keep reading format 1, and write an ADR.
 - After either: update `crates/domain/tests/snapshots/` (`INSTA_UPDATE=always cargo test -p
   wa-domain --test export`, review the diff) and add a fixture.

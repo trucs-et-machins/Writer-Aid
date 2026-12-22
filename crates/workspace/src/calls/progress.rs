@@ -82,7 +82,10 @@ pub(crate) fn markdown(state: &State) -> ExportedFiles {
         .into_iter()
         .map(|file| (file.path, file.content))
         .collect();
-    ExportedFiles { files }
+    ExportedFiles {
+        files,
+        ..ExportedFiles::default()
+    }
 }
 
 /// The manuscript under `root` as one document.

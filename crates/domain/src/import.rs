@@ -15,7 +15,8 @@ use serde::{Deserialize, Serialize};
 
 use self::links::Targets;
 use crate::export::{
-    BackupMark, ExportManifest, FORMAT_KEY, MANIFEST_FILE, MARKS_FILE, SNAPSHOT_OF_KEY, read_marks,
+    BackupMark, BackupPin, ExportManifest, FORMAT_KEY, MANIFEST_FILE, MARKS_FILE, PINS_FILE,
+    SNAPSHOT_OF_KEY, read_marks, read_pins,
 };
 use crate::ids::{MarkId, PageId, SnapshotId};
 use crate::mark::Mark;
@@ -66,6 +67,8 @@ pub struct ReadBackup {
     pub snapshots: Vec<ReadSnapshot>,
     /// Reading marks of the marks file, with their old ids; ids are unique.
     pub marks: Vec<BackupMark>,
+    /// Pins of the pins file, with their old ids; ids are unique.
+    pub pins: Vec<BackupPin>,
     /// Files left out.
     pub skipped: Vec<SkippedFile>,
 }
@@ -88,6 +91,13 @@ pub fn read_backup(files: &[(String, String)], now: Timestamp) -> ReadBackup {
                 backup.marks = marks.into_iter().filter(|m| seen.insert(m.id)).collect();
                 if bad > 0 {
                     skip(&mut backup, path, "some marks could not be read");
+                }
+            },
+            Ok(Read::Pins(pins, bad)) => {
+                let mut seen = BTreeSet::new();
+                backup.pins = pins.into_iter().filter(|p| seen.insert(p.id)).collect();
+                if bad > 0 {
+                    skip(&mut backup, path, "some pins could not be read");
                 }
             },
             Ok(Read::Page(read)) if pages.insert(read.page.id) => backup.pages.push(read),
@@ -174,6 +184,7 @@ pub fn rebind_marks(
 enum Read {
     Manifest(Option<u32>, Option<Box<ExportManifest>>),
     Marks(Vec<BackupMark>, usize),
+    Pins(Vec<BackupPin>, usize),
     Page(ReadPage),
     Snapshot(Snapshot),
 }
@@ -191,6 +202,10 @@ fn read_file(path: &str, text: &str, now: Timestamp) -> Result<Read, front::Why>
     if path == MARKS_FILE {
         let (marks, bad) = read_marks(text).ok_or("the marks file is damaged")?;
         return Ok(Read::Marks(marks, bad));
+    }
+    if path == PINS_FILE {
+        let (pins, bad) = read_pins(text).ok_or("the pins file is damaged")?;
+        return Ok(Read::Pins(pins, bad));
     }
     let name = path.rsplit('/').next().unwrap_or(path);
     let stem = name.strip_suffix(".md").ok_or("not a Markdown file")?;
