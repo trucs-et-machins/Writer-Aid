@@ -14,6 +14,8 @@ use crate::paths::Slot;
 use crate::session::SessionManager;
 use crate::sync::rekeyed::{self, generation};
 
+mod switch;
+
 /// Why a re-key stops when another one switched first.
 pub(crate) const LOST: &str = "another device re-keyed this vault first. Nothing of yours \
      was lost: lock, then unlock with the passphrase set there";
@@ -41,46 +43,25 @@ pub(super) fn publish(
         match put_once(remote, &format!("{place}/{path}"), bytes) {
             Ok(true) => {},
             Ok(false) => {
-                let switched = match since {
+                let known = match since {
                     Some(known) => known,
                     None => journal.switching && switched(remote, stage)?,
                 };
-                since = Some(switched);
-                if !switched {
+                since = Some(known);
+                if !known {
                     return Err(VaultError::Damaged.into());
                 }
             },
-            Err(_) if path.starts_with("blobs/") => {
+            Err(AppError::Sync(SyncError::Protocol(_) | SyncError::Offline(_)))
+                if wa_sync::is_blob(path) =>
+            {
                 log::warn!("an image could not be sent to the place yet: a later sync sends it");
             },
             Err(err) => return Err(err),
         }
         manager.lock().rekey.done = u32::try_from(done + 1).unwrap_or(u32::MAX);
     }
-    let header = std::fs::read(stage.join(HEADER_FILE))?;
-    let new = Header::parse_in(&header, Format::V3)?;
-    let nested = old.format() == Format::V3;
-    if nested {
-        let path = format!("{place}/{HEADER_FILE}");
-        if !put_once(remote, &path, &header)? && !names_stage(&remote.get(&path)?.0, &header) {
-            return Err(VaultError::Damaged.into());
-        }
-    }
-    if !journal.switching {
-        journal.switching = true;
-        super::journal::save(&manager.paths, journal)?;
-    }
-    if nested {
-        let path = header_path(&manager.paths.slot(), old);
-        return switch_onward(remote, (&path, old), &new);
-    }
-    let path = format!("{FORMAT3_DIR}/{HEADER_FILE}");
-    match remote.put(&path, &header, &Expect::Absent) {
-        Ok(_rev) => Ok(()),
-        Err(SyncError::Conflict(_)) if names_stage(&remote.get(&path)?.0, &header) => Ok(()),
-        Err(SyncError::Conflict(_)) => Err(AppError::invalid(LOST)),
-        Err(err) => Err(err.into()),
-    }
+    switch::switch_place(manager, remote, journal, (&place, stage, old))
 }
 
 /// How often the switch tries again while the old header keeps changing (slots joined).

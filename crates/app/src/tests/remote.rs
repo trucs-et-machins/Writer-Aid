@@ -35,6 +35,7 @@ struct State {
     cut_after_put: Option<String>,
     lists: usize,
     refuse_blobs: bool,
+    fail_blobs_io: bool,
     log: Vec<(String, String)>,
 }
 
@@ -56,6 +57,11 @@ impl Cloud {
     /// Refuses every blob upload and download with a per-file refusal (Protocol).
     pub(crate) fn refuse_blobs(&self, on: bool) {
         self.0.lock().unwrap().refuse_blobs = on;
+    }
+
+    /// Makes every blob upload fail with a local I/O error, which the place is not at fault for.
+    pub(crate) fn fail_blob_uploads_with_io(&self, on: bool) {
+        self.0.lock().unwrap().fail_blobs_io = on;
     }
 
     /// How many listings the place has answered so far.
@@ -139,6 +145,12 @@ impl Cloud {
         state.log.push((op.to_owned(), path.to_owned()));
         if state.refuse_blobs && path.contains("blobs/") && (upload || op == "get") {
             return Err(SyncError::Protocol("synthetic refusal".to_owned()));
+        }
+        if state.fail_blobs_io && path.contains("blobs/") && upload {
+            return Err(SyncError::io(
+                std::path::Path::new(path),
+                std::io::Error::other("synthetic failure"),
+            ));
         }
         Ok(())
     }
