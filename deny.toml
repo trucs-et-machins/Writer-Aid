@@ -36,7 +36,7 @@ allow = [
     "BSL-1.0",
 ]
 confidence-threshold = 0.93
-# Dev-only test encoder in wa-app; the IJG licence is permissive (see ADR 0028).
+# JPEG encoder used by picture cleaning in wa-app; the IJG licence is permissive (see ADR 0028).
 [[licenses.exceptions]]
 crate = "jpeg-encoder"
 allow = ["IJG"]

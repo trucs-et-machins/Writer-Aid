@@ -12,7 +12,7 @@ mod export;
 mod fence;
 mod files;
 mod hardening;
-#[expect(dead_code, reason = "the picture gate has no caller until the next PR")]
+#[expect(dead_code, reason = "picture cleaning has no caller until the import")]
 mod images;
 mod import;
 mod load;

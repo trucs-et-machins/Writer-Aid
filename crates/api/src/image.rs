@@ -47,11 +47,11 @@ pub enum PictureRefusal {
     Animated,
     /// The JPEG uses four colour components.
     Cmyk,
-    /// The picture decodes to more than 160 MiB.
+    /// Decoding needs too much memory: over 160 MiB of pixels, or over about 400 MiB for a progressive JPEG.
     TooLargeDecoded,
     /// A PNG with transparency is over 8 MiB. Produced by the import, not by the pick.
     TransparentTooBig,
-    /// The file is damaged, cannot be read, or is not a regular file.
+    /// The file is damaged, of a rare kind the app doesn't read (12-bit JPEG, over 100 scans), can't be written again, or is not a regular file.
     Unreadable,
 }
 
