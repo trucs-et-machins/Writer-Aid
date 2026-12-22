@@ -183,6 +183,7 @@ pub(super) fn carry_copy(
     let tag = old.vault_id().to_string();
     for folder in ObjectKind::SYNCED
         .into_iter()
+        .filter(|kind| !images::IMAGE_KINDS.contains(kind))
         .filter_map(ObjectKind::folder)
     {
         for entry in listed(&old_paths.vault().join(folder))? {

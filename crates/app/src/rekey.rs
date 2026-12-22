@@ -90,5 +90,8 @@ pub(crate) fn status(manager: &SessionManager) -> RekeyStatus {
         problem: progress.problem,
         rekeyed: paths.active() == Format::V3,
         old_folder: !paths.older().is_empty(),
+        skipped_images: journal.as_ref().map_or(0, |journal| {
+            u32::try_from(journal.skipped.len()).unwrap_or(u32::MAX)
+        }),
     }
 }

@@ -63,7 +63,12 @@ flowchart LR
 - `FolderRemote` never creates its root. Every name of a path it touches passes
   `fsx::plain_name` (stricter on Windows). Tests that make files unreadable by mode are `cfg(unix)`.
 - **Never overwrite blindly.** Every `put` carries an `Expect`; every `delete` a revision.
-- **Image blobs** (`blobs/<id>.wa`, `layout::is_blob`) are not in `DIRS` yet. The rules below apply to them as soon as the folder joins: a round sends and receives every other file first, blobs last. An Offline, Protocol or Unreadable error on one blob names it failed (tried next round); the first such error in a round stops the other blobs, so a gone remote is asked once. Pages go on. A blob download is capped at `wa_vault::envelope_max(Blob)` (`dropbox::download_cap`); other downloads keep the 256 MiB limit.
+- **Image blobs** (`blobs/<id>.wa`, `layout::is_blob`) sync with `DIRS` (ADR 0027). A round sends and receives every other file first, blobs last. An Offline error on one blob skips it (it waits for the next round, not named failed); two Offline results in a row stop the other blobs of that round, and a success resets the count. A Protocol or Unreadable error names the blob failed (tried next round). Pages go on. A blob the sink finds to be the same image as ours (`ConflictSink::same_image`) is agreed at the remote's revision, with no copy and no write. A blob the sink cannot check yet (a locked vault answers `Conflict`) is skipped on install and comes in a later round, like a blob that fetch skips. A blob download is capped at `wa_vault::envelope_max(Blob)` (`dropbox::download_cap`); other downloads keep the 256 MiB limit.
+- **Image merge rules** (`engine/merge.rs`, `blob_plan`, `write_once_plan`): a blob that does
+  not open (`Unreadable`) never replaces a live one, and two damaged copies are `Damaged`;
+  a live copy beats an unreadable one on either side. Two live copies of one id that differ
+  are a clash (`same_image` = `Some(false)`): the sync stops on that path, never choosing.
+  Attachments are write-once: a live copy beats a `Gone` one on either side.
 - **Blob hash cache**: a stored hash is reused only if length, inode, mtime and ctime match, the hash was taken more than 2 s after the file's mtime (coarse-clock margin), and the hash time is not in the future. Windows' std has no file id or change time, so there every blob is read. Any missing field or damaged cache means reading again. `state.json` is unchanged because v0.6.1 refuses unknown keys (`deny_unknown_fields`); the cache is in a sidecar.
 - Only layout paths sync (`vault.json`, `pages|snapshots|devices|relations|marks/<id>.wa`); the
   rest is ignored. Builds 0.3.0 and older know neither `relations/` nor `marks/` and so ignore

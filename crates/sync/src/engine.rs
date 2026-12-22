@@ -12,17 +12,23 @@ mod sink;
 mod steps;
 
 #[cfg(test)]
+mod attachment_tests;
+#[cfg(test)]
 mod blob_more_tests;
 #[cfg(test)]
 mod blob_tests;
 #[cfg(test)]
 mod blocked_tests;
 #[cfg(test)]
+mod damaged_blob_tests;
+#[cfg(test)]
 mod failed_tests;
 #[cfg(test)]
 mod fault_tests;
 #[cfg(test)]
 mod header_tests;
+#[cfg(test)]
+mod image_clash_tests;
 #[cfg(test)]
 mod model;
 #[cfg(test)]
@@ -178,6 +184,12 @@ fn reconcile(
         (None, None) => round.state.clear_base(path),
         (None, Some(_)) => steps::download(round, path),
         (Some(hash), None) => steps::upload(round, path, hash),
+        (Some(hash), Some(_)) if layout::is_blob(path) && (edited || remote_changed) => {
+            if steps::same_blob(round, path, hash)? {
+                return Ok(());
+            }
+            merge::merge(round, path, hash, edited)
+        },
         (Some(hash), Some(_)) if edited || remote_changed => {
             merge::merge(round, path, hash, edited)
         },

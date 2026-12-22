@@ -1,5 +1,5 @@
 //! A round with image blobs: blobs go last, and one refused blob waits without stalling the
-//! rest. Blobs are not in the synced folders yet, so these drive the round directly.
+//! rest. These drive the round directly, with a remote that refuses chosen blobs.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
@@ -156,11 +156,11 @@ fn a_refused_blob_waits_and_the_others_go_on() {
     assert!(report.uploaded.contains(&page(1)), "pages still sent");
     assert!(report.uploaded.contains(&page(2)), "pages still sent");
     assert_eq!(remote.asked, blobs, "one Offline does not stop the others");
-    assert_eq!(
-        report.failed,
-        [blob(1)],
-        "only the blob that failed is named"
+    assert!(
+        report.failed.is_empty(),
+        "an offline blob is waiting, not failed"
     );
+    assert!(report.skipped.contains(&blob(1)), "blob 1 waits");
     assert!(report.uploaded.contains(&blob(2)), "blob 2 sent");
     assert!(report.uploaded.contains(&blob(3)), "blob 3 sent");
     let (again_result, again) = round(&mut replica, &mut store, &blobs);
@@ -191,7 +191,10 @@ fn offline_stops_the_blobs_after_two_in_a_row() {
     result.unwrap();
     assert_eq!(remote.asked.len(), 2, "two attempts, then the rest wait");
     assert!(report.uploaded.contains(&page(1)), "the page went on");
-    assert_eq!(report.failed, [blob(1), blob(2)], "the two that failed");
+    assert!(
+        report.failed.is_empty(),
+        "offline blobs wait, they are not failed"
+    );
     assert_eq!(report.skipped.len(), 20, "every blob waits");
 }
 

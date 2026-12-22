@@ -7,8 +7,9 @@ use std::sync::{Arc, MutexGuard};
 
 use secrecy::SecretString;
 use wa_api::{RekeyStatus, RemoteKind, ResumeRekey, StartRekey};
-use wa_vault::{Format, Vault, fsx, rekey};
+use wa_vault::{Format, Vault, fsx, rekey_report};
 
+use super::images;
 use super::journal::{self, Journal};
 use super::{Progress, place, status};
 use crate::error::AppError;
@@ -41,7 +42,9 @@ pub(crate) fn start(manager: &SessionManager, call: StartRekey) -> Result<RekeyS
     send_first(manager, &rounds)?;
     journal::drop_stage(paths)?;
     let kdf = manager.fence.kdf()?;
-    let (staged, _words) = rekey(&old, &journal::stage(paths), &new, kdf)?;
+    let done = rekey_report(&old, &journal::stage(paths), &new, kdf)?;
+    let staged = done.vault;
+    let skipped = images::skipped_ids(&done.skipped);
     let total = journal::files(&journal::stage(paths))?
         .len()
         .saturating_sub(1);
@@ -53,6 +56,7 @@ pub(crate) fn start(manager: &SessionManager, call: StartRekey) -> Result<RekeyS
             total,
             switching: false,
             words: false,
+            skipped,
         },
     )?;
     log::info!("re-key staged: {total} files to send");

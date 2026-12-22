@@ -153,6 +153,10 @@ pub struct RekeyStatus {
     pub rekeyed: bool,
     /// The folder of the old key is still here.
     pub old_folder: bool,
+    /// Images the re-key left out because they are damaged or missing here (their ids are
+    /// kept in the re-key's state). Absent in replies of older builds.
+    #[serde(default)]
+    pub skipped_images: u32,
 }
 
 /// The steps of a re-key.

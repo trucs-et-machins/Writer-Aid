@@ -88,7 +88,7 @@ pub(crate) fn remove_old(
             .ok_or_else(|| AppError::invalid("sync must work to remove the old folder"))?;
         let checked = images::bring_across(manager, paths, &older)
             .and_then(|()| images::check(manager, paths, &older, Some(&mut *remote), confirmed));
-        let removed = checked.and_then(|()| remove_there(paths, &mut *remote, &older));
+        let removed = checked.and_then(|()| remove_there(paths, &mut *remote, &older, confirmed));
         manager.lock().live = Some(remote);
         removed?;
     } else {
@@ -119,7 +119,12 @@ fn refuse_behind(manager: &SessionManager) -> Result<(), AppError> {
 
 /// Deletes every file of the older generations' folders of the place but their headers,
 /// once each one's stub there leads to the vault in use: older versions must still stop.
-fn remove_there(paths: &Paths, remote: &mut dyn Remote, older: &[Paths]) -> Result<(), AppError> {
+fn remove_there(
+    paths: &Paths,
+    remote: &mut dyn Remote,
+    older: &[Paths],
+    confirmed: &[String],
+) -> Result<(), AppError> {
     let current = rekeyed::local_header(paths)?;
     let now = paths.slot();
     for slot in older {
@@ -139,9 +144,14 @@ fn remove_there(paths: &Paths, remote: &mut dyn Remote, older: &[Paths]) -> Resu
             "the old folder of the sync place does not say the vault moved: nothing was removed",
         ));
     }
-    for scope in moved {
+    let mut listings = Vec::with_capacity(moved.len());
+    for scope in &moved {
+        listings.push(Versioned::scoped(&mut *remote, scope.clone()).list()?);
+    }
+    images::refuse_unplaced(paths, remote, &listings, confirmed)?;
+    for (scope, listed) in moved.into_iter().zip(listings) {
         let mut old = Versioned::scoped(&mut *remote, scope);
-        for entry in old.list()? {
+        for entry in listed {
             if entry.path != HEADER_FILE && !entry.unreadable {
                 old.delete(&entry.path, &entry.rev)?;
             }

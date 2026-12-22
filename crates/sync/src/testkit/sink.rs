@@ -58,6 +58,8 @@ pub(crate) struct Kept {
     pub(crate) key: Key,
     /// The working copy.
     pub(super) root: PathBuf,
+    /// What `same_image` answers for every blob (`None` by default).
+    pub(crate) same_images: Option<bool>,
 }
 
 /// Whether a test sink lets a round start on an empty remote.
@@ -111,7 +113,14 @@ impl ConflictSink for Kept {
         self.starts == Starts::Empty
     }
 
+    fn same_image(&self, _path: &str, _ours: &[u8], _theirs: &[u8]) -> Option<bool> {
+        self.same_images
+    }
+
     fn check(&mut self, path: &str, theirs: &[u8]) -> Result<(), SyncError> {
+        if crate::layout::is_blob(path) && theirs.starts_with(DAMAGED) {
+            return Err(SyncError::unreadable(path, "damaged"));
+        }
         let damaged = path == HEADER && theirs.starts_with(DAMAGED);
         if theirs.starts_with(FOREIGN) || damaged {
             return Err(SyncError::Refused);

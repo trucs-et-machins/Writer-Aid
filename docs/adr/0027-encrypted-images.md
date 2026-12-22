@@ -24,9 +24,10 @@
      at that size. Transport and download limits must use the largest valid envelope of the
      kind (about 16.5 MiB for a blob), not 16 MiB, so no valid blob is refused in transit. The 8 MiB limit on the cleaned picture is set by the image pipeline,
      not by the vault.
-  4. **Kinds 7 and 8 are not synced yet.** They are not in `ObjectKind::SYNCED` nor in
-     the sync folder list, so no release writes or reads these folders. Until a later PR
-     adds them, an app of this version and an older one never see each other's images.
+  4. **Kinds 7 and 8 are synced.** They are in `ObjectKind::SYNCED` and the sync folder
+     list (`attachments/`, `blobs/`). A build older than this one (v0.6.1 and before) ignores
+     both folders, so it never sees these images. A re-key copies blobs once, write-once;
+     an image that cannot be opened stays in the old folder for the image check.
   5. **Old apps.** *Comes later:* a re-key carries kinds 7 and 8 into the new vault
      folder, never into `kept/`; remove-old refuses while an image known here is missing
      from the new generation; a device check refuses the first import while a listed
@@ -82,3 +83,18 @@
   older key into its `kept/` (ADR 0026), so the winner carries them.
   Not yet done: a Dropbox-level test of remove-old, and a test of several missed re-keys
   through the real path (the chain is walked; remove-old brings across every older folder).
+- **Update (2026-12-22, PR 88 review):** v0.6.1's own "Remove old folder" does not know
+  images: it removes them from the old scope of the shared place. So every device must be
+  updated before the first image is made; the device check of the next PR enforces it, and
+  it is not in this PR.
+  Sync and re-key now treat image blobs differently from pages. A blob that does not open
+  is set aside under `kept/`, never written over; a blob that opens on one side and not on
+  the other is kept as it opens. Two copies of one image that both open and differ are a
+  clash, and the sync refuses to choose. Attachments are write-once: a copy that is gone
+  on one side loses to the live copy on the other. A blob the place refuses does not stop a
+  re-key: the new folder gets it, a later sync sends it, and remove-old waits (`NotCopied`)
+  until the place takes it. An image that is lost everywhere is named in the start reply
+  (`skipped_images`), not silently dropped.
+  Accepted: two neighbouring blobs that always get a 5xx hold up the later ones in a round.
+  Not here: showing waiting images on the sync screen, and the folder remote reading every
+  blob each round.

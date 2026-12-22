@@ -10,7 +10,15 @@ use crate::error::SyncError;
 /// The vault header, the only synced file outside a folder.
 pub(crate) const HEADER: &str = "vault.json";
 /// Folders whose `<id>.wa` files are synced.
-pub(crate) const DIRS: [&str; 5] = ["pages", "snapshots", "devices", "relations", "marks"];
+pub(crate) const DIRS: [&str; 7] = [
+    "pages",
+    "snapshots",
+    "devices",
+    "relations",
+    "marks",
+    "attachments",
+    "blobs",
+];
 const ID_LEN: usize = 26;
 const ID_ALPHABET: &str = "0123456789abcdefghjkmnpqrstvwxyz";
 
@@ -35,13 +43,23 @@ pub(crate) fn is_generation(name: &str) -> bool {
     is_id(name)
 }
 
-/// The folder of image blobs (ADR 0027). Not in [`DIRS`] yet: its files do not sync until
-/// the folder is added, and the rules for blobs apply from then on.
+/// The folder of image blobs (ADR 0027), synced with [`DIRS`]. Blobs follow the rules of
+/// the engine's blob path: last in a round, one failure at a time.
 pub(crate) const BLOB_DIR: &str = "blobs";
+
+/// True for `attachments/<id>.wa`, the metadata of an image: write-once, live and then gone.
+pub(crate) fn is_attachment(path: &str) -> bool {
+    let mut parts = path.rsplit('/');
+    let file = parts.next();
+    parts.next() == Some("attachments")
+        && file
+            .and_then(|name| name.strip_suffix(".wa"))
+            .is_some_and(is_id)
+}
 
 /// True for `blobs/<id>.wa`, an image blob. Blobs are larger, come last in a round and
 /// have their hashes kept (see `local::blob_cache`).
-pub(crate) fn is_blob(path: &str) -> bool {
+pub fn is_blob(path: &str) -> bool {
     let mut parts = path.rsplit('/');
     let file = parts.next();
     parts.next() == Some(BLOB_DIR)

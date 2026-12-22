@@ -66,6 +66,7 @@ pub(crate) fn carry(
         match stored_ids(old, kind) {
             Ok(ids) => ids
                 .iter()
+                .filter(|id| !(kind == ObjectKind::Blob && removed_here(old, id)))
                 .for_each(|id| carry_one((old, new, new_kept), kind, id, &mut carried)),
             Err(_) => carried.failed = carried.failed.saturating_add(1),
         }
@@ -74,6 +75,16 @@ pub(crate) fn carry(
         carry_file((old, new), kind, &id, &file, &mut carried);
     }
     carried
+}
+
+/// Whether the old metadata of `id` is a gone marker: its blob is not carried (ADR 0027).
+fn removed_here(old: &Vault, id: &[u8; 16]) -> bool {
+    let object = Id::<()>::from_bytes(*id);
+    let Ok(Some(plain)) = read_stored(old, ObjectKind::Attachment, &object) else {
+        return false;
+    };
+    serde_json::from_slice::<serde_json::Value>(&plain)
+        .is_ok_and(|json| json.get("state").and_then(serde_json::Value::as_str) == Some("gone"))
 }
 
 /// Seals the images of a generation that lost a race (ADR 0026) under `older`, into `kept`
@@ -195,14 +206,7 @@ fn set_aside(new: &Vault, kept: &Path, kind: ObjectKind, id: &[u8; 16]) -> io::R
     let folder = kind.folder().unwrap_or_default();
     let object = Id::<()>::from_bytes(*id);
     let from = new.dir().join(folder).join(format!("{object}.wa"));
-    fs::create_dir_all(kept)?;
-    let to = (0..u32::MAX)
-        .map(|n| match n {
-            0 => kept.join(format!("{folder}-{object}-damaged.wa")),
-            n => kept.join(format!("{folder}-{object}-damaged-{n}.wa")),
-        })
-        .find(|path| !path.exists())
-        .ok_or(io::ErrorKind::AlreadyExists)?;
+    let to = crate::paths::free_damaged_name(kept, kind, id)?;
     fs::rename(from, to)
 }
 

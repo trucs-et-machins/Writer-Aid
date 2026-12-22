@@ -6,6 +6,7 @@ use super::sink::{Content, Standing};
 use super::steps::{agree, fetch, install, send};
 use super::{Round, There, ours, skip, still, there};
 use crate::error::SyncError;
+use crate::layout;
 use crate::lineage::Relation;
 
 /// Both sides have the path, and a side changed: fetch theirs and follow the [`plan`].
@@ -28,7 +29,10 @@ pub(super) fn merge(
     if mine == theirs {
         return agree(round, path, &theirs, rev);
     }
-    match decide(round, path, &mine, &theirs, standing(round, path, edited)) {
+    let plan = blob_plan(round, path, &mine, &theirs)
+        .or_else(|| write_once_plan(round, path, &mine, &theirs))
+        .unwrap_or_else(|| decide(round, path, &mine, &theirs, standing(round, path, edited)));
+    match plan {
         Plan::Wait => skip(round, path),
         Plan::Damaged => fail(round, path),
         Plan::Theirs => install(round, path, &theirs, rev)?,
@@ -61,6 +65,42 @@ fn standing(round: &Round<'_>, path: &str, edited: bool) -> Standing {
         Standing::Edited
     } else {
         Standing::Untouched
+    }
+}
+
+/// The plan when one or both image blob versions do not open (ADR 0027): a damaged version
+/// never replaces a good one, so the good one is sent over a damaged remote, and the good
+/// remote one is taken with the damaged local one set aside. Two damaged versions fail.
+/// `None` when both open: the usual decision applies.
+fn blob_plan(round: &Round<'_>, path: &str, mine: &[u8], theirs: &[u8]) -> Option<Plan> {
+    if !layout::is_blob(path) {
+        return None;
+    }
+    match (
+        round.sink.inspect(path, mine),
+        round.sink.inspect(path, theirs),
+    ) {
+        (Content::Unreadable, Content::Unreadable) => Some(Plan::Damaged),
+        (Content::Unreadable, Content::Live) => Some(Plan::KeepOurs),
+        (Content::Live, Content::Unreadable) => Some(Plan::Ours),
+        _ => None,
+    }
+}
+
+/// The plan when one attachment version is gone and the other live (ADR 0027): the metadata
+/// is write-once, so the gone marker replaces the live record in either direction, and no
+/// copy is kept. `None` for every other case.
+fn write_once_plan(round: &Round<'_>, path: &str, mine: &[u8], theirs: &[u8]) -> Option<Plan> {
+    if !layout::is_attachment(path) {
+        return None;
+    }
+    match (
+        round.sink.inspect(path, mine),
+        round.sink.inspect(path, theirs),
+    ) {
+        (Content::Live, Content::Gone) => Some(Plan::Theirs),
+        (Content::Gone, Content::Live) => Some(Plan::Ours),
+        _ => None,
     }
 }
 

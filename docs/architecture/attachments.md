@@ -10,7 +10,7 @@ changing any of it.
 
 | Kind byte | Kind | Folder | Holds | Written |
 |---|---|---|---|---|
-| 7 | `Attachment` | `attachments/` | An image's metadata: live `{state:"live", id, name, mime, width, height, bytes, sha256, created, extra}`, or marker `{state:"gone", id, deleted}` | Like any record, replaced by a newer version. *Shape comes later (the app).* |
+| 7 | `Attachment` | `attachments/` | An image's metadata: live `{state:"live", id, name, mime, width, height, bytes, sha256, created, extra}`, or marker `{state:"gone", id, deleted}` | Replaced by a newer version, except that a live copy beats a gone one on either side (sync merge). *Shape comes later (the app).* |
 | 8 | `Blob` | `blobs/` | The cleaned image bytes, at most 16 MiB of content | Once only: `write_new_object`. Never replaced. |
 
 - Neither kind is in `ObjectKind::SYNCED` or in the sync folder list (`crates/sync/src/layout.rs`,

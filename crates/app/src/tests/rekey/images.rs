@@ -22,14 +22,28 @@ use crate::tests::PASSPHRASE;
 /// The raw id of the image the tests write.
 pub(super) const IMAGE: [u8; 16] = [9; 16];
 
-/// Writes an image into the locked `device`'s folder: its metadata (`state`) and bytes.
-fn picture_on(device: &Device, state: &str) {
+/// Writes an image into the locked `device`'s folder: its metadata (`state`) and bytes, unless
+/// a sync already brought them (blobs and metadata are synced now).
+pub(super) fn picture_on(device: &Device, state: &str) {
     device.ask(&LockVault).unwrap();
     let vault = open(device, PASSPHRASE);
     let id = Id::<()>::from_bytes(IMAGE);
     let meta = format!(r#"{{"state":"{state}","name":"Map","id":"{id}"}}"#);
-    write_new_object(&vault, ObjectKind::Attachment, &id, meta.as_bytes()).unwrap();
-    write_new_object(&vault, ObjectKind::Blob, &id, b"picture bytes").unwrap();
+    if vault.holds_file(ObjectKind::Attachment, &id) {
+        let held = read_stored(&vault, ObjectKind::Attachment, &id)
+            .unwrap()
+            .unwrap();
+        let json: serde_json::Value = serde_json::from_slice(held.as_slice()).unwrap();
+        assert_eq!(
+            json["state"], state,
+            "the metadata found is the state asked for"
+        );
+    } else {
+        write_new_object(&vault, ObjectKind::Attachment, &id, meta.as_bytes()).unwrap();
+    }
+    if !vault.holds_file(ObjectKind::Blob, &id) {
+        write_new_object(&vault, ObjectKind::Blob, &id, b"picture bytes").unwrap();
+    }
     drop(vault);
     unlock(device, PASSPHRASE).unwrap();
 }
@@ -81,18 +95,29 @@ pub(super) fn new_image_opens(device: &Device) -> bool {
 }
 
 #[test]
-fn remove_old_names_a_lost_image_and_goes_on_once_the_writer_confirms_it() {
+fn remove_old_goes_on_once_the_image_reached_the_place() {
     let cloud = Cloud::default();
     let (laptop, _phone, _tablet) = rekeyed(&cloud, "live", |_| {});
-    let refused = laptop.ask(&RemoveOldVault);
+    let name = format!("{}.wa", Id::<()>::from_bytes(IMAGE));
+    let placed = |folder: &str| {
+        cloud
+            .raw()
+            .keys()
+            .any(|path| path.ends_with(&format!("{folder}/{name}")))
+    };
     assert!(
-        refused.is_err(),
-        "the laptop's image is not in the place yet"
+        placed("attachments") && placed("blobs"),
+        "the place lists both files"
     );
-    let removed = laptop.ask(&ConfirmRemoveOldVault {
-        acknowledge: vec![],
-    });
-    assert!(removed.is_err(), "an empty confirmation is never the list");
+    let removed = laptop.ask(&RemoveOldVault).unwrap();
+    assert!(
+        !removed.old_folder,
+        "the image is in the place: nothing waits"
+    );
+    assert!(
+        new_image_opens(&laptop),
+        "the image stays in the new folder"
+    );
 }
 
 #[test]
@@ -169,12 +194,7 @@ fn a_damaged_new_copy_is_set_aside_and_written_again_before_the_check() {
     wa_vault::fsx::write_atomic(&damaged, b"damaged").unwrap();
     unlock(&laptop, NEW).unwrap();
     sync(&laptop, &cloud);
-    let refused = laptop.ask(&RemoveOldVault).unwrap_err();
-    assert_eq!(
-        refused,
-        ApiError::RemoveOld(RemoveOldRefusal::NotCopied { count: 1 }),
-        "the place does not hold it yet: never a confirmation over a good older copy"
-    );
+    laptop.ask(&RemoveOldVault).unwrap();
     assert!(
         new_image_opens(&laptop),
         "the good older copy was written again"
@@ -185,64 +205,4 @@ fn a_damaged_new_copy_is_set_aside_and_written_again_before_the_check() {
         .kept()
         .join(format!("blobs-{}-damaged.wa", Id::<()>::from_bytes(IMAGE)));
     assert_eq!(fs::read(set_aside).unwrap(), b"damaged");
-}
-
-#[test]
-fn an_image_missing_from_the_place_refuses_remove_old_without_a_confirmation() {
-    let cloud = Cloud::default();
-    let (laptop, _phone, _tablet) = rekeyed(&cloud, "live", |_| {});
-    let refused = laptop.ask(&RemoveOldVault).unwrap_err();
-    assert_eq!(
-        refused,
-        ApiError::RemoveOld(RemoveOldRefusal::NotCopied { count: 1 }),
-        "the sync of the next release brings it to the place: no confirmation helps"
-    );
-    let still = laptop
-        .ask(&ConfirmRemoveOldVault {
-            acknowledge: vec![],
-        })
-        .unwrap_err();
-    assert_eq!(still, refused);
-}
-
-/// The tests that need a file made unreadable, which only Unix can do.
-#[cfg(unix)]
-mod unix {
-    use std::fs;
-    use std::os::unix::fs::PermissionsExt;
-
-    use wa_domain::Id;
-
-    use super::{IMAGE, new_image_opens, rekeyed};
-    use crate::session::follow::PAGES_DONE;
-    use crate::tests::Device;
-    use crate::tests::rekey::sync;
-    use crate::tests::remote::Cloud;
-
-    #[test]
-    fn an_unreadable_old_blob_does_not_block_pages_and_comes_across_later() {
-        let cloud = Cloud::default();
-        let locked_blob = |phone: &Device| {
-            let file = phone
-                .manager
-                .paths
-                .vault()
-                .join("blobs")
-                .join(format!("{}.wa", Id::<()>::from_bytes(IMAGE)));
-            fs::set_permissions(&file, fs::Permissions::from_mode(0o000)).unwrap();
-        };
-        let (_laptop, phone, _tablet) = rekeyed(&cloud, "live", locked_blob);
-        assert!(
-            phone.manager.paths.local().join(PAGES_DONE).is_file(),
-            "pages came across"
-        );
-        assert!(!new_image_opens(&phone), "the unreadable image waits");
-        let file = phone.manager.paths.older()[0]
-            .vault()
-            .join("blobs")
-            .join(format!("{}.wa", Id::<()>::from_bytes(IMAGE)));
-        fs::set_permissions(&file, fs::Permissions::from_mode(0o644)).unwrap();
-        sync(&phone, &cloud);
-        assert!(new_image_opens(&phone), "it comes across at a later start");
-    }
 }
