@@ -1,7 +1,7 @@
 # Release: builds, signs and publishes one version of the app. Published releases are never
 # deleted, so any older version can be reinstalled (docs/guides/releases.md).
 #
-# Desktop packages: Linux x64 and arm64 (DEB, RPM, AppImage), Windows x64 (NSIS installer,
+# Desktop packages: Linux x64 and arm64 (DEB, RPM), Windows x64 (NSIS installer,
 # MSI), macOS universal (DMG, ad-hoc signed only). Windows and macOS are not yet signed with
 # a trusted certificate (WX-05). `package-check.yml` builds the same packages without a tag.
 #

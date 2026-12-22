@@ -1,0 +1,51 @@
+# Self build: checks that anyone can still make their own AppImage with
+# packaging/appimage/build.sh (docs/guides/build-appimage.md). The result is only looked at,
+# never uploaded: passing an AppImage on brings duties of the libraries inside it.
+name: Self build
+
+on:
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - packaging/appimage/**
+      - .github/scripts/desktop-bundles.sh
+      - .github/scripts/auditable-runner.sh
+      - .github/workflows/self-build.yml
+      - quality/tools.toml
+      - rust-toolchain.toml
+
+permissions: {}
+
+concurrency:
+  group: self-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  appimage:
+    name: AppImage ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: x64, os: ubuntu-24.04 }
+          - { name: arm64, os: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build it the way the guide says
+        run: packaging/appimage/build.sh
+      - name: The app and its web engine are inside
+        run: |
+          cd release-files
+          chmod +x ./*.AppImage
+          ./*.AppImage --appimage-extract > /dev/null
+          test -x squashfs-root/usr/bin/writer-aid
+          test -e squashfs-root/usr/lib/libwebkit2gtk-4.1.so.0
+          test -n "$(find squashfs-root/usr/lib -name WebKitWebProcess)"

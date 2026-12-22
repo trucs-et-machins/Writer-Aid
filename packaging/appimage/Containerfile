@@ -1,0 +1,33 @@
+# The machine that builds a self-made AppImage: Ubuntu 24.04 with the tools a release uses.
+# Made and run by build.sh, with Podman or Docker (docs/guides/build-appimage.md).
+FROM docker.io/library/node:22.23.3-bookworm-slim@sha256:3ed98443660ff48413b5af19ecefce3b9d50845a901a43420d47cc63a9fddbe9 AS node
+
+FROM docker.io/library/ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
+
+RUN apt-get update \
+  && DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends --yes \
+    build-essential ca-certificates curl desktop-file-utils file git patchelf pkg-config \
+    rustup xdg-utils \
+    libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libxdo-dev libssl-dev \
+    dconf-gsettings-backend glib-networking gsettings-desktop-schemas librsvg2-common \
+  && rm -rf /var/lib/apt/lists/*
+
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm
+
+RUN useradd --create-home builder
+USER builder
+WORKDIR /home/builder
+ENV PATH=/home/builder/.cargo/bin:/home/builder/.npm/bin:/usr/local/bin:/usr/bin:/bin
+
+# The versions come from the files the project itself is pinned by.
+COPY rust-toolchain.toml tools.toml package.json ./
+RUN rustc --version \
+  && npm install --global --prefix "$HOME/.npm" \
+    "$(node -p 'JSON.parse(require("fs").readFileSync("package.json", "utf8")).packageManager')" \
+  && for tool in tauri-cli trunk wasm-bindgen-cli cargo-auditable; do \
+    version=$(grep -A1 "^name = \"$tool\"\$" tools.toml | sed -n 's/^version = "\(.*\)"$/\1/p') \
+    && cargo install --locked --version "$version" "$tool" || exit 1; \
+  done \
+  && rm -rf .cargo/registry rust-toolchain.toml tools.toml package.json

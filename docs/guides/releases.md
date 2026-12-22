@@ -20,12 +20,16 @@ flowchart LR
 |---|---|
 | `writer-aid-X.Y.Z.x86_64.rpm` / `.aarch64.rpm` | Fedora, Nobara (PC / ARM) |
 | `writer-aid_X.Y.Z_amd64.deb` / `_arm64.deb` | Debian, Ubuntu, Mint (PC / ARM) |
-| `writer-aid_X.Y.Z_amd64.AppImage` / `_arm64.AppImage` | Any other Linux from 2024 on (glibc 2.39) |
 | `writer-aid_X.Y.Z_x64-setup.exe` | Windows 10 and 11: the installer to use |
 | `writer-aid_X.Y.Z_x64.msi` | Windows, for admins who deploy MSI packages |
 | `writer-aid_X.Y.Z_universal.dmg` | macOS 10.13 or newer, Intel and Apple silicon |
 | `writer-aid-X.Y.Z.apk` | Android 10 or newer |
 | `SHA256SUMS`, `writer-aid.cdx.json` | Checksums of every file; list of components (SBOM) |
+
+**No AppImage**: it carries copies of system libraries, about 40 of them under the GPL or LGPL,
+and whoever publishes those must publish their source too. Other Linux systems
+[build their own](build-appimage.md); `self-build.yml` checks weekly that this still works.
+Before adding any package that bundles system libraries, check their licences.
 
 Every package is attested (`gh attestation verify FILE --repo trucs-et-machins/Writer-Aid`).
 To try the packages before tagging: Actions → **Package check** → *Run workflow* (from
@@ -86,7 +90,7 @@ sudo dnf downgrade ./*.rpm
 ```
 
 - **Debian, Ubuntu**: `sudo apt install --allow-downgrades ./writer-aid_X.Y.Z_amd64.deb`.
-- **AppImage**: run the older file instead of the newer one.
+- **Your own AppImage**: run the older file, or [build](build-appimage.md) the older version.
 - **Windows**: run the older `-setup.exe` and let it remove the newer version first.
   Never tick **Delete the application data** in an uninstaller: that is this computer's
   copy of the vault (`%LOCALAPPDATA%\dev.writeraid.app`).
