@@ -146,7 +146,8 @@ const fn is_live(version: &Version) -> bool {
     )
 }
 
-/// Writes the marker of `object` again over the live version that came back.
+/// Writes the marker of `object` again over the live version that came back. Picture files are
+/// not buried here (see the arm below).
 fn bury(open: &mut Unlocked, object: Object, now: Timestamp) -> Result<(), AppError> {
     match object.kind {
         ObjectKind::Relation => open
@@ -160,10 +161,10 @@ fn bury(open: &mut Unlocked, object: Object, now: Timestamp) -> Result<(), AppEr
         ObjectKind::Page | ObjectKind::Snapshot | ObjectKind::Device | ObjectKind::Secret => {
             open.workspace.bury(Id::from_bytes(object.id), now)?;
         },
-        ObjectKind::Attachment => {
-            open.fold(object);
-        },
-        ObjectKind::Blob => {},
+        // Picture metadata and bytes never reach here: `keep::read` has no version for kinds 7
+        // and 8, so `import` returns before a marker is buried. Sync installs them and `fold`
+        // re-reads the held record; a write-once pair never goes to `local/conflicts`.
+        ObjectKind::Attachment | ObjectKind::Blob => {},
     }
     Ok(())
 }

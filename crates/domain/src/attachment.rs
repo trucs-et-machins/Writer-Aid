@@ -1,12 +1,18 @@
 //! An image's metadata record (ADR 0027, kind 7): live with its facts, or a gone marker once
 //! it is removed. A record of a state this version does not know is kept as it was read and
-//! is never written back changed.
+//! is never written back changed. The state decides first: a gone marker is gone whatever its
+//! other fields look like, and a live record whose fields do not read is unreadable, though its
+//! name stays readable through `read_name`.
 //! A gone marker whose fields do not read is unreadable, not gone, so its image stays listed.
 
+mod lenient;
 mod picture;
+mod show;
 #[cfg(test)]
 mod tests;
 
+use lenient::gone_of;
+pub use lenient::read_name;
 pub use picture::{BlobFile, PictureState, picture_state};
 
 use serde::{Deserialize, Deserializer, Serialize};
@@ -40,7 +46,7 @@ pub enum AttachmentError {
 }
 
 /// A live picture: the facts of one image stored under `attachments/`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Attachment {
     /// Random id; also the file name. `None` when the stored text has no valid id.
     #[serde(
@@ -76,7 +82,7 @@ pub struct Attachment {
 }
 
 /// Marker left in place of a removed picture's metadata, so the removal reaches every device.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AttachmentTombstone {
     /// The picture it replaces; also the file name. `None` when the stored text has no valid id.
     #[serde(
@@ -94,7 +100,7 @@ pub struct AttachmentTombstone {
 }
 
 /// A record whose state this version does not know: kept as read, never written over.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct OtherRecord {
     /// The state it has, such as `archived`.
     pub state: String,
@@ -141,10 +147,7 @@ impl AttachmentRecord {
             },
             "gone" => {
                 map.remove("state");
-                let fields = serde_json::from_value(Value::Object(map));
-                fields
-                    .map(|gone| Self::Gone(Box::new(gone)))
-                    .map_err(|_err| AttachmentError::Fields)
+                Ok(Self::Gone(Box::new(gone_of(map))))
             },
             _ => Ok(Self::Other(Box::new(OtherRecord { state, raw: map }))),
         }
@@ -238,6 +241,6 @@ fn lenient_id<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Id<()
 }
 
 /// The time an older record without one is taken to have.
-const fn epoch() -> Timestamp {
+pub(super) const fn epoch() -> Timestamp {
     Timestamp::from_millis(0)
 }

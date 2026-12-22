@@ -194,3 +194,46 @@ proptest! {
             if live.created == Timestamp::from_millis(millis)));
     }
 }
+
+#[test]
+fn a_gone_marker_is_gone_whatever_its_other_fields_are() {
+    for plain in [
+        &br#"{"state":"gone","deleted":"x"}"#[..],
+        br#"{"state":"gone","id":"x","deleted":true,"later":1}"#,
+    ] {
+        let record = AttachmentRecord::read(plain).unwrap();
+        assert!(record.is_gone(), "{plain:?}");
+    }
+}
+
+#[test]
+fn a_live_record_with_a_bad_field_is_unreadable_but_keeps_its_name() {
+    let plain = br#"{"state":"live","width":"x","name":"n"}"#;
+    assert_eq!(AttachmentRecord::read(plain), Err(AttachmentError::Fields));
+    assert_eq!(super::read_name(plain), Some("n".to_owned()));
+    assert_eq!(super::read_name(b"[1]"), None);
+}
+
+#[test]
+fn debug_output_shows_no_name_and_no_unknown_content() {
+    let mut picture = picture_of_test();
+    picture
+        .extra
+        .insert("secret".to_owned(), json!("hidden text"));
+    let shown = format!("{picture:?}");
+    assert!(!shown.contains("Secret Title"), "{shown}");
+    assert!(!shown.contains("hidden text"), "{shown}");
+    let other = AttachmentRecord::read(br#"{"state":"later","name":"Old Name","x":"y"}"#).unwrap();
+    let other_shown = format!("{other:?}");
+    assert!(!other_shown.contains("Old Name"), "{other_shown}");
+}
+
+fn picture_of_test() -> super::Attachment {
+    let AttachmentRecord::Live(live) = live_of(&json!({"state": "live", "id": ID,
+        "name": "Secret Title", "mime": "image/png", "width": 1, "height": 1, "bytes": 1,
+        "sha256": SHA, "created": 1}))
+    else {
+        panic!("a live record");
+    };
+    *live
+}

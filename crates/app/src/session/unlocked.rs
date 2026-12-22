@@ -66,7 +66,7 @@ impl Unlocked {
             .map(|page| page.id)
             .collect();
         let generation = (vault.vault_id(), vault.format() == wa_vault::Format::V3);
-        let images = attachments::read_records(&vault)?;
+        let images = attachments::read_records(&vault);
         log::info!(
             "picture records read: {}, {} files not read",
             images.len(),
@@ -88,6 +88,15 @@ impl Unlocked {
             image_passes: 0,
             images,
         })
+    }
+
+    /// Counts a carry pass. When `written` images went into the vault, the picture records are
+    /// read again, so the open session holds them without a new unlock.
+    pub(crate) fn pass_done(&mut self, written: u32) {
+        self.image_passes = self.image_passes.saturating_add(1);
+        if written > 0 {
+            self.images = attachments::read_records(self.vault());
+        }
     }
 
     /// The unlocked vault.

@@ -144,6 +144,26 @@ fn a_damaged_record_neither_stops_the_unlock_nor_hides_the_others() {
 }
 
 #[test]
+fn a_picture_folder_that_cannot_be_listed_stops_nothing_and_counts_as_not_read() {
+    let (device, _words) = Device::created();
+    file(&device, [11; 16], &live([11; 16]));
+    device.ask(&LockVault).unwrap();
+    let folder = device.manager.paths.vault().join("attachments");
+    fs::remove_dir_all(&folder).unwrap();
+    fsx::write_atomic(&folder, b"a file where the folder should be").unwrap();
+    unlock(&device, PASSPHRASE).unwrap();
+    let mut inner = device.manager.lock();
+    let open = inner.session.unlocked_mut().unwrap();
+    assert!(!open.images.listed(), "marked as not listed");
+    assert_eq!(open.images.len(), 0, "nothing held");
+    let shared = open.workspace.store().shared();
+    assert_eq!(
+        picture_of(&shared, &open.images, &[11; 16]),
+        PictureState::NotYet
+    );
+}
+
+#[test]
 fn unlock_with_a_thousand_records_reads_no_blob() {
     let (device, _words) = Device::created();
     for n in 0..1000_u16 {

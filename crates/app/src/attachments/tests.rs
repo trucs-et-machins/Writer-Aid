@@ -50,7 +50,7 @@ fn a_live_record_is_stored_and_read_back() {
     let vault = vault_in(dir.path());
     let mut records = Records::default();
     put_live(&vault, &mut records, &picture(1)).unwrap();
-    let read = read_records(&vault).unwrap();
+    let read = read_records(&vault);
     let Some(AttachmentRecord::Live(live)) = read.get(&[1; 16]) else {
         panic!("a live record");
     };
@@ -80,13 +80,7 @@ fn a_live_record_never_replaces_a_gone_one() {
     let marker = on_disk(&vault, 3);
     assert!(put_live(&vault, &mut records, &picture(3)).is_err());
     assert_eq!(on_disk(&vault, 3), marker, "gone wins");
-    assert!(
-        read_records(&vault)
-            .unwrap()
-            .get(&[3; 16])
-            .unwrap()
-            .is_gone()
-    );
+    assert!(read_records(&vault).get(&[3; 16]).unwrap().is_gone());
 }
 
 #[test]
@@ -107,13 +101,7 @@ fn a_marker_can_come_before_any_live_record() {
     let vault = vault_in(dir.path());
     let mut records = Records::default();
     put_gone(&vault, &mut records, object(5), Timestamp::from_millis(9)).unwrap();
-    assert!(
-        read_records(&vault)
-            .unwrap()
-            .get(&[5; 16])
-            .unwrap()
-            .is_gone()
-    );
+    assert!(read_records(&vault).get(&[5; 16]).unwrap().is_gone());
 }
 
 #[test]
@@ -143,6 +131,24 @@ fn a_limit_breaking_picture_is_refused_and_nothing_is_written() {
     big.bytes = wa_domain::STORED_MAX + 1;
     assert!(put_live(&vault, &mut records, &big).is_err());
     assert!(!vault.holds_file(ObjectKind::Attachment, &object(7)));
+}
+
+#[test]
+fn a_corrupt_file_counts_as_unreadable_and_is_never_written_over() {
+    let dir = tempfile::tempdir().unwrap();
+    let vault = vault_in(dir.path());
+    let folder = vault.dir().join("attachments");
+    fs::create_dir_all(&folder).unwrap();
+    let file = folder.join(format!("{}.wa", object(4)));
+    wa_vault::fsx::write_atomic(&file, b"not an envelope at all").unwrap();
+    let mut records = read_records(&vault);
+    assert_eq!(records.unreadable_count(), 1);
+    assert!(records.get(&[4; 16]).is_none(), "nothing held");
+    assert!(
+        put_live(&vault, &mut records, &picture(4)).is_err(),
+        "not written over"
+    );
+    assert_eq!(fs::read(&file).unwrap(), b"not an envelope at all");
 }
 
 #[test]

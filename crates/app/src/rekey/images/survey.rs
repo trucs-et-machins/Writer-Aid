@@ -1,13 +1,15 @@
 //! The survey of images this device knows, and where each stands in the new generation.
 
 mod kept;
+#[cfg(test)]
+mod tests;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use wa_api::{ApiError, LostImage};
-use wa_domain::{AttachmentRecord, Id};
+use wa_domain::{AttachmentRecord, Id, read_name};
 use wa_vault::{
     ObjectKind, Vault, VaultError, fsx, open_previous, read_kept, read_stored, stored_ids,
 };
@@ -106,7 +108,7 @@ fn image_of(old: &Vault, id: &[u8; 16]) -> Result<Option<LostImage>, AppError> {
     let (name, live) = match read_stored(old, ObjectKind::Attachment, &object) {
         Ok(Some(plain)) => match AttachmentRecord::read(&plain) {
             Ok(record) => (record.name().map(str::to_owned), !record.is_gone()),
-            Err(_) => (None, true),
+            Err(_) => (read_name(&plain), true),
         },
         Ok(None) | Err(VaultError::Damaged) => (None, true),
         Err(err) => return Err(err.into()),

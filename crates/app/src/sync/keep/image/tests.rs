@@ -96,6 +96,12 @@ fn a_gone_attachment_marker_is_a_removal_that_travels() {
         ObjectKind::Attachment,
         br#"{"state":"live","id":"x"}"#,
     );
+    let malformed = sealed(
+        &vault,
+        ObjectKind::Attachment,
+        br#"{"state":"gone","deleted":"x"}"#,
+    );
+    assert_eq!(content(&vault, kind, &malformed), Content::Gone);
     let odd = sealed(&vault, ObjectKind::Attachment, br#"{"state":"later"}"#);
     assert_eq!(content(&vault, kind, &gone), Content::Gone);
     assert_eq!(content(&vault, kind, &live), Content::Live);

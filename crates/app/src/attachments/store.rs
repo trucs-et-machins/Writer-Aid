@@ -1,5 +1,6 @@
 //! Writes of image metadata: a live record once, then at most a gone marker, so a removal
-//! always wins (ADR 0027). A file that does not read is never written over.
+//! always wins (ADR 0027). A file that does not read is never written over. Callers hold the
+//! session lock from reading the records to writing them, so no other write comes between.
 
 #![cfg_attr(
     not(test),

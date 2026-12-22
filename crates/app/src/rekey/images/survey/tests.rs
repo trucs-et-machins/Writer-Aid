@@ -1,0 +1,42 @@
+//! How the survey reads one picture's metadata: a gone marker is never listed, whatever its
+//! fields; a live record with a field that does not read stays listed by its name.
+
+use secrecy::SecretString;
+use wa_domain::Id;
+use wa_vault::{KdfParams, ObjectKind, Profile, Vault};
+
+use super::image_of;
+
+fn vault_in(dir: &std::path::Path) -> Vault {
+    let pass = SecretString::from("synthetic passphrase: survey".to_owned());
+    Vault::create(dir, &pass, Profile::Synthetic, KdfParams::fast_insecure())
+        .expect("synthetic vault")
+        .0
+}
+
+fn put(vault: &Vault, id: [u8; 16], bytes: &[u8]) {
+    vault
+        .write(ObjectKind::Attachment, &Id::<()>::from_bytes(id), bytes)
+        .unwrap();
+}
+
+#[test]
+fn a_gone_marker_is_not_listed_whatever_its_fields() {
+    let dir = tempfile::tempdir().unwrap();
+    let vault = vault_in(dir.path());
+    put(&vault, [1; 16], br#"{"state":"gone","deleted":"x"}"#);
+    assert!(image_of(&vault, &[1; 16]).unwrap().is_none());
+}
+
+#[test]
+fn a_live_record_with_a_bad_field_is_listed_by_its_name() {
+    let dir = tempfile::tempdir().unwrap();
+    let vault = vault_in(dir.path());
+    put(
+        &vault,
+        [2; 16],
+        br#"{"state":"live","width":"x","name":"n"}"#,
+    );
+    let listed = image_of(&vault, &[2; 16]).unwrap().expect("listed");
+    assert_eq!(listed.name.as_deref(), Some("n"));
+}

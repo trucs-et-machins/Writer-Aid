@@ -194,6 +194,7 @@ pub(crate) fn bring_across(
             &images::IMAGE_KINDS,
         ));
     }
+    open.pass_done(total.written);
     if total.failed > 0 {
         return Err(refusal(RemoveOldRefusal::NotCopied {
             count: total.failed,

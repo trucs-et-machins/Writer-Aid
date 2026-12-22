@@ -15,18 +15,33 @@ use wa_domain::{AttachmentRecord, BlobFile, Id, PictureState, picture_state};
 use wa_vault::{ObjectKind, Vault, VaultError, read_stored, stored_ids};
 use zeroize::Zeroizing;
 
-use crate::error::AppError;
-
 /// The picture records of the open vault, by raw id, and the files that did not read.
-#[derive(Default)]
 pub(crate) struct Records {
     /// Records that read, by the id of their file.
     found: BTreeMap<[u8; 16], AttachmentRecord>,
     /// Files that could not be read or are not a picture record. They are never written over.
     unreadable: BTreeSet<[u8; 16]>,
+    /// Whether the picture folder could be listed. When it could not, nothing is held and no
+    /// picture reads as removed: every picture counts as not read.
+    listed: bool,
+}
+
+impl Default for Records {
+    fn default() -> Self {
+        Self {
+            found: BTreeMap::new(),
+            unreadable: BTreeSet::new(),
+            listed: true,
+        }
+    }
 }
 
 impl Records {
+    /// Whether the picture folder could be listed when these were read.
+    pub(crate) const fn listed(&self) -> bool {
+        self.listed
+    }
+
     /// The record of picture `id`, if one reads.
     pub(crate) fn get(&self, id: &[u8; 16]) -> Option<&AttachmentRecord> {
         self.found.get(id)
@@ -68,12 +83,22 @@ impl Records {
     }
 }
 
-/// Reads every metadata record of `vault`. Blobs are not touched.
-pub(crate) fn read_records(vault: &Vault) -> Result<Records, AppError> {
-    let ids = stored_ids(vault, ObjectKind::Attachment)?;
-    Ok(read_with(&ids, |kind, id| {
-        read_stored(vault, kind, &Id::<()>::from_bytes(*id))
-    }))
+/// Reads every metadata record of `vault`. Blobs are not touched. A folder that cannot be
+/// listed is logged without names and leaves nothing held, marked as not listed; the unlock
+/// goes on.
+pub(crate) fn read_records(vault: &Vault) -> Records {
+    match stored_ids(vault, ObjectKind::Attachment) {
+        Ok(ids) => read_with(&ids, |kind, id| {
+            read_stored(vault, kind, &Id::<()>::from_bytes(*id))
+        }),
+        Err(_err) => {
+            log::warn!("the picture folder could not be listed; its pictures count as not read");
+            Records {
+                listed: false,
+                ..Records::default()
+            }
+        },
+    }
 }
 
 /// Reads the files of `ids` through `read`. Every request is for the attachment folder.
@@ -102,6 +127,9 @@ pub(crate) fn read_with(
 /// Where picture `id` stands. Only the blob's file name is checked; the blob is not opened, so
 /// `Damaged` is never reported here.
 pub(crate) fn picture_of(vault: &Vault, records: &Records, id: &[u8; 16]) -> PictureState {
+    if !records.listed {
+        return PictureState::NotYet;
+    }
     let blob = if vault.holds_file(ObjectKind::Blob, &Id::<()>::from_bytes(*id)) {
         BlobFile::Present
     } else {

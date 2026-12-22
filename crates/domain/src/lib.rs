@@ -30,7 +30,7 @@ mod words;
 
 pub use attachment::{
     Attachment, AttachmentError, AttachmentRecord, AttachmentTombstone, BlobFile, MIMES, NAME_MAX,
-    OtherRecord, PictureState, SIDE_MAX, STORED_MAX, picture_state,
+    OtherRecord, PictureState, SIDE_MAX, STORED_MAX, picture_state, read_name,
 };
 pub use calendar::{
     CalendarDate, MAX_DAY, MAX_MONTH_DAYS, MAX_MONTHS, MAX_WEEKDAYS, Month, StoryCalendar,
