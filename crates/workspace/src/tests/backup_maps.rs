@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use wa_domain::{Extra, ImageId, MapSpec, Page, PageId};
 
 use super::pins::map_page;
-use super::{Ws, call, fresh, ok};
+use super::{Ws, call, fresh, ok, pid};
 
 /// A picture id in the form ids take.
 const PICTURE: &str = "1pj6se48sc43j6kvzvt5g08jrt";
@@ -122,5 +122,53 @@ fn a_backup_without_maps_is_format_one_with_no_map_keys() {
     assert!(
         !reply["files"].to_string().contains("\\\"map\\\""),
         "no page carries a map key"
+    );
+}
+
+/// The `export.check` reply for `scope`.
+fn check_of(ws: &mut Ws, scope: &Value) -> Value {
+    ok(ws, "export.check", json!({ "scope": scope }))
+}
+
+/// Takes the picture off the map `id`, in memory only, as `picture` puts it on.
+fn unpicture(ws: &mut Ws, id: PageId) {
+    let page = ws.state.pages.get_mut(&id).unwrap();
+    page.meta.map = Some(MapSpec {
+        image: None,
+        extra: Extra::new(),
+    });
+}
+
+#[test]
+fn a_map_in_the_trash_is_not_counted() {
+    let (mut ws, coast) = mapped_vault();
+    ok(&mut ws, "page.trash", json!({ "id": coast }));
+    assert_eq!(
+        check_of(&mut ws, &json!({"type": "vault"}))["mapsWithoutImage"],
+        json!(0)
+    );
+}
+
+#[test]
+fn a_map_whose_picture_was_removed_is_not_counted() {
+    let (mut ws, coast) = mapped_vault();
+    unpicture(&mut ws, coast);
+    assert_eq!(
+        check_of(&mut ws, &json!({"type": "vault"}))["mapsWithoutImage"],
+        json!(0)
+    );
+}
+
+#[test]
+fn a_subtree_check_counts_only_its_own_maps() {
+    let (mut ws, _coast) = mapped_vault();
+    let book = pid(&ws, "My Book");
+    assert_eq!(
+        check_of(&mut ws, &json!({"type": "vault"}))["mapsWithoutImage"],
+        json!(1)
+    );
+    assert_eq!(
+        check_of(&mut ws, &json!({"type": "subtree", "root": book}))["mapsWithoutImage"],
+        json!(0),
     );
 }
