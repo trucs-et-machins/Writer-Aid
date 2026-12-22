@@ -160,7 +160,10 @@ fn bury(open: &mut Unlocked, object: Object, now: Timestamp) -> Result<(), AppEr
         ObjectKind::Page | ObjectKind::Snapshot | ObjectKind::Device | ObjectKind::Secret => {
             open.workspace.bury(Id::from_bytes(object.id), now)?;
         },
-        ObjectKind::Attachment | ObjectKind::Blob => {},
+        ObjectKind::Attachment => {
+            open.fold(object);
+        },
+        ObjectKind::Blob => {},
     }
     Ok(())
 }

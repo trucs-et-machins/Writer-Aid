@@ -9,8 +9,7 @@ use secrecy::SecretString;
 use wa_domain::{Attachment, AttachmentRecord, Id, PictureState, Timestamp};
 use wa_vault::{KdfParams, ObjectKind, Profile, Vault, write_new_object};
 
-use super::picture::picture_of;
-use super::records::{Records, read_records, read_with};
+use super::records::{Records, picture_of, read_records, read_with};
 use super::store::{put_gone, put_live};
 
 const SHA: &str = "ab00000000000000000000000000000000000000000000000000000000000001";

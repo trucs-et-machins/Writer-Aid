@@ -1,6 +1,11 @@
 //! Writes of image metadata: a live record once, then at most a gone marker, so a removal
 //! always wins (ADR 0027). A file that does not read is never written over.
 
+#![cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the import (F4b) and the purge (F5) call these")
+)]
+
 use wa_domain::{Attachment, AttachmentRecord, AttachmentTombstone, Extra, Id, Timestamp};
 use wa_vault::{ObjectKind, Vault, read_stored};
 

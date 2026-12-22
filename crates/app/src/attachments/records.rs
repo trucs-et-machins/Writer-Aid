@@ -1,15 +1,23 @@
-//! The metadata records of the open vault, read at unlock. Only `attachments/` is read: a
-//! blob is never opened here, and the records live in memory until the vault locks.
+//! The picture records of the open vault: read at unlock, brought up to date when sync installs
+//! a file, and dropped with the vault at lock. Blobs are never opened here.
+
+#![cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "the lookups and picture_of get their callers with the import (F4b)"
+    )
+)]
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use wa_domain::{AttachmentRecord, Id};
+use wa_domain::{AttachmentRecord, BlobFile, Id, PictureState, picture_state};
 use wa_vault::{ObjectKind, Vault, VaultError, read_stored, stored_ids};
 use zeroize::Zeroizing;
 
 use crate::error::AppError;
 
-/// The metadata records of the open vault, by raw id, and the files that did not read.
+/// The picture records of the open vault, by raw id, and the files that did not read.
 #[derive(Default)]
 pub(crate) struct Records {
     /// Records that read, by the id of their file.
@@ -38,6 +46,25 @@ impl Records {
     pub(crate) fn hold(&mut self, id: [u8; 16], record: AttachmentRecord) {
         self.unreadable.remove(&id);
         self.found.insert(id, record);
+    }
+
+    /// Reads the file of picture `id` again and holds what it says now. Returns false when the
+    /// file does not read; a file that is gone reads as nothing held.
+    pub(crate) fn refresh(&mut self, vault: &Vault, id: [u8; 16]) -> bool {
+        self.forget(id);
+        let one = read_with(&[id], |kind, object| {
+            read_stored(vault, kind, &Id::<()>::from_bytes(*object))
+        });
+        let readable = one.unreadable.is_empty();
+        self.found.extend(one.found);
+        self.unreadable.extend(one.unreadable);
+        readable
+    }
+
+    /// Drops what is held for picture `id`. The file is not touched.
+    pub(crate) fn forget(&mut self, id: [u8; 16]) {
+        self.found.remove(&id);
+        self.unreadable.remove(&id);
     }
 }
 
@@ -70,4 +97,15 @@ pub(crate) fn read_with(
         }
     }
     records
+}
+
+/// Where picture `id` stands. Only the blob's file name is checked; the blob is not opened, so
+/// `Damaged` is never reported here.
+pub(crate) fn picture_of(vault: &Vault, records: &Records, id: &[u8; 16]) -> PictureState {
+    let blob = if vault.holds_file(ObjectKind::Blob, &Id::<()>::from_bytes(*id)) {
+        BlobFile::Present
+    } else {
+        BlobFile::Absent
+    };
+    picture_state(records.get(id), blob)
 }

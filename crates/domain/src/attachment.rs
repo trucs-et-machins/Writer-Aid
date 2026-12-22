@@ -1,6 +1,7 @@
 //! An image's metadata record (ADR 0027, kind 7): live with its facts, or a gone marker once
 //! it is removed. A record of a state this version does not know is kept as it was read and
 //! is never written back changed.
+//! A gone marker whose fields do not read is unreadable, not gone, so its image stays listed.
 
 mod picture;
 #[cfg(test)]

@@ -4,9 +4,6 @@
 //! here by the session manager; every other call goes to `wa-workspace`.
 //! Read `AGENTS.md` next to this crate before changing anything.
 
-// Until the import (F4b) calls it, the image metadata is compiled for the tests only: an unused
-// item fails the clippy gate, and the unlock hold needs its first reader.
-#[cfg(test)]
 mod attachments;
 mod biometric;
 mod clock;

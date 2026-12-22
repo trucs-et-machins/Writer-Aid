@@ -90,8 +90,9 @@
   Sync and re-key now treat image blobs differently from pages. A blob that does not open
   is set aside under `kept/`, never written over; a blob that opens on one side and not on
   the other is kept as it opens. Two copies of one image that both open and differ are a
-  clash, and the sync refuses to choose. Attachments are write-once: a copy that is gone
-  on one side loses to the live copy on the other. A blob the place refuses does not stop a
+  clash, and the sync refuses to choose. Attachments are write-once: a gone copy on one
+  side wins over a live copy on the other, and no copy of the live one is kept (`engine/merge.rs`,
+  `engine/attachment_tests.rs`). A blob the place refuses does not stop a
   re-key: the new folder gets it, a later sync sends it, and remove-old waits (`NotCopied`)
   until the place takes it. An image that is lost everywhere is named in the start reply
   (`skipped_images`), not silently dropped.
