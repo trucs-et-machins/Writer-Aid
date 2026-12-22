@@ -8,8 +8,8 @@
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use wa_domain::{
-    DeviceState, Id, KindKey, MarkRecord, Page, PageId, PageMeta, PageRecord, Rank, RelationRecord,
-    SnapshotRecord, Timestamp, builtin,
+    DeviceState, Id, MarkRecord, Page, PageId, PageRecord, PinRecord, RelationRecord,
+    SnapshotRecord, Timestamp,
 };
 use wa_sync::lineage::Lineage;
 use wa_sync::{SyncError, content_hash};
@@ -21,6 +21,7 @@ use crate::error::AppError;
 use crate::load::{self, Object, Read};
 use crate::paths::Paths;
 use crate::session::Unlocked;
+use note::note_page;
 
 /// What a decrypted version of an object says.
 pub(super) enum Version {
@@ -34,6 +35,8 @@ pub(super) enum Version {
     Mark(MarkRecord),
     /// A relationship, or its marker.
     Relation(RelationRecord),
+    /// A pin, or its marker.
+    Pin(PinRecord),
     /// Authentic, but not understood by this version of the app.
     Unknown,
     /// Altered, truncated or from elsewhere.
@@ -51,7 +54,8 @@ pub(super) fn read(vault: &Vault, object: Object, sealed: &[u8]) -> (Version, Op
         ObjectKind::Device => parse(&plain, Version::Device),
         ObjectKind::Mark => parse(&plain, Version::Mark),
         ObjectKind::Relation => parse(&plain, Version::Relation),
-        ObjectKind::Secret | ObjectKind::Attachment | ObjectKind::Blob | ObjectKind::Pin => None,
+        ObjectKind::Pin => parse(&plain, Version::Pin),
+        ObjectKind::Secret | ObjectKind::Attachment | ObjectKind::Blob => None,
     };
     parsed.map_or((Version::Unknown, None), |(version, lineage)| {
         (version, Some(lineage))
@@ -96,6 +100,9 @@ pub(super) fn keep(
     if let Version::Relation(record) = version {
         return relation::keep(open, (object, &lineage), record, now);
     }
+    if let Version::Pin(_) = version {
+        return stash(paths, object, sealed).map(|()| None);
+    }
     let (replacement, _lineage) = read(open.vault(), object, instead);
     let Some(page) = writing(object, version, &replacement, now)? else {
         return Ok(None);
@@ -126,6 +133,7 @@ fn writing(
                 | Version::Snapshot(_)
                 | Version::Mark(_)
                 | Version::Relation(_)
+                | Version::Pin(_)
                 | Version::Unknown
                 | Version::Damaged => None,
             };
@@ -137,38 +145,9 @@ fn writing(
         | Version::Snapshot(SnapshotRecord::Gone(_))
         | Version::Mark(_)
         | Version::Relation(_)
+        | Version::Pin(_)
         | Version::Unknown
         | Version::Damaged => None,
-    })
-}
-
-/// A note with the "what happens next?" text of a device's state. Its word counts and last
-/// position are not writing and are not kept.
-fn note_page(object: Object, body: String, now: Timestamp) -> Result<Page, AppError> {
-    let meta = PageMeta {
-        kind: KindKey::new(builtin::NOTE).map_err(|_err| AppError::Malformed)?,
-        title: "What happens next?".to_owned(),
-        parent: None,
-        rank: Rank::initial(),
-        status: None,
-        synopsis: String::new(),
-        tags: Vec::new(),
-        aliases: Vec::new(),
-        fields: std::collections::BTreeMap::new(),
-        template: None,
-        created: now,
-        updated: now,
-        trashed: None,
-        story_date: None,
-        calendar: None,
-        map: None,
-        extra: std::collections::BTreeMap::new(),
-    };
-    Ok(Page {
-        id: Id::from_bytes(object.id),
-        meta,
-        body,
-        extra: wa_domain::Extra::new(),
     })
 }
 
@@ -230,6 +209,7 @@ pub(super) fn stash(paths: &Paths, object: Object, sealed: &[u8]) -> Result<(), 
 
 pub(super) mod header;
 pub(super) mod image;
+mod note;
 pub(super) mod pin;
 mod relation;
 

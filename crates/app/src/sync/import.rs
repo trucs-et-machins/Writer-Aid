@@ -7,7 +7,7 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use wa_domain::{Id, MarkRecord, PageRecord, RelationRecord, Timestamp};
+use wa_domain::{Id, MarkRecord, PageRecord, PinRecord, RelationRecord, Timestamp};
 use wa_vault::{ObjectKind, fsx};
 
 use super::keep::{self, Version};
@@ -103,6 +103,9 @@ fn import(
     let (Some(object), Some(sealed)) = (object(file), fsx::read_optional(file)?) else {
         return Ok(false);
     };
+    if object.kind == ObjectKind::Pin {
+        return import_pin(open, paths, (object, file, &sealed), now);
+    }
     let (version, Some(lineage)) = keep::read(open.vault(), object, &sealed) else {
         return Ok(false);
     };
@@ -124,6 +127,47 @@ fn import(
         .is_some_and(|holds| holds.covers(&lineage) || holds.content() == lineage.content())
     {
         keep::keep(open, paths, (object, &sealed, here), now)?;
+    }
+    fsx::remove_optional(file)?;
+    Ok(true)
+}
+
+/// Imports one pin set aside (ADR 0029). A pin nothing here holds is stored as it is; a pin the
+/// held one covers goes. A live pin that lost stays set aside. A removal sets a live pin it did
+/// not see aside, then buries it; a live pin the removal covers goes.
+fn import_pin(
+    open: &mut Unlocked,
+    paths: &Paths,
+    (object, file, sealed): (Object, &Path, &[u8]),
+    now: Timestamp,
+) -> Result<bool, AppError> {
+    let (Version::Pin(record), Some(lineage)) = keep::read(open.vault(), object, sealed) else {
+        return Ok(false);
+    };
+    let (folder, name) = object.parts();
+    let current = fsx::read_optional(&open.vault().dir().join(folder).join(name))?;
+    let here = current.as_deref().unwrap_or_default();
+    let (held, holds) = keep::read(open.vault(), object, here);
+    if current.is_some() && !matches!(held, Version::Pin(_)) {
+        return Ok(false);
+    }
+    match record {
+        PinRecord::Live(pin) => {
+            if current.is_none() {
+                open.workspace.pins().take_in(*pin, now)?;
+            } else if !holds.is_some_and(|holds| holds.covers(&lineage)) {
+                return Ok(true);
+            }
+        },
+        PinRecord::Gone(_) => {
+            let live = matches!(held, Version::Pin(PinRecord::Live(_)));
+            if live && !holds.is_some_and(|holds| lineage.covers(&holds)) {
+                keep::keep(open, paths, (object, here, sealed), now)?;
+            }
+            if live {
+                bury(open, object, now)?;
+            }
+        },
     }
     fsx::remove_optional(file)?;
     Ok(true)
@@ -161,13 +205,14 @@ fn bury(open: &mut Unlocked, object: Object, now: Timestamp) -> Result<(), AppEr
             .workspace
             .marks()
             .bury(Id::from_bytes(object.id), now)?,
+        ObjectKind::Pin => open.workspace.pins().bury(Id::from_bytes(object.id), now)?,
         ObjectKind::Page | ObjectKind::Snapshot | ObjectKind::Device | ObjectKind::Secret => {
             open.workspace.bury(Id::from_bytes(object.id), now)?;
         },
         // Picture metadata and bytes never reach here: `keep::read` has no version for kinds 7
         // and 8, so `import` returns before a marker is buried. Sync installs them and `fold`
         // re-reads the held record; a write-once pair never goes to `local/conflicts`.
-        ObjectKind::Attachment | ObjectKind::Blob | ObjectKind::Pin => {},
+        ObjectKind::Attachment | ObjectKind::Blob => {},
     }
     Ok(())
 }

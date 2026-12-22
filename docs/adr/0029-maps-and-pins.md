@@ -36,8 +36,9 @@
     removed it unseen survives as a `conflict` copy; a removal made after seeing the move
     wins.
 - **Until the conflict slice lands:** a losing pin, and also a live pin against a marker,
-  is stashed in `local/conflicts/` and counted as unreadable on every round. Nothing is
-  dropped, and nothing is written over the winner.
+  stays in `local/conflicts/` as it was, and is not counted as unreadable. Nothing is
+  dropped, and nothing is written over the winner. A pin set aside there that nothing holds
+  is imported at the next unlock or round, so it stops blocking Remove-old.
 - **Not in this record yet:** conflict copies, calls and the screen. Those come in later PRs of milestone B, each with its own
   rules. Until the feature gate is opened, nothing creates a pin outside tests.
 - **Older builds (0.6.1):** it lists five folders and ignores `pins/`, so a pin is invisible

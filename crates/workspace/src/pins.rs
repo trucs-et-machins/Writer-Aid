@@ -42,6 +42,14 @@ impl<S: Store> Pins<'_, S> {
         }
     }
 
+    /// Stores a pin that arrived and that nothing here holds, as it is.
+    ///
+    /// # Errors
+    /// Fails if the store refuses the write.
+    pub fn take_in(&mut self, pin: Pin, now: Timestamp) -> Result<(), ApiError> {
+        self.workspace.cx(now).put_pin(pin)
+    }
+
     /// Drops a pin whose file can no longer be read here; writes nothing.
     pub fn forget(&mut self, id: PinId) {
         self.workspace.state.pins.remove(id);

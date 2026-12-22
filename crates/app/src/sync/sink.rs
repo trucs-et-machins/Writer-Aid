@@ -145,7 +145,7 @@ impl ConflictSink for Sink<'_, '_> {
                 | Version::Device(_),
                 _,
             )) => Content::Live,
-            Some((Version::Unknown, _)) | None => Content::Sealed,
+            Some((Version::Unknown | Version::Pin(_), _)) | None => Content::Sealed,
         }
     }
 

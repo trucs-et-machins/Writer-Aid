@@ -161,7 +161,7 @@ impl Unlocked {
             ObjectKind::Relation => load::fold_one(&vault, object, |record| {
                 self.workspace.relations().apply(record);
             }),
-            ObjectKind::Pin => load::fold_pin(&vault, object),
+            ObjectKind::Pin => load::fold_pin(&vault, object, |it| self.workspace.pins().apply(it)),
             ObjectKind::Blob => {
                 self.images.clear_damaged(object.id);
                 self.publish_picture(object.id);
@@ -199,11 +199,8 @@ impl Unlocked {
                 self.images.forget(object.id);
                 self.publish_picture(object.id);
             },
-            ObjectKind::Page
-            | ObjectKind::Device
-            | ObjectKind::Secret
-            | ObjectKind::Blob
-            | ObjectKind::Pin => {},
+            ObjectKind::Pin => self.workspace.pins().forget(Id::from_bytes(object.id)),
+            ObjectKind::Page | ObjectKind::Device | ObjectKind::Secret | ObjectKind::Blob => {},
         }
     }
 }
