@@ -30,6 +30,17 @@ pub(crate) fn is_generation(name: &str) -> bool {
     is_id(name)
 }
 
+/// The folder of image blobs (ADR 0027). Not in [`DIRS`] yet: its files do not sync until
+/// the folder is added, and the rules for blobs apply from then on.
+pub(crate) const BLOB_DIR: &str = "blobs";
+
+/// True for `blobs/<id>.wa`, an image blob. Blobs are larger, come last in a round and
+/// have their hashes kept (see `local::blob_cache`).
+pub(crate) fn is_blob(path: &str) -> bool {
+    path.split_once('/')
+        .is_some_and(|(dir, file)| dir == BLOB_DIR && file.strip_suffix(".wa").is_some_and(is_id))
+}
+
 fn is_id(text: &str) -> bool {
     text.len() == ID_LEN && text.chars().all(|ch| ID_ALPHABET.contains(ch))
 }

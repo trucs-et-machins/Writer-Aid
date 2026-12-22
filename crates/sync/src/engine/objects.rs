@@ -76,14 +76,41 @@ pub(super) fn objects(
     let (shared, lacking): (Vec<&String>, Vec<&String>) = paths
         .iter()
         .partition(|path| local.contains_key(*path) && remote.contains_key(*path));
-    for path in lacking.into_iter().chain(shared) {
+    let mut order: Vec<&String> = lacking.into_iter().chain(shared).collect();
+    order.sort_by_key(|path| layout::is_blob(path.as_str()));
+    let mut blobs_stopped = false;
+    for path in order {
         let scanned = local.get(path).map(String::as_str);
         let entry = remote.get(path);
-        one(round, path, None, |round| {
-            reconcile(round, path, scanned, entry)
-        })?;
+        let step = |at: &mut Round<'_>| reconcile(at, path, scanned, entry);
+        if !layout::is_blob(path) {
+            one(round, path, None, step)?;
+        } else if blobs_stopped {
+            fail(round, path);
+        } else {
+            blobs_stopped = blob_step(round, path, step)?;
+        }
     }
     Ok(())
+}
+
+/// Runs the step of one image blob. A blob the remote refuses or cannot be reached for is
+/// named failed and tried in the next round. The result is true when the other blobs of
+/// this round must wait: a remote that failed one blob is not asked for twenty more.
+fn blob_step(
+    round: &mut Round<'_>,
+    path: &str,
+    step: impl FnOnce(&mut Round<'_>) -> Result<(), SyncError>,
+) -> Result<bool, SyncError> {
+    let before = round.report.failed.len();
+    match one(round, path, None, step) {
+        Err(SyncError::Offline(_) | SyncError::Protocol(_)) => {
+            fail(round, path);
+            Ok(true)
+        },
+        Err(err) => Err(err),
+        Ok(()) => Ok(round.report.failed.len() > before),
+    }
 }
 
 /// Takes in the conflict files of sync tools. Those of an original that failed wait, and

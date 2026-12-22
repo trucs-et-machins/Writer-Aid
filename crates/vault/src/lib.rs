@@ -27,6 +27,7 @@ mod vault;
 #[cfg(test)]
 mod vectors;
 
+pub use envelope::size::envelope_max;
 pub use envelope::{ObjectKind, is_other_format};
 pub use error::VaultError;
 pub use format::Format;

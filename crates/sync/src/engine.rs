@@ -12,6 +12,8 @@ mod sink;
 mod steps;
 
 #[cfg(test)]
+mod blob_tests;
+#[cfg(test)]
 mod blocked_tests;
 #[cfg(test)]
 mod failed_tests;
@@ -117,7 +119,8 @@ pub fn sync_until(
     sink: &mut dyn ConflictSink,
     deadline: Instant,
 ) -> Result<SyncReport, SyncError> {
-    let local = local::scan(local_root)?;
+    let mut local = local::scan(local_root, state.blobs())?;
+    state.keep_blobs(std::mem::take(&mut local.blobs));
     let listed = objects::split(remote.list()?)?;
     let mut round = Round {
         root: local_root,

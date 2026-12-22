@@ -91,7 +91,11 @@ impl Kept {
         let mut found = Vec::new();
         for folder in std::fs::read_dir(self.aside()).into_iter().flatten() {
             let folder = folder.unwrap().path();
-            for path in crate::local::scan(&folder).unwrap().hashes.into_keys() {
+            for path in crate::local::scan(&folder, &crate::local::blob_cache::BlobCache::default())
+                .unwrap()
+                .hashes
+                .into_keys()
+            {
                 let file = folder.join(&path);
                 let bytes = read_optional(&file).unwrap().unwrap();
                 found.push((file, path, bytes));

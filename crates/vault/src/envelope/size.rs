@@ -24,7 +24,7 @@ pub(crate) const fn content_max(kind: ObjectKind) -> usize {
 }
 
 /// Largest envelope file `kind` can have; a longer file is refused before it is read.
-pub(crate) fn envelope_max(kind: ObjectKind) -> usize {
+pub fn envelope_max(kind: ObjectKind) -> usize {
     match kind {
         ObjectKind::Attachment | ObjectKind::Blob => padding::padded_len(content_max(kind))
             .map_or(MAX_ENVELOPE, |padded| HEADER_LEN + padded + TAG_LEN),
