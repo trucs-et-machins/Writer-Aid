@@ -74,6 +74,9 @@
   nothing is swept. This is a known loss when a picture is purged while another device still has
   an unsynced map on it. It is accepted for v1 and open for the owner: a stricter rule would keep
   every picture until every device agrees, which needs the sweep that ADR 0027 rules out.
+- A removal that arrives before its marker waits on the other devices: an emptied blob is taken
+  only once the picture's gone marker is here, so no device holds a live record over an emptied
+  file ([attachments](../architecture/attachments.md#purge-milestone-b-pr-16)).
 
 ## Pins follow a re-key (10b)
 

@@ -110,10 +110,15 @@ unlock a present blob reads as here until somebody opens it.
 - **Crash and retry:** a crash between the two steps is finished at the next unlock: every blob of a
   gone marker that still holds bytes is emptied (blobs are read only for those markers). A failed
   purge is kept in the open session and retried by the next purge call; a lock forgets it, and an
-  image still live then costs only space.
+  image still live then costs only space. The marker is handed to the open session as soon as it
+  is written, so the picture reads `removed` at once even when emptying its blob fails.
 - **Sync:** an emptied blob is `Gone` for the merge, and a removal replaces a live copy in either
   direction without a kept copy (`sync/engine/merge.rs`, `sync/keep/image.rs`). Two emptied copies
   of one image are the same image, so they are never uploaded again.
+- **An emptied blob waits for its marker.** A downloaded emptied blob is installed only when this
+  vault holds the picture's record as a gone marker (`sync/keep/image.rs`, `check`). Until then
+  it is skipped, not failed: a live copy keeps serving, and a device with neither file shows the
+  picture as not here yet. Waiting uploads nothing, and the next background round tries again.
 - **What stays on disk:** the purge touches only the blob of the vault folder that is open. Older
   generations, and copies set aside under `kept/`, keep their encrypted bytes until their folder is
   removed. Dropbox version history can keep older encrypted bytes; the user docs must say so.
