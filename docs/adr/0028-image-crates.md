@@ -43,15 +43,17 @@
   checked arithmetic. The same 160 MiB is the decoder's `max_alloc`.
 - **Compressed PNG metadata.** `PngDecoder::new` has no limit, and the `png` crate inflates an
   iCCP profile with the limit as its bound, then drops the profile on error. Built with
-  `with_limits`, a 1 MB iCCP bomb (about 180 MB inflated) is capped at 160 MiB and the picture
-  still decodes; without it the inflation is unbounded (a 0.5 MB file reached 534 MB in the
-  checker's probe). zTXt and iTXt are not inflated by decoding at all: only their compressed
-  size is counted.
-- **Other decoders.** The JPEG and WebP constructors allocate no pixel buffer. WebP's chunk
-  reader sizes its buffer from the declared chunk size: the constructor reads only the
-  animation chunk, capped at 6 bytes; ICC, EXIF and XMP are uncapped but the gate never reads
-  them; alpha is read during decode, after the size check. A test checks that a declared 2 GB
-  chunk gives an error; it does not measure allocation.
+  `with_limits`, a 1.14 MB iCCP bomb (1,137,597 bytes, about 180 MB inflated) is capped at
+  160 MiB and the picture still decodes; without it the inflation is unbounded (a 0.5 MB file
+  reached 534 MB in the checker's probe). zTXt and iTXt are not inflated by decoding at all:
+  `png` 0.18.1 `src/text_metadata.rs:257-275` (zTXt) and `:430` (iTXt) keep the compressed
+  bytes, inflating only in `decompress_text`, and `src/decoder/stream.rs:1856-1858` charges
+  the compressed length against the limit.
+- **Other decoders.** The JPEG and WebP constructors allocate no pixel buffer. `image-webp`
+  0.2.5 `src/decoder.rs:361` runs `read_data` from `new_with_options`; `:504` reads the ANIM
+  chunk with a cap of 6 bytes, and `:622-630` refuses a larger chunk. ICC, EXIF and XMP are
+  uncapped but the gate never reads them; alpha is read during decode, after the size check.
+  A test checks that a declared 2 GB chunk gives an error; it does not measure allocation.
 - **Messages.** Decoder error text is dropped, since it can echo input; refusals are fixed
   strings with no file name. The peak memory of a real 8192 × 4608 decode is not measured yet
   (a later PR adds it).

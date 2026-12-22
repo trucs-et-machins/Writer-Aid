@@ -2,11 +2,11 @@
 
 use std::io::Cursor;
 
+use image::ImageDecoder;
 use image::codecs::png::PngDecoder;
-use image::{ImageDecoder, Limits};
 
-use super::super::decode::decode;
-use super::super::{MAX_DECODED_BYTES, Refusal};
+use super::super::Refusal;
+use super::super::decode::{decode, png_decoder};
 use super::build::*;
 
 /// A 1x1 PNG whose iCCP profile inflates to about 180 MB, above the 160 MiB limit.
@@ -19,10 +19,7 @@ fn iccp_bomb() -> Vec<u8> {
 #[test]
 fn iccp_inflation_is_capped_by_the_decode_limit() {
     let bytes = iccp_bomb();
-    let mut limits = Limits::no_limits();
-    limits.max_alloc = Some(MAX_DECODED_BYTES);
-    let mut capped =
-        PngDecoder::with_limits(Cursor::new(bytes.as_slice()), limits).expect("header");
+    let mut capped = png_decoder(&bytes).expect("header");
     assert_eq!(capped.icc_profile().expect("no error"), None);
     let mut uncapped = PngDecoder::new(Cursor::new(bytes.as_slice())).expect("header");
     assert!(uncapped.icc_profile().expect("no error").is_some());

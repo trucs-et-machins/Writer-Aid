@@ -44,9 +44,13 @@ fn limits() -> Limits {
     limits
 }
 
+/// Opens a PNG under the decode limit, as the decoder the gate uses.
+pub(super) fn png_decoder(bytes: &[u8]) -> Result<PngDecoder<Cursor<&[u8]>>, Refusal> {
+    PngDecoder::with_limits(Cursor::new(bytes), limits()).map_err(|err| map_error(&err))
+}
+
 fn decode_png(bytes: &[u8]) -> Result<DynamicImage, Refusal> {
-    let decoder =
-        PngDecoder::with_limits(Cursor::new(bytes), limits()).map_err(|err| map_error(&err))?;
+    let decoder = png_decoder(bytes)?;
     if decoder.is_apng().map_err(|err| map_error(&err))? {
         return Err(Refusal::Animated);
     }
