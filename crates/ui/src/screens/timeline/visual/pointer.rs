@@ -15,8 +15,8 @@ use super::input::{Hit, dragged};
 use super::listen::apply;
 use super::marks::MarkKind;
 use crate::screens::graph::gesture::{Pointers, Release};
-use crate::screens::graph::stage::local;
-use crate::screens::graph::view::Point;
+use crate::view::camera::Point;
+use crate::view::stage::local;
 
 /// How long a finger rests on a block before its card shows.
 const HOLD: Duration = Duration::from_millis(480);
