@@ -5,8 +5,12 @@ use serde::{Deserialize, Serialize};
 use crate::ids::PageId;
 use crate::page::Extra;
 
-/// Version of the export layout this app writes and the newest it reads (ADR 0015).
-pub const EXPORT_FORMAT: u32 = 1;
+/// Format of a backup without pins (ADR 0015); also what backups before 0.7 read.
+pub(crate) const PLAIN_FORMAT: u32 = 1;
+/// Format of a backup with pins (ADR 0015, F-BK2); readers before 0.7 refuse it whole.
+pub(crate) const PINS_FORMAT: u32 = 2;
+/// The newest export format this app reads (ADR 0015).
+pub const EXPORT_FORMAT: u32 = PINS_FORMAT;
 
 /// File name of the manifest, at the root of the export folder.
 pub const MANIFEST_FILE: &str = "writer-aid-export.json";
@@ -62,6 +66,9 @@ pub struct ExportManifest {
     /// How many map pictures are not in it (pictures are never written yet); left out when none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub images_left_out: Option<u32>,
+    /// How many pins its pins file holds; left out when none (added in 0.7).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pins: Option<u32>,
     /// A line for whoever opens the folder.
     #[serde(default)]
     pub note: String,

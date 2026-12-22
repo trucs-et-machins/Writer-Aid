@@ -1,22 +1,99 @@
 use wa_api::{BackupCheck, ImportReport};
 use wa_domain::SkippedFile;
 
-use super::{check_warning, summary};
+use super::{check_warning, export_words, summary};
 
 #[test]
-fn the_export_warning_names_the_pictures_left_out_or_stays_silent() {
+fn the_export_warning_names_only_the_pictures_left_out() {
     assert_eq!(
         check_warning(BackupCheck::default()),
         None,
         "nothing to warn of"
     );
-    let two = BackupCheck {
-        maps_without_image: 2,
+    let pins_only = BackupCheck {
+        maps_without_image: 0,
+        pins: 2,
         images: 0,
     };
     assert_eq!(
-        check_warning(two).as_deref(),
+        check_warning(pins_only),
+        None,
+        "pins alone need no question"
+    );
+    let both = BackupCheck {
+        maps_without_image: 2,
+        pins: 1,
+        images: 0,
+    };
+    assert_eq!(
+        check_warning(both).as_deref(),
         Some("2 map pictures are not in this backup."),
+        "the question names the pictures and not the pins",
+    );
+}
+
+#[test]
+fn pins_alone_are_written_at_once_and_pictures_ask() {
+    use super::gate::{Export, Write};
+    let write = || Write {
+        path: "/chosen".to_owned(),
+        scope: wa_domain::ExportScope::Vault,
+        pins: 2,
+    };
+    let pins_only = BackupCheck {
+        maps_without_image: 0,
+        pins: 2,
+        images: 0,
+    };
+    assert_eq!(
+        Export::default().checked(write(), check_warning(pins_only)),
+        Some(write()),
+        "written at once",
+    );
+    let pictures = BackupCheck {
+        maps_without_image: 1,
+        pins: 2,
+        images: 0,
+    };
+    assert_eq!(
+        Export::default().checked(write(), check_warning(pictures)),
+        None,
+        "asks first",
+    );
+}
+
+#[test]
+fn the_export_says_how_many_pins_it_holds_and_who_can_import_it() {
+    assert_eq!(
+        export_words(4, 0),
+        "Exported 4 files, not encrypted.",
+        "no pins, nothing more"
+    );
+    assert_eq!(
+        export_words(4, 1),
+        "Exported 4 files, not encrypted. 1 pin included. Only version 0.7 or later can import this backup.",
+    );
+    assert_eq!(
+        export_words(4, 2),
+        "Exported 4 files, not encrypted. 2 pins included. Only version 0.7 or later can import this backup.",
+    );
+}
+
+#[test]
+fn the_summary_says_how_many_pins_were_not_imported() {
+    let mut report = ImportReport {
+        pages: 1,
+        ..ImportReport::default()
+    };
+    report.pins_left_out = 1;
+    assert_eq!(
+        summary(&report),
+        "Imported 1 page and 0 snapshots. 1 pin was not imported.",
+    );
+    report.pins_left_out = 3;
+    assert_eq!(
+        summary(&report),
+        "Imported 1 page and 0 snapshots. 3 pins were not imported.",
     );
 }
 

@@ -206,7 +206,7 @@ fn broken_files_are_skipped_by_name_and_the_rest_imported() {
 fn a_newer_export_is_refused_whole() {
     let mut ws = fresh();
     let files = json!([
-        ["writer-aid-export.json", "{\"writer-aid-export\": 2}"],
+        ["writer-aid-export.json", "{\"writer-aid-export\": 3}"],
         [
             "A.md",
             "---\ntitle: \"A\"\nkind: \"note\"\nid: \"00000000000000000000000001\"\n---\n"

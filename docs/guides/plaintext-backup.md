@@ -31,6 +31,7 @@ this device's settings file (plain JSON).
 backup/
 ├── writer-aid-export.json            manifest: "writer-aid-export": 1, version, date, scope, counts
 ├── writer-aid-marks.json             reading marks of the exported pages (only when there are any)
+├── writer-aid-pins.json              pins of the exported maps (format 2 only, see below)
 ├── .writer-aid-export                files the app wrote (so a new export may replace them)
 ├── Manuscript/
 │   └── 01 The Salt Road/
@@ -76,8 +77,9 @@ Setups and payoffs are marks of kinds `setup` and `payoff`; a payoff also has `p
 setup's old id, which import maps to the setup's new id, or drops (an orphan) when the setup
 is not imported ([ADR 0025](../adr/0025-setup-payoff-ledger.md)).
 
-**Maps (0.7).** A map page keeps its picture id in its `writer-aid` line (`map`). Pictures are not
-in the backup: the export asks first and the manifest counts them (`images_left_out`).
+**Maps and pins (0.7).** A map keeps its picture id; pictures are not in the backup (the export asks first).
+Pins sit in `writer-aid-pins.json` with plain readable labels; a backup with pins is **format 2**, which only
+0.7 or later imports. Without pins it stays format 1, byte for byte; import leaves out pins with no page or map.
 
 **Editing a backup by hand:** edit title, tags, aliases, synopsis, status and body freely
 (a byte order mark, CRLF lines and one-line lists like `tags: [a, "b, c"]` are fine). Sheet
@@ -121,7 +123,7 @@ Like the vault format ([guide](change-the-vault-format.md)), with smaller stakes
 
 - **Additive** (keeps format 1): a new optional front matter key or manifest key that older
   readers may ignore. Readers must keep ignoring keys they do not know.
-- **Format 2**: renaming or removing a key, changing a value's meaning, or another layout.
+- **Format 2**: renaming or removing a key, changing a value's meaning, another layout, or pins.
   Raise `EXPORT_FORMAT`, keep reading format 1, and write an ADR.
 - After either: update `crates/domain/tests/snapshots/` (`INSTA_UPDATE=always cargo test -p
   wa-domain --test export`, review the diff) and add a fixture.
