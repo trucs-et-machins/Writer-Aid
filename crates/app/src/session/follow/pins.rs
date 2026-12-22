@@ -8,11 +8,16 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use serde_json::Value;
 use wa_domain::Id;
-use wa_vault::{ObjectKind, Vault, VaultError, read_kept, read_stored, write_new_object};
+use wa_sync::lineage::{Lineage, Relation};
+use wa_vault::{
+    ObjectKind, Vault, VaultError, read_kept, read_stored, seal_object, stored_ids,
+    write_new_object,
+};
 
 use super::images::{self, Carried};
-use crate::paths::Paths;
+use crate::paths::{Paths, free_damaged_name};
 
 /// Carries the pins of `old` and of its set-aside `old_kept` that `new` does not hold.
 /// Carries the pictures and pins of each older generation into `new`, the folder of `paths`.
@@ -30,33 +35,142 @@ pub(crate) fn carry_all(copies: &[(Vault, Paths)], new: &Vault, paths: &Paths) -
     carried
 }
 
+/// Carries the pins of `old` and of its set-aside `old_kept` into `new`. Each one is placed by
+/// [`place`]: a pin the new folder does not hold is written as it is.
 pub(crate) fn carry(old: &Vault, new: &Vault, old_kept: &Path, new_kept: &Path) -> Carried {
-    let mut carried = images::carry(old, new, (old_kept, new_kept), &[ObjectKind::Pin]);
+    let mut carried = Carried::default();
+    match stored_ids(old, ObjectKind::Pin) {
+        Ok(ids) => {
+            for id in ids {
+                carry_stored(old, new, &id, new_kept, &mut carried);
+            }
+        },
+        Err(_) => bump(&mut carried.failed),
+    }
     for (id, file) in kept_pins(old_kept) {
-        carry_kept(old, new, &id, &file, &mut carried);
+        carry_kept((old, new, new_kept), &id, &file, &mut carried);
     }
     carried
 }
 
-/// Carries one pin set aside in `kept`, unless the new folder holds that pin already.
-fn carry_kept(old: &Vault, new: &Vault, id: &[u8; 16], file: &Path, carried: &mut Carried) {
-    let object = Id::<()>::from_bytes(*id);
-    match read_stored(new, ObjectKind::Pin, &object) {
-        Ok(Some(_)) => return bump(&mut carried.present),
+/// Places one pin of an older folder.
+fn carry_stored(old: &Vault, new: &Vault, id: &[u8; 16], new_kept: &Path, carried: &mut Carried) {
+    match read_stored(old, ObjectKind::Pin, &Id::<()>::from_bytes(*id)) {
+        Ok(Some(plain)) => place(new, new_kept, id, &plain, carried),
         Ok(None) => {},
-        Err(_) => return bump(&mut carried.failed),
-    }
-    let plain = match read_kept(old, ObjectKind::Pin, &object, file) {
-        Ok(Some(plain)) => plain,
-        Ok(None) => return,
-        Err(VaultError::Damaged) => return bump(&mut carried.unreadable),
-        Err(_) => return bump(&mut carried.failed),
-    };
-    match write_new_object(new, ObjectKind::Pin, &object, &plain) {
-        Ok(()) => bump(&mut carried.written),
-        Err(VaultError::AlreadyExists) => bump(&mut carried.present),
+        Err(VaultError::Damaged) => bump(&mut carried.unreadable),
         Err(_) => bump(&mut carried.failed),
     }
+}
+
+/// Places one pin set aside in an older `kept/`.
+fn carry_kept(
+    (old, new, new_kept): (&Vault, &Vault, &Path),
+    id: &[u8; 16],
+    file: &Path,
+    carried: &mut Carried,
+) {
+    match read_kept(old, ObjectKind::Pin, &Id::<()>::from_bytes(*id), file) {
+        Ok(Some(plain)) => place(new, new_kept, id, &plain, carried),
+        Ok(None) => {},
+        Err(VaultError::Damaged) => bump(&mut carried.unreadable),
+        Err(_) => bump(&mut carried.failed),
+    }
+}
+
+/// Writes a pin into `new` when it holds none; otherwise decides by lineage (see [`decide`]).
+/// A damaged copy in `new` is set aside, then replaced.
+fn place(new: &Vault, new_kept: &Path, id: &[u8; 16], plain: &[u8], carried: &mut Carried) {
+    let object = Id::<()>::from_bytes(*id);
+    match read_stored(new, ObjectKind::Pin, &object) {
+        Ok(None) => match write_new_object(new, ObjectKind::Pin, &object, plain) {
+            Ok(()) => bump(&mut carried.written),
+            Err(VaultError::AlreadyExists) => bump(&mut carried.present),
+            Err(_) => bump(&mut carried.failed),
+        },
+        Ok(Some(held)) => decide((new, new_kept), id, &held, plain, carried),
+        Err(VaultError::Damaged) => {
+            let moved = set_aside_damaged(new, new_kept, id).is_ok();
+            match write_new_object(new, ObjectKind::Pin, &object, plain) {
+                Ok(()) if moved => bump(&mut carried.repaired),
+                _ => bump(&mut carried.failed),
+            }
+        },
+        Err(_) => bump(&mut carried.failed),
+    }
+}
+
+/// Decides between the pin `held` in `new` and `theirs` from an older folder, by the
+/// lineage stamp (the same comparison sync makes). A version built on the held one replaces
+/// it; a held version built on theirs, or the same content, stays. Versions neither proves
+/// built on the other are both kept: the older one is set aside, and nothing is overwritten.
+fn decide(
+    (new, new_kept): (&Vault, &Path),
+    id: &[u8; 16],
+    held: &[u8],
+    theirs: &[u8],
+    carried: &mut Carried,
+) {
+    if held == theirs {
+        return bump(&mut carried.present);
+    }
+    let relation = match (lineage_of(held), lineage_of(theirs)) {
+        (Some(ours), Some(theirs_lineage)) => Lineage::compare(&ours, &theirs_lineage),
+        _ => Relation::Unproven,
+    };
+    match relation {
+        Relation::TheirsBuildsOnOurs => {
+            let object = Id::<()>::from_bytes(*id);
+            match new.write(ObjectKind::Pin, &object, theirs) {
+                Ok(()) => bump(&mut carried.written),
+                Err(_) => bump(&mut carried.failed),
+            }
+        },
+        Relation::OursBuildsOnTheirs | Relation::SameContent => bump(&mut carried.present),
+        Relation::Unproven => match set_aside_version(new, new_kept, id, theirs) {
+            Ok(true) => bump(&mut carried.repaired),
+            Ok(false) => bump(&mut carried.present),
+            Err(_) => bump(&mut carried.failed),
+        },
+    }
+}
+
+/// The lineage of a pin's plaintext, or `None` when it is not JSON.
+fn lineage_of(plain: &[u8]) -> Option<Lineage> {
+    serde_json::from_slice::<Value>(plain)
+        .ok()
+        .map(|value| Lineage::of(&value))
+}
+
+/// Moves the damaged file of pin `id` out of `new` into its `kept/`.
+fn set_aside_damaged(new: &Vault, new_kept: &Path, id: &[u8; 16]) -> std::io::Result<()> {
+    let object = Id::<()>::from_bytes(*id);
+    let from = new.dir().join("pins").join(format!("{object}.wa"));
+    let to = free_damaged_name(new_kept, ObjectKind::Pin, id)?;
+    fs::rename(from, to)
+}
+
+/// Keeps a losing version of pin `id` in `new_kept`, sealed under the new key, unless one
+/// with the same bytes is there already. Answers whether it wrote one.
+fn set_aside_version(
+    new: &Vault,
+    new_kept: &Path,
+    id: &[u8; 16],
+    plain: &[u8],
+) -> Result<bool, VaultError> {
+    let object = Id::<()>::from_bytes(*id);
+    for (kept_id, file) in kept_pins(new_kept) {
+        if kept_id == *id
+            && read_kept(new, ObjectKind::Pin, &object, &file)?
+                .is_some_and(|held| held.as_slice() == plain)
+        {
+            return Ok(false);
+        }
+    }
+    let sealed = seal_object(new, ObjectKind::Pin, &object, plain)?;
+    let to = free_damaged_name(new_kept, ObjectKind::Pin, id).map_err(VaultError::from)?;
+    wa_vault::fsx::write_atomic(&to, &sealed)?;
+    Ok(true)
 }
 
 /// The pin files set aside in `kept`: their raw id and path.

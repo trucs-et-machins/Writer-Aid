@@ -5,7 +5,10 @@ use std::path::Path;
 
 use secrecy::SecretString;
 use wa_domain::Id;
-use wa_vault::{KdfParams, ObjectKind, Profile, Vault, read_stored, seal_object, write_new_object};
+use wa_sync::lineage::{Dot, Lineage};
+use wa_vault::{
+    KdfParams, ObjectKind, Profile, Vault, read_kept, read_stored, seal_object, write_new_object,
+};
 
 use super::carry;
 
@@ -128,4 +131,92 @@ fn a_pin_set_aside_in_an_older_kept_is_carried() {
             .map(|plain| plain.to_vec()),
         Some(LIVE.to_vec())
     );
+}
+
+/// A pin record of `state` for pin 1, at position `x`.
+fn pin_one(state: &str, x: u8) -> Vec<u8> {
+    let id = "00000000000000000000000001";
+    if state == "gone" {
+        return format!(r#"{{"state":"gone","id":"{id}","deleted":5}}"#).into_bytes();
+    }
+    format!(
+        r#"{{"state":"live","id":"{id}","map":"00000000000000000000000002","page":"00000000000000000000000003","x":{x},"y":2,"created":1,"updated":2,"hue":"red"}}"#
+    )
+    .into_bytes()
+}
+
+/// The bytes of `plain` with a lineage stamp that builds on `parent`, when given.
+fn stamped(plain: &[u8], parent: Option<&[u8]>) -> Vec<u8> {
+    let mut value: serde_json::Value = serde_json::from_slice(plain).unwrap();
+    let parent = parent.map(|bytes| Lineage::of(&serde_json::from_slice(bytes).unwrap()));
+    Lineage::stamp(&mut value, parent.as_ref(), Dot::fresh().unwrap()).unwrap();
+    serde_json::to_vec(&value).unwrap()
+}
+
+/// Pin 1 held in the new generation as `held` and in the old one as `theirs`, after a carry:
+/// the pin as the new generation holds it, and the plaintexts set aside in its `kept/`.
+fn meet(held: &[u8], theirs: &[u8]) -> (Vec<u8>, Vec<Vec<u8>>) {
+    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let old = vault_in(a.path(), "old");
+    let new = new_generation(b.path());
+    write_new_object(&old, ObjectKind::Pin, &pin(1), theirs).unwrap();
+    write_new_object(&new, ObjectKind::Pin, &pin(1), held).unwrap();
+    let (old_kept, new_kept) = (a.path().join("kept"), b.path().join("kept"));
+    carry(&old, &new, &old_kept, &new_kept);
+    let now = read_stored(&new, ObjectKind::Pin, &pin(1))
+        .unwrap()
+        .unwrap()
+        .to_vec();
+    let set_aside = super::kept_pins(&new_kept)
+        .into_iter()
+        .map(|(_, file)| {
+            read_kept(&new, ObjectKind::Pin, &pin(1), &file)
+                .unwrap()
+                .unwrap()
+                .to_vec()
+        })
+        .collect();
+    (now, set_aside)
+}
+
+#[test]
+fn a_marker_built_on_a_live_pin_replaces_it_and_never_the_other_way() {
+    let live = stamped(&pin_one("live", 1), None);
+    let marker = stamped(&pin_one("gone", 0), Some(&live));
+    assert_eq!(
+        meet(&live, &marker).0,
+        marker,
+        "the marker replaces the live pin it saw"
+    );
+    assert_eq!(
+        meet(&marker, &live).0,
+        marker,
+        "a live pin older than the marker is no revival"
+    );
+}
+
+#[test]
+fn a_newer_move_wins_over_the_older_position_in_either_order() {
+    let live = stamped(&pin_one("live", 1), None);
+    let moved = stamped(&pin_one("live", 9), Some(&live));
+    assert_eq!(
+        meet(&live, &moved).0,
+        moved,
+        "the move replaces the older position"
+    );
+    assert_eq!(meet(&moved, &live).0, moved, "the held move stays");
+}
+
+#[test]
+fn a_real_race_overwrites_nothing_and_keeps_both() {
+    let (first, second) = (
+        stamped(&pin_one("live", 1), None),
+        stamped(&pin_one("live", 9), None),
+    );
+    let (now, set_aside) = meet(&first, &second);
+    assert_eq!(now, first, "the held version is not overwritten");
+    assert_eq!(set_aside, vec![second.clone()], "the other is kept");
+    let (later, kept_too) = meet(&second, &first);
+    assert_eq!(later, second, "the other order keeps its held version");
+    assert_eq!(kept_too, vec![first], "and keeps the first too");
 }

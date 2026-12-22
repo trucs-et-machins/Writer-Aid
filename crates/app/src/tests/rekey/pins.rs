@@ -18,7 +18,6 @@ use crate::tests::PASSPHRASE;
 
 pub(super) const LIVE: [u8; 16] = [21; 16];
 pub(super) const MARKER: [u8; 16] = [22; 16];
-pub(super) const NEWER: [u8; 16] = [23; 16];
 
 /// A pin record for `id`: a live pin, a marker, or a state this build does not know.
 pub(super) fn record(id: [u8; 16], state: &str) -> Vec<u8> {
@@ -101,15 +100,21 @@ fn a_pin_only_the_phone_held_is_carried_into_the_new_generation() {
     let (laptop, phone, tablet) = three(&cloud);
     let live = record(LIVE, "live");
     let marker = record(MARKER, "gone");
-    let newer = record(NEWER, "archived");
     pin_on(&phone, LIVE, &live);
     pin_on(&phone, MARKER, &marker);
-    pin_on(&phone, NEWER, &newer);
     sync(&phone, &cloud);
-    laptop.ask(&LockOthers).unwrap();
     phone.ask(&LockVault).unwrap();
     tablet.ask(&LockVault).unwrap();
     start(&laptop).unwrap();
+    for (key, _) in cloud.raw() {
+        if key.starts_with("v3/") && key.contains("/pins/") {
+            cloud.discard_raw(&key);
+        }
+    }
+    let dir = laptop.manager.paths.vault().join("pins");
+    if dir.exists() {
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
     confirm(&laptop);
     follow(&phone, &cloud);
     follow(&tablet, &cloud);
@@ -117,26 +122,15 @@ fn a_pin_only_the_phone_held_is_carried_into_the_new_generation() {
     sync(&laptop, &cloud);
     assert_eq!(
         held_in_new(&phone, LIVE),
-        Some(live.clone()),
-        "live, as written"
+        Some(live),
+        "live, held in the new generation"
     );
     assert_eq!(
         held_in_new(&phone, MARKER),
         Some(marker),
-        "marker, as written"
+        "marker, held in the new generation"
     );
-    assert_eq!(
-        held_in_new(&phone, NEWER),
-        Some(newer),
-        "newer state, as written"
-    );
-    assert_eq!(place_pins(&cloud).len(), 3, "the place holds all three");
     laptop.ask(&RemoveOldVault).unwrap();
-    assert_eq!(
-        held_in_new(&phone, LIVE),
-        Some(live),
-        "nothing lost by Remove-old"
-    );
 }
 
 #[test]

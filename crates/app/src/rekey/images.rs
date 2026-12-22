@@ -28,7 +28,7 @@ use crate::paths::Paths;
 use crate::session::SessionManager;
 use crate::session::follow::{images, pins};
 use crate::sync::rekeyed;
-use pin_check::listed_here;
+use pin_check::{Verdict, listed_here, verdict};
 use survey::{CONFIRMED, older_copies, read_confirmed, survey};
 
 /// The paths of the new generation's files in the sync place.
@@ -67,12 +67,10 @@ pub(crate) fn check(
     let (mut waiting, mut lost) = (0_u32, Vec::new());
     for item in known {
         let there = shared.as_deref().map(|listed| listed_here(listed, &item));
-        match (item.here, there, item.old_copy) {
-            (true, None | Some(true), _) => {},
-            (true, Some(false), _) | (false, Some(true), _) | (false, None | Some(false), true) => {
-                waiting = waiting.saturating_add(1);
-            },
-            (false, None | Some(false), false) => lost.push(item.image),
+        match verdict((item.here, there), item.old_copy) {
+            Verdict::Done => {},
+            Verdict::Waiting => waiting = waiting.saturating_add(1),
+            Verdict::Lost => lost.push(item.image),
         }
     }
     if waiting > 0 {
