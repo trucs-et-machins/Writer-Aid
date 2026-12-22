@@ -7,7 +7,7 @@ use crate::header::{Header, Profile};
 use crate::keys::MasterKey;
 use crate::padding::MAX_PAYLOAD;
 
-const KINDS: [ObjectKind; 7] = [
+const KINDS: [ObjectKind; 8] = [
     ObjectKind::Page,
     ObjectKind::Snapshot,
     ObjectKind::Device,
@@ -15,6 +15,7 @@ const KINDS: [ObjectKind; 7] = [
     ObjectKind::Relation,
     ObjectKind::Attachment,
     ObjectKind::Blob,
+    ObjectKind::Pin,
 ];
 
 /// Opens `data` as every kind of envelope, then seals it, opens it back and flips one bit.

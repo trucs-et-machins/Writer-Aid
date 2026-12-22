@@ -208,6 +208,7 @@ fn one(g: &Gen, id: PageId, parent: Option<PageId>, rank: Rank, ids: &[PageId]) 
         trashed: None,
         story_date: None,
         calendar: None,
+        map: None,
         extra,
     };
     let mut outer = Extra::new();

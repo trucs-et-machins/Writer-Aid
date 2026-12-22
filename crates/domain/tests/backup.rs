@@ -42,6 +42,7 @@ mod tests {
             trashed: None,
             story_date: None,
             calendar: None,
+            map: None,
             extra: Extra::new(),
         };
         let page = Page {

@@ -1,0 +1,57 @@
+# ADR 0029: Maps are pages, pins are records of their own
+
+- **Status:** accepted (2026-12-22), for milestone B (story maps), PR 10
+- **Context:** A writer wants a picture (a map) with pages placed on it. Pins inside the map
+  page would make two devices adding pins write one file and lose one set of edits. Pins as
+  records of their own add without clashing, and reuse the relationship rules
+  ([ADR 0018](0018-relationship-records.md)).
+- **Decision:**
+  - A map is a page of kind `map` (its own builtin key, behaviour `note`). Its picture is
+    `PageMeta.map: { image?: <image id> }`, an optional key written only on map pages. A
+    page without it serializes exactly as before. Replacing the picture keeps the pins.
+  - A pin is a record in `pins/<id>.wa`, envelope kind 9:
+    `{"state": "live", id, map, page, x, y, label?, conflict?, created, updated}` plus
+    unknown keys. `x` and `y` are integers in 0..=10 000, a fraction of the picture's width
+    and height. `label` is at most 80 characters, and is omitted when empty. `conflict` is
+    written only when true.
+  - Removal writes `{"state": "gone", id, deleted}` plus unknown keys, never a deletion
+    ([ADR 0012](0012-missing-is-not-deleted.md)).
+  - Any other `state` is a record of a newer version: it is read as unreadable, kept byte for
+    byte, and never written over.
+  - `pins/` joins the synced folders and `ObjectKind::SYNCED` (kind 9), after the picture
+    folders of [ADR 0027](0027-encrypted-images.md). Records are read at unlock like
+    relationships; a file whose id does not match its name is skipped and counted.
+  - Reading accepts `x` and `y` up to 65 535 (a `u16`). A larger value is a record this
+    version cannot read: a newer record, kept byte for byte and counted as unreadable.
+  - Reading accepts any label length the file cap allows. Only a new save refuses a label
+    over 80 characters or a position over 10 000 (later PRs), so a record from elsewhere is
+    never dropped.
+  - Cap: one pin file holds at most 64 KiB of content, the cap of attachment metadata
+    (kind 7, `ATTACHMENT_CONTENT_MAX`). The vault refuses a longer write before it is
+    sealed, and refuses a longer file before it is read.
+  - Limit: 200 pins per map, checked when a new pin is saved (later PR). After a merge the
+    count may exceed 200; every pin is kept.
+  - Conflicts (coming with the conflict slice, from CONTRACT.md): two devices move the same
+    pin, and each keeps a copy flagged `conflict`; a pin moved on one device while the other
+    removed it unseen survives as a `conflict` copy; a removal made after seeing the move
+    wins.
+- **Until the conflict slice lands:** a losing pin, and also a live pin against a marker,
+  is stashed in `local/conflicts/` and counted as unreadable on every round. Nothing is
+  dropped, and nothing is written over the winner.
+- **Not in this record yet:** rules for saving, removing, purging and sweeping pins, conflict
+  copies, calls and the screen. Those come in later PRs of milestone B, each with its own
+  rules. Until the feature gate is opened, nothing creates a pin outside tests.
+- **Older builds (0.6.1):** it lists five folders and ignores `pins/`, so a pin is invisible
+  to it. A map page shows as an empty note under its bare key `map`. It does not copy pins
+  when it re-keys, and its cleanup removes what it listed in the old folders. So maps must
+  not reach a vault that 0.6.1 re-keys until the picture gate (A-F0) is in place. That check
+  is part of the fixture `format-2-i` slice, not of this record.
+- **Consequences:**
+  - Two devices adding pins never clash. Moving one pin on both devices gives a copy flagged
+    `conflict` (rules in a later PR).
+  - An unlock reads one more folder of small files: at 200 pins a map is 200 files of about
+    4 KiB, inside the object budget (ADR 0004).
+  - Plain-text backups do not hold pins yet; no map is shipped before that backup slice.
+- **Alternatives:** pins inside the map's text (one file, one clash per edit, shown as raw
+  text by 0.6.1); maps as records outside the page tree (no trash, snapshots, search or
+  export for free).

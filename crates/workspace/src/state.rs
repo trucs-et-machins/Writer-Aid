@@ -200,6 +200,7 @@ pub(crate) fn blank_meta(kind: KindKey, title: String, now: Timestamp) -> PageMe
         trashed: None,
         story_date: None,
         calendar: None,
+        map: None,
         extra: BTreeMap::new(),
     }
 }
