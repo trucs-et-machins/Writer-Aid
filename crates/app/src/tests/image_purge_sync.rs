@@ -116,6 +116,15 @@ fn a_blob_emptied_before_its_marker_waits_while_the_live_copy_serves() {
         uploads,
         "waiting uploads nothing and does not loop"
     );
+    assert_eq!(
+        blob_len(&phone, 22),
+        Some(b"cleaned picture bytes".len()),
+        "the live copy is still the one on the phone while the removal waits"
+    );
+    assert!(
+        no_copy_kept(&phone),
+        "waiting keeps no copy of the live picture"
+    );
     purge(&laptop, page).unwrap();
     rounds(&laptop, &phone, 3);
     assert_eq!(
@@ -152,6 +161,18 @@ fn a_device_with_neither_file_waits_for_the_marker_before_taking_an_emptied_blob
         blob_len(&fresh, 23),
         None,
         "the emptied blob is not taken yet"
+    );
+    let uploads = puts(&cloud);
+    fresh.ask(&SyncNow).unwrap();
+    rounds(&laptop, &phone, 1);
+    assert_eq!(
+        puts(&cloud),
+        uploads,
+        "the waiting device uploads nothing while it waits"
+    );
+    assert!(
+        no_copy_kept(&fresh),
+        "waiting keeps no copy of the emptied blob"
     );
     purge(&laptop, page).unwrap();
     rounds(&laptop, &phone, 2);
