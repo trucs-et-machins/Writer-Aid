@@ -77,7 +77,7 @@ pub(crate) fn read_into(
 }
 
 /// The wire form of a gate refusal.
-const fn wire(refusal: Refusal) -> PictureRefusal {
+pub(crate) const fn wire(refusal: Refusal) -> PictureRefusal {
     match refusal {
         Refusal::TooBig => PictureRefusal::TooBig,
         Refusal::NotAPicture => PictureRefusal::NotAPicture,

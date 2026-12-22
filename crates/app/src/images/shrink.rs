@@ -10,6 +10,7 @@ use super::limits::MAX_SIDE;
 use super::{Picture, Refusal};
 
 /// The size a picture of `width` by `height` is shrunk to for [`MAX_SIDE`].
+#[cfg(test)]
 pub(crate) fn target_dims(width: u32, height: u32) -> (u32, u32) {
     target_dims_within(width, height, MAX_SIDE)
 }
@@ -33,7 +34,8 @@ pub(crate) fn target_dims_within(width: u32, height: u32, max_side: u32) -> (u32
     }
 }
 
-/// Shrinks `picture` to [`target_dims`]; a picture within the limit is returned unchanged.
+/// Shrinks `picture` to [`MAX_SIDE`] on its longest side; a picture within the limit is returned
+/// unchanged.
 ///
 /// # Errors
 ///

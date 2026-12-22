@@ -56,7 +56,9 @@ pub use find::{LooseEndRow, LooseEnds, SearchText, SearchTitles, TextHit, TitleH
 pub use folder::{OpenLink, PickFolder};
 pub use graph::{GetGraph, Graph, GraphEdge, GraphKind, GraphNode};
 pub use history::{FreezeDraft, ListSnapshots, RestoreSnapshot, SnapshotInfo, TakeSnapshot};
-pub use image::{ImagePick, PickImage, PictureRefusal};
+pub use image::{
+    DropImage, GetImage, ImageId, ImagePick, ImportImage, ImportedImage, PickImage, PictureRefusal,
+};
 pub use import::{ImportFiles, ImportFromFolder, ImportReport};
 pub use inbox::{Capture, FileCapture, FileMode, ListInbox};
 pub use ledger::{Ledger, LedgerEnd, LedgerSetup, ListLedger};
@@ -173,6 +175,18 @@ pub enum ApiError {
     /// A picture was refused; the reason is a fixed word, never the file name or content.
     #[error("the picture was refused")]
     Picture(PictureRefusal),
+    /// No picture was picked under this token: it was used, dropped, locked away or replaced.
+    #[error("the picked picture is no longer held")]
+    TokenGone,
+    /// The picture's bytes are not in this device yet; sync brings them.
+    #[error("the picture is not here yet")]
+    PictureNotHere,
+    /// The picture was removed.
+    #[error("the picture was removed")]
+    PictureRemoved,
+    /// The stored bytes do not match the picture's record.
+    #[error("the picture is damaged")]
+    PictureDamaged,
 }
 
 /// Decodes the arguments of a request into the call type `C`.
