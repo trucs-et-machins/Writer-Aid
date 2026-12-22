@@ -3,6 +3,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use wa_vault::fsx::read_optional;
+
 use crate::error::SyncError;
 
 /// The vault header, the only synced file outside a folder.
@@ -51,6 +53,13 @@ pub(crate) fn is_blob(path: &str) -> bool {
 /// The largest a blob file may be: its largest envelope (ADR 0027).
 pub(crate) fn blob_limit() -> u64 {
     u64::try_from(wa_vault::envelope_max(wa_vault::ObjectKind::Blob)).unwrap_or(u64::MAX)
+}
+
+/// Reads the file `file` of vault path `path`, as `read_optional` does. A blob longer than
+/// [`blob_limit`] is refused by its length, before any byte is read. `None` when missing.
+pub(crate) fn read_checked(file: &Path, path: &str) -> Result<Option<Vec<u8>>, SyncError> {
+    refuse_long_blob(file, path)?;
+    read_optional(file).map_err(|err| SyncError::io(file, err))
 }
 
 /// Refuses the blob at `file` (vault path `path`) when its length is over [`blob_limit`],

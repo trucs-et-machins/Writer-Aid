@@ -135,7 +135,7 @@ fn a_round_receives_pages_before_blobs() {
 }
 
 #[test]
-fn a_refused_blob_waits_and_the_round_goes_on() {
+fn a_refused_blob_waits_and_the_others_go_on() {
     let dir = tempfile::tempdir().unwrap();
     let mut replica = Replica::new(dir.path(), "a");
     let blobs = [blob(1), blob(2), blob(3)];
@@ -155,29 +155,22 @@ fn a_refused_blob_waits_and_the_round_goes_on() {
     result.expect("a blob's refusal does not fail the round");
     assert!(report.uploaded.contains(&page(1)), "pages still sent");
     assert!(report.uploaded.contains(&page(2)), "pages still sent");
-    assert_eq!(
-        remote.asked,
-        [blob(1)],
-        "after the first refusal, no more blobs"
-    );
+    assert_eq!(remote.asked, blobs, "one Offline does not stop the others");
     assert_eq!(
         report.failed,
         [blob(1)],
         "only the blob that failed is named"
     );
-    for name in &blobs {
-        assert!(report.skipped.contains(name), "{name} waits");
-    }
+    assert!(report.uploaded.contains(&blob(2)), "blob 2 sent");
+    assert!(report.uploaded.contains(&blob(3)), "blob 3 sent");
     let (again_result, again) = round(&mut replica, &mut store, &blobs);
     again_result.unwrap();
-    for name in &blobs {
-        assert!(again.uploaded.contains(name), "{name} sent next round");
-    }
+    assert!(again.uploaded.contains(&blob(1)), "blob 1 sent next round");
     assert!(again.failed.is_empty(), "nothing waits any more");
 }
 
 #[test]
-fn offline_at_the_first_blob_stops_the_blobs_of_the_round() {
+fn offline_stops_the_blobs_after_two_in_a_row() {
     let dir = tempfile::tempdir().unwrap();
     let mut replica = Replica::new(dir.path(), "a");
     let blobs: Vec<String> = (1..=20).map(blob).collect();
@@ -196,13 +189,9 @@ fn offline_at_the_first_blob_stops_the_blobs_of_the_round() {
     };
     let (result, report) = round(&mut replica, &mut remote, &blobs);
     result.unwrap();
-    assert_eq!(remote.asked.len(), 1, "one attempt, not twenty");
+    assert_eq!(remote.asked.len(), 2, "two attempts, then the rest wait");
     assert!(report.uploaded.contains(&page(1)), "the page went on");
-    assert_eq!(
-        report.failed,
-        [blob(1)],
-        "only the blob that failed is named"
-    );
+    assert_eq!(report.failed, [blob(1), blob(2)], "the two that failed");
     assert_eq!(report.skipped.len(), 20, "every blob waits");
 }
 

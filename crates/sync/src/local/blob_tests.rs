@@ -1,6 +1,5 @@
 //! The blob hash cache: what is read again, and what an older state file looks like.
 
-use std::collections::BTreeMap;
 use std::fs::File;
 use std::path::Path;
 
@@ -9,7 +8,6 @@ use wa_vault::fsx::write_atomic;
 use super::blob_cache::{self, BlobCache};
 use super::scan_paths;
 use crate::SyncState;
-use crate::encode::content_hash;
 use crate::state::Base;
 
 const ID: &str = "0123456789abcdefghjkmnpqrs";
@@ -45,6 +43,9 @@ fn let_margin_pass() {
 #[test]
 #[cfg(unix)]
 fn an_unchanged_blob_is_not_read_again() {
+    use crate::encode::content_hash;
+    use std::collections::BTreeMap;
+
     let dir = tempfile::tempdir().unwrap();
     write(dir.path(), b"one");
     let_margin_pass();
@@ -59,6 +60,8 @@ fn an_unchanged_blob_is_not_read_again() {
 #[test]
 #[cfg(unix)]
 fn a_blob_replaced_by_one_of_the_same_length_is_seen() {
+    use crate::encode::content_hash;
+
     let dir = tempfile::tempdir().unwrap();
     write(dir.path(), b"one");
     age(dir.path());
@@ -193,4 +196,15 @@ fn a_state_file_from_an_older_build_loads_with_no_blob_hashes() {
     write_atomic(&state_file, br#"{"version":1,"base":{}}"#).unwrap();
     let state = SyncState::load(&state_file).unwrap();
     assert!(state.blobs().blobs.is_empty(), "nothing cached yet");
+}
+
+#[test]
+fn a_local_read_of_an_oversized_blob_is_refused_before_it_is_read() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join(blob());
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    let long = File::create(&file).unwrap();
+    long.set_len(crate::layout::blob_limit() + 1).unwrap();
+    let read = crate::local::read(dir.path(), &blob());
+    assert!(read.is_err(), "refused, not read");
 }

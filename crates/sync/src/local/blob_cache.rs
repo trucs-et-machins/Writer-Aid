@@ -2,7 +2,7 @@
 //!
 //! The stamp is the length, inode, modification time and change time (Unix), plus the time
 //! the hash was taken. A stamp is reused only when all of them still match, the hash was
-//! taken before the file's last change by more than [`MARGIN`], and the clock has not gone
+//! taken before the file's last change by more than 2 s, and the clock has not gone
 //! back. Anything else reads the blob again. Windows' std offers no file id or change time,
 //! so there every blob is read again.
 

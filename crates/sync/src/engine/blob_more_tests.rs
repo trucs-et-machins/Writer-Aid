@@ -43,6 +43,34 @@ fn a_refused_blob_never_starves_the_blobs_behind_it() {
 }
 
 #[test]
+fn a_blob_that_always_gets_a_5xx_never_starves_the_blobs_behind_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut replica = Replica::new(dir.path(), "a");
+    let blobs = [blob(1), blob(2)];
+    for path in &blobs {
+        replica.write(path, b"bytes");
+    }
+    let mut store = MemoryRemote::new();
+    let mut remote = Refusing {
+        inner: &mut store,
+        refuse: BTreeSet::from([blob(1)]),
+        all_blobs: false,
+        pages_offline: false,
+        asked: Vec::new(),
+        protocol: BTreeSet::new(),
+    };
+    for number in 1..=5 {
+        let (result, report) = round(&mut replica, &mut remote, &blobs);
+        result.unwrap();
+        assert_eq!(report.failed, [blob(1)], "round {number}: blob 1 named");
+        if number == 1 {
+            assert!(report.uploaded.contains(&blob(2)), "blob 2 sent in round 1");
+        }
+    }
+    assert!(remote.inner.content(&blob(2)).is_some(), "blob 2 arrived");
+}
+
+#[test]
 fn an_oversized_blob_from_dropbox_waits_and_the_pages_go_on() {
     let fake = Fake::new();
     let refresh = RefreshToken::new("refresh-0".to_owned());

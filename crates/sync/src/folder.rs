@@ -4,7 +4,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use wa_vault::fsx::{plain_name, read_optional, remove_optional, write_existing, write_new};
+use wa_vault::fsx::{plain_name, remove_optional, write_existing, write_new};
 
 use crate::encode::content_hash;
 use crate::error::{RemoteError, SyncError};
@@ -78,10 +78,6 @@ impl FolderRemote {
     }
 }
 
-fn read(file: &Path) -> Result<Option<Vec<u8>>, SyncError> {
-    read_optional(file).map_err(|err| SyncError::io(file, err))
-}
-
 /// Creates the folders between `root` and `file`, but never `root` itself.
 fn make_parent(root: &Path, file: &Path) -> Result<(), SyncError> {
     let Some(inside) = file
@@ -122,15 +118,14 @@ impl Remote for FolderRemote {
 
     fn get(&mut self, path: &str) -> Result<(Vec<u8>, String), RemoteError> {
         let file = self.file(path)?;
-        layout::refuse_long_blob(&file, path)?;
-        let bytes = read(&file)?.ok_or_else(|| SyncError::not_found(path))?;
+        let bytes = layout::read_checked(&file, path)?.ok_or_else(|| SyncError::not_found(path))?;
         let rev = content_hash(&bytes);
         Ok((bytes, rev))
     }
 
     fn put(&mut self, path: &str, bytes: &[u8], expect: &Expect) -> Result<String, RemoteError> {
         let file = self.file(path)?;
-        let current = read(&file)?.map(|old| content_hash(&old));
+        let current = layout::read_checked(&file, path)?.map(|old| content_hash(&old));
         let holds = match expect {
             Expect::Absent => current.is_none(),
             Expect::Rev(rev) => current.as_ref() == Some(rev),
@@ -154,7 +149,7 @@ impl Remote for FolderRemote {
 
     fn delete(&mut self, path: &str, rev: &str) -> Result<(), RemoteError> {
         let file = self.file(path)?;
-        match read(&file)? {
+        match layout::read_checked(&file, path)? {
             None => Err(SyncError::not_found(path)),
             Some(old) if content_hash(&old) != rev => Err(SyncError::conflict(path)),
             Some(_) => remove_optional(&file).map_err(|err| SyncError::io(&file, err)),

@@ -118,7 +118,7 @@ pub(crate) fn is_link(path: &Path) -> bool {
 /// Reads a synced file; `None` when it does not exist.
 pub(crate) fn read(root: &Path, path: &str) -> Result<Option<Vec<u8>>, SyncError> {
     let file = layout::local_file(root, path);
-    read_optional(&file).map_err(|err| SyncError::io(&file, err))
+    layout::read_checked(&file, path)
 }
 
 /// Replaces a synced file atomically.

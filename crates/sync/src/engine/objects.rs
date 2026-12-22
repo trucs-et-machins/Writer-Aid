@@ -78,43 +78,48 @@ pub(super) fn objects(
         .partition(|path| local.contains_key(*path) && remote.contains_key(*path));
     let mut order: Vec<&String> = lacking.into_iter().chain(shared).collect();
     order.sort_by_key(|path| layout::is_blob(path.as_str()));
-    let mut blobs_stopped = false;
+    let mut offline_streak = 0;
     for path in order {
         let scanned = local.get(path).map(String::as_str);
         let entry = remote.get(path);
         let step = |at: &mut Round<'_>| reconcile(at, path, scanned, entry);
         if !layout::is_blob(path) {
             one(round, path, None, step)?;
-        } else if blobs_stopped {
+        } else if offline_streak >= BLOB_OFFLINE_LIMIT {
             skip(round, path);
         } else {
-            blobs_stopped = blob_step(round, path, step)?;
+            offline_streak = blob_step(round, path, step, offline_streak)?;
         }
     }
     Ok(())
 }
 
-/// Runs the step of one image blob. A blob that fails is named failed and tried in the next
-/// round. Only Offline stops the other blobs of this round: it says the service as a whole
-/// cannot be reached, and a rate limit (429) or server trouble is mapped to Offline too.
-/// Protocol and Unreadable are about that one file, so the other blobs go on. The result is
-/// true when the other blobs of this round must wait.
+/// Offline results in a row after which the other blobs of a round wait. A rate limit (429)
+/// or server trouble is mapped to Offline too, so one blob that always gets a 5xx would
+/// otherwise stop the rest.
+const BLOB_OFFLINE_LIMIT: u8 = 2;
+
+/// Runs the step of one image blob and returns the Offline streak after it. A blob that
+/// fails is named failed and tried in the next round. An Offline result adds one to the
+/// streak; any other result, a success included, resets it. Protocol and Unreadable are about
+/// that one file, so they never stop the others.
 fn blob_step(
     round: &mut Round<'_>,
     path: &str,
     step: impl FnOnce(&mut Round<'_>) -> Result<(), SyncError>,
-) -> Result<bool, SyncError> {
+    streak: u8,
+) -> Result<u8, SyncError> {
     match one(round, path, None, step) {
         Err(SyncError::Offline(_)) => {
             fail(round, path);
-            Ok(true)
+            Ok(streak.saturating_add(1))
         },
         Err(SyncError::Protocol(_)) => {
             fail(round, path);
-            Ok(false)
+            Ok(0)
         },
         Err(err) => Err(err),
-        Ok(()) => Ok(false),
+        Ok(()) => Ok(0),
     }
 }
 
