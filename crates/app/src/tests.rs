@@ -30,6 +30,7 @@ mod lineage;
 mod lineage_bad;
 mod lock;
 mod login;
+mod map_calls;
 mod marks;
 mod missing;
 mod moved;

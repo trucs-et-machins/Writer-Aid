@@ -176,3 +176,17 @@ fn the_demo_board_has_lanes_a_death_and_dated_relationships() {
         "five chapters, two parts"
     );
 }
+
+#[test]
+fn the_demo_map_has_three_pins_and_its_picture_here() {
+    let mut ws = demo();
+    let maps = ok(&mut ws, "map.list", Value::Null);
+    assert_eq!(maps.as_array().unwrap().len(), 1);
+    assert_eq!(maps[0]["title"], "Saltwick Harbour map");
+    assert_eq!(maps[0]["pins"], 3);
+    assert_eq!(maps[0]["picture"], "here");
+    let maren = demo_page_id("maren");
+    let shown = ok(&mut ws, "pin.on_page", json!({"page": maren}));
+    assert_eq!(shown[0]["mapTitle"], "Saltwick Harbour map");
+    assert_eq!(shown[0]["pins"][0]["label"], "Maren's boat");
+}

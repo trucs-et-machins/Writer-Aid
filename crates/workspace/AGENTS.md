@@ -42,6 +42,7 @@ flowchart TD
 | `relations()` → `Relations` | `apply`, `forget`, `get`, `add_copy` (flagged `conflict`), `flagged` (open copies), `bury`, `sweep` (markers for relationships of purged pages, never for flagged copies; [ADR 0018](../../docs/adr/0018-relationship-records.md)) |
 | `pins()` → `Pins` | `save` (`base` is the draft the writer started from; a different held pin → `Conflict`), `remove` (marker), `get`, `shown`, `on_map`, `apply`, `forget`, `bury`, `add_copy` (flagged `conflict`), `flagged`, `sweep` (markers for pins of purged pages or maps, only once a purge marker exists; never for flagged copies; [ADR 0029](../../docs/adr/0029-maps-and-pins.md)) |
 | `marks()` → `Marks` | `apply`, `forget`, `add_copy` (another mark, false if its id was used), `bury`, `open_conflicts`, `sweep` (markers for marks of purged pages; one changed after the purge is kept as a conflict; [ADR 0019](../../docs/adr/0019-reading-marks.md)) |
+| `set_pictures(iter)` | What the app knows of each picture (state, size); a picture not listed is `NotYet` |
 | `store()`, `store_mut()` | The store (pending counts live there) |
 | `Store`, `StoreError`, `MemoryStore`, `Loaded` | The storage port and its in-memory version |
 
@@ -57,11 +58,13 @@ flowchart TD
 | `state.rs`, `state/derived.rs` | Pages, snapshots, devices, index; words, links, titles, kinds |
 | `tree.rs`, `backlinks.rs`, `text.rs` | Ranks and the binder; backlink context and `excerpt`; text helpers |
 | `calls/mentions.rs`, `calls/names.rs` | Appearances and linking mentions; the name harvester (manuscript bodies only, names of live pages known) |
-| `seed.rs`, `demo.rs`, `demo/fixture.rs`, `demo/relations.rs`, `demo/marks.rs`, `demo/ledger.rs`, `hooks.rs` | New vault, demo world (with relationships, marks, setups and payoffs), conflict copies |
+| `seed.rs`, `demo.rs`, `demo/fixture.rs`, `demo/relations.rs`, `demo/marks.rs`, `demo/ledger.rs`, `demo/maps.rs`, `hooks.rs` | New vault, demo world (with relationships, marks, setups, payoffs and one map with three pins), conflict copies |
 | `calls/continuity.rs` + `continuity/` | `continuity.list`: `links`, `dates` (undated, out of order), `lives` (after death, before birth), `relations`, `setups` (open in the last fifth, orphan payoffs) |
 | `calls/ledger.rs` | `ledger.list`; `check` (a setup's label, a payoff's live setup); `Places` (binder order, chapter numbers) ([ADR 0025](../../docs/adr/0025-setup-payoff-ledger.md)) |
 | `relations.rs`, `calls/relations.rs` | `Relations` for the app around sync; the `relation.*` calls |
 | `pins.rs`, `pins/` | `Pins` for the app around sync; `held.rs` keeps live pins with a forward (by map) and a reverse (by page) index; `rules.rs` save, remove and `shown`; `cascade.rs` the purge of pins |
+| `calls/maps.rs`, `calls/pins.rs` | `map.*` and `pin.*` calls; the first-pin old-build check has its one place in `calls/pins.rs` (`old_builds_check`, PR 11b) |
+| `pictures.rs` | `PictureFact`: the app's state and size of each picture; the bytes stay in the app |
 | `calls/graph.rs` + `graph/` | `graph.get`: `whole` (dots, lines, hops by breadth-first search), `layout` (force layout) |
 | `marks.rs`, `calls/marks.rs`, `calls/reading.rs` | `Marks` for the app around sync; `mark.*` (never change the text); `read.pages` in binder order, `mark.list` (the queue, detached marks included) |
 

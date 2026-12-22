@@ -13,6 +13,7 @@ use wa_domain::{
 use wa_search::{Index, SearchDoc};
 
 use self::derived::Derived;
+use crate::pictures::Pictures;
 use crate::pins::HeldPins;
 use crate::text::plain;
 use crate::workspace::Loaded;
@@ -29,6 +30,8 @@ pub(crate) struct State {
     pub(crate) relations: BTreeMap<RelationId, Relation>,
     /// Live pins with their indexes; removed ones are not kept.
     pub(crate) pins: HeldPins,
+    /// What the app knows of each picture: state and size.
+    pub(crate) pictures: Pictures,
     pub(crate) me: DeviceId,
     pub(crate) device_name: String,
     /// The writer's UTC offset, fixed by the first `stats.week` after unlock (the desk
@@ -63,6 +66,7 @@ impl State {
                     held.insert(pin);
                     held
                 }),
+            pictures: Pictures::new(),
             me,
             device_name,
             utc_offset: None,

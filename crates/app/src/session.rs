@@ -21,8 +21,8 @@ use serde_json::Value;
 use wa_api::{
     ApiError, Call, CheckForget, ConnectFolder, CreateVault, DisconnectRemote, DropImage,
     DropboxBegin, DropboxFinish, DropboxPending, ForgetVault, GetImage, GetSession, GetSettings,
-    ImportImage, LockVault, RecoverVault, RefreshPage, Request, SessionStatus, SetSettings,
-    SyncNow, SyncStatus, UnlockVault, UnreadableVersions,
+    ImportImage, LockVault, MapSetImage, PinSave, RecoverVault, RefreshPage, Request,
+    SessionStatus, SetSettings, SyncNow, SyncStatus, UnlockVault, UnreadableVersions,
 };
 use wa_vault::Vault;
 
@@ -175,6 +175,10 @@ impl SessionManager {
                 state::set_settings(self, call.settings)
             }),
             ImportImage::NAME | GetImage::NAME | DropImage::NAME => picture_call(self, request),
+            MapSetImage::NAME | PinSave::NAME => {
+                story_maps::refuse_while_off()?;
+                state::file_or_workspace_call(self, request)
+            },
             _ => state::file_or_workspace_call(self, request),
         }
     }
