@@ -125,18 +125,36 @@ fn previous_keys(
     Ok(keys)
 }
 
+/// Copies every synced object into `new`, re-encrypted and compared. An image that cannot be
+/// opened is left in the old folder (its bytes are not copied; the image check lists it).
 fn copy_all(old: &Vault, new: &Vault) -> Result<(), VaultError> {
     for kind in ObjectKind::SYNCED {
+        let image = matches!(kind, ObjectKind::Attachment | ObjectKind::Blob);
         for raw in old.list(kind)? {
             let id = Id::<()>::from_bytes(raw);
-            let data = old.read(kind, &id)?.ok_or(VaultError::Damaged)?;
-            new.write(kind, &id, &data)?;
+            let data = match old.read(kind, &id) {
+                Ok(found) => found.ok_or(VaultError::Damaged)?,
+                Err(VaultError::Damaged) if image => continue,
+                Err(err) => return Err(err),
+            };
+            put_copy(new, kind, &id, &data)?;
             if new.read(kind, &id)?.as_deref() != Some(&*data) {
                 return Err(VaultError::Damaged);
             }
         }
     }
     Ok(())
+}
+
+/// Writes one copied object; a blob is written once, so an existing one is kept.
+fn put_copy(new: &Vault, kind: ObjectKind, id: &Id<()>, data: &[u8]) -> Result<(), VaultError> {
+    if kind != ObjectKind::Blob {
+        return new.write(kind, id, data);
+    }
+    match super::blob::write_new_object(new, kind, id, data) {
+        Ok(()) | Err(VaultError::AlreadyExists) => Ok(()),
+        Err(err) => Err(err),
+    }
 }
 
 #[cfg(test)]

@@ -95,6 +95,28 @@ pub(super) fn agree(
     round.state.set_base(path, Base { hash, rev })
 }
 
+/// Two copies of one image blob with other bytes (ADR 0027): when the sink says both open as
+/// that image, ours stays and the remote's revision is agreed, with no copy and no write.
+/// `false` when they are not, or ours changed; the caller merges then. A blob left for later
+/// counts as handled.
+pub(super) fn same_blob(
+    round: &mut Round<'_>,
+    path: &str,
+    scanned: &str,
+) -> Result<bool, SyncError> {
+    let Some(ours) = ours(round, path, scanned)? else {
+        return Ok(false);
+    };
+    let Some((theirs, rev)) = fetch(round, path)? else {
+        return Ok(true);
+    };
+    if !round.sink.same_image(path, &ours, &theirs) {
+        return Ok(false);
+    }
+    agree(round, path, &ours, rev)?;
+    Ok(true)
+}
+
 /// A downloaded file and its revision, or `None` when it was left for later.
 pub(super) type Fetched = Option<(Vec<u8>, String)>;
 

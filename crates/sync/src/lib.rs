@@ -29,6 +29,7 @@ pub use engine::{ConflictSink, Content, ROUND_LIMIT, SyncReport, sync_once, sync
 pub use error::{RemoteError, SyncError};
 pub use folder::FolderRemote;
 pub use http::{Http, HttpResponse, UreqHttp};
+pub use layout::is_blob;
 pub use memory::{Fault, MemoryRemote};
 pub use remote::{Expect, Remote, RemoteEntry};
 pub use state::{SyncState, blob_cache_path};

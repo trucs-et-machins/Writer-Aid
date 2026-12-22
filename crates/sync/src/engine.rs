@@ -178,6 +178,12 @@ fn reconcile(
         (None, None) => round.state.clear_base(path),
         (None, Some(_)) => steps::download(round, path),
         (Some(hash), None) => steps::upload(round, path, hash),
+        (Some(hash), Some(_)) if layout::is_blob(path) && (edited || remote_changed) => {
+            if steps::same_blob(round, path, hash)? {
+                return Ok(());
+            }
+            merge::merge(round, path, hash, edited)
+        },
         (Some(hash), Some(_)) if edited || remote_changed => {
             merge::merge(round, path, hash, edited)
         },

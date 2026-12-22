@@ -99,10 +99,11 @@ pub(super) fn objects(
 /// otherwise stop the rest.
 const BLOB_OFFLINE_LIMIT: u8 = 2;
 
-/// Runs the step of one image blob and returns the Offline streak after it. A blob that
-/// fails is named failed and tried in the next round. An Offline result adds one to the
-/// streak; any other result, a success included, resets it. Protocol and Unreadable are about
-/// that one file, so they never stop the others.
+/// Runs the step of one image blob and returns the Offline streak after it. An Offline blob
+/// waits (skipped, not an error) and is tried in the next round; an Offline result adds one
+/// to the streak. A Protocol error names the blob failed. Any other result, a success
+/// included, resets the streak. Protocol and Unreadable are about that one file, so they
+/// never stop the others.
 fn blob_step(
     round: &mut Round<'_>,
     path: &str,
@@ -111,7 +112,7 @@ fn blob_step(
 ) -> Result<u8, SyncError> {
     match one(round, path, None, step) {
         Err(SyncError::Offline(_)) => {
-            fail(round, path);
+            skip(round, path);
             Ok(streak.saturating_add(1))
         },
         Err(SyncError::Protocol(_)) => {

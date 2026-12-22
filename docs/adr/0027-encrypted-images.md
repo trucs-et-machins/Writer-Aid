@@ -24,9 +24,10 @@
      at that size. Transport and download limits must use the largest valid envelope of the
      kind (about 16.5 MiB for a blob), not 16 MiB, so no valid blob is refused in transit. The 8 MiB limit on the cleaned picture is set by the image pipeline,
      not by the vault.
-  4. **Kinds 7 and 8 are not synced yet.** They are not in `ObjectKind::SYNCED` nor in
-     the sync folder list, so no release writes or reads these folders. Until a later PR
-     adds them, an app of this version and an older one never see each other's images.
+  4. **Kinds 7 and 8 are synced.** They are in `ObjectKind::SYNCED` and the sync folder
+     list (`attachments/`, `blobs/`). A build older than this one (v0.6.1 and before) ignores
+     both folders, so it never sees these images. A re-key copies blobs once, write-once;
+     an image that cannot be opened stays in the old folder for the image check.
   5. **Old apps.** *Comes later:* a re-key carries kinds 7 and 8 into the new vault
      folder, never into `kept/`; remove-old refuses while an image known here is missing
      from the new generation; a device check refuses the first import while a listed
