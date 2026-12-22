@@ -12,8 +12,10 @@ use wa_vault::fsx;
 use super::super::Device;
 use super::super::join::unlock;
 use super::super::remote::Cloud;
-use super::images::{IMAGE, new_image_opens, rekeyed, without_sync_place};
-use super::{NEW, sync};
+use super::flow::{confirm, lock_others, start, three};
+use super::images::{IMAGE, new_image_opens, picture_on, rekeyed, without_sync_place};
+use super::{NEW, relock, sync};
+use crate::tests::PASSPHRASE;
 
 /// The blob file of the image in the folder `vault`.
 fn blob_in(vault: &Path) -> std::path::PathBuf {
@@ -35,23 +37,46 @@ fn passes(device: &Device) -> u32 {
     inner.session.unlocked_mut().unwrap().image_passes
 }
 
+/// A re-key where only the phone holds the image, and its copy cannot be read: no device
+/// or the place holds a copy that opens, so the image stays pending.
+fn pending_on_phone(cloud: &Cloud) -> (Device, Device, Device) {
+    let (laptop, phone, tablet) = three(cloud);
+    for device in [&laptop, &phone, &tablet] {
+        sync(device, cloud);
+    }
+    lock_others(&laptop, &[&phone, &tablet]);
+    picture_on(&phone, "live");
+    damage_old_blob(&phone);
+    start(&laptop).unwrap();
+    confirm(&laptop);
+    for device in [&phone, &tablet] {
+        sync(device, cloud);
+        unlock(device, PASSPHRASE).unwrap();
+        relock(device, NEW).unwrap();
+        sync(device, cloud);
+        sync(device, cloud);
+    }
+    sync(&laptop, cloud);
+    (laptop, phone, tablet)
+}
+
 #[test]
 fn a_pending_image_is_tried_once_per_unlock() {
     let cloud = Cloud::default();
-    let (_laptop, phone, _tablet) = rekeyed(&cloud, "live", damage_old_blob);
+    let (_laptop, phone, _tablet) = pending_on_phone(&cloud);
     unlock(&phone, NEW).unwrap();
     assert_eq!(passes(&phone), 1, "the first round tries the image");
     sync(&phone, &cloud);
     sync(&phone, &cloud);
     assert_eq!(passes(&phone), 1, "later rounds of this unlock do not");
-    assert!(new_image_opens(&phone), "the image came from the place");
+    assert!(!new_image_opens(&phone), "still pending: no copy anywhere");
     phone.ask(&LockVault).unwrap();
     unlock(&phone, NEW).unwrap();
     sync(&phone, &cloud);
     assert_eq!(
         passes(&phone),
-        0,
-        "nothing is pending any more: no pass runs"
+        1,
+        "the next unlock tries the image once more"
     );
 }
 
