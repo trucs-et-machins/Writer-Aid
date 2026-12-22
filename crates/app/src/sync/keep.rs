@@ -51,7 +51,7 @@ pub(super) fn read(vault: &Vault, object: Object, sealed: &[u8]) -> (Version, Op
         ObjectKind::Device => parse(&plain, Version::Device),
         ObjectKind::Mark => parse(&plain, Version::Mark),
         ObjectKind::Relation => parse(&plain, Version::Relation),
-        ObjectKind::Secret => None,
+        ObjectKind::Secret | ObjectKind::Attachment | ObjectKind::Blob => None,
     };
     parsed.map_or((Version::Unknown, None), |(version, lineage)| {
         (version, Some(lineage))

@@ -104,30 +104,14 @@ different reasons ([ADR 0004](../adr/0004-one-file-per-page.md)).
 | One per device | `DeviceState`: words per day, bridge note, last position, build, last seen, the key generation it writes in, its request to lock the others and its answer to one ([ADR 0020](../adr/0020-passphrase-change-and-rekey.md)) | That device only |
 | One per relationship | `RelationRecord`: two page ids, a label each way ("mentor of" / "student of"), note, reserved start and end story days; or its marker | Whoever edits or removes it, settled like pages: lineage, then a copy flagged `conflict` ([ADR 0018](../adr/0018-relationship-records.md)) |
 | One per mark, in `marks/` | `MarkRecord`: a reading mark (kind, note, anchor, done), a setup (label in `note`) or a payoff (`pays_off`: its setup's id, [ADR 0025](../adr/0025-setup-payoff-ledger.md)), or its marker | Any device, like a page: an edit not built on the other is kept as another mark ([ADR 0019](../adr/0019-reading-marks.md)) |
+| One per image, in `attachments/` (kind 7) | Image metadata (name, size, sha256), or its marker once deleted; not synced yet | The device that imports the image ([attachments](attachments.md)) |
+| One per image blob, in `blobs/` (kind 8) | The image's bytes, written once and never replaced; not synced yet | The device that imports it ([attachments](attachments.md), [ADR 0027](../adr/0027-encrypted-images.md)) |
 | `vault.json` | Vault id, profile, keyslots (no secrets in clear) | Any device changing the passphrase; if two change it at once, sync merges the keyslots and both passphrases work |
 
 Tree order lives on the child (`parent` + `rank`), never in a list on the parent. Two devices editing the *same* page is the usual clash; sync keeps a conflict copy.
 A mark's anchor (quote, 32 characters each side, offset) never touches the prose; text it cannot find, or finds in two equally good places, makes it *detached*: listed, never dropped.
 
-## Links
-
-All forms sit on one line; between the brackets there is no `[`, `]` or line break.
-
-| Form | Meaning | Written by |
-|---|---|---|
-| `[[@<id>]]` | Page by id; survives renames | Editor (`[[` autocomplete) |
-| `[[@<id>\|label]]` | Same, with custom text | Editor |
-| `[[Title]]` | Page by title or alias, resolved when read | Typing by hand, imports |
-| `[[Title\|label]]` | Same, with custom text | Typing by hand |
-
-`<id>` is 26 lowercase Crockford base32 characters. A blank target or an invalid id makes the brackets plain text. Export rewrites id links to the exported file name.
-
-## Rank rule
-
-- A rank is a base-62 fraction written with `0-9A-Za-z` in ASCII order, so ranks compare as plain byte strings.
-- A rank never ends with `0`: there is always room between two ranks, before the first and after the last.
-- First child `V`; append bumps the first digit that can grow (`V` → `W`, `z` → `zV`); prepend lowers the first digit above `1` (`V` → `U`, `1` → `0V`); between two ranks takes the digit-wise midpoint (`V`, `W` → `VV`).
-- Equal ranks (two devices inserting at once) sort by id.
+Links and the rank rule are in [links and ranks](links-and-ranks.md).
 
 ## Trash and tombstones
 
