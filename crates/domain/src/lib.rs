@@ -63,7 +63,7 @@ pub use markers::{LooseEnd, LooseEndKind, loose_ends, strip_comments};
 pub use mentions::{Mention, find_mentions, link_spans};
 pub use names::{Found, Harvested, harvest_names};
 pub use page::{Extra, FieldValue, Page, PageMeta, PageRecord, Status, Tombstone};
-pub use pin::{LABEL_MAX, MapSpec, POSITION_MAX, Pin, PinRecord, PinTombstone};
+pub use pin::{LABEL_MAX, MapSpec, PINS_PER_MAP_MAX, POSITION_MAX, Pin, PinRecord, PinTombstone};
 pub use rank::{Rank, RankError};
 pub use relation::{RELATION_PAIRS, Relation, RelationRecord, RelationTombstone};
 pub use sizes::strip_sizes;

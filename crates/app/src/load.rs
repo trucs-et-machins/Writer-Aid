@@ -174,7 +174,11 @@ fn load_owned(vault: &Vault, loaded: &mut Loaded, read: &mut Progress) -> Result
         fits
     })?;
     each(vault, ObjectKind::Pin, read, |it: PinRecord, id| {
-        it.id().as_bytes() == id
+        let fits = it.id().as_bytes() == id;
+        if let (true, PinRecord::Live(pin)) = (fits, it) {
+            loaded.pins.push(*pin);
+        }
+        fits
     })
 }
 

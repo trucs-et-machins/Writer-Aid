@@ -135,6 +135,8 @@ pub mod builtin {
     pub const CALENDAR: &str = "calendar";
     /// The hidden page holding the words added to the spelling dictionary (made on first add).
     pub const DICTIONARY: &str = "dictionary";
+    /// A map: a picture with pins on it (ADR 0029). Behaves as a note.
+    pub const MAP: &str = "map";
 }
 
 /// Whether pages of `kind` stay out of every list, search and count (the spelling dictionary).

@@ -2,10 +2,11 @@
 
 use wa_api::ApiError;
 use wa_domain::{
-    DeviceState, Extra, Mark, MarkRecord, MarkTombstone, Page, PageId, Relation, RelationId,
-    RelationTombstone, Snapshot, SnapshotTombstone, Timestamp, Tombstone,
+    DeviceState, Extra, Mark, MarkRecord, MarkTombstone, Page, PageId, Pin, PinId, PinTombstone,
+    Relation, RelationId, RelationTombstone, Snapshot, SnapshotTombstone, Timestamp, Tombstone,
 };
 
+use crate::pins::purge_pins;
 use crate::state::State;
 use crate::store::Store;
 
@@ -49,6 +50,7 @@ impl Ctx<'_> {
         let now = self.now;
         let _marks_later = self.purge_marks(|page| (page == id).then_some(now));
         let _also_later = self.purge_relations(|page| page == id);
+        let _pins_later = purge_pins(self, |page| page == id);
         Ok(())
     }
 
@@ -75,6 +77,25 @@ impl Ctx<'_> {
             }
         }
         failed.map_or(Ok(written), Err)
+    }
+
+    /// Saves a pin, replacing its previous version.
+    pub(crate) fn put_pin(&mut self, pin: Pin) -> Result<(), ApiError> {
+        self.store.put_pin(&pin)?;
+        self.state.pins.insert(pin);
+        Ok(())
+    }
+
+    /// Replaces a pin by the marker of its removal (ADR 0029).
+    pub(crate) fn remove_pin(&mut self, id: PinId) -> Result<(), ApiError> {
+        let tombstone = PinTombstone {
+            id,
+            deleted: self.now,
+            extra: Extra::new(),
+        };
+        self.store.put_pin_tombstone(&tombstone)?;
+        self.state.pins.remove(id);
+        Ok(())
     }
 
     /// Saves a relationship.

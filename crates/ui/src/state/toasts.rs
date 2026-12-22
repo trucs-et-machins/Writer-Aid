@@ -91,6 +91,8 @@ pub fn error_text(error: &ApiError) -> String {
         ApiError::PictureNotHere => "That picture is not on this device yet. Sync will bring it.".to_owned(),
         ApiError::PictureRemoved => "That picture was removed.".to_owned(),
         ApiError::PictureDamaged => "That picture is damaged and cannot be shown.".to_owned(),
+        ApiError::Pin(_) => "That pin cannot be saved. Check its page, position and label.".to_owned(),
+        ApiError::Conflict => "This changed on another device. Look at it again, then save.".to_owned(),
         ApiError::RemoveOld(_) => {
             "Some pictures are not safe to remove yet. Nothing was removed. Sync this device, then try again."
                 .to_owned()

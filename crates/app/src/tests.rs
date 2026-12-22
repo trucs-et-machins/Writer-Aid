@@ -37,6 +37,7 @@ mod newer;
 mod no_global;
 mod own_key;
 mod pins;
+mod pins_unlock;
 mod prefix;
 mod purge;
 mod purge_snapshots;

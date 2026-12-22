@@ -5,12 +5,13 @@ use core::fmt;
 use serde_json::Value;
 use wa_api::{ApiError, Request};
 use wa_domain::{
-    DeviceId, DeviceState, MarkRecord, Page, PageId, PageRecord, Relation, Snapshot, SnapshotId,
-    SnapshotRecord, Timestamp, Tombstone,
+    DeviceId, DeviceState, MarkRecord, Page, PageId, PageRecord, Pin, Relation, Snapshot,
+    SnapshotId, SnapshotRecord, Timestamp, Tombstone,
 };
 
 use crate::ctx::Ctx;
 use crate::marks::Marks;
+use crate::pins::Pins;
 use crate::relations::Relations;
 use crate::state::State;
 use crate::store::Store;
@@ -31,6 +32,8 @@ pub struct Loaded {
     pub marks: Vec<MarkRecord>,
     /// Live relationships; removed ones are left out.
     pub relations: Vec<Relation>,
+    /// Live pins; removed ones are left out (ADR 0029).
+    pub pins: Vec<Pin>,
 }
 
 /// The decrypted vault in memory: answers calls and writes every change to its [`Store`].
@@ -172,6 +175,11 @@ impl<S: Store> Workspace<S> {
         Relations { workspace: self }
     }
 
+    /// The pins of story maps, for sync and the app (ADR 0029).
+    pub const fn pins(&mut self) -> Pins<'_, S> {
+        Pins { workspace: self }
+    }
+
     /// The store, for the app to inspect (pending uploads, for example).
     pub const fn store(&self) -> &S {
         &self.store
@@ -200,6 +208,7 @@ impl fmt::Debug for Loaded {
             .field("devices", &self.devices.len())
             .field("marks", &self.marks.len())
             .field("relations", &self.relations.len())
+            .field("pins", &self.pins.len())
             .finish()
     }
 }
