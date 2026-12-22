@@ -114,3 +114,67 @@ fn five_thousand_by_two_thousand_gives_4096_by_1638() {
         ingest(png_with(5000, 2000, PngColor::Rgb, BitDepth::Eight, &data)).expect("accepted");
     assert_eq!((clean.width, clean.height), (4096, 1638));
 }
+
+/// Straight-alpha Lanczos3 at distance `x` in source pixels.
+fn lanczos3(x: f64) -> f64 {
+    if x == 0.0 {
+        return 1.0;
+    }
+    if x.abs() >= 3.0 {
+        return 0.0;
+    }
+    let pi_x = std::f64::consts::PI * x;
+    3.0 * (pi_x.sin() * (pi_x / 3.0).sin()) / (pi_x * pi_x)
+}
+
+#[test]
+fn a_coloured_transparent_edge_mixes_by_alpha_not_by_colour() {
+    use super::super::Picture;
+    use super::super::shrink::fit;
+    const HALF: u32 = 4096;
+    let mut data = Vec::new();
+    for _row in 0..2 {
+        for x in 0..2 * HALF {
+            data.extend(if x < HALF {
+                [200, 100, 0, 255]
+            } else {
+                [0, 100, 200, 64]
+            });
+        }
+    }
+    let shrunk = fit(Picture::new(2 * HALF, 2, Channels::Rgba, data)).expect("shrinks");
+    assert_eq!(shrunk.width(), HALF);
+    let got = shrunk.pixels().get(4 * 2047..4 * 2048).expect("pixel 2047");
+
+    // Expected from the formula: the source pixel centres are 0.5 apart, output pixel 2047
+    // is centred on source 4095.0, the kernel is stretched by 2, and each sample is weighted
+    // by its alpha, so colour is sum(w * c * a) / sum(w * a) and alpha is sum(w * a) / sum(w).
+    let centre = 4095.0;
+    let (mut weights, mut alphas, mut premultiplied) = (0.0, 0.0, [0.0_f64; 3]);
+    for index in 4080_u32..4112 {
+        let w = lanczos3((f64::from(index) + 0.5 - centre) / 2.0);
+        let (a, colour) = if index < HALF {
+            (255.0, [200.0, 100.0, 0.0])
+        } else {
+            (64.0, [0.0, 100.0, 200.0])
+        };
+        weights += w;
+        alphas = w.mul_add(a, alphas);
+        for (sum, c) in premultiplied.iter_mut().zip(colour) {
+            *sum = (w * c).mul_add(a, *sum);
+        }
+    }
+    let expected = [
+        premultiplied[0] / alphas,
+        premultiplied[1] / alphas,
+        premultiplied[2] / alphas,
+        alphas / weights,
+    ];
+    for (channel, (&byte, want)) in got.iter().zip(expected).enumerate() {
+        let diff = (f64::from(byte) - want).abs();
+        assert!(
+            diff <= 2.0,
+            "channel {channel}: got {byte}, formula {want:.1}, the step is needed"
+        );
+    }
+}

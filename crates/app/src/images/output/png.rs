@@ -101,6 +101,40 @@ mod tests {
     }
 
     #[test]
+    fn a_sink_takes_exactly_its_limit_and_refuses_one_byte_more() {
+        let mut sink = Capped {
+            out: Zeroizing::new(Vec::new()),
+            limit: 10,
+            over: false,
+        };
+        sink.write_all(&[1; 9]).expect("nine of ten bytes fit");
+        sink.write_all(&[1]).expect("the tenth byte fits exactly");
+        assert!(sink.write_all(&[2]).is_err(), "an eleventh byte is refused");
+        assert!(sink.over);
+        assert_eq!(sink.out.len(), 10);
+    }
+
+    #[test]
+    fn a_png_of_exactly_the_limit_fits_and_one_byte_less_refuses_it() {
+        let data: Vec<u8> = (0..32 * 32 * 3_u32)
+            .map(|i| u8::try_from(i.wrapping_mul(40_503).rotate_right(9) % 256).unwrap_or(0))
+            .collect();
+        let picture = Picture::new(32, 32, Channels::Rgb, data);
+        let size = match encode_within(&picture, None, 1 << 20) {
+            Ok(Encoded::Fits(bytes)) => bytes.len(),
+            other => panic!("expected a fitting PNG, got {other:?}"),
+        };
+        match encode_within(&picture, None, size) {
+            Ok(Encoded::Fits(bytes)) => assert_eq!(bytes.len(), size),
+            other => panic!("a PNG of exactly the limit must fit, got {other:?}"),
+        }
+        assert!(matches!(
+            encode_within(&picture, None, size - 1),
+            Ok(Encoded::Over)
+        ));
+    }
+
+    #[test]
     fn an_encode_stops_at_a_small_limit_and_fits_at_a_large_one() {
         let data: Vec<u8> = (0..64 * 64 * 3_u32)
             .map(|i| u8::try_from(i.wrapping_mul(2_654_435_761) >> 24).unwrap_or(0))
