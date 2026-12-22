@@ -1,21 +1,14 @@
 //! The picture records of the open vault: read at unlock, brought up to date when sync installs
 //! a file, and dropped with the vault at lock. Blobs are never opened here.
 
-#![cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the lookups and picture_of get their callers with the import (F4b)"
-    )
-)]
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io;
 use std::path::Path;
 
-use wa_domain::{AttachmentRecord, BlobFile, Id, PictureState, picture_state};
+use wa_domain::{AttachmentRecord, BlobFile, Id, ImageId, PictureState, picture_state};
 use wa_vault::{ObjectKind, Vault, VaultError, read_stored, stored_ids};
+use wa_workspace::PictureFact;
 use zeroize::Zeroizing;
 
 /// The picture records of the open vault, by raw id, and the files that did not read.
@@ -40,14 +33,19 @@ impl Default for Records {
 }
 
 impl Records {
-    /// Whether the picture folder could be listed when these were read.
-    pub(crate) const fn listed(&self) -> bool {
-        self.listed
-    }
-
     /// The record of picture `id`, if one reads.
     pub(crate) fn get(&self, id: &[u8; 16]) -> Option<&AttachmentRecord> {
         self.found.get(id)
+    }
+
+    /// Every record that reads, by raw id.
+    pub(crate) fn iter(&self) -> impl Iterator<Item = (&[u8; 16], &AttachmentRecord)> {
+        self.found.iter()
+    }
+
+    /// Whether the picture folder could be listed when these were read.
+    pub(crate) const fn listed(&self) -> bool {
+        self.listed
     }
 
     /// How many records read.
@@ -140,7 +138,7 @@ pub(crate) fn read_with(
 /// Where picture `id` stands. Only the blob's file name is checked; the blob is not opened, so
 /// `Damaged` is never reported here.
 pub(crate) fn picture_of(vault: &Vault, records: &Records, id: &[u8; 16]) -> PictureState {
-    if !records.listed {
+    if !records.listed() {
         return PictureState::NotYet;
     }
     let blob = if vault.holds_file(ObjectKind::Blob, &Id::<()>::from_bytes(*id)) {
@@ -149,4 +147,34 @@ pub(crate) fn picture_of(vault: &Vault, records: &Records, id: &[u8; 16]) -> Pic
         BlobFile::Absent
     };
     picture_state(records.get(id), blob)
+}
+
+/// What the workspace needs of each picture on record: its state and size. Reads the records
+/// and checks blob file names only; no blob is opened.
+pub(crate) fn facts(vault: &Vault, records: &Records) -> Vec<(ImageId, PictureFact)> {
+    records
+        .iter()
+        .map(|(id, record)| {
+            let (width, height) = match record {
+                AttachmentRecord::Live(picture) => (picture.width, picture.height),
+                AttachmentRecord::Gone(_) | AttachmentRecord::Other(_) => (0, 0),
+            };
+            let fact = PictureFact {
+                state: wire(picture_of(vault, records, id)),
+                width,
+                height,
+            };
+            (Id::<()>::from_bytes(*id), fact)
+        })
+        .collect()
+}
+
+/// The state of a picture as the workspace and the UI name it.
+const fn wire(state: PictureState) -> wa_api::PictureState {
+    match state {
+        PictureState::Here => wa_api::PictureState::Here,
+        PictureState::NotYet => wa_api::PictureState::NotYet,
+        PictureState::Removed => wa_api::PictureState::Removed,
+        PictureState::Damaged => wa_api::PictureState::Damaged,
+    }
 }

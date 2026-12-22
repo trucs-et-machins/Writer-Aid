@@ -57,6 +57,7 @@ pub(crate) fn store_at(
         &mut written,
     );
     open.workspace.store_mut().count_writes(written);
+    open.publish_pictures();
     stored?;
     Ok(ImportedImage {
         id,

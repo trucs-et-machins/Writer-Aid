@@ -81,7 +81,7 @@ impl Unlocked {
         let mut workspace = Workspace::open(loaded, device.id, device.name.clone(), store);
         workspace.devices().set_vault(generation.0, generation.1);
         let floor = super::obey::Floor::at_unlock(&mut workspace);
-        Ok(Self {
+        let mut open = Self {
             workspace,
             conflicts,
             unreadable: 0,
@@ -90,7 +90,15 @@ impl Unlocked {
             image_passes: 0,
             images,
             picked: None,
-        })
+        };
+        open.publish_pictures();
+        Ok(open)
+    }
+
+    /// Hands the workspace what the picture records say (state and size); no blob is opened.
+    pub(crate) fn publish_pictures(&mut self) {
+        let facts = attachments::facts(self.workspace.store().vault(), &self.images);
+        self.workspace.set_pictures(facts);
     }
 
     /// Counts a carry pass. When `written` images went into the vault, the picture records are
@@ -99,6 +107,7 @@ impl Unlocked {
         self.image_passes = self.image_passes.saturating_add(1);
         if written > 0 {
             self.images = attachments::read_records(self.vault());
+            self.publish_pictures();
         }
     }
 
@@ -117,7 +126,11 @@ impl Unlocked {
     pub(crate) fn fold(&mut self, object: Object) -> bool {
         let vault = self.workspace.store().shared();
         let read = match object.kind {
-            ObjectKind::Attachment => return self.images.refresh(&vault, object.id),
+            ObjectKind::Attachment => {
+                let readable = self.images.refresh(&vault, object.id);
+                self.publish_pictures();
+                return readable;
+            },
             ObjectKind::Page => load::fold_one(&vault, object, |record: PageRecord| {
                 if let PageRecord::Live(page) = &record
                     && is_open_conflict(page)
@@ -167,7 +180,10 @@ impl Unlocked {
             ObjectKind::Relation => {
                 self.workspace.relations().forget(Id::from_bytes(object.id));
             },
-            ObjectKind::Attachment => self.images.forget(object.id),
+            ObjectKind::Attachment => {
+                self.images.forget(object.id);
+                self.publish_pictures();
+            },
             ObjectKind::Page
             | ObjectKind::Device
             | ObjectKind::Secret

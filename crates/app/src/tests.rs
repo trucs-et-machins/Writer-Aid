@@ -37,6 +37,7 @@ mod moved;
 mod newer;
 mod no_global;
 mod own_key;
+mod picture_facts;
 mod pins;
 mod pins_unlock;
 mod prefix;
