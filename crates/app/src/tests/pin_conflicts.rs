@@ -58,7 +58,7 @@ fn pair(cloud: &Cloud) -> (Device, Device, Value, Value) {
 }
 
 /// One sync round, which must finish idle: a refused round fails the test.
-fn sync(device: &Device) {
+pub(super) fn sync(device: &Device) {
     let status = device.ask(&SyncNow).unwrap();
     assert_eq!(status.phase, wa_api::SyncPhase::Idle, "the round finished");
 }
@@ -133,7 +133,7 @@ pub(super) fn move_pin_at(device: &Device, map: &Value, id: &str, at: (u64, u64)
 }
 
 /// Places a pin on the laptop, and lets the phone have it.
-fn placed(cloud: &Cloud) -> (Device, Device, Value, String) {
+pub(super) fn placed(cloud: &Cloud) -> (Device, Device, Value, String) {
     let (laptop, phone, map, spot) = pair(cloud);
     let draft = json!({"map": map, "page": spot, "x": 10, "y": 10, "label": "Quay"});
     let id = call(
@@ -150,12 +150,12 @@ fn placed(cloud: &Cloud) -> (Device, Device, Value, String) {
 }
 
 /// Removes pin `id` on `device`, writing its marker.
-fn remove_pin(device: &Device, id: &str) {
+pub(super) fn remove_pin(device: &Device, id: &str) {
     call(device, "pin.remove", json!({"id": id})).unwrap();
 }
 
 /// The uploads the cloud took for pin files, so far.
-fn pin_uploads(cloud: &Cloud) -> usize {
+pub(super) fn pin_uploads(cloud: &Cloud) -> usize {
     cloud
         .log()
         .iter()

@@ -34,7 +34,7 @@ const ID: &str = "0123456789abcdefghjkmnpqrs";
 fn live() -> String {
     format!(
         r#"{{"state":"live","id":"{ID}","map":"00000000000000000000000001",
-        "page":"00000000000000000000000002","x":1,"y":2,"label":"the version","created":1,"updated":2}}"#
+        "page":"00000000000000000000000002","x":7,"y":8,"label":"the version","created":1,"updated":2}}"#
     )
 }
 
@@ -171,11 +171,10 @@ fn a_removal_set_aside_with_no_pin_file_keeps_a_version_it_did_not_see_when_it_c
         "the live version is no longer set aside"
     );
     assert_eq!(flagged(&device), 1, "the live version is a conflict copy");
-    assert_eq!(
-        conflict_copies(&device)[0]["label"],
-        "the version",
-        "the copy holds its label"
-    );
+    let copy = &conflict_copies(&device)[0];
+    assert_eq!(copy["label"], "the version", "the copy holds its label");
+    assert_eq!(copy["x"], 7, "and its place");
+    assert_eq!(copy["y"], 8, "and its place");
     assert_eq!(
         device.ask(&UnreadableVersions).unwrap(),
         0,
@@ -192,11 +191,10 @@ fn a_removal_set_aside_with_no_pin_file_keeps_a_version_it_did_not_see_when_it_c
         "the live version is no longer set aside"
     );
     assert_eq!(flagged(&device), 1, "the live version is kept as a copy");
-    assert_eq!(
-        conflict_copies(&device)[0]["label"],
-        "the version",
-        "the copy holds its label"
-    );
+    let copy = &conflict_copies(&device)[0];
+    assert_eq!(copy["label"], "the version", "the copy holds its label");
+    assert_eq!(copy["x"], 7, "and its place");
+    assert_eq!(copy["y"], 8, "and its place");
     assert_eq!(
         device.ask(&UnreadableVersions).unwrap(),
         0,
