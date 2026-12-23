@@ -42,6 +42,18 @@ fn write(device: &Device, plain: &str) {
 }
 
 /// Whether the open workspace holds the pin.
+/// How many pins the open workspace holds flagged as conflict copies.
+pub(super) fn flagged(device: &Device) -> usize {
+    let mut inner = device.manager.lock();
+    inner
+        .session
+        .unlocked_mut()
+        .unwrap()
+        .workspace
+        .pins()
+        .flagged()
+}
+
 fn held(device: &Device) -> bool {
     let mut inner = device.manager.lock();
     let open = inner.session.unlocked_mut().unwrap();
@@ -118,7 +130,7 @@ fn a_pin_set_aside_before_the_update_is_imported_as_it_is() {
 }
 
 #[test]
-fn a_pin_set_aside_that_lost_stays_set_aside_and_is_not_unreadable() {
+fn a_pin_set_aside_that_lost_becomes_a_copy_and_is_not_unreadable() {
     let (device, _words) = Device::created();
     write(&device, &live("first"));
     let first = fs::read(pin_file(&device)).unwrap();
@@ -131,12 +143,12 @@ fn a_pin_set_aside_that_lost_stays_set_aside_and_is_not_unreadable() {
     let kept = device.manager.paths.kept().join(format!("pins-{ID}-1.wa"));
     fsx::write_atomic(&kept, &first).unwrap();
     unlock(&device, PASSPHRASE).unwrap();
-    assert_eq!(
-        files_under(&device.manager.paths.kept()),
-        [(kept, first)],
-        "the losing version is kept as it was"
+    assert!(
+        files_under(&device.manager.paths.kept()).is_empty(),
+        "the losing version is no longer set aside"
     );
     assert!(held(&device), "the newer pin stays held");
+    assert_eq!(flagged(&device), 1, "the losing version is a conflict copy");
     assert_eq!(
         device.ask(&UnreadableVersions).unwrap(),
         0,
@@ -163,9 +175,11 @@ fn a_removal_set_aside_keeps_the_live_pin_it_did_not_see() {
     unlock(&device, PASSPHRASE).unwrap();
     assert!(!kept.exists(), "the removal imported");
     assert!(!held(&device), "the pin is removed");
-    let set_aside = files_under(&device.manager.paths.kept());
-    assert_eq!(set_aside.len(), 1, "one version set aside");
-    assert_eq!(set_aside[0].1, live_bytes, "the live pin it did not see");
+    assert!(
+        files_under(&device.manager.paths.kept()).is_empty(),
+        "nothing is set aside"
+    );
+    assert_eq!(flagged(&device), 1, "the live pin it did not see is a copy");
     assert_eq!(
         device.ask(&UnreadableVersions).unwrap(),
         0,

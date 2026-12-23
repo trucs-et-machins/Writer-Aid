@@ -10,6 +10,7 @@ use wa_vault::{ObjectKind, fsx};
 
 use super::super::Device;
 use super::super::join::unlock;
+use super::super::pin_conflicts::{call, copies, move_pin, settle, shown};
 use super::flow::{confirm, start, three};
 use super::pins::{LIVE, follow, held_in_new, pin_on, record};
 use super::{NEW, sync};
@@ -191,4 +192,52 @@ fn a_losing_pin_set_aside_in_this_generation_passes_remove_old_after_one_sync() 
     );
     assert!(laptop.manager.paths.older().is_empty());
     assert_eq!(held_state(&laptop), "live");
+}
+
+/// A conflict copy made before a re-key comes out of it on every device. The phone's carried
+/// pins are on disk after the re-key but reach the open workspace only at its next unlock
+/// (`session/follow.rs` carries them with `pins::carry_all`, which does not apply them): the
+/// test reopens the phone, as the writer would, and reports that gap in the PR.
+#[test]
+fn a_conflict_copy_survives_a_rekey_on_every_device() {
+    let cloud = Cloud::default();
+    let (laptop, phone, tablet) = three(&cloud);
+    let page = |kind: &str, title: &str| {
+        call(
+            &laptop,
+            "page.create",
+            serde_json::json!({"kind": kind, "title": title, "parent": null, "after": null}),
+        )
+        .unwrap()
+    };
+    let (map, spot) = (page("map", "Quay"), page("character", "Maren"));
+    let draft = serde_json::json!({"map": map, "page": spot, "x": 10, "y": 10, "label": "Quay"});
+    let args = serde_json::json!({"id": null, "base": null, "draft": draft});
+    let id = call(&laptop, "pin.save", args)
+        .unwrap()
+        .as_str()
+        .unwrap()
+        .to_owned();
+    settle(&[&laptop, &phone, &tablet]);
+    move_pin(&laptop, &map, &id, 100, 100);
+    move_pin(&phone, &map, &id, 200, 200);
+    settle(&[&laptop, &phone, &tablet]);
+    let before = shown(&laptop, &map);
+    assert_eq!(copies(&laptop, &map), 1, "a copy exists before the re-key");
+    phone.ask(&LockVault).unwrap();
+    tablet.ask(&LockVault).unwrap();
+    rekey(&laptop, &phone, &tablet, &cloud);
+    settle(&[&phone, &tablet, &laptop]);
+    assert_eq!(
+        shown(&laptop, &map),
+        before,
+        "the laptop shows the same after the re-key"
+    );
+    phone.ask(&LockVault).unwrap();
+    unlock(&phone, NEW).unwrap();
+    assert_eq!(
+        shown(&phone, &map),
+        before,
+        "the phone shows the same after the re-key"
+    );
 }

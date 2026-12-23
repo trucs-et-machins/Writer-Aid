@@ -1,11 +1,17 @@
-//! What a pin record is for the sync (ADR 0029). A marker is a removal and a live pin is a
-//! live one; a record this version cannot read is left to the key holder.
+//! Keeping a pin version that lost (ADR 0029): as a copy flagged `conflict`, under an id every
+//! device derives the same way (ADR 0013), so that devices keep the same copy and settle. A
+//! removal holds nothing to keep, and a version that says the same edit as the winner adds none.
 
-use wa_domain::PinRecord;
+use wa_domain::{Pin, PinRecord, Timestamp};
 use wa_sync::Content;
-use wa_vault::Vault;
+use wa_sync::SyncError;
+use wa_sync::lineage::Lineage;
+use wa_vault::{ObjectKind, Vault};
 
-use crate::load::{self, Object};
+use super::Version;
+use crate::error::AppError;
+use crate::load::{self, Object, Read};
+use crate::session::Unlocked;
 use crate::sync::peek;
 
 /// The sync state of a pin version: `Gone` for a marker, `Live` for a pin, `Sealed` when this
@@ -20,4 +26,54 @@ pub(crate) fn content(vault: &Vault, object: Object, sealed: &[u8]) -> Content {
         Ok(None) => Content::Unreadable,
         Err(_) => Content::Sealed,
     }
+}
+
+/// Makes sure a copy on disk holds the pin `record` says, if it is live, unless `instead` says
+/// the same edit. Answers the copy, and whether it is new.
+///
+/// # Errors
+/// [`SyncError::Conflict`] if a copy was made but its file is gone or unreadable.
+pub(super) fn keep(
+    open: &mut Unlocked,
+    (object, lineage): (Object, &Lineage),
+    record: PinRecord,
+    instead: &Version,
+    now: Timestamp,
+) -> Result<Option<(Object, bool)>, AppError> {
+    let PinRecord::Live(pin) = record else {
+        return Ok(None);
+    };
+    if matches!(instead, Version::Pin(PinRecord::Live(other)) if same_edit(&pin, other)) {
+        return Ok(None);
+    }
+    let missing = || SyncError::Conflict("a conflict copy is missing".to_owned());
+    for attempt in 0..=u32::MAX {
+        let id = object
+            .copy_id(lineage, attempt)
+            .ok_or(AppError::Malformed)?;
+        let copy = Object {
+            kind: ObjectKind::Pin,
+            id: *id.as_bytes(),
+        };
+        match load::read::<PinRecord>(open.vault(), copy) {
+            Read::Found((PinRecord::Live(held), _)) if same_edit(&held, &pin) => {
+                return Ok(Some((copy, false)));
+            },
+            Read::Found(_) | Read::Newer => {},
+            Read::Absent => {
+                if !open.workspace.pins().add_copy(id, (*pin).clone(), now)? {
+                    return Err(missing().into());
+                }
+                log::info!("sync kept a pin version as a conflict copy");
+                return Ok(Some((copy, true)));
+            },
+            Read::Unreadable => return Err(missing().into()),
+        }
+    }
+    Err(missing().into())
+}
+
+/// Whether two pins say the same edit: the same map, page, position and label.
+fn same_edit(a: &Pin, b: &Pin) -> bool {
+    a.map == b.map && a.page == b.page && a.x == b.x && a.y == b.y && a.label == b.label
 }
