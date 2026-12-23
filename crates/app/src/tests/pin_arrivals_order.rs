@@ -11,7 +11,7 @@ use wa_sync::lineage::{Dot, Lineage};
 use wa_vault::{ObjectKind, fsx};
 
 use super::join::unlock;
-use super::pin_arrivals::flagged;
+use super::pin_arrivals::{conflict_copies, flagged};
 use super::{Device, PASSPHRASE, files_under};
 use crate::fence::Fence;
 
@@ -172,6 +172,11 @@ fn a_removal_set_aside_with_no_pin_file_keeps_a_version_it_did_not_see_when_it_c
     );
     assert_eq!(flagged(&device), 1, "the live version is a conflict copy");
     assert_eq!(
+        conflict_copies(&device)[0]["label"],
+        "the version",
+        "the copy holds its label"
+    );
+    assert_eq!(
         device.ask(&UnreadableVersions).unwrap(),
         0,
         "not unreadable"
@@ -187,6 +192,11 @@ fn a_removal_set_aside_with_no_pin_file_keeps_a_version_it_did_not_see_when_it_c
         "the live version is no longer set aside"
     );
     assert_eq!(flagged(&device), 1, "the live version is kept as a copy");
+    assert_eq!(
+        conflict_copies(&device)[0]["label"],
+        "the version",
+        "the copy holds its label"
+    );
     assert_eq!(
         device.ask(&UnreadableVersions).unwrap(),
         0,

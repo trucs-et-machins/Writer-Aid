@@ -1,6 +1,6 @@
 //! Keeping a pin version that lost (ADR 0029): as a copy flagged `conflict`, under an id every
 //! device derives the same way (ADR 0013), so that devices keep the same copy and settle. A
-//! removal holds nothing to keep, and a version that says the same edit as the winner adds none.
+//! removal holds nothing to keep, and a version that says the same pin as the winner adds none.
 
 use wa_domain::{Pin, PinRecord, Timestamp};
 use wa_sync::Content;
@@ -29,7 +29,7 @@ pub(crate) fn content(vault: &Vault, object: Object, sealed: &[u8]) -> Content {
 }
 
 /// Makes sure a copy on disk holds the pin `record` says, if it is live, unless `instead` says
-/// the same edit. Answers the copy, and whether it is new.
+/// the same pin. Answers the copy, and whether it is new.
 ///
 /// # Errors
 /// [`SyncError::Conflict`] if a copy was made but its file is gone or unreadable.
@@ -73,7 +73,13 @@ pub(super) fn keep(
     Err(missing().into())
 }
 
-/// Whether two pins say the same edit: the same map, page, position and label.
+/// Whether two pins say the same thing: the same map, page, position, label and keys this
+/// build does not know. A copy is made for any other difference, so nothing is dropped.
 fn same_edit(a: &Pin, b: &Pin) -> bool {
-    a.map == b.map && a.page == b.page && a.x == b.x && a.y == b.y && a.label == b.label
+    a.map == b.map
+        && a.page == b.page
+        && a.x == b.x
+        && a.y == b.y
+        && a.label == b.label
+        && a.extra == b.extra
 }

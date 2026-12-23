@@ -16,10 +16,30 @@ use crate::load::Object;
 const ID: &str = "0123456789abcdefghjkmnpqrs";
 
 fn live(label: &str) -> String {
+    placed(label, 1, 2)
+}
+
+fn placed(label: &str, x: u32, y: u32) -> String {
     format!(
         r#"{{"state":"live","id":"{ID}","map":"00000000000000000000000001",
-        "page":"00000000000000000000000002","x":1,"y":2,"label":"{label}","created":1,"updated":2}}"#
+        "page":"00000000000000000000000002","x":{x},"y":{y},"label":"{label}","created":1,"updated":2}}"#
     )
+}
+
+/// The conflict copies held in the vault of `device`, as their records.
+pub(super) fn conflict_copies(device: &Device) -> Vec<serde_json::Value> {
+    let mut inner = device.manager.lock();
+    let vault = inner.session.unlocked_mut().unwrap().vault();
+    let ids = vault.list(ObjectKind::Pin).unwrap();
+    let records = ids.into_iter().filter_map(|raw| {
+        let plain = vault
+            .read(ObjectKind::Pin, &Id::<()>::from_bytes(raw))
+            .ok()??;
+        serde_json::from_slice::<serde_json::Value>(&plain).ok()
+    });
+    records
+        .filter(|record| record["conflict"] == true)
+        .collect()
 }
 
 fn marker() -> String {
@@ -41,7 +61,6 @@ fn write(device: &Device, plain: &str) {
     vault.write(ObjectKind::Pin, &id, plain.as_bytes()).unwrap();
 }
 
-/// Whether the open workspace holds the pin.
 /// How many pins the open workspace holds flagged as conflict copies.
 pub(super) fn flagged(device: &Device) -> usize {
     let mut inner = device.manager.lock();
@@ -54,6 +73,7 @@ pub(super) fn flagged(device: &Device) -> usize {
         .flagged()
 }
 
+/// Whether the open workspace holds the pin.
 fn held(device: &Device) -> bool {
     let mut inner = device.manager.lock();
     let open = inner.session.unlocked_mut().unwrap();
@@ -132,7 +152,7 @@ fn a_pin_set_aside_before_the_update_is_imported_as_it_is() {
 #[test]
 fn a_pin_set_aside_that_lost_becomes_a_copy_and_is_not_unreadable() {
     let (device, _words) = Device::created();
-    write(&device, &live("first"));
+    write(&device, &placed("first", 7, 8));
     let first = fs::read(pin_file(&device)).unwrap();
     fs::remove_file(pin_file(&device)).unwrap();
     device.ask(&LockVault).unwrap();
@@ -149,6 +169,13 @@ fn a_pin_set_aside_that_lost_becomes_a_copy_and_is_not_unreadable() {
     );
     assert!(held(&device), "the newer pin stays held");
     assert_eq!(flagged(&device), 1, "the losing version is a conflict copy");
+    let copies = conflict_copies(&device);
+    assert_eq!(copies[0]["label"], "first", "the copy holds the lost label");
+    assert_eq!(
+        (copies[0]["x"].clone(), copies[0]["y"].clone()),
+        (serde_json::json!(7), serde_json::json!(8)),
+        "and its place"
+    );
     assert_eq!(
         device.ask(&UnreadableVersions).unwrap(),
         0,
@@ -180,6 +207,11 @@ fn a_removal_set_aside_keeps_the_live_pin_it_did_not_see() {
         "nothing is set aside"
     );
     assert_eq!(flagged(&device), 1, "the live pin it did not see is a copy");
+    assert_eq!(
+        conflict_copies(&device)[0]["label"],
+        "held",
+        "the copy holds its label"
+    );
     assert_eq!(
         device.ask(&UnreadableVersions).unwrap(),
         0,

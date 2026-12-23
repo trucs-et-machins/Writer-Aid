@@ -13,6 +13,11 @@ fn both_moved_leaves_two_pins_on_both_devices_when_the_laptop_syncs_first() {
     settle(&[&phone, &laptop]);
     let on_laptop = shown(&laptop, &map);
     assert_eq!(on_laptop.len(), 2, "both places stay: {on_laptop:?}");
+    assert_eq!(
+        spots(&on_laptop),
+        vec![(100, 100), (200, 200)],
+        "each move keeps its place"
+    );
     assert_eq!(on_laptop.iter().filter(|pin| pin.3).count(), 1, "one copy");
     assert_eq!(shown(&phone, &map), on_laptop, "the phone shows the same");
 }
@@ -27,6 +32,11 @@ fn both_moved_leaves_two_pins_on_both_devices_when_the_phone_syncs_first() {
     settle(&[&laptop, &phone]);
     let on_laptop = shown(&laptop, &map);
     assert_eq!(on_laptop.len(), 2, "both places stay: {on_laptop:?}");
+    assert_eq!(
+        spots(&on_laptop),
+        vec![(100, 100), (200, 200)],
+        "each move keeps its place"
+    );
     assert_eq!(on_laptop.iter().filter(|pin| pin.3).count(), 1, "one copy");
     assert_eq!(shown(&phone, &map), on_laptop, "the phone shows the same");
 }
@@ -98,7 +108,7 @@ fn the_same_edit_on_both_devices_makes_no_copy() {
     let cloud = Cloud::default();
     let (laptop, phone, map, id) = placed(&cloud);
     move_pin(&laptop, &map, &id, 150, 150);
-    move_pin(&phone, &map, &id, 150, 150);
+    move_pin_at(&phone, &map, &id, (150, 150), 2_000);
     settle(&[&laptop, &phone]);
     assert_eq!(shown(&laptop, &map), vec![(id, 150, 150, false)]);
     assert_eq!(shown(&phone, &map), shown(&laptop, &map));
@@ -118,6 +128,7 @@ fn three_devices_with_three_moves_end_with_the_same_copies_on_each() {
     settle(&[&laptop, &phone, &tablet]);
     let on_laptop = shown(&laptop, &map);
     assert_eq!(on_laptop.len(), 3, "three places: {on_laptop:?}");
+    assert_eq!(spots(&on_laptop), vec![(100, 100), (200, 200), (300, 300)]);
     assert_eq!(shown(&phone, &map), on_laptop);
     assert_eq!(shown(&tablet, &map), on_laptop);
 }

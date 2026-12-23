@@ -96,6 +96,10 @@
   A losing pin set aside in this generation can make the first call refuse with "sync must work": its round imports the pin, removes no old folder, and the next call after one sync goes through.
 - Place check: a pin file of an older scope that the new generation of the place lacks
   refuses removal of that scope, as an image does.
-- Limits of this record: a pin set aside in this device's own `kept/` that cannot be
-  imported stays there and keeps Remove-old refused until the conflict slice decides it.
+- Limits of this record: a pin set aside in this device's own `kept/` stays there only when
+  this app cannot read it (a newer state or record, or damage), or when the held file it was
+  set aside against is damaged or newer. Such a pin is not held, and Remove-old refuses while
+  it is neither in the new generation nor confirmed, as the rule above says. Every other
+  set-aside pin is imported: a live pin becomes a conflict copy unless the held pin covers it,
+  and a removal drops the live pin it did not see into a copy as above.
 

@@ -132,3 +132,48 @@ fn a_set_aside_edit_equal_to_the_held_one_makes_no_copy() {
     assert_eq!(copies(&laptop, &map), 0, "the same edit is not a copy");
     assert_eq!(shown(&laptop, &map), vec![(id, 150, 150, false)]);
 }
+
+/// A pin record on `map` and `spot` at (100, 100) with the unknown key `hue` set to `hue`.
+fn record_with(map: &Value, spot: &Value, hue: &str) -> String {
+    format!(
+        r#"{{"state":"live","id":"0123456789abcdefghjkmnpqrs","map":{map},"page":{spot},"x":100,"y":100,"label":"Quay","created":1,"updated":2,"hue":"{hue}"}}"#
+    )
+}
+
+/// Writes `plain` as the pin file of `device`, reopens the device and links it to `cloud`.
+fn raw_pin(device: &Device, cloud: &Cloud, plain: &str) {
+    {
+        let mut inner = device.manager.lock();
+        let vault = inner.session.unlocked_mut().unwrap().vault();
+        let key = wa_domain::Id::<()>::parse("0123456789abcdefghjkmnpqrs").unwrap();
+        vault
+            .write(wa_vault::ObjectKind::Pin, &key, plain.as_bytes())
+            .unwrap();
+    }
+    device.ask(&wa_api::LockVault).unwrap();
+    unlock(device, PASSPHRASE).unwrap();
+    cloud.link(device).unwrap();
+}
+
+#[test]
+fn the_same_pin_with_other_unknown_keys_is_one_copy_and_the_rounds_settle() {
+    let cloud = Cloud::default();
+    let (laptop, phone, map, spot) = pair(&cloud);
+    raw_pin(&laptop, &cloud, &record_with(&map, &spot, "red"));
+    raw_pin(&phone, &cloud, &record_with(&map, &spot, "blue"));
+    settle(&[&laptop, &phone]);
+    let before = pin_uploads(&cloud);
+    assert!(before > 0, "the pins were uploaded");
+    settle(&[&laptop, &phone]);
+    assert_eq!(pin_uploads(&cloud), before, "nothing is written again");
+    let on_laptop = shown(&laptop, &map);
+    assert_eq!(on_laptop.len(), 2, "the winner and one copy: {on_laptop:?}");
+    assert_eq!(copies(&laptop, &map), 1, "one copy");
+    assert_eq!(shown(&phone, &map), on_laptop, "the phone shows the same");
+    let stored: String = on_laptop
+        .iter()
+        .map(|pin| stored_text(&laptop, &pin.0))
+        .collect();
+    assert!(stored.contains(r#""hue":"red""#), "the red key is kept");
+    assert!(stored.contains(r#""hue":"blue""#), "the blue key is kept");
+}

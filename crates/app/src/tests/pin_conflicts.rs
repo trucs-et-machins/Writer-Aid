@@ -15,6 +15,16 @@ mod more;
 /// Sends a workspace call to the open device, as the UI does (the switch only gates `pin.save`
 /// through the API, so the workspace is reached directly).
 pub(super) fn call(device: &Device, name: &str, args: Value) -> Result<Value, ApiError> {
+    call_at(device, name, args, 1_000)
+}
+
+/// Sends a workspace call at the clock time `millis`, so that two devices' saves differ.
+pub(super) fn call_at(
+    device: &Device,
+    name: &str,
+    args: Value,
+    millis: i64,
+) -> Result<Value, ApiError> {
     let mut inner = device.manager.lock();
     let open = inner.session.unlocked_mut().unwrap();
     let request = wa_api::Request {
@@ -22,7 +32,7 @@ pub(super) fn call(device: &Device, name: &str, args: Value) -> Result<Value, Ap
         args,
     };
     open.workspace
-        .handle(&request, wa_domain::Timestamp::from_millis(1_000))
+        .handle(&request, wa_domain::Timestamp::from_millis(millis))
 }
 
 /// The laptop made the vault and shares a map and a character page with the phone.
@@ -82,6 +92,13 @@ pub(super) fn shown(device: &Device, map: &Value) -> Vec<(String, u64, u64, bool
     pins
 }
 
+/// The positions of `pins`, sorted, so that a test can check where each version sits.
+pub(super) fn spots(pins: &[(String, u64, u64, bool)]) -> Vec<(u64, u64)> {
+    let mut spots: Vec<_> = pins.iter().map(|pin| (pin.1, pin.2)).collect();
+    spots.sort_unstable();
+    spots
+}
+
 /// The draft `map.get` shows for pin `id`, as the writer started from it.
 fn draft_of(device: &Device, map: &Value, id: &str) -> Value {
     let view = call(device, "map.get", json!({"id": map})).unwrap();
@@ -96,14 +113,21 @@ fn draft_of(device: &Device, map: &Value, id: &str) -> Value {
 
 /// Moves pin `id` to (`x`, `y`) from the draft `device` shows for it.
 pub(super) fn move_pin(device: &Device, map: &Value, id: &str, x: u64, y: u64) {
+    move_pin_at(device, map, id, (x, y), 1_000);
+}
+
+/// Moves pin `id` to (`x`, `y`) at the clock time `millis`.
+pub(super) fn move_pin_at(device: &Device, map: &Value, id: &str, at: (u64, u64), millis: i64) {
+    let (x, y) = at;
     let base = draft_of(device, map, id);
     let mut draft = base.clone();
     draft["x"] = json!(x);
     draft["y"] = json!(y);
-    call(
+    call_at(
         device,
         "pin.save",
         json!({"id": id, "base": base, "draft": draft}),
+        millis,
     )
     .unwrap();
 }
