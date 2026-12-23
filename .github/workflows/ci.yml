@@ -16,6 +16,9 @@ env:
   CARGO_BUILD_WARNINGS: deny
   RUSTDOCFLAGS: -Dwarnings
   RUSTUP_MAX_RETRIES: "3"
+  # No debug info: smaller caches, faster builds; backtraces have no line numbers.
+  # rust-cache keys include this, so cross-platform.yml sets it too.
+  CARGO_PROFILE_DEV_DEBUG: "0"
 
 jobs:
   hygiene:
@@ -301,8 +304,6 @@ jobs:
       - name: Disk space before the build
         run: df -h /
       - run: cargo xtask android build
-        env:
-          CARGO_PROFILE_DEV_DEBUG: "0"
       - name: Disk space after the build
         if: always()
         run: df -h /
