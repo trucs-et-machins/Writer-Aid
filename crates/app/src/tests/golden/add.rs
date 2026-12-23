@@ -18,7 +18,7 @@ use wa_vault::{
 
 use super::super::files_under;
 use super::cases::{fill, id};
-use super::{Expected, hashes, manifest, pictures, root};
+use super::{Expected, hashes, manifest, pictures, pins, root};
 use crate::load::Object;
 use crate::sync::rekeyed::generation;
 
@@ -171,6 +171,9 @@ fn add() {
     fill(&vault);
     if name == "format-2-h" {
         pictures::fill(&vault);
+    }
+    if name == "format-2-i" {
+        pins::fill(&vault);
     }
     let scratch = tempfile::tempdir().unwrap();
     let rekeys: u8 = std::env::var("WA_GOLDEN_REKEYS").map_or(0, |it| it.parse().unwrap());
