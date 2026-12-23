@@ -126,7 +126,7 @@ unlock a present blob reads as here until somebody opens it.
   picture as not here yet. Waiting uploads nothing, and the next background round tries again.
 - **What stays on disk:** the purge touches only the blob of the vault folder that is open. Older
   generations, and copies set aside under `kept/`, keep their encrypted bytes until their folder is
-  removed. Dropbox version history can keep older encrypted bytes; the user docs must say so.
+  removed. Dropbox version history can keep older encrypted bytes; the user docs say so ([Dropbox setup](../guides/dropbox-setup.md), Notes).
 
 ## Tests
 
