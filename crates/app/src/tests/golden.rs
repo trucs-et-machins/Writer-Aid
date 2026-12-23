@@ -15,6 +15,7 @@ mod export_meta;
 mod older;
 mod open;
 mod pictures;
+mod pins;
 mod rekey;
 mod relations;
 mod released;
@@ -35,7 +36,7 @@ use crate::sync::rekeyed::generation;
 
 /// Every released fixture, and the SHA-256 of its lines of `MANIFEST.sha256` (each line
 /// with its newline, in order). Changing a fixture and its lines needs a change here too.
-const RELEASED: [(&str, &str); 17] = [
+const RELEASED: [(&str, &str); 18] = [
     (
         "export-1-a",
         "ea55be56baed732301784920c1afaf611d5f0f63f8d34cf7ee163cc7c8406b59",
@@ -79,6 +80,10 @@ const RELEASED: [(&str, &str); 17] = [
     (
         "format-2-h",
         "9ee71b0f2c4b9ddeffc5a4454ae063702177350350e375db72204334fcb3ddfe",
+    ),
+    (
+        "format-2-i",
+        "9912ee204d4fc704e605f0fe70bbb544ec64b7ca8673479b5bfd0ba2e668dcb1",
     ),
     (
         "format-2-moved",

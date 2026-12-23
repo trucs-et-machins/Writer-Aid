@@ -6,10 +6,11 @@
 //! [`images::carry`]. Pins set aside in an older `kept/` are carried the same way.
 
 use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
-use wa_domain::Id;
+use wa_domain::{Id, Timestamp};
 use wa_sync::lineage::{Lineage, Relation};
 use wa_vault::{
     ObjectKind, Vault, VaultError, read_kept, read_stored, seal_object, stored_ids,
@@ -17,9 +18,30 @@ use wa_vault::{
 };
 
 use super::images::{self, Carried};
+use crate::load::Object;
 use crate::paths::{Paths, free_damaged_name};
+use crate::session::Unlocked;
 
-/// Carries the pins of `old` and of its set-aside `old_kept` that `new` does not hold.
+/// Folds every pin file of the open vault into the workspace, as a sync round does for a pin it
+/// downloads, so that pins carried by a re-key show without another unlock. Then sweeps the
+/// pins of purged pages, as the sync round does.
+pub(crate) fn show_all(open: &mut Unlocked, now: Timestamp) {
+    match stored_ids(open.vault(), ObjectKind::Pin) {
+        Ok(ids) => {
+            for id in ids {
+                open.fold(Object {
+                    kind: ObjectKind::Pin,
+                    id,
+                });
+            }
+        },
+        Err(err) => log::warn!("pins carried by the re-key wait to show: {err}"),
+    }
+    if let Err(err) = open.workspace.pins().sweep(now) {
+        log::warn!("pins of purged pages wait for the next round: {err}");
+    }
+}
+
 /// Carries the pictures and pins of each older generation into `new`, the folder of `paths`.
 pub(crate) fn carry_all(copies: &[(Vault, Paths)], new: &Vault, paths: &Paths) -> Carried {
     let mut carried = Carried::default();
@@ -45,7 +67,10 @@ pub(crate) fn carry(old: &Vault, new: &Vault, old_kept: &Path, new_kept: &Path) 
                 carry_stored(old, new, &id, new_kept, &mut carried);
             }
         },
-        Err(_) => bump(&mut carried.failed),
+        Err(err) => {
+            log::warn!("pins of the old key wait for a later start: {err}");
+            bump(&mut carried.failed);
+        },
     }
     for (id, file) in kept_pins(old_kept) {
         carry_kept((old, new, new_kept), &id, &file, &mut carried);
@@ -175,8 +200,14 @@ fn set_aside_version(
 
 /// The pin files set aside in `kept`: their raw id and path.
 pub(crate) fn kept_pins(kept: &Path) -> Vec<([u8; 16], PathBuf)> {
-    let Ok(entries) = fs::read_dir(kept) else {
-        return Vec::new();
+    let entries = match fs::read_dir(kept) {
+        Ok(entries) => entries,
+        Err(err) => {
+            if err.kind() != ErrorKind::NotFound {
+                log::warn!("set-aside pins wait for a later start: {err}");
+            }
+            return Vec::new();
+        },
     };
     entries
         .filter_map(|entry| {

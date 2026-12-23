@@ -31,7 +31,7 @@ pub(super) fn conclude(
             }
             changed |= notice(inner, manager.clock.now());
             if report.failed.iter().all(|path| wa_sync::is_blob(path)) {
-                import_stale(inner, &manager.paths);
+                import_stale(inner, &manager.paths, manager.clock.now());
             }
             log_report(report);
         },

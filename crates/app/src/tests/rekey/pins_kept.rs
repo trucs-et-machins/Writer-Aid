@@ -17,7 +17,7 @@ use crate::tests::PASSPHRASE;
 use crate::tests::remote::Cloud;
 
 /// Removes the pin files of the place's new generation and of `laptop`'s vault.
-fn drop_new_pins(laptop: &Device, cloud: &Cloud) {
+pub(super) fn drop_new_pins(laptop: &Device, cloud: &Cloud) {
     for (key, _) in cloud.raw() {
         if key.starts_with("v3/") && key.contains("/pins/") {
             cloud.discard_raw(&key);

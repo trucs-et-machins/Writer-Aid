@@ -145,3 +145,19 @@ fn rounds_settle_with_no_upload_after_the_copies_arrive() {
     settle(&[&laptop, &phone]);
     assert_eq!(pin_uploads(&cloud), before, "no copy is written again");
 }
+
+/// The phone holds the pin open, unlocked, when the laptop removes it and the phone syncs: the
+/// removal reaches the open pin and the map shows no pin there.
+#[test]
+fn a_removal_that_arrives_while_the_phone_holds_the_pin_open_removes_it() {
+    let cloud = Cloud::default();
+    let (laptop, phone, map, id) = placed(&cloud);
+    assert_eq!(shown(&phone, &map).len(), 1, "the phone holds the pin open");
+    remove_pin(&laptop, &id);
+    sync(&laptop);
+    sync(&phone);
+    assert!(
+        shown(&phone, &map).is_empty(),
+        "the open pin goes with the removal"
+    );
+}
