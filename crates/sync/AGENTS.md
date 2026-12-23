@@ -68,7 +68,9 @@ flowchart LR
   not open (`Unreadable`) never replaces a live one, and two damaged copies are `Damaged`;
   a live copy beats an unreadable one on either side. Two live copies of one id that differ
   are a clash (`same_image` = `Some(false)`): the sync stops on that path, never choosing.
-  Attachments are write-once: a live copy beats a `Gone` one on either side.
+  Attachments are write-once: a live copy beats a `Gone` one on either side. A blob the sink
+  calls `Gone` (emptied by a purge, PR 16) works the same way: the removal replaces a live copy
+  with no copy kept; `same_image` answers `None` for a mixed pair, so the merge decides.
 - **Blob hash cache**: a stored hash is reused only if length, inode, mtime and ctime match, the hash was taken more than 2 s after the file's mtime (coarse-clock margin), and the hash time is not in the future. Windows' std has no file id or change time, so there every blob is read. Any missing field or damaged cache means reading again. `state.json` is unchanged because v0.6.1 refuses unknown keys (`deny_unknown_fields`); the cache is in a sidecar.
 - Only layout paths sync (`vault.json`, `pages|snapshots|devices|relations|marks|attachments|blobs|pins/<id>.wa`); the
   rest is ignored. Builds 0.3.0 and older know neither `relations/` nor `marks/` and so ignore

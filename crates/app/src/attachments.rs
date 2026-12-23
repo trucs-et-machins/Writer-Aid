@@ -6,6 +6,7 @@ pub(crate) mod calls;
 pub(crate) mod first;
 mod gate;
 pub(crate) mod import;
+pub(crate) mod purge;
 pub(crate) mod read;
 pub(crate) mod records;
 mod store;

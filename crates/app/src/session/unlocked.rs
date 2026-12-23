@@ -36,6 +36,8 @@ pub(crate) struct Unlocked {
     pub(crate) images: Records,
     /// The picture picked last, held in memory until a new pick, a lock or an import (ADR 0028).
     pub(crate) picked: Option<super::picked::Picked>,
+    /// Pictures whose purge failed and waits for the next purge call of this session (ADR 0027).
+    pub(crate) purges: BTreeSet<[u8; 16]>,
 }
 
 impl Unlocked {
@@ -74,6 +76,7 @@ impl Unlocked {
             images.len(),
             images.unreadable_count()
         );
+        attachments::purge::finish(&vault, &images);
         let mut store = VaultStore::new(vault, pending);
         for (object, lineage) in lineages {
             store.holds(object, lineage);
@@ -90,6 +93,7 @@ impl Unlocked {
             image_passes: 0,
             images,
             picked: None,
+            purges: BTreeSet::new(),
         };
         open.publish_pictures();
         Ok(open)

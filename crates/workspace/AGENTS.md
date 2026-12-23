@@ -43,6 +43,7 @@ flowchart TD
 | `pins()` → `Pins` | `save` (`base` is the draft the writer started from; a different held pin → `Conflict`), `remove` (marker), `get`, `shown`, `on_map`, `apply`, `forget`, `bury`, `add_copy` (flagged `conflict`), `flagged`, `sweep` (markers for pins of purged pages or maps, only once a purge marker exists; never for flagged copies; [ADR 0029](../../docs/adr/0029-maps-and-pins.md)) |
 | `marks()` → `Marks` | `apply`, `forget`, `add_copy` (another mark, false if its id was used), `bury`, `open_conflicts`, `sweep` (markers for marks of purged pages; one changed after the purge is kept as a conflict; [ADR 0019](../../docs/adr/0019-reading-marks.md)) |
 | `set_pictures(iter)` | What the app knows of each picture (state, size); a picture not listed is `NotYet` |
+| `picture_uses(image)`, `map_picture(page)` | Pages naming a picture (trashed maps and conflict copies count; the app purges a picture at zero); the picture a map names |
 | `store()`, `store_mut()` | The store (pending counts live there) |
 | `Store`, `StoreError`, `MemoryStore`, `Loaded` | The storage port and its in-memory version |
 

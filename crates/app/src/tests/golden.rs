@@ -9,10 +9,12 @@
 
 mod add;
 mod cases;
+mod expected;
 mod export;
 mod export_meta;
 mod older;
 mod open;
+mod pictures;
 mod rekey;
 mod relations;
 mod released;
@@ -22,9 +24,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use serde::{Deserialize, Serialize};
-use serde_json::Value;
-use wa_domain::PageId;
+use expected::Expected;
 use wa_sync::content_hash;
 use wa_vault::{HEADER_FILE, Moved, Profile, Vault, fsx};
 
@@ -35,7 +35,7 @@ use crate::sync::rekeyed::generation;
 
 /// Every released fixture, and the SHA-256 of its lines of `MANIFEST.sha256` (each line
 /// with its newline, in order). Changing a fixture and its lines needs a change here too.
-const RELEASED: [(&str, &str); 16] = [
+const RELEASED: [(&str, &str); 17] = [
     (
         "export-1-a",
         "ea55be56baed732301784920c1afaf611d5f0f63f8d34cf7ee163cc7c8406b59",
@@ -77,6 +77,10 @@ const RELEASED: [(&str, &str); 16] = [
         "169e22e0ffcd8c873ac86177f943dc7b24ec7f568aa0e6184e844ef06db73bfc",
     ),
     (
+        "format-2-h",
+        "9ee71b0f2c4b9ddeffc5a4454ae063702177350350e375db72204334fcb3ddfe",
+    ),
+    (
         "format-2-moved",
         "ff9aac3b903f662b5b9836cd8d435d61cac0c4fe9b94b31ea8a1c47f4d448b15",
     ),
@@ -101,20 +105,6 @@ const RELEASED: [(&str, &str); 16] = [
         "dd9ddc89e4a1425fe29630c5c1b0d21914f5156bd54de71e5acbc2a39b061b74",
     ),
 ];
-
-/// What a fixture must decode to, and its test-only secrets.
-#[derive(Serialize, Deserialize)]
-struct Expected {
-    /// Each opens the vault: one keyslot each.
-    test_only_passphrases: Vec<String>,
-    test_only_recovery_words: Vec<String>,
-    /// The text sealed in `secret.sealed`.
-    secret: String,
-    /// The page to edit.
-    edit: PageId,
-    /// Every record by vault path, stamp included.
-    records: BTreeMap<String, Value>,
-}
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/golden")

@@ -65,6 +65,22 @@
 - Trash hides a pin without writing. A purge of its page or map marks it, except a `conflict` copy.
 - The sweep marks only pins whose page or map has a purge marker; one that has not arrived yet stays.
 
+## Purge of a picture (PR 16)
+
+- A picture is purged only when no page of the vault names it, trashed maps and conflict copies
+  included, and no vault file is unreadable (a page this build cannot read may name it). Snapshots
+  are not counted: a restore copies no picture. The rules and the order are in
+  [attachments](../architecture/attachments.md#purge-milestone-b-pr-16).
+- **A map not yet synced here** that names a picture this device purges cannot be seen. The
+  purge is not undone: the picture's marker and emptied blob sync everywhere, and that map shows
+  the picture as `removed` when it arrives. The bytes cannot be recovered from this vault, and
+  nothing is swept. This is a known loss when a picture is purged while another device still has
+  an unsynced map on it. It is accepted for v1 and open for the owner: a stricter rule would keep
+  every picture until every device agrees, which needs the sweep that ADR 0027 rules out.
+- A removal that arrives before its marker waits on the other devices: an emptied blob is taken
+  only once the picture's gone marker is here, so no device holds a live record over an emptied
+  file ([attachments](../architecture/attachments.md#purge-milestone-b-pr-16)).
+
 ## Pins follow a re-key (10b)
 
 - Catch-up: after a re-key, every pin file of an older generation that the new one does not

@@ -9,6 +9,7 @@ mod inner;
 mod manuscript;
 pub(crate) mod obey;
 pub(crate) mod picked;
+pub(crate) mod picture_purge;
 pub(crate) mod pins;
 mod reply;
 mod state;
@@ -181,6 +182,9 @@ impl SessionManager {
                 picture_call(self, request)
             },
             MapSetImage::NAME | PinSave::NAME => pins::guarded(self, request),
+            wa_api::PurgePage::NAME | wa_api::MapRemoveImage::NAME => {
+                picture_purge::answer(self, request)
+            },
             _ => state::file_or_workspace_call(self, request),
         }
     }
