@@ -12,9 +12,10 @@ on:
 
 permissions: {}
 
+# On main a running run finishes; a newer push replaces only the one still waiting.
 concurrency:
   group: cross-platform-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
