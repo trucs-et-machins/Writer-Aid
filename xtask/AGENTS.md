@@ -55,6 +55,7 @@ flowchart TD
 ```
 
 The CI job Clippy (wasm) also runs the release interface build (`trunk build --release`); `ci` does not.
+In CI the editor check and test run in the Hygiene job.
 
 All gates run even after a failure. Cargo gates set `CARGO_BUILD_WARNINGS=deny`.
 `vet` and `zizmor` skip with a warning when `supply-chain/` or `.github/` is absent.
