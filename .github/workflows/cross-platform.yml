@@ -1,7 +1,8 @@
 name: Cross-platform
 
-# Windows and macOS: every push to main (which also keeps the build cache warm), by hand,
-# and pull requests that carry the `cross-platform` label (a run takes up to an hour).
+# Windows tests and macOS clippy and tests: every push to main (which keeps the macOS cache
+# warm), by hand, and pull requests that carry the `cross-platform` label. Windows clippy
+# runs in ci.yml, on every pull request. A run takes up to an hour.
 on:
   push:
     branches: [main]
@@ -29,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        os: [macos-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     permissions:
@@ -52,13 +53,7 @@ jobs:
       # xtask is Linux-only dev automation.
       - run: cargo clippy --workspace --exclude wa-ui --exclude xtask --all-targets --all-features --locked
       - name: Tests, golden fixtures included (every earlier vault still opens)
-        if: matrix.os == 'macos-latest'
         run: cargo nextest run --profile cross --workspace --exclude wa-ui --exclude xtask --locked
-      # Windows tests run in `windows-tests`. On main this job also compiles their binaries,
-      # so the one cache it saves holds what clippy and the tests need.
-      - name: Compile the Windows test binaries for the cache (main only)
-        if: matrix.os == 'windows-latest' && github.ref == 'refs/heads/main'
-        run: cargo nextest run --no-run --workspace --exclude wa-ui --exclude xtask --locked
 
   windows-tests:
     name: Tests, Windows ${{ matrix.part }} of 3
