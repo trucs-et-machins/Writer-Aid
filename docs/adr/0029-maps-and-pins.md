@@ -31,19 +31,18 @@
     sealed, and refuses a longer file before it is read.
   - Limit: 200 pins per map, checked when a new pin is saved (later PR). After a merge the
     count may exceed 200; every pin is kept.
-  - Conflicts (coming with the conflict slice, from CONTRACT.md): two devices move the same
-    pin, and each keeps a copy flagged `conflict`; a pin moved on one device while the other
-    removed it unseen survives as a `conflict` copy; a removal made after seeing the move
-    wins.
-- **Until the conflict slice lands:** a losing pin, and also a live pin against a marker,
-  stays in `local/conflicts/` as it was, and is not counted as unreadable. Nothing is
-  dropped, and nothing is written over the winner. A version set aside there that nothing
-  holds (a live pin or a removal) is stored as it was, with its lineage, at the next unlock or
-  round, so it stops blocking Remove-old and a removal decides a version it saw whichever
-  file is read first. A version set aside against a damaged or newer file stays set aside and
-  that file is not replaced.
-- **Not in this record yet:** conflict copies, calls and the screen. Those come in later PRs of milestone B, each with its own
-  rules. Until the feature gate is opened, nothing creates a pin outside tests.
+  - Conflicts (from CONTRACT.md): two devices move the same pin, and each keeps a copy flagged
+    `conflict`; a pin moved on one device while the other removed it unseen survives as a
+    `conflict` copy; a removal made after seeing the move wins. A copy's id derives from the
+    losing version, so every device makes the same copy and rounds settle. A version that
+    says the same edit (map, page, x, y, label) as the winner adds no copy.
+- A version set aside in `local/conflicts/` is imported at the next unlock or round: a live
+  pin the held one does not cover becomes a copy, and the set-aside file goes. A version set
+  aside that nothing holds is stored as it was, with its lineage, so it stops blocking
+  Remove-old; a removal decides a version it saw whichever file is read first. A version set
+  aside against a damaged or newer file stays set aside and that file is not replaced.
+- **Not in this record yet:** calls and the screen. Those come in later PRs of milestone B.
+  Until the feature gate is opened, nothing creates a pin outside tests.
 - **Older builds (0.6.1):** it lists five folders and ignores `pins/`, so a pin is invisible
   to it. A map page shows as an empty note under its bare key `map`. It does not copy pins
   when it re-keys, and its cleanup removes what it listed in the old folders. So maps must
@@ -97,6 +96,10 @@
   A losing pin set aside in this generation can make the first call refuse with "sync must work": its round imports the pin, removes no old folder, and the next call after one sync goes through.
 - Place check: a pin file of an older scope that the new generation of the place lacks
   refuses removal of that scope, as an image does.
-- Limits of this record: a pin set aside in this device's own `kept/` that cannot be
-  imported stays there and keeps Remove-old refused until the conflict slice decides it.
+- Limits of this record: a pin set aside in this device's own `kept/` stays there only when
+  this app cannot read it (a newer state or record, or damage), or when the held file it was
+  set aside against is damaged or newer. Such a pin is not held, and Remove-old refuses while
+  it is neither in the new generation nor confirmed, as the rule above says. Every other
+  set-aside pin is imported: a live pin becomes a conflict copy unless the held pin covers it,
+  and a removal drops the live pin it did not see into a copy as above.
 

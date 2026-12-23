@@ -46,6 +46,7 @@ mod picture_damage;
 mod picture_facts;
 mod pin_arrivals;
 mod pin_arrivals_order;
+mod pin_conflicts;
 mod pin_first;
 mod pins;
 mod pins_unlock;

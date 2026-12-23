@@ -160,7 +160,7 @@ fn import_pin(
     match &record {
         PinRecord::Live(_) => {
             if !holds.is_some_and(|holds| holds.covers(&lineage)) {
-                return Ok(true);
+                keep::keep(open, paths, (object, sealed, here), now)?;
             }
         },
         PinRecord::Gone(_) => {

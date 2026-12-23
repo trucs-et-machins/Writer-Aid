@@ -39,7 +39,7 @@ fn take_pin_file(laptop: &Device, id: &str) -> Vec<u8> {
 
 /// Re-keys the place from `laptop`, with `phone` and `tablet` following, as the other re-key
 /// tests do. The pin the phone holds is the one the place carries.
-fn rekey(laptop: &Device, phone: &Device, tablet: &Device, cloud: &Cloud) {
+pub(super) fn rekey(laptop: &Device, phone: &Device, tablet: &Device, cloud: &Cloud) {
     sync(laptop, cloud);
     sync(laptop, cloud);
     phone.ask(&LockVault).unwrap();

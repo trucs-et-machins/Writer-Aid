@@ -100,10 +100,10 @@ pub(super) fn keep(
     if let Version::Relation(record) = version {
         return relation::keep(open, (object, &lineage), record, now);
     }
-    if let Version::Pin(_) = version {
-        return stash(paths, object, sealed).map(|()| None);
-    }
     let (replacement, _lineage) = read(open.vault(), object, instead);
+    if let Version::Pin(record) = version {
+        return pin::keep(open, (object, &lineage), record, &replacement, now);
+    }
     let Some(page) = writing(object, version, &replacement, now)? else {
         return Ok(None);
     };

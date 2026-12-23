@@ -8,9 +8,10 @@ use std::path::PathBuf;
 use wa_api::{LockVault, PinRemove, UnreadableVersions};
 use wa_domain::{Id, PinId};
 use wa_sync::lineage::{Dot, Lineage};
-use wa_vault::{ObjectKind, fsx, read_kept};
+use wa_vault::{ObjectKind, fsx};
 
 use super::join::unlock;
+use super::pin_arrivals::{conflict_copies, flagged};
 use super::{Device, PASSPHRASE, files_under};
 use crate::fence::Fence;
 
@@ -64,14 +65,6 @@ fn held(device: &Device) -> bool {
         .pins()
         .get(PinId::from_bytes(raw_id()))
         .is_some()
-}
-
-/// Whether the set-aside file `file` still opens with this vault's key.
-fn opens(device: &Device, file: &std::path::Path) -> bool {
-    let mut inner = device.manager.lock();
-    let vault = inner.session.unlocked_mut().unwrap().vault();
-    let id = Id::<()>::from_bytes(raw_id());
-    matches!(read_kept(vault, ObjectKind::Pin, &id, file), Ok(Some(_)))
 }
 
 /// Stores the live version with a stamp of its own, as a pin a device saved carries.
@@ -171,13 +164,18 @@ fn a_removal_set_aside_with_no_pin_file_removes_the_version_it_saw_when_it_comes
 
 #[test]
 fn a_removal_set_aside_with_no_pin_file_keeps_a_version_it_did_not_see_when_it_comes_first() {
-    let (device, bytes, file) = set_aside(Seen::No, Order::RemovalFirst);
+    let (device, _bytes, _file) = set_aside(Seen::No, Order::RemovalFirst);
     assert!(!held(&device), "the removal is held");
-    assert_eq!(
-        files_under(&device.manager.paths.kept()),
-        [(file.clone(), bytes)]
+    assert!(
+        files_under(&device.manager.paths.kept()).is_empty(),
+        "the live version is no longer set aside"
     );
-    assert!(opens(&device, &file), "the live version still opens");
+    assert_eq!(flagged(&device), 1, "the live version is a conflict copy");
+    assert_eq!(
+        conflict_copies(&device)[0]["label"],
+        "the version",
+        "the copy holds its label"
+    );
     assert_eq!(
         device.ask(&UnreadableVersions).unwrap(),
         0,
@@ -189,9 +187,16 @@ fn a_removal_set_aside_with_no_pin_file_keeps_a_version_it_did_not_see_when_it_c
 fn a_removal_set_aside_with_no_pin_file_keeps_a_version_it_did_not_see_when_it_comes_second() {
     let (device, _bytes, _file) = set_aside(Seen::No, Order::LiveFirst);
     assert!(!held(&device), "the removal wins over what it did not see");
-    let kept = files_under(&device.manager.paths.kept());
-    assert_eq!(kept.len(), 1, "the live version is kept, not lost");
-    assert!(opens(&device, &kept[0].0), "it still opens");
+    assert!(
+        files_under(&device.manager.paths.kept()).is_empty(),
+        "the live version is no longer set aside"
+    );
+    assert_eq!(flagged(&device), 1, "the live version is kept as a copy");
+    assert_eq!(
+        conflict_copies(&device)[0]["label"],
+        "the version",
+        "the copy holds its label"
+    );
     assert_eq!(
         device.ask(&UnreadableVersions).unwrap(),
         0,

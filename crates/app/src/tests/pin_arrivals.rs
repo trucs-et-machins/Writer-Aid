@@ -16,10 +16,30 @@ use crate::load::Object;
 const ID: &str = "0123456789abcdefghjkmnpqrs";
 
 fn live(label: &str) -> String {
+    placed(label, 1, 2)
+}
+
+fn placed(label: &str, x: u32, y: u32) -> String {
     format!(
         r#"{{"state":"live","id":"{ID}","map":"00000000000000000000000001",
-        "page":"00000000000000000000000002","x":1,"y":2,"label":"{label}","created":1,"updated":2}}"#
+        "page":"00000000000000000000000002","x":{x},"y":{y},"label":"{label}","created":1,"updated":2}}"#
     )
+}
+
+/// The conflict copies held in the vault of `device`, as their records.
+pub(super) fn conflict_copies(device: &Device) -> Vec<serde_json::Value> {
+    let mut inner = device.manager.lock();
+    let vault = inner.session.unlocked_mut().unwrap().vault();
+    let ids = vault.list(ObjectKind::Pin).unwrap();
+    let records = ids.into_iter().filter_map(|raw| {
+        let plain = vault
+            .read(ObjectKind::Pin, &Id::<()>::from_bytes(raw))
+            .ok()??;
+        serde_json::from_slice::<serde_json::Value>(&plain).ok()
+    });
+    records
+        .filter(|record| record["conflict"] == true)
+        .collect()
 }
 
 fn marker() -> String {
@@ -39,6 +59,18 @@ fn write(device: &Device, plain: &str) {
     let vault = inner.session.unlocked_mut().unwrap().vault();
     let id = Id::<()>::parse(ID).unwrap();
     vault.write(ObjectKind::Pin, &id, plain.as_bytes()).unwrap();
+}
+
+/// How many pins the open workspace holds flagged as conflict copies.
+pub(super) fn flagged(device: &Device) -> usize {
+    let mut inner = device.manager.lock();
+    inner
+        .session
+        .unlocked_mut()
+        .unwrap()
+        .workspace
+        .pins()
+        .flagged()
 }
 
 /// Whether the open workspace holds the pin.
@@ -118,9 +150,9 @@ fn a_pin_set_aside_before_the_update_is_imported_as_it_is() {
 }
 
 #[test]
-fn a_pin_set_aside_that_lost_stays_set_aside_and_is_not_unreadable() {
+fn a_pin_set_aside_that_lost_becomes_a_copy_and_is_not_unreadable() {
     let (device, _words) = Device::created();
-    write(&device, &live("first"));
+    write(&device, &placed("first", 7, 8));
     let first = fs::read(pin_file(&device)).unwrap();
     fs::remove_file(pin_file(&device)).unwrap();
     device.ask(&LockVault).unwrap();
@@ -131,12 +163,19 @@ fn a_pin_set_aside_that_lost_stays_set_aside_and_is_not_unreadable() {
     let kept = device.manager.paths.kept().join(format!("pins-{ID}-1.wa"));
     fsx::write_atomic(&kept, &first).unwrap();
     unlock(&device, PASSPHRASE).unwrap();
-    assert_eq!(
-        files_under(&device.manager.paths.kept()),
-        [(kept, first)],
-        "the losing version is kept as it was"
+    assert!(
+        files_under(&device.manager.paths.kept()).is_empty(),
+        "the losing version is no longer set aside"
     );
     assert!(held(&device), "the newer pin stays held");
+    assert_eq!(flagged(&device), 1, "the losing version is a conflict copy");
+    let copies = conflict_copies(&device);
+    assert_eq!(copies[0]["label"], "first", "the copy holds the lost label");
+    assert_eq!(
+        (copies[0]["x"].clone(), copies[0]["y"].clone()),
+        (serde_json::json!(7), serde_json::json!(8)),
+        "and its place"
+    );
     assert_eq!(
         device.ask(&UnreadableVersions).unwrap(),
         0,
@@ -163,9 +202,16 @@ fn a_removal_set_aside_keeps_the_live_pin_it_did_not_see() {
     unlock(&device, PASSPHRASE).unwrap();
     assert!(!kept.exists(), "the removal imported");
     assert!(!held(&device), "the pin is removed");
-    let set_aside = files_under(&device.manager.paths.kept());
-    assert_eq!(set_aside.len(), 1, "one version set aside");
-    assert_eq!(set_aside[0].1, live_bytes, "the live pin it did not see");
+    assert!(
+        files_under(&device.manager.paths.kept()).is_empty(),
+        "nothing is set aside"
+    );
+    assert_eq!(flagged(&device), 1, "the live pin it did not see is a copy");
+    assert_eq!(
+        conflict_copies(&device)[0]["label"],
+        "held",
+        "the copy holds its label"
+    );
     assert_eq!(
         device.ask(&UnreadableVersions).unwrap(),
         0,
