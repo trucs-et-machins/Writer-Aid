@@ -221,3 +221,10 @@ strip = true
 
 [profile.release.package.wa-ui]
 opt-level = "z"
+
+# The debug Android APK's interface: release-like output without LTO, so the build is quick.
+[profile.ui-debug]
+inherits = "release"
+lto = false
+codegen-units = 16
+opt-level = 1
