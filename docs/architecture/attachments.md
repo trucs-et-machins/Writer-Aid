@@ -71,7 +71,8 @@ unlock a present blob reads as here until somebody opens it.
   would need a full copy of every vault and a new re-key path, for no gain.
 - **Old apps:** a release that does not list `attachments/` or `blobs/` never sees these files.
   The real v0.6.1 run that checks this (sync, re-key, remove-old) is recorded in
-  [ADR 0027](../adr/0027-encrypted-images.md).
+  [ADR 0027](../adr/0027-encrypted-images.md). It covered the folder remote only; v0.6.1 with
+  Dropbox was not driven (same ADR).
 
 ## Import and read (milestone B, PR 11a)
 

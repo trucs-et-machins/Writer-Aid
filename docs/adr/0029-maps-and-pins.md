@@ -51,8 +51,10 @@
   to it. A map page shows as an empty note under its bare key `map`. It does not copy pins
   when it re-keys, and its cleanup removes what it listed in the old folders. Proof, run
   headless on the code with synthetic copies of `format-2-h` and `format-2-i`: v0.6.1 opened
-  both copies, changed none of the 39 files in each, listed every page that is not in the
-  trash, and showed the map as a note-like group of its own. The first picture or pin asks
+  both copies, changed none of the 39 vault files in each, listed every page that is not in
+  the trash except the story calendar page (no list shows it, by design) and the hidden
+  dictionary page, where the vault has one (`is_hidden_kind`, `crates/domain/src/kind.rs`),
+  and showed the map as a note-like group of its own. The first picture or pin asks
   about devices below 0.7.0 first (PR 11b, [ADR 0027](0027-encrypted-images.md)).
 - **Consequences:**
   - Two devices adding pins never clash. Moving one pin on both devices gives a copy flagged

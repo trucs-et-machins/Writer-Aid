@@ -3,8 +3,7 @@
 - **Status:** accepted (2026-12-22) for the whole images design (backlog A); built so far:
   record kinds 7 and 8, the sync, re-key, purge and import parts of milestones A and B (see the
   updates below). The feature stays off until milestone C. Still open: the screen that asks
-  the writer to confirm lost images (milestone C) and the Dropbox version-history note in the
-  user docs.
+  the writer to confirm lost images (milestone C).
 - **Context:** A writer wants pictures in a vault. An image is large (up to 8 MiB stored),
   is copied to every device, and must never be readable in the clear on disk or in the
   cloud. The vault format is pinned by [ADR 0014](0014-vault-format-2.md) and the change
