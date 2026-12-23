@@ -111,6 +111,9 @@
   - A device's file is written after a text save only: a device that only imports images stays unlisted. The import must write it (next milestone).
 
 Pins follow a re-key by the same rule: see [ADR 0029](0029-maps-and-pins.md), section "Pins follow a re-key".
+- **Update (milestone B, PR 16, purge):** decision 6 is built (`attachments/purge.rs`). A purge writes the marker, then
+  empties the blob to an empty envelope that still opens; sync reads that as a removal, which replaces a live copy with no
+  copy kept. Older generations and `kept/` keep their bytes until removed. Rules: [attachments](../architecture/attachments.md#purge-milestone-b-pr-16).
 - **Update (milestone B, PR 11a, import and read):** `image.import`, `image.get` and `image.drop` are in
   `crates/app/src/attachments/` (`calls.rs`, `import.rs`, `read.rs`), behind the switch
   `story_maps::PICTURES_ON`, which is off, so no real vault can create a picture yet. The import

@@ -4,7 +4,6 @@
 use wa_api::{ApiError, Call, PinSave, Request, decode_args};
 
 use super::SessionManager;
-use super::state;
 use crate::attachments::first;
 use crate::story_maps;
 
@@ -20,7 +19,7 @@ pub(crate) fn guarded(
         return save(manager, request);
     }
     story_maps::refuse_while_off()?;
-    state::file_or_workspace_call(manager, request)
+    super::picture_purge::answer(manager, request)
 }
 
 /// Answers `pin.save`; refused while the switch is off.

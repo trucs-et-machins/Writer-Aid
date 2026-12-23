@@ -51,6 +51,26 @@ impl<S: Store> Workspace<S> {
         self.state.pictures = pictures.into_iter().collect();
     }
 
+    /// How many pages name `image` as their map's picture. Trashed pages and conflict copies
+    /// count: a picture is in use while any page of the vault names it (ADR 0029).
+    #[must_use]
+    pub fn picture_uses(&self, image: ImageId) -> usize {
+        self.state
+            .pages
+            .values()
+            .filter(|page| crate::calls::maps::image_of(page) == Some(image))
+            .count()
+    }
+
+    /// The picture the map page `id` names, if it has one.
+    #[must_use]
+    pub fn map_picture(&self, id: PageId) -> Option<ImageId> {
+        self.state
+            .pages
+            .get(&id)
+            .and_then(crate::calls::maps::image_of)
+    }
+
     /// Sets what the app knows of one picture; `None` forgets it.
     pub fn set_picture(&mut self, id: ImageId, fact: Option<PictureFact>) {
         match fact {
@@ -224,17 +244,5 @@ impl fmt::Debug for Loaded {
             .field("relations", &self.relations.len())
             .field("pins", &self.pins.len())
             .finish()
-    }
-}
-
-impl<S> fmt::Debug for Workspace<S> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Workspace")
-            .field("pages", &self.state.pages.len())
-            .field("snapshots", &self.state.snapshots.len())
-            .field("devices", &self.state.devices.len())
-            .field("marks", &self.state.marks.len())
-            .field("relations", &self.state.relations.len())
-            .finish_non_exhaustive()
     }
 }

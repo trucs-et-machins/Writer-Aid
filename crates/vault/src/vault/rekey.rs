@@ -196,6 +196,8 @@ fn put_copy(new: &Vault, kind: ObjectKind, id: &Id<()>, data: &[u8]) -> Result<(
 }
 
 #[cfg(test)]
+mod picture_copy;
+#[cfg(test)]
 mod skipped;
 #[cfg(test)]
 mod tests;

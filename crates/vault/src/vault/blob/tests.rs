@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use secrecy::SecretString;
 use wa_domain::{Id, PageId};
 
-use super::{Vault, write_new_object};
+use super::{Vault, empty_blob, write_new_object};
 use crate::envelope::{ObjectKind, size};
 use crate::error::VaultError;
 use crate::fsx;
@@ -191,4 +191,16 @@ fn attachment_metadata_cap_holds_at_the_limit_and_one_byte_over() {
         matches!(refused, Err(VaultError::TooLarge)),
         "64 KiB + 1 refused"
     );
+}
+
+#[test]
+fn an_emptied_blob_still_opens_as_empty_and_an_absent_one_stays_absent() {
+    let dir = tempfile::tempdir().unwrap();
+    let vault = vault(dir.path());
+    write_new_object(&vault, ObjectKind::Blob, &id(12), b"picture bytes").unwrap();
+    empty_blob(&vault, &id(12)).unwrap();
+    let opened = vault.read(ObjectKind::Blob, &id(12)).unwrap();
+    assert!(opened.as_deref().is_some_and(Vec::is_empty), "opens, empty");
+    empty_blob(&vault, &id(13)).unwrap();
+    assert!(!path_of(dir.path(), ObjectKind::Blob, &id(13)).exists());
 }
