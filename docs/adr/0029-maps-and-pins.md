@@ -20,18 +20,20 @@
     byte, and never written over.
   - `pins/` joins the synced folders and `ObjectKind::SYNCED` (kind 9), after the picture
     folders of [ADR 0027](0027-encrypted-images.md). Records are read at unlock like
-    relationships; a file whose id does not match its name is skipped and counted.
+    relationships; a file whose id does not match its name cannot be opened (the envelope
+    binds the id), so it is skipped and counted.
   - Reading accepts `x` and `y` up to 65 535 (a `u16`). A larger value is a record this
     version cannot read: a newer record, kept byte for byte and counted as unreadable.
   - Reading accepts any label length the file cap allows. Only a new save refuses a label
-    over 80 characters or a position over 10 000 (later PRs), so a record from elsewhere is
-    never dropped.
+    over 80 characters (`LABEL_MAX`) or a position over 10 000 (`POSITION_MAX`,
+    `crates/workspace/src/pins/rules.rs`), so a record from elsewhere is never dropped.
   - Cap: one pin file holds at most 64 KiB of content, the cap of attachment metadata
     (kind 7, `ATTACHMENT_CONTENT_MAX`). The vault refuses a longer write before it is
     sealed, and refuses a longer file before it is read.
-  - Limit: 200 pins per map, checked when a new pin is saved (later PR). After a merge the
-    count may exceed 200; every pin is kept.
-  - Conflicts (from CONTRACT.md): two devices move the same pin, and each keeps a copy flagged
+  - Limit: 200 pins per map (`PINS_PER_MAP_MAX`), checked when a new pin is saved or a pin is
+    moved into the map (`crates/workspace/src/pins/rules.rs`). After a merge the count may
+    exceed 200; every pin is kept.
+  - Conflicts (rules in `crates/app/src/sync/keep/pin.rs`): two devices move the same pin, and each keeps a copy flagged
     `conflict`; a pin moved on one device while the other removed it unseen survives as a
     `conflict` copy; a removal made after seeing the move wins. A copy's id derives from the
     losing version, so every device makes the same copy and rounds settle. A version that
@@ -41,19 +43,25 @@
   aside that nothing holds is stored as it was, with its lineage, so it stops blocking
   Remove-old; a removal decides a version it saw whichever file is read first. A version set
   aside against a damaged or newer file stays set aside and that file is not replaced.
-- **Not in this record yet:** calls and the screen. Those come in later PRs of milestone B.
-  Until the feature gate is opened, nothing creates a pin outside tests.
+- **Calls and the screen:** the `pin.*` and `map.*` calls exist (`crates/api/src/pins.rs`,
+  `crates/api/src/maps.rs`). The map and pin screens are milestone C. While the switch
+  `story_maps::PICTURES_ON` is off (`crates/app/src/story_maps.rs`), `pin.save` is refused
+  before any write.
 - **Older builds (0.6.1):** it lists five folders and ignores `pins/`, so a pin is invisible
   to it. A map page shows as an empty note under its bare key `map`. It does not copy pins
-  when it re-keys, and its cleanup removes what it listed in the old folders. So maps must
-  not reach a vault that 0.6.1 re-keys until the picture gate (A-F0) is in place. That check
-  is part of the fixture `format-2-i` slice, not of this record.
+  when it re-keys, and its cleanup removes what it listed in the old folders. Proof, run
+  headless on the code with synthetic copies of `format-2-h` and `format-2-i`: v0.6.1 opened
+  both copies, changed none of the 39 files in each, listed every page that is not in the
+  trash, and showed the map as a note-like group of its own. The first picture or pin asks
+  about devices below 0.7.0 first (PR 11b, [ADR 0027](0027-encrypted-images.md)).
 - **Consequences:**
   - Two devices adding pins never clash. Moving one pin on both devices gives a copy flagged
-    `conflict` (rules in a later PR).
+    `conflict` (built in PR 109).
   - An unlock reads one more folder of small files: at 200 pins a map is 200 files of about
     4 KiB, inside the object budget (ADR 0004).
-  - Plain-text backups do not hold pins yet; no map is shipped before that backup slice.
+  - Plain-text backups hold pins since PR 106: `writer-aid-pins.json`, with format 2
+    (`crates/domain/src/export/pins.rs`). A backup with pins is format 2, which only 0.7 or
+    later can import. Pictures are not in backups yet; they are counted as left out.
 - **Alternatives:** pins inside the map's text (one file, one clash per edit, shown as raw
   text by 0.6.1); maps as records outside the page tree (no trash, snapshots, search or
   export for free).
@@ -89,6 +97,8 @@
   lineage because the plaintext is copied unchanged. A pin the new folder already holds is
   never overwritten, whatever its content. Pins set aside in an older `kept/` are carried
   the same way. Counting and retry are those of pictures ([ADR 0027](0027-encrypted-images.md)).
+  The pins a follow carries are shown in the open workspace at once, as a sync round shows
+  them (PR 110, `crates/app/src/session/follow/pins.rs`).
 - Remove-old: the survey covers pins as it covers pictures. It refuses while a pin of an older
   folder, or set aside in an older or this `kept/`, is in neither the new generation nor
   confirmed. A marker is not a pin to keep. A pin lost everywhere takes the existing
