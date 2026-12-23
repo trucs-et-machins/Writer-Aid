@@ -36,8 +36,12 @@
     removed it unseen survives as a `conflict` copy; a removal made after seeing the move
     wins.
 - **Until the conflict slice lands:** a losing pin, and also a live pin against a marker,
-  is stashed in `local/conflicts/` and counted as unreadable on every round. Nothing is
-  dropped, and nothing is written over the winner.
+  stays in `local/conflicts/` as it was, and is not counted as unreadable. Nothing is
+  dropped, and nothing is written over the winner. A version set aside there that nothing
+  holds (a live pin or a removal) is stored as it was, with its lineage, at the next unlock or
+  round, so it stops blocking Remove-old and a removal decides a version it saw whichever
+  file is read first. A version set aside against a damaged or newer file stays set aside and
+  that file is not replaced.
 - **Not in this record yet:** conflict copies, calls and the screen. Those come in later PRs of milestone B, each with its own
   rules. Until the feature gate is opened, nothing creates a pin outside tests.
 - **Older builds (0.6.1):** it lists five folders and ignores `pins/`, so a pin is invisible
@@ -74,6 +78,7 @@
   folder, or set aside in an older or this `kept/`, is in neither the new generation nor
   confirmed. A marker is not a pin to keep. A pin lost everywhere takes the existing
   confirm path, listed by id only, never with a label.
+  A losing pin set aside in this generation can make the first call refuse with "sync must work": its round imports the pin, removes no old folder, and the next call after one sync goes through.
 - Place check: a pin file of an older scope that the new generation of the place lacks
   refuses removal of that scope, as an image does.
 - Limits of this record: a pin set aside in this device's own `kept/` that cannot be

@@ -216,11 +216,15 @@ fn each<T: DeserializeOwned + Serialize>(
     Ok(())
 }
 
-/// Reads one pin file for its lineage. A record whose id is not the file's id, or one this
-/// version cannot read, is unreadable: the same rule as at unlock.
-pub(crate) fn fold_pin(vault: &Vault, object: Object) -> Read<Lineage> {
+/// Reads one pin file for `apply` and its lineage; a record with another id is unreadable.
+pub(crate) fn fold_pin(
+    vault: &Vault,
+    object: Object,
+    apply: impl FnOnce(PinRecord),
+) -> Read<Lineage> {
     match read::<PinRecord>(vault, object) {
         Read::Found((record, lineage)) if record.id().as_bytes() == &object.id => {
+            apply(record);
             Read::Found(lineage)
         },
         Read::Found(_) | Read::Newer | Read::Unreadable => Read::Unreadable,
