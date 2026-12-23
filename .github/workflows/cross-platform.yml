@@ -2,7 +2,7 @@ name: Cross-platform
 
 # Windows tests and macOS clippy and tests: every push to main (which keeps the macOS cache
 # warm), by hand, and pull requests that carry the `cross-platform` label. Windows clippy
-# runs in ci.yml, on every pull request. A run takes up to an hour.
+# runs in ci.yml, on every pull request. A Windows part takes about a quarter of an hour.
 on:
   push:
     branches: [main]
@@ -79,7 +79,7 @@ jobs:
         with:
           tool: cargo-nextest@0.9.152
           fallback: none
-      # Same key as the Windows clippy leg of `native`, so it restores the same cache.
+      # Same key as Clippy (Windows) in ci.yml, so it restores the cache saved there.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: false
