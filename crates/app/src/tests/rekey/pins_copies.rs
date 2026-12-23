@@ -4,15 +4,17 @@
 
 use serde_json::Value;
 use wa_api::{LockVault, RemoveOldVault, UnreadableVersions};
+use wa_vault::fsx;
 
 use super::super::Device;
 use super::super::join::unlock;
 use super::super::pin_conflicts::{call, copies, move_pin, pin_uploads, settle, shown};
-use super::NEW;
 use super::flow::{confirm, start, three};
 use super::pins::follow;
 use super::pins_kept::{drop_new_pins, rekey};
 use super::sync;
+use super::{NEW, relock};
+use crate::tests::PASSPHRASE;
 use crate::tests::remote::Cloud;
 
 /// A conflict copy made before a re-key comes out of it on every device, as shown at once
@@ -20,23 +22,7 @@ use crate::tests::remote::Cloud;
 #[test]
 fn a_conflict_copy_survives_a_rekey_on_every_device() {
     let cloud = Cloud::default();
-    let (laptop, phone, tablet) = three(&cloud);
-    let page = |kind: &str, title: &str| {
-        call(
-            &laptop,
-            "page.create",
-            serde_json::json!({"kind": kind, "title": title, "parent": null, "after": null}),
-        )
-        .unwrap()
-    };
-    let (map, spot) = (page("map", "Quay"), page("character", "Maren"));
-    let draft = serde_json::json!({"map": map, "page": spot, "x": 10, "y": 10, "label": "Quay"});
-    let args = serde_json::json!({"id": null, "base": null, "draft": draft});
-    let id = call(&laptop, "pin.save", args)
-        .unwrap()
-        .as_str()
-        .unwrap()
-        .to_owned();
+    let (laptop, phone, tablet, map, _spot, id) = made(&cloud);
     settle(&[&laptop, &phone, &tablet]);
     move_pin(&laptop, &map, &id, 100, 100);
     move_pin(&phone, &map, &id, 200, 200);
@@ -158,4 +144,83 @@ fn a_removal_that_saw_a_move_and_an_unseen_move_survive_a_rekey_when_the_tablet_
     let (laptop, phone, tablet, map, _id) = removed_and_moved(&cloud);
     rekey_in_order(&laptop, &tablet, &phone, &cloud);
     check_after_rekey([&laptop, &phone, &tablet], &map, &cloud);
+}
+
+/// Three devices with a pin the laptop made on a map, settled on all of them.
+fn made(cloud: &Cloud) -> (Device, Device, Device, Value, Value, String) {
+    let (laptop, phone, tablet) = three(cloud);
+    let page = |kind: &str, title: &str| {
+        call(
+            &laptop,
+            "page.create",
+            serde_json::json!({"kind": kind, "title": title, "parent": null, "after": null}),
+        )
+        .unwrap()
+    };
+    let (map, spot) = (page("map", "Quay"), page("character", "Maren"));
+    let draft = serde_json::json!({"map": map, "page": spot, "x": 10, "y": 10, "label": "Quay"});
+    let args = serde_json::json!({"id": null, "base": null, "draft": draft});
+    let id = call(&laptop, "pin.save", args)
+        .unwrap()
+        .as_str()
+        .unwrap()
+        .to_owned();
+    settle(&[&laptop, &phone, &tablet]);
+    (laptop, phone, tablet, map, spot, id)
+}
+
+/// A pin the new folder holds damaged, with nothing else new to carry, shows at once after the
+/// follow: the repair is the only change the carry makes.
+#[test]
+fn a_pin_repaired_in_the_new_folder_shows_at_once_when_nothing_else_changed() {
+    let cloud = Cloud::default();
+    let (laptop, phone, tablet, map, _spot, id) = made(&cloud);
+    phone.ask(&LockVault).unwrap();
+    tablet.ask(&LockVault).unwrap();
+    start(&laptop).unwrap();
+    drop_new_pins(&laptop, &cloud);
+    confirm(&laptop);
+    sync(&phone, &cloud);
+    unlock(&phone, PASSPHRASE).unwrap();
+    relock(&phone, NEW).unwrap();
+    let file = phone.manager.paths.vault().join(format!("pins/{id}.wa"));
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fsx::write_atomic(&file, b"not an envelope at all").unwrap();
+    sync(&phone, &cloud);
+    sync(&phone, &cloud);
+    assert_eq!(
+        shown(&phone, &map).len(),
+        1,
+        "the repaired pin shows at once"
+    );
+}
+
+/// The phone keeps its pin on a map the laptop purges before the re-key. The purge reaches the
+/// new folder as a tombstone and the pin is carried from the old one: the carried pin does not
+/// show, since its map is gone.
+#[test]
+fn a_carried_pin_on_a_purged_map_does_not_show() {
+    let cloud = Cloud::default();
+    let (laptop, phone, tablet, map, spot, _id) = made(&cloud);
+    call(&laptop, "page.trash", serde_json::json!({"id": map})).unwrap();
+    call(&laptop, "page.purge", serde_json::json!({"id": map})).unwrap();
+    sync(&laptop, &cloud);
+    phone.ask(&LockVault).unwrap();
+    tablet.ask(&LockVault).unwrap();
+    start(&laptop).unwrap();
+    drop_new_pins(&laptop, &cloud);
+    confirm(&laptop);
+    sync(&phone, &cloud);
+    unlock(&phone, PASSPHRASE).unwrap();
+    relock(&phone, NEW).unwrap();
+    sync(&phone, &cloud);
+    sync(&phone, &cloud);
+    let on_spot = call(&phone, "pin.on_page", serde_json::json!({"page": spot})).unwrap();
+    let pins: usize = on_spot
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|group| group["pins"].as_array().map_or(0, Vec::len))
+        .sum();
+    assert_eq!(pins, 0, "no pin shows on the purged map");
 }
