@@ -128,10 +128,6 @@ unlock a present blob reads as here until somebody opens it.
   generations, and copies set aside under `kept/`, keep their encrypted bytes until their folder is
   removed. Dropbox version history can keep older encrypted bytes; the user docs must say so.
 
-## Not yet in code
-
-*Comes later:* the eager download.
-
 ## Tests
 
 - A blob cannot open as another kind or another id; a page cannot open as a blob.
