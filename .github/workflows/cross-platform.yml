@@ -52,4 +52,44 @@ jobs:
       # xtask is Linux-only dev automation.
       - run: cargo clippy --workspace --exclude wa-ui --exclude xtask --all-targets --all-features --locked
       - name: Tests, golden fixtures included (every earlier vault still opens)
+        if: matrix.os == 'macos-latest'
         run: cargo nextest run --profile cross --workspace --exclude wa-ui --exclude xtask --locked
+      # Windows tests run in `windows-tests`. On main this job also compiles their binaries,
+      # so the one cache it saves holds what clippy and the tests need.
+      - name: Compile the Windows test binaries for the cache (main only)
+        if: matrix.os == 'windows-latest' && github.ref == 'refs/heads/main'
+        run: cargo nextest run --no-run --workspace --exclude wa-ui --exclude xtask --locked
+
+  windows-tests:
+    name: Tests, Windows ${{ matrix.part }} of 3
+    if: >-
+      github.event_name != 'pull_request'
+      || contains(github.event.pull_request.labels.*.name, 'cross-platform')
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    runs-on: windows-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install toolchain
+        run: rustup toolchain install
+      - uses: taiki-e/install-action@4a76afe23f9e08d2d9550fb56e556444e8611d21 # v2.90.4
+        with:
+          tool: cargo-nextest@0.9.152
+          fallback: none
+      # Same key as the Windows clippy leg of `native`, so it restores the same cache.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: false
+          shared-key: cross-platform-native
+      - name: Tests, golden fixtures included (every earlier vault still opens)
+        shell: bash
+        env:
+          PARTITION: slice:${{ matrix.part }}/3
+        run: cargo nextest run --profile cross --workspace --exclude wa-ui --exclude xtask --locked --partition "$PARTITION"
