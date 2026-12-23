@@ -12,6 +12,7 @@ on:
       - packaging/appimage/**
       - .github/scripts/desktop-bundles.sh
       - .github/scripts/auditable-runner.sh
+      - .github/scripts/self-build-needed.sh
       - .github/workflows/self-build.yml
       - quality/tools.toml
       - rust-toolchain.toml
@@ -23,8 +24,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  decide:
+    name: Decide whether the AppImage is affected
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      build: ${{ steps.verdict.outputs.build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: verdict
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          verdict=$(.github/scripts/self-build-needed.sh "$EVENT" "$BASE")
+          echo "build=$verdict" >> "$GITHUB_OUTPUT"
   appimage:
     name: AppImage ${{ matrix.name }}
+    needs: decide
+    if: ${{ !cancelled() && (needs.decide.result != 'success' || needs.decide.outputs.build != 'false') }}
     strategy:
       fail-fast: false
       matrix:
