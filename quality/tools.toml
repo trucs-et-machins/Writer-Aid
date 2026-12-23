@@ -18,7 +18,7 @@ check = ["wasm-bindgen", "--version"]
 
 [[tool]]
 name = "cargo-deny"
-version = "0.20.2"
+version = "0.22.3"
 check = ["cargo", "deny", "--version"]
 
 [[tool]]
