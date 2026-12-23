@@ -8,6 +8,8 @@ targets = [
 all-features = true
 
 [advisories]
+# Since 0.22, cargo-deny reports unmaintained crates only among direct dependencies by default.
+unmaintained = "all"
 yanked = "deny"
 ignore = [
     { id = "RUSTSEC-2024-0436", reason = "paste, via leptos macros; compile-time only; revisit with Leptos 0.9" },
