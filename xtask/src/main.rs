@@ -38,6 +38,8 @@ mod licenses_rust;
 mod licenses_tests;
 mod licenses_text;
 mod quick;
+#[cfg(test)]
+mod self_build_tests;
 mod setup;
 mod shots;
 mod shots_server;

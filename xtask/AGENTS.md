@@ -68,4 +68,5 @@ All gates run even after a failure. Cargo gates set `CARGO_BUILD_WARNINGS=deny`.
 - xtask runs on Linux (CI and the owner's machine); `cross-platform.yml` and the Windows clippy job in `ci.yml` leave it out.
   It still builds on Windows and macOS, and must: release packages run `cargo xtask editor`
   (Trunk's hook) on every desktop runner. `cmd("pnpm")` runs `pnpm.cmd` on Windows.
+- `self_build_tests.rs` tests `.github/scripts/self-build-needed.sh` in throwaway repositories (bash, git).
 - Config: `.config/nextest.toml`, `.cargo/mutants.toml`, `typos.toml`, `quality/tools.toml`.
