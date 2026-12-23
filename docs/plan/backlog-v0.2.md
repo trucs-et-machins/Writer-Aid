@@ -62,7 +62,6 @@
 | WB-62 | `cargo xtask gallery --check` compares commit times, so a picture that is identical when regenerated stays listed; compare content (or the last checked source commit) instead | The check flags only real changes | S |
 | WB-64 | An open map must refresh after a sync round (pins raise no event to the UI) | The map shows what sync brought | S |
 | WB-65 | A conflict copy whose map was purged has no map to be shown on: it needs a place in the UI | No lost pins out of sight | S |
-| WB-66 | A writer may already have a page kind of their own with the key `map`: decide what the Maps template does then | No clash with their kind | S |
-| WB-67 | A picture marked damaged stays so until the lock when its blob disappears | Clear picture state | S |
-| WB-68 | `Unlocked.unreadable` is never counted up | Honest unreadable count | S |
-| WB-69 | The backup's export dialog can't be tried in the demo and its click handlers have no test | Export dialog covered | S |
+| WB-66 | Open question for milestone C: a writer may already have a page kind of their own with the key `map`. Today every page of kind `map` counts as a map: `map.list` (`crates/workspace/src/calls/maps.rs:105`) and the pin rules (`crates/workspace/src/pins/rules.rs:119`) take it, so such a writer's pages would show as maps and could take pins. Decide what the Maps template does then | No clash with their kind | S |
+| WB-67 | `map.get` and `image.get` disagree after a damaged picture's file disappears: `map.get` keeps saying `damaged` until the lock, while `image.get` says the picture is not here yet (`crates/app/src/attachments/records.rs:184` checks the damage mark before the file; `calls.rs:97` publishes only when a read finds damage) | One picture state in both calls | S |
+| WB-68 | The backup's export dialog can't be tried in the demo and its click handlers have no test | Export dialog covered | S |
