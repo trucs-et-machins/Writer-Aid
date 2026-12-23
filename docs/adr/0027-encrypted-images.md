@@ -49,9 +49,11 @@
      160 MiB on each device for 20 maps of 8 MiB (an estimate).
   10. **The way out when images are lost everywhere.** Built in part. Remove-old never
       deletes an image that is only in `kept/`. For an image lost everywhere or
-      unreadable, the app lists it; `rekey.remove_old_confirmed`
-      (`crates/api/src/rekey.rs`) removes the old folder once the writer confirms that list
-      (`crates/app/src/rekey.rs`). The screen that asks the writer is milestone C. An older
+      unreadable, the app lists it; the writer confirms the exact list, and
+      `rekey.remove_old_confirmed` (`crates/api/src/rekey.rs`) removes the old folder once it is
+      confirmed (`crates/app/src/rekey.rs`). The confirmation is stored in this device's
+      `local/lost-images.json` (ids only, written atomically; `crates/app/src/rekey/images.rs`),
+      never in the vault. The screen that asks the writer is milestone C (WB-63). An older
       folder whose images cannot be opened keeps the hard refusal: nothing there is removed.
 - **Consequences:**
   - Before kinds 7 and 8 joined `ObjectKind::SYNCED` and the sync folder list, proof that the
@@ -62,8 +64,8 @@
     (`Damaged`), as does opening it under another id.
   - Re-keying a vault with images needs about twice the storage while the new generation is
     staged (an estimate).
-  - Dropbox version history can keep purged, encrypted bytes. Still open: the user docs
-    (`docs/guides/dropbox-setup.md`) do not say so yet.
+  - Dropbox version history can keep purged, encrypted bytes. Done: the user docs say so
+    (`docs/guides/dropbox-setup.md`, Notes).
 - **Not in the first PR** (later PRs are in the updates below): the picture pipeline, UI,
   import and read calls, purge, sync carry, the device check, the v0.6.1 run, and backups.
   Backups hold no images in v1 (owner's choice, open below).
