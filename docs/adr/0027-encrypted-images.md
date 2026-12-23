@@ -1,8 +1,9 @@
 # ADR 0027: Encrypted images, as two record kinds and no format change
 
 - **Status:** accepted (2026-12-22) for the whole images design (backlog A); built so far:
-  record kinds 7 and 8 in `crates/vault` (this PR). Everything marked *comes later* is
-  designed and not in code yet.
+  record kinds 7 and 8 in `crates/vault`, the picture parts of milestone A and B (see the
+  updates below). The feature stays off until milestone C. Parts marked *comes later* are
+  not in code yet.
 - **Context:** A writer wants pictures in a vault. An image is large (up to 8 MiB stored),
   is copied to every device, and must never be readable in the clear on disk or in the
   cloud. The vault format is pinned by [ADR 0014](0014-vault-format-2.md) and the change
