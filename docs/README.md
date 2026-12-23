@@ -61,7 +61,7 @@ flowchart LR
 | [0017](adr/0017-story-dates-and-calendar.md) | Story dates on a custom calendar |
 | [0018](adr/0018-relationship-records.md) | Relationships are records of their own |
 | [0019](adr/0019-reading-marks.md) | Reading marks, a record kind of their own |
-| [0020](adr/0020-passphrase-change-and-rekey.md) | Real passphrase change: lock other devices (built), re-key (planned) |
+| [0020](adr/0020-passphrase-change-and-rekey.md) | Real passphrase change: lock other devices and re-key (built) |
 | [0021](adr/0021-rendered-markdown.md) | Rendered Markdown is a decoration layer |
 | [0022](adr/0022-offline-spelling.md) | Offline spelling with bundled Hunspell dictionaries |
 | [0023](adr/0023-fingerprint-unlock.md) | Fingerprint unlock through the Android Keystore |

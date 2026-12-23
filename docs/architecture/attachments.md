@@ -10,12 +10,11 @@ changing any of it.
 
 | Kind byte | Kind | Folder | Holds | Written |
 |---|---|---|---|---|
-| 7 | `Attachment` | `attachments/` | An image's metadata: live `{state:"live", id, name, mime, width, height, bytes, sha256, created, extra}`, or marker `{state:"gone", id, deleted}` | Replaced by a newer version, except that a live copy beats a gone one on either side (sync merge). *Shape comes later (the app).* |
+| 7 | `Attachment` | `attachments/` | An image's metadata: live `{state:"live", id, name, mime, width, height, bytes, sha256, created, extra}`, or marker `{state:"gone", id, deleted}` | Replaced by a newer version, except that a live copy beats a gone one on either side (sync merge). |
 | 8 | `Blob` | `blobs/` | The cleaned image bytes, at most 16 MiB of content | Once only: `write_new_object`. Never replaced. |
 
-- Neither kind is in `ObjectKind::SYNCED` or in the sync folder list (`crates/sync/src/layout.rs`,
-  `DIRS`). No release reads or writes these folders yet; the sync carry comes in a later PR.
-- Kind 9 is reserved for pins (ADR 0029). It is not used here.
+- Both kinds are in `ObjectKind::SYNCED` (`crates/vault/src/envelope.rs`) and in the sync folders
+  (`crates/sync/src/layout.rs`, `DIRS`). Kind 9 is for pins in `pins/` ([ADR 0029](../adr/0029-maps-and-pins.md)).
 - Blob bytes are never read as text.
 
 ## The metadata record
@@ -28,7 +27,7 @@ changing any of it.
 - **Other:** a state this version does not know. It is read, shown by its name where it has one,
   and written back exactly as read. Nothing writes over it.
 
-Limits, checked before a write: name 1 to 255 characters (the contract sets none; this is a choice),
+Limits, checked before a write: name 1 to 255 characters (`NAME_MAX`),
 sides 1 to 4096 pixels, stored bytes 1 to 8 MiB, `image/jpeg` or `image/png`, SHA-256 in lower-case
 hex. The store (`crates/app/src/attachments/store.rs`) writes a live record once, then at most a
 gone marker; it never writes over a gone marker, a record of another state or a file that does not
@@ -71,9 +70,9 @@ unlock a present blob reads as here until somebody opens it.
   and `vault.json` are unchanged. Two new kind bytes are additive under the guide. Format 4
   would need a full copy of every vault and a new re-key path, for no gain.
 - **Old apps:** a release that does not list `attachments/` or `blobs/` never sees these files.
-  Two things still need checking before any image is stored, and they come later: the Dropbox
-  listing (it lists recursively, with no folder filter) and remove-old (it deletes what the
-  listing returns). The check is the real v0.6.1 run, recorded in ADR 0027.
+  The real v0.6.1 run that checks this (sync, re-key, remove-old) is recorded in
+  [ADR 0027](../adr/0027-encrypted-images.md). It covered the folder remote only; v0.6.1 with
+  Dropbox was not driven (same ADR).
 
 ## Import and read (milestone B, PR 11a)
 
@@ -92,6 +91,13 @@ unlock a present blob reads as here until somebody opens it.
   and SHA-256 match the record. Base64 text goes to the UI.
 - **Switch:** `story_maps::PICTURES_ON` is off, so `image.import` answers `Unsupported` before
   any write (IMPL rule: nothing in a real vault creates a picture before the last milestone-C PR).
+- **Device check** (PR 11b): the first picture or pin (no live picture or pin in the vault) asks
+  first. `devices.old_builds` lists the other devices below `FIRST_IMAGE_BUILD`
+  (`crates/app/src/attachments/gate.rs`), and `image.import` refuses with `OldDevices` until
+  `anyway` is sent. The choice is kept per vault id in this device's settings (`import_anyway`),
+  never in the vault.
+- **Device file:** a successful import writes this device's state file, so a device that only
+  imports is listed (`crates/app/src/attachments/calls.rs`).
 
 ## Purge (milestone B, PR 16)
 
@@ -121,14 +127,7 @@ unlock a present blob reads as here until somebody opens it.
   picture as not here yet. Waiting uploads nothing, and the next background round tries again.
 - **What stays on disk:** the purge touches only the blob of the vault folder that is open. Older
   generations, and copies set aside under `kept/`, keep their encrypted bytes until their folder is
-  removed. Dropbox version history can keep older encrypted bytes; the user docs must say so.
-
-## Not yet in code
-
-*Comes later:* the carry of kinds 7 and 8 on re-key, into the new vault folder and never into
-`kept/`; the round order (text records before blobs); the eager download.
-
-*Device check (PR 11b):* the first picture or pin (no live picture or pin in the vault) asks first: `devices.old_builds` lists the other devices below `FIRST_IMAGE_BUILD`, and `image.import` refuses with `OldDevices` until `anyway` is sent. The choice is kept per vault id in this device's settings (`import_anyway`), never in the vault.
+  removed. Dropbox version history can keep older encrypted bytes; the user docs say so ([Dropbox setup](../guides/dropbox-setup.md), Notes).
 
 ## Tests
 

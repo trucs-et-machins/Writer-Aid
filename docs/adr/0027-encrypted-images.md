@@ -1,8 +1,9 @@
 # ADR 0027: Encrypted images, as two record kinds and no format change
 
 - **Status:** accepted (2026-12-22) for the whole images design (backlog A); built so far:
-  record kinds 7 and 8 in `crates/vault` (this PR). Everything marked *comes later* is
-  designed and not in code yet.
+  record kinds 7 and 8, the sync, re-key, purge and import parts of milestones A and B (see the
+  updates below). The feature stays off until milestone C. Still open: the screen that asks
+  the writer to confirm lost images (milestone C).
 - **Context:** A writer wants pictures in a vault. An image is large (up to 8 MiB stored),
   is copied to every device, and must never be readable in the clear on disk or in the
   cloud. The vault format is pinned by [ADR 0014](0014-vault-format-2.md) and the change
@@ -12,7 +13,7 @@
   1. **Two new record kinds, not a new format.** Kind 7 is an image's metadata, in
      `attachments/<id>.wa`. Kind 8 is the image's bytes, in `blobs/<id>.wa`. Both use the
      unchanged envelope (`WAV2`, the same padding, the same key). A new kind byte is
-     additive under the guide's table, so no format bump. Kind 9 is reserved for pins
+     additive under the guide's table, so no format bump. Kind 9 holds map pins
      (ADR 0029). Details: [attachments](../architecture/attachments.md).
   2. **Blobs are write-once.** `write_new_object` creates a blob only if no file of that
      name exists. `Vault::write` refuses a blob with `WriteOnce`. An image is never
@@ -28,44 +29,48 @@
      list (`attachments/`, `blobs/`). A build older than this one (v0.6.1 and before) ignores
      both folders, so it never sees these images. A re-key copies blobs once, write-once;
      an image that cannot be opened stays in the old folder for the image check.
-  5. **Old apps.** *Comes later:* a re-key carries kinds 7 and 8 into the new vault
-     folder, never into `kept/`; remove-old refuses while an image known here is missing
-     from the new generation; a device check refuses the first import while a listed
-     device is below this release. The real v0.6.1 run that proves these is a separate
-     step, recorded in this ADR when done.
-  6. **Purge: marker first, then empty the blob.** *Comes later.* A purged image's
-     metadata gets a `gone` marker first; only then is the blob emptied (rewritten with
-     random bytes). A blob without a marker is never "deleted": it is "not here yet" or
-     "damaged". After a crash the next start empties every blob whose marker exists.
+  5. **Old apps.** Built: a re-key carries kinds 7 and 8 into the new vault folder, never
+     into `kept/` (`session/follow/images.rs`, `rekey/images.rs`); remove-old refuses while
+     an image known here is missing from the new generation; the device check refuses the
+     first image or pin while a listed device is below this release (`attachments/gate.rs`,
+     PR 11b). The real v0.6.1 run is recorded in the updates below.
+  6. **Purge: marker first, then empty the blob.** Built (PR 16, `attachments/purge.rs`). A
+     purged image's metadata gets a `gone` marker first; only then is the blob emptied to an
+     empty envelope that still opens. A blob without a marker is never "deleted": it is "not
+     here yet" or "damaged". After a crash, the next unlock empties every blob whose marker
+     still holds bytes.
   7. **No sweep of unreferenced blobs.** A blob may arrive by sync before its metadata, so
      a sweep could delete a good image. Unreferenced bytes cost space only.
-  8. **Round order.** *Comes later.* Within one sync round, text records go before blobs,
-     so a crash or a slow blob never holds back pages.
-  9. **Eager download.** *Comes later.* Every device downloads every image; there is no
-     lazy fetch in v1. Known limit: about 160 MiB on each device for 20 maps of 8 MiB
-     (an estimate).
-  10. **The way out when images are lost everywhere.** *Comes later.* Remove-old never
+  8. **Round order.** Built: within one sync round, every other file goes before blobs
+     (`crates/sync/src/engine/objects.rs`), so a slow blob does not hold back pages.
+  9. **Eager download.** Built through sync: every device downloads every image, because
+     blobs are in the synced folders; there is no lazy fetch in v1. Known limit: about
+     160 MiB on each device for 20 maps of 8 MiB (an estimate).
+  10. **The way out when images are lost everywhere.** Built in part. Remove-old never
       deletes an image that is only in `kept/`. For an image lost everywhere or
-      unreadable, the app lists it by name; the writer confirms; the app remembers that
-      confirmation locally (never in the vault); remove-old then goes on. An older folder
-      whose images cannot be opened keeps the hard refusal: nothing there is removed.
+      unreadable, the app lists it; the writer confirms the exact list, and
+      `rekey.remove_old_confirmed` (`crates/api/src/rekey.rs`) removes the old folder once it is
+      confirmed (`crates/app/src/rekey.rs`). The confirmation is stored in this device's
+      `local/lost-images.json` (ids only, written atomically; `crates/app/src/rekey/images.rs`),
+      never in the vault. The screen that asks the writer is milestone C (WB-63). An older
+      folder whose images cannot be opened keeps the hard refusal: nothing there is removed.
 - **Consequences:**
-  - Before kinds 7 and 8 join `ObjectKind::SYNCED` and the sync folder list, proof that the
-    last released app skips `attachments/` and `blobs/` (the real v0.6.1 run) is a condition.
-    It is not a condition for this PR, which adds no sync.
+  - Before kinds 7 and 8 joined `ObjectKind::SYNCED` and the sync folder list, proof that the
+    last released app skips `attachments/` and `blobs/` (the real v0.6.1 run) was a condition.
+    That proof is done (see the update of 2026-12-22 below).
   - Format 2 and 3 readers are unchanged: the folder layout, `vault.json` and keys are the
     same. A kind 7 or 8 envelope has its own kind byte, so opening it as another kind fails
     (`Damaged`), as does opening it under another id.
-  - Re-keying a vault with images will need about twice the storage while the new
-    generation is staged (*comes later*, with the carry).
-  - Dropbox version history can keep purged, encrypted bytes; the user docs must say so
-    (*comes later*).
-- **Not in this PR:** the picture pipeline, UI, import and read calls, purge, sync
-  carry, the device check, the v0.6.1 run, and backups. Backups hold no images in v1
-  (owner's choice, open below).
+  - Re-keying a vault with images needs about twice the storage while the new generation is
+    staged (an estimate).
+  - Dropbox version history can keep purged, encrypted bytes. Done: the user docs say so
+    (`docs/guides/dropbox-setup.md`, Notes).
+- **Not in the first PR** (later PRs are in the updates below): the picture pipeline, UI,
+  import and read calls, purge, sync carry, the device check, the v0.6.1 run, and backups.
+  Backups hold no images in v1 (owner's choice, open below).
 - **Open for the owner:**
   - Images in plaintext backups: recommended not in v1, documented.
-- **Tests (this PR):** a blob cannot open as another kind or another id; the cap at the
+- **Tests (first PR):** a blob cannot open as another kind or another id; the cap at the
   exact limit and one byte over, on write and on read; write-once refuses a second write
   and a replacing write; the blob is never in the synced set; the vectors for kinds 7 and 8
   were checked once with a separate implementation (not in the repository). Golden fixtures and the existing vectors are
@@ -100,7 +105,8 @@
 - **Update (2026-12-22, PR 89 device check):** `crates/app/src/attachments/gate.rs` holds the
   device check: a listed device whose build is below `FIRST_IMAGE_BUILD` (`0.7.0`), or has no
   readable build, refuses the first image or pin unless the writer passes `anyway` once. No
-  caller yet, so it is `#[expect(dead_code)]` on its module.
+  caller yet, so it was `#[expect(dead_code)]` on its module. PR 11b added the caller and
+  that expectation is gone.
 - **Update (2026-12-22, proof with the real v0.6.1):** tag v0.6.1 against this version, headless, synthetic vaults without demo devices, a shared FOLDER as the sync place.
   - a, b (on a vault with demo devices). v0.6.1 joins and syncs for 3 rounds: image files unchanged. v0.6.1 re-keys while the new app is away: it follows, 3 of 3 images open.
   - c. v0.6.1 "Remove old folder" before the new app followed: refused, a listed device is behind.
@@ -108,7 +114,8 @@
   - c3. The same with a device v0.6.1 doesn't have on its list: the images come back when that device returns.
   - d2. Both re-key offline and meet: one generation wins, 4 of 4 images are in it, the one made after the re-key included.
   - No image was lost. NOT driven: Dropbox. There v0.6.1 lists the old part recursively (`dropbox.rs` `list`, `rekey/old.rs`), so by its code its removal DELETES the image files of the old part, where the folder remote leaves them. An image is lost then only if no updated device holds it. This is why the device check comes before the first image.
-  - A device's file is written after a text save only: a device that only imports images stays unlisted. The import must write it (next milestone).
+  - The same run with the pin fixture `format-2-i` is in [ADR 0029](0029-maps-and-pins.md), "Older builds (0.6.1)".
+  - A device's file is written after a text save only: a device that only imports images stays unlisted. The import must write it (next milestone). Fixed in PR 11b: the import writes it.
 
 Pins follow a re-key by the same rule: see [ADR 0029](0029-maps-and-pins.md), section "Pins follow a re-key".
 - **Update (milestone B, PR 16, purge):** decision 6 is built (`attachments/purge.rs`). A purge writes the marker, then

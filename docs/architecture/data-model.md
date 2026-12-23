@@ -27,6 +27,7 @@ classDiagram
         +Option~Timestamp~ trashed
         +Option~StoryDate~ story_date
         +Option~StoryCalendar~ calendar : calendar page only
+        +Option~MapSpec~ map : map page only
         +extra : unknown keys, as in every type
     }
     class TemplateSpec {
@@ -90,6 +91,7 @@ The template title is the plural label shown in lists; its body is the skeleton 
 | `capture` | Inbox | capture | `inbox` | none |
 | `calendar` | none: not a starter kind | note | none | none (`meta.calendar`) |
 | `dictionary` | none: hidden everywhere | note | none | none (added spelling words in the body, [ADR 0022](../adr/0022-offline-spelling.md)) |
+| `map` | none: not a starter kind | note | none | none (`meta.map`: the picture, [ADR 0029](../adr/0029-maps-and-pins.md)) |
 Story dates (`meta.story_date`, a day number) read through the story calendar, itself a page of kind `calendar` ([ADR 0017](../adr/0017-story-dates-and-calendar.md)).
 
 ## One writer per file
@@ -106,6 +108,7 @@ different reasons ([ADR 0004](../adr/0004-one-file-per-page.md)).
 | One per mark, in `marks/` | `MarkRecord`: a reading mark (kind, note, anchor, done), a setup (label in `note`) or a payoff (`pays_off`: its setup's id, [ADR 0025](../adr/0025-setup-payoff-ledger.md)), or its marker | Any device, like a page: an edit not built on the other is kept as another mark ([ADR 0019](../adr/0019-reading-marks.md)) |
 | One per image, in `attachments/` (kind 7) | Image metadata (name, size, sha256), or its marker once deleted; synced | The device that imports the image ([attachments](attachments.md)) |
 | One per image blob, in `blobs/` (kind 8) | The image's bytes, written once and never replaced; synced | The device that imports it ([attachments](attachments.md), [ADR 0027](../adr/0027-encrypted-images.md)) |
+| One per pin, in `pins/` (kind 9) | `PinRecord`: a page placed on a map (`x`, `y` from 0 to 10 000), or its marker once removed or purged; synced | Whoever places, moves or removes it; a move made at the same time on another device is kept as a copy flagged `conflict` ([ADR 0029](../adr/0029-maps-and-pins.md)) |
 | `vault.json` | Vault id, profile, keyslots (no secrets in clear) | Any device changing the passphrase; if two change it at once, sync merges the keyslots and both passphrases work |
 
 Tree order lives on the child (`parent` + `rank`), never in a list on the parent. Two devices editing the *same* page is the usual clash; sync keeps a conflict copy.
@@ -118,8 +121,8 @@ Links and the rank rule are in [links and ranks](links-and-ranks.md).
 - Trash is reversible: `meta.trashed` is set and the page syncs like any edit. Pages under a trashed page count as trashed too.
 - Permanent deletion replaces the page with `PageRecord::Gone(Tombstone)`, so the
   deletion reaches every device instead of looking like a page not synced yet. Each of its
-  snapshots, relationships and marks becomes a marker (`SnapshotRecord::Gone`,
-  `RelationRecord::Gone`, `MarkRecord::Gone`), also late ones. A trashed page's relationships are only hidden.
+  snapshots, relationships, marks and pins becomes a marker (`SnapshotRecord::Gone`,
+  `RelationRecord::Gone`, `MarkRecord::Gone`, `PinRecord::Gone`), also late ones; a pin copy flagged `conflict` is kept. A trashed page's relationships are only hidden.
 - The app never deletes a vault file; sync restores a missing one ([ADR 0012](../adr/0012-missing-is-not-deleted.md)).
   A tombstone wins; text it is not built on becomes a copy (purging those: [sync](sync.md)).
 - Each stored record has a `lineage` key naming the versions it is built on ([ADR 0013](../adr/0013-page-lineage.md)),

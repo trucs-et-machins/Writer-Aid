@@ -152,4 +152,33 @@ mod tests {
             "why"
         );
     }
+
+    #[test]
+    fn each_pin_refusal_has_its_own_text() {
+        let cases = [
+            (PinRefusal::MapFull, "200 pins"),
+            (PinRefusal::OutsideImage, "outside the picture"),
+            (PinRefusal::LabelTooLong, "80 characters"),
+            (
+                PinRefusal::PageUnavailable(PageGone::NotHere),
+                "not on this device",
+            ),
+            (
+                PinRefusal::PageUnavailable(PageGone::Trashed),
+                "in the trash",
+            ),
+            (PinRefusal::PageUnavailable(PageGone::Purged), "was deleted"),
+        ];
+        let texts: Vec<String> = cases
+            .iter()
+            .map(|(refusal, _)| error_text(&ApiError::Pin(*refusal)))
+            .collect();
+        for ((_, words), text) in cases.iter().zip(&texts) {
+            assert!(text.contains(words), "{text}");
+        }
+        let mut distinct = texts.clone();
+        distinct.sort();
+        distinct.dedup();
+        assert_eq!(distinct.len(), texts.len(), "{texts:?}");
+    }
 }

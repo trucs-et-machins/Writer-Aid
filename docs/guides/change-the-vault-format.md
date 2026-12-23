@@ -29,6 +29,10 @@ flowchart TD
 | New key inside a `lineage` stamp | additive (kept on every rewrite) |
 | New record kind: its own folder and envelope kind byte, records with `state` and `extra` | additive, once the last release's real code is shown to skip the folder and never touch it ([ADR 0018](../adr/0018-relationship-records.md)). Add it to `ObjectKind::SYNCED` and `layout::DIRS` together |
 
+Kinds in use are 1 to 9: 7 and 8 hold images ([attachments](../architecture/attachments.md)), 9 holds
+map pins ([ADR 0029](../adr/0029-maps-and-pins.md)). The full list is in
+[vault format](../architecture/vault-format.md).
+
 Old apps must still be right about the old keys. If a new key changes what an old key
 means, that is a new format.
 

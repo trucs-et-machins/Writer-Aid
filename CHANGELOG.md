@@ -14,6 +14,7 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 
 - No more ready-made AppImage: it contains system libraries whose licences ask us to publish their source too. On a Linux without an RPM or DEB, [build your own](https://github.com/trucs-et-machins/Writer-Aid/blob/main/docs/guides/build-appimage.md) with one command.
 - Releases include the source of WiX, the tool that makes the Windows `.msi`, as its licence asks. Nobody needs it to install the app.
+- The groundwork for story maps is in the app but switched off, so nothing changes for the writer yet.
 
 ## 0.6.1 — 2026-12-21
 
