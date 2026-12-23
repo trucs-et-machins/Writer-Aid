@@ -122,6 +122,9 @@ pub(crate) fn import_stale(inner: &mut Inner, paths: &Paths) {
     }
     let carried = pins::carry_all(&copies, open.vault(), paths);
     open.pass_done(carried.written, &carried.rewritten);
+    if carried.written > 0 {
+        pins::show_all(open);
+    }
     if carried.pending() > 0 {
         return log::warn!("{} images wait for a later start", carried.pending());
     }

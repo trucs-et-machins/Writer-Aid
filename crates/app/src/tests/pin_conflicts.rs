@@ -155,7 +155,7 @@ fn remove_pin(device: &Device, id: &str) {
 }
 
 /// The uploads the cloud took for pin files, so far.
-fn pin_uploads(cloud: &Cloud) -> usize {
+pub(super) fn pin_uploads(cloud: &Cloud) -> usize {
     cloud
         .log()
         .iter()

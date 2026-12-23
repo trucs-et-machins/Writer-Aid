@@ -17,7 +17,23 @@ use wa_vault::{
 };
 
 use super::images::{self, Carried};
+use crate::load::Object;
 use crate::paths::{Paths, free_damaged_name};
+use crate::session::Unlocked;
+
+/// Folds every pin file of the open vault into the workspace, as a sync round does for a pin it
+/// downloads, so that pins carried by a re-key show without another unlock.
+pub(crate) fn show_all(open: &mut Unlocked) {
+    let Ok(ids) = stored_ids(open.vault(), ObjectKind::Pin) else {
+        return;
+    };
+    for id in ids {
+        open.fold(Object {
+            kind: ObjectKind::Pin,
+            id,
+        });
+    }
+}
 
 /// Carries the pins of `old` and of its set-aside `old_kept` that `new` does not hold.
 /// Carries the pictures and pins of each older generation into `new`, the folder of `paths`.

@@ -1,19 +1,22 @@
-//! A conflict copy made before a re-key comes out of it on every device, and Remove-old runs
-//! after it with the copy still held.
+//! Conflict copies across a re-key: the copy made before the re-key comes out on every device,
+//! a removal that saw a move keeps the pin removed while a move it did not see survives as a
+//! copy, in either follow order, and nothing is written again once the rounds settle.
 
+use serde_json::Value;
 use wa_api::{LockVault, RemoveOldVault, UnreadableVersions};
 
+use super::super::Device;
 use super::super::join::unlock;
-use super::super::pin_conflicts::{call, copies, move_pin, settle, shown};
+use super::super::pin_conflicts::{call, copies, move_pin, pin_uploads, settle, shown};
 use super::NEW;
-use super::flow::three;
-use super::pins_kept::rekey;
+use super::flow::{confirm, start, three};
+use super::pins::follow;
+use super::pins_kept::{drop_new_pins, rekey};
+use super::sync;
 use crate::tests::remote::Cloud;
 
-/// A conflict copy made before a re-key comes out of it on every device. The phone's carried
-/// pins are on disk after the re-key but reach the open workspace only at its next unlock
-/// (`session/follow.rs` carries them with `pins::carry_all`, which does not apply them): the
-/// test reopens the phone, as the writer would, and reports that gap in the PR.
+/// A conflict copy made before a re-key comes out of it on every device, as shown at once
+/// after the follow, and Remove-old runs with the copy still held.
 #[test]
 fn a_conflict_copy_survives_a_rekey_on_every_device() {
     let cloud = Cloud::default();
@@ -40,9 +43,12 @@ fn a_conflict_copy_survives_a_rekey_on_every_device() {
     settle(&[&laptop, &phone, &tablet]);
     let before = shown(&laptop, &map);
     assert_eq!(copies(&laptop, &map), 1, "a copy exists before the re-key");
-    phone.ask(&LockVault).unwrap();
-    tablet.ask(&LockVault).unwrap();
     rekey(&laptop, &phone, &tablet, &cloud);
+    assert_eq!(
+        shown(&phone, &map),
+        before,
+        "the phone shows the copy at once"
+    );
     settle(&[&phone, &tablet, &laptop]);
     assert_eq!(
         shown(&laptop, &map),
@@ -59,11 +65,97 @@ fn a_conflict_copy_survives_a_rekey_on_every_device() {
         "the copy opens after Remove-old"
     );
     assert_eq!(shown(&laptop, &map), before, "and the places are the same");
-    phone.ask(&LockVault).unwrap();
-    unlock(&phone, NEW).unwrap();
+}
+
+/// Pin X is moved to 200 by the phone, which the laptop sees, then removed by the laptop: that
+/// removal saw the move. The tablet moves X to 300 from the original, which the removal did not
+/// see. The rounds settle with the tablet's move as the one copy and nothing else shown.
+/// Answers the three devices, the map and the id of the pin.
+fn removed_and_moved(cloud: &Cloud) -> (Device, Device, Device, Value, String) {
+    let (laptop, phone, tablet) = three(cloud);
+    let page = |kind: &str, title: &str| {
+        call(
+            &laptop,
+            "page.create",
+            serde_json::json!({"kind": kind, "title": title, "parent": null, "after": null}),
+        )
+        .unwrap()
+    };
+    let (map, spot) = (page("map", "Quay"), page("character", "Maren"));
+    let draft = serde_json::json!({"map": map, "page": spot, "x": 10, "y": 10, "label": "Quay"});
+    let args = serde_json::json!({"id": null, "base": null, "draft": draft});
+    let id = call(&laptop, "pin.save", args)
+        .unwrap()
+        .as_str()
+        .unwrap()
+        .to_owned();
+    settle(&[&laptop, &phone, &tablet]);
+    move_pin(&phone, &map, &id, 200, 200);
+    sync(&phone, cloud);
+    sync(&laptop, cloud);
+    call(&laptop, "pin.remove", serde_json::json!({"id": id})).unwrap();
+    sync(&laptop, cloud);
+    move_pin(&tablet, &map, &id, 300, 300);
+    settle(&[&laptop, &phone, &tablet]);
     assert_eq!(
-        shown(&phone, &map),
-        before,
-        "the phone shows the same after the re-key"
+        spots_of(&laptop, &map),
+        vec![(300, 300)],
+        "only the unseen move remains"
     );
+    (laptop, phone, tablet, map, id)
+}
+
+/// The positions shown for `map`, sorted.
+fn spots_of(device: &Device, map: &Value) -> Vec<(u64, u64)> {
+    super::super::pin_conflicts::spots(&shown(device, map))
+}
+
+/// The same re-key as [`rekey`], with the followers taking their turns in the order given.
+fn rekey_in_order(laptop: &Device, first: &Device, second: &Device, cloud: &Cloud) {
+    sync(laptop, cloud);
+    sync(laptop, cloud);
+    first.ask(&LockVault).unwrap();
+    second.ask(&LockVault).unwrap();
+    start(laptop).unwrap();
+    drop_new_pins(laptop, cloud);
+    confirm(laptop);
+    follow(first, cloud);
+    follow(second, cloud);
+    sync(laptop, cloud);
+    sync(laptop, cloud);
+}
+
+/// Checks that the removal and the move come out of the re-key the same on all three devices,
+/// and that the rounds after it write nothing.
+fn check_after_rekey(devices: [&Device; 3], map: &Value, cloud: &Cloud) {
+    let before = shown(devices[0], map);
+    assert_eq!(
+        spots_of(devices[0], map),
+        vec![(300, 300)],
+        "the seen move stays removed"
+    );
+    assert_eq!(copies(devices[0], map), 1, "the unseen move is one copy");
+    for device in devices {
+        assert_eq!(shown(device, map), before, "every device shows the same");
+    }
+    settle(&devices);
+    let uploads = pin_uploads(cloud);
+    settle(&devices);
+    assert_eq!(pin_uploads(cloud), uploads, "nothing is written again");
+}
+
+#[test]
+fn a_removal_that_saw_a_move_and_an_unseen_move_survive_a_rekey_when_the_phone_follows_first() {
+    let cloud = Cloud::default();
+    let (laptop, phone, tablet, map, _id) = removed_and_moved(&cloud);
+    rekey_in_order(&laptop, &phone, &tablet, &cloud);
+    check_after_rekey([&laptop, &phone, &tablet], &map, &cloud);
+}
+
+#[test]
+fn a_removal_that_saw_a_move_and_an_unseen_move_survive_a_rekey_when_the_tablet_follows_first() {
+    let cloud = Cloud::default();
+    let (laptop, phone, tablet, map, _id) = removed_and_moved(&cloud);
+    rekey_in_order(&laptop, &tablet, &phone, &cloud);
+    check_after_rekey([&laptop, &phone, &tablet], &map, &cloud);
 }
