@@ -340,20 +340,22 @@ jobs:
           persist-credentials: false
       - name: Install toolchain
         run: rustup toolchain install
-      - uses: taiki-e/install-action@4a76afe23f9e08d2d9550fb56e556444e8611d21 # v2.90.4
-        if: github.ref == 'refs/heads/main'
-        with:
-          tool: cargo-nextest@0.9.152
-          fallback: none
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        id: cache
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
           shared-key: cross-platform-native
       # wa-ui runs in the webview, the same on every system: the Linux jobs cover it.
       # xtask is Linux-only dev automation.
       - run: cargo clippy --workspace --exclude wa-ui --exclude xtask --all-targets --all-features --locked
-      # On main only: the one cache this job saves also holds the test binaries that
+      # On main only, and only when the cache was not an exact hit (an exact hit saves
+      # nothing): the one cache this job saves also holds the test binaries that
       # cross-platform.yml restores.
+      - uses: taiki-e/install-action@4a76afe23f9e08d2d9550fb56e556444e8611d21 # v2.90.4
+        if: github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
+        with:
+          tool: cargo-nextest@0.9.152
+          fallback: none
       - name: Compile the Windows test binaries for the cache (main only)
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
         run: cargo nextest run --profile cross --no-run --workspace --exclude wa-ui --exclude xtask --locked
