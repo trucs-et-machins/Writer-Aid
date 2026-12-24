@@ -39,6 +39,8 @@ mod licenses_tests;
 mod licenses_text;
 mod quick;
 #[cfg(test)]
+mod self_build_recipe_tests;
+#[cfg(test)]
 mod self_build_tests;
 mod setup;
 mod shots;

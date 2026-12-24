@@ -8,8 +8,8 @@ use crate::util;
 
 const SCRIPT: &str = ".github/scripts/self-build-needed.sh";
 const WORKFLOW: &str = ".github/workflows/self-build.yml";
-const TOOLS: &str = "quality/tools.toml";
-const CONTAINERFILE: &str = "packaging/appimage/Containerfile";
+pub(crate) const TOOLS: &str = "quality/tools.toml";
+pub(crate) const CONTAINERFILE: &str = "packaging/appimage/Containerfile";
 const BUILD_SH: &str = "packaging/appimage/build.sh";
 const PACKAGE: &str = "editor/package.json";
 const CONFIG: &str = "-c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false \
@@ -18,7 +18,7 @@ const CONFIG: &str = "-c user.name=t -c user.email=t@example.invalid -c commit.g
 const TRUNK: &str = "name = \"trunk\"\n";
 
 /// A throwaway repository holding the project's script, filter, tools and recipe.
-struct Repo(PathBuf);
+pub(crate) struct Repo(PathBuf);
 
 impl Drop for Repo {
     fn drop(&mut self) {
@@ -38,7 +38,7 @@ fn command(program: &str, dir: &Path) -> Command {
 }
 
 impl Repo {
-    fn new(what: &str) -> Self {
+    pub(crate) fn new(what: &str) -> Self {
         let name = format!("xtask-self-build-{}-{what}", std::process::id());
         let repo = Self(std::env::temp_dir().join(name));
         let _stale: std::io::Result<()> = std::fs::remove_dir_all(&repo.0);
@@ -60,7 +60,7 @@ impl Repo {
         assert!(git.args(args).status().unwrap().success(), "git {args:?}");
     }
 
-    fn commit(&self) {
+    pub(crate) fn commit(&self) {
         self.git(&["add", "-A"]);
         self.git(&["commit", "-q", "--allow-empty", "-m", "c"]);
     }
@@ -75,13 +75,13 @@ impl Repo {
         std::fs::read_to_string(self.0.join(rel)).unwrap_or_default()
     }
 
-    fn edit(&self, rel: &str, from: &str, to: &str) {
+    pub(crate) fn edit(&self, rel: &str, from: &str, to: &str) {
         let text = self.read(rel);
         assert!(text.contains(from), "{rel} has no {from:?}");
         self.put(rel, &text.replacen(from, to, 1));
     }
 
-    fn apply(&self, change: Change) {
+    pub(crate) fn apply(&self, change: Change) {
         match change {
             Bump(tool) => {
                 let name = format!("name = \"{tool}\"\nversion = \"");
@@ -101,7 +101,7 @@ impl Repo {
     }
 
     /// Commits `changes`, asks about that commit, then takes it back.
-    fn verdict(&self, changes: &[Change]) -> String {
+    pub(crate) fn verdict(&self, changes: &[Change]) -> String {
         for change in changes {
             self.apply(*change);
         }
@@ -115,7 +115,7 @@ impl Repo {
 
 /// One edit of a throwaway repository.
 #[derive(Clone, Copy)]
-enum Change {
+pub(crate) enum Change {
     Bump(&'static str),
     Add(&'static str, &'static str),
     Swap(&'static str, &'static str),

@@ -38,10 +38,20 @@ done < "$scratch/changed"
 git show "$base:quality/tools.toml" > "$scratch/base.toml" 2>/dev/null \
   || build "the base has no quality/tools.toml"
 
+# The tools the recipe installs, read from the base's Containerfile (unchanged here: a changed
+# one already builds). Every loop head counts, comments included: exactly one, with a plain list.
+git show "$base:packaging/appimage/Containerfile" > "$scratch/Containerfile" 2>/dev/null \
+  || build "the base has no Containerfile"
+heads=$(grep -o -E 'for [A-Za-z_][A-Za-z0-9_]* in' "$scratch/Containerfile" | wc -l || true)
+[ "$heads" -eq 1 ] || build "the recipe has $heads loop heads, not one"
+tools=$(grep -o -E 'for tool in [a-z0-9 -]*; do' "$scratch/Containerfile" \
+  | sed -e 's/^for tool in //' -e 's/; do$//' || true)
+[ -n "$tools" ] || build "the recipe's tool list cannot be read"
+
 # The versions packaging/appimage/Containerfile reads, extracted with the same grep and sed.
 recipe() {
   local tool version
-  for tool in tauri-cli trunk wasm-bindgen-cli cargo-auditable; do
+  for tool in $tools; do
     version=$(grep -A1 "^name = \"$tool\"\$" "$1" | sed -n 's/^version = "\(.*\)"$/\1/p' || true)
     [ -n "$version" ] && [[ $version != *$'\n'* ]] || return 1
     echo "$tool $version"
