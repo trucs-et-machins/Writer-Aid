@@ -33,7 +33,7 @@ Installs the pinned tools (`trunk`, `tauri-cli`, `wasm-bindgen-cli`, `cargo-deny
 | UI in a browser with demo data | `cargo xtask demo` |
 | Desktop app (dev mode) | `cd crates/app && cargo tauri dev` |
 | Quick check before a commit | `cargo xtask quick` |
-| Everything CI runs | `cargo xtask ci` |
+| Everything CI runs | `cargo xtask ci`; CI also builds the release interface in the Clippy (wasm) job (not in `ci`) |
 | Screenshots for review | `cargo xtask shots` |
 
 ## 4. Android emulator
