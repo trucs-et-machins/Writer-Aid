@@ -160,8 +160,13 @@ jobs:
       - name: Fetch crates for the offline UI build
         run: cargo fetch --locked
       - name: Release interface build (the command the release packages use)
-        working-directory: crates/ui
-        run: trunk build --release --skip-version-check
+        working-directory: crates/app
+        run: |
+          script=$(jq -er '.build.beforeBuildCommand.script' tauri.conf.json)
+          folder=$(jq -er '.build.beforeBuildCommand.cwd' tauri.conf.json)
+          [ -n "$script" ] && [ -n "$folder" ] || exit 1
+          cd "$folder" || exit 1
+          bash -euc "$script"
 
   docs:
     name: Docs
