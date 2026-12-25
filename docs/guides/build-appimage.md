@@ -59,4 +59,5 @@ don't carry that duty.
 | Anything else | Run it again (downloads sometimes fail), then [open an issue](https://github.com/trucs-et-machins/Writer-Aid/issues) with the last lines |
 
 Every week, and whenever these files change, CI builds an AppImage with this same script on
-both PC and ARM (`self-build.yml`), so a broken recipe shows up there first.
+both PC and ARM (`self-build.yml`), so a broken recipe shows up there first. A change that only
+bumps a tool the recipe does not use in `quality/tools.toml` skips that build.

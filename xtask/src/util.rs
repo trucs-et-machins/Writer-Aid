@@ -57,7 +57,17 @@ pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     std::fs::rename(&temp, path)
 }
 
-/// A command that runs in the repository root. Trunk never phones home for updates.
+/// Whether `cargo run` sets `key` for the program it starts. A child cargo that inherits it
+/// rebuilds every crate whose build script watches it, and the next outer build does so again.
+fn set_by_cargo_run(key: &str) -> bool {
+    matches!(
+        key,
+        "CARGO_MANIFEST_DIR" | "CARGO_MANIFEST_PATH" | "CARGO_MANIFEST_LINKS"
+    ) || key.starts_with("CARGO_PKG_")
+}
+
+/// A command that runs in the repository root, without the variables `cargo run` set.
+/// Trunk never phones home for updates.
 /// On Windows `pnpm` is a `pnpm.cmd` script, which `Command` does not find by that name.
 pub(crate) fn cmd(program: &str, args: &[&str]) -> Command {
     let name = if cfg!(windows) && program == "pnpm" {
@@ -67,6 +77,11 @@ pub(crate) fn cmd(program: &str, args: &[&str]) -> Command {
     };
     let mut command = Command::new(name);
     command.args(args).current_dir(root());
+    for (key, _value) in std::env::vars_os() {
+        if key.to_str().is_some_and(set_by_cargo_run) {
+            command.env_remove(key);
+        }
+    }
     if program == "trunk" {
         command.env("TRUNK_SKIP_VERSION_CHECK", "true");
     }
@@ -142,4 +157,32 @@ pub(crate) fn tracked_files(gate: &str) -> Result<Vec<String>, Failure> {
     )?;
     let unique: BTreeSet<&str> = text.lines().filter(|line| !line.is_empty()).collect();
     Ok(unique.into_iter().map(str::to_owned).collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{cmd, set_by_cargo_run};
+
+    #[test]
+    fn children_do_not_inherit_what_cargo_run_set() {
+        let command = cmd("cargo", &[]);
+        for name in ["CARGO_MANIFEST_DIR", "CARGO_PKG_NAME"] {
+            let removed = command
+                .get_envs()
+                .any(|(key, value)| key == name && value.is_none());
+            assert!(removed, "{name}");
+        }
+    }
+
+    #[test]
+    fn cargo_settings_reach_children() {
+        for name in [
+            "CARGO",
+            "CARGO_HOME",
+            "CARGO_TARGET_DIR",
+            "CARGO_INCREMENTAL",
+        ] {
+            assert!(!set_by_cargo_run(name), "{name}");
+        }
+    }
 }

@@ -1,7 +1,8 @@
 name: Cross-platform
 
-# Windows and macOS: every push to main (which also keeps the build cache warm), by hand,
-# and pull requests that carry the `cross-platform` label (a run takes up to an hour).
+# Windows tests and macOS clippy and tests: every push to main (which keeps the macOS cache
+# warm), by hand, and pull requests that carry the `cross-platform` label. Windows clippy
+# runs in ci.yml, on every pull request. A Windows part takes about a quarter of an hour.
 on:
   push:
     branches: [main]
@@ -11,14 +12,17 @@ on:
 
 permissions: {}
 
+# On main a running run finishes; a newer push replaces only the one still waiting.
 concurrency:
   group: cross-platform-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
   CARGO_BUILD_WARNINGS: deny
   RUSTUP_MAX_RETRIES: "3"
+  # As in ci.yml: the Windows parts restore the cache saved there, so the keys must match.
+  CARGO_PROFILE_DEV_DEBUG: "0"
 
 jobs:
   native:
@@ -29,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        os: [macos-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     permissions:
@@ -53,3 +57,37 @@ jobs:
       - run: cargo clippy --workspace --exclude wa-ui --exclude xtask --all-targets --all-features --locked
       - name: Tests, golden fixtures included (every earlier vault still opens)
         run: cargo nextest run --profile cross --workspace --exclude wa-ui --exclude xtask --locked
+
+  windows-tests:
+    name: Tests, Windows ${{ matrix.part }} of 3
+    if: >-
+      github.event_name != 'pull_request'
+      || contains(github.event.pull_request.labels.*.name, 'cross-platform')
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    runs-on: windows-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install toolchain
+        run: rustup toolchain install
+      - uses: taiki-e/install-action@4a76afe23f9e08d2d9550fb56e556444e8611d21 # v2.90.4
+        with:
+          tool: cargo-nextest@0.9.152
+          fallback: none
+      # Same key as Clippy (Windows) in ci.yml, so it restores the cache saved there.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: false
+          shared-key: cross-platform-native
+      - name: Tests, golden fixtures included (every earlier vault still opens)
+        shell: bash
+        env:
+          PARTITION: slice:${{ matrix.part }}/3
+        run: cargo nextest run --profile cross --workspace --exclude wa-ui --exclude xtask --locked --partition "$PARTITION"

@@ -1,6 +1,7 @@
 //! `cargo xtask android build|install|run|shot NAME` for debug builds, and `release` and
 //! `install-release` for real vaults.
 
+mod debug_ui;
 mod release;
 
 use std::path::{Path, PathBuf};
@@ -86,9 +87,21 @@ fn is_debug_apk(path: &Path) -> bool {
 }
 
 fn build() -> Result<(), Failure> {
+    let config = debug_ui::config();
     let args = [
-        "tauri", "android", "build", "--apk", "--debug", "--target", "x86_64", "--target",
-        "aarch64", "--", "--locked",
+        "tauri",
+        "android",
+        "build",
+        "--apk",
+        "--debug",
+        "--config",
+        config.as_str(),
+        "--target",
+        "x86_64",
+        "--target",
+        "aarch64",
+        "--",
+        "--locked",
     ];
     let mut command = with_env(cmd("cargo", &args));
     command.current_dir(root().join("crates/app"));

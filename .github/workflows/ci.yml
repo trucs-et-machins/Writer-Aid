@@ -16,6 +16,9 @@ env:
   CARGO_BUILD_WARNINGS: deny
   RUSTDOCFLAGS: -Dwarnings
   RUSTUP_MAX_RETRIES: "3"
+  # No debug info: smaller caches, faster builds; backtraces have no line numbers.
+  # rust-cache keys include this, so cross-platform.yml sets it too.
+  CARGO_PROFILE_DEV_DEBUG: "0"
 
 jobs:
   hygiene:
@@ -49,6 +52,11 @@ jobs:
           echo "$RUNNER_TEMP/actionlint" >> "$GITHUB_PATH"
       - run: cargo fmt --all --check
       - run: typos
+      # The cache that Dependencies saves holds xtask's dependencies, so only xtask compiles.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: false
+          shared-key: deps
       - run: cargo xtask budget
       - run: cargo xtask sizes
       - run: cargo xtask fixtures
@@ -58,6 +66,22 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: .github/scripts/check-pins.sh
+      # Last, so what pnpm installs runs after the step that holds the token.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: editor/package.json
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22.23.3
+      - name: Install editor dependencies
+        working-directory: editor
+        run: pnpm install --frozen-lockfile
+      - name: Editor checks
+        working-directory: editor
+        run: pnpm run check
+      - name: Editor tests
+        working-directory: editor
+        run: pnpm run test
 
   deps:
     name: Dependencies
@@ -93,14 +117,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install Tauri system libraries
-        run: |
-          sudo apt-get update
-          sudo apt-get install --no-install-recommends --yes \
-            libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev \
-            libxdo-dev libssl-dev patchelf
-      - name: Install toolchain
-        run: rustup toolchain install
+      - name: Install Tauri system libraries and the toolchain
+        run: .github/scripts/install-linux-deps.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
@@ -121,8 +139,28 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
-          key: wasm
+          key: wasm-release
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: editor/package.json
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22.23.3
+      - uses: taiki-e/install-action@4a76afe23f9e08d2d9550fb56e556444e8611d21 # v2.90.4
+        with:
+          tool: trunk@0.22.1,wasm-bindgen@0.2.130
+          fallback: none
       - run: cargo clippy --package wa-ui --all-targets --target wasm32-unknown-unknown --locked
+      - name: Fetch crates for the offline UI build
+        run: cargo fetch --locked
+      - name: Release interface build (the command the release packages use)
+        working-directory: crates/app
+        run: |
+          script=$(jq -er '.build.beforeBuildCommand.script' tauri.conf.json)
+          folder=$(jq -er '.build.beforeBuildCommand.cwd' tauri.conf.json)
+          [ -n "$script" ] && [ -n "$folder" ] || exit 1
+          cd "$folder" || exit 1
+          bash -euc "$script"
 
   docs:
     name: Docs
@@ -134,14 +172,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install Tauri system libraries
-        run: |
-          sudo apt-get update
-          sudo apt-get install --no-install-recommends --yes \
-            libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev \
-            libxdo-dev libssl-dev patchelf
-      - name: Install toolchain
-        run: rustup toolchain install
+      - name: Install Tauri system libraries and the toolchain
+        run: .github/scripts/install-linux-deps.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
@@ -158,14 +190,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install Tauri system libraries
-        run: |
-          sudo apt-get update
-          sudo apt-get install --no-install-recommends --yes \
-            libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev \
-            libxdo-dev libssl-dev patchelf
-      - name: Install toolchain
-        run: rustup toolchain install
+      - name: Install Tauri system libraries and the toolchain
+        run: .github/scripts/install-linux-deps.sh
       - uses: taiki-e/install-action@4a76afe23f9e08d2d9550fb56e556444e8611d21 # v2.90.4
         with:
           tool: cargo-nextest@0.9.152
@@ -176,21 +202,6 @@ jobs:
           key: test
       - run: cargo nextest run --workspace --locked
       - run: cargo test --doc --workspace --locked
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          package_json_file: editor/package.json
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22.23.3
-      - name: Install editor dependencies
-        working-directory: editor
-        run: pnpm install --frozen-lockfile
-      - name: Editor checks
-        working-directory: editor
-        run: pnpm run check
-      - name: Editor tests
-        working-directory: editor
-        run: pnpm run test
 
   coverage:
     name: Coverage
@@ -237,20 +248,9 @@ jobs:
       TAURI_CLI_VERSION: 2.12.4
       TAURI_CLI_SHA256: 820ae3c7580ca637cad15f65638960ee2a96e5a491e224691c86d6f25e6c9e8a
     steps:
-      - name: Free disk space (unused preinstalled tools)
-        run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL \
-            /usr/local/share/powershell /usr/share/swift /usr/local/lib/node_modules
-          df -h /
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install Tauri system libraries
-        run: |
-          sudo apt-get update
-          sudo apt-get install --no-install-recommends --yes \
-            libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev \
-            libxdo-dev libssl-dev patchelf
       - name: Install toolchain
         run: rustup toolchain install
       - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
@@ -287,19 +287,57 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
-          key: android
+          key: android-ui-debug
       - uses: taiki-e/install-action@4a76afe23f9e08d2d9550fb56e556444e8611d21 # v2.90.4
         with:
           tool: trunk@0.22.1,wasm-bindgen@0.2.130
           fallback: none
       - name: Fetch crates for the offline UI build
         run: cargo fetch --locked
+      - name: Disk space before the build
+        run: df -h /
       - run: cargo xtask android build
-        env:
-          CARGO_PROFILE_DEV_DEBUG: "0"
+      - name: Disk space after the build
+        if: always()
+        run: df -h /
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-debug-apk
           path: crates/app/gen/android/app/build/outputs/apk/**/*.apk
           if-no-files-found: error
           retention-days: 7
+
+  clippy-windows:
+    name: Clippy (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    env:
+      # Empty, so the cache key matches the Windows tests in cross-platform.yml.
+      RUSTDOCFLAGS: ""
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        id: cache
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          shared-key: cross-platform-native
+      # wa-ui runs in the webview, the same on every system: the Linux jobs cover it.
+      # xtask is Linux-only dev automation.
+      - run: cargo clippy --workspace --exclude wa-ui --exclude xtask --all-targets --all-features --locked
+      # On main only, and only when the cache was not an exact hit (an exact hit saves
+      # nothing): the one cache this job saves also holds the test binaries that
+      # cross-platform.yml restores.
+      - uses: taiki-e/install-action@4a76afe23f9e08d2d9550fb56e556444e8611d21 # v2.90.4
+        if: github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
+        with:
+          tool: cargo-nextest@0.9.152
+          fallback: none
+      - name: Compile the Windows test binaries for the cache (main only)
+        if: github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
+        run: cargo nextest run --profile cross --no-run --workspace --exclude wa-ui --exclude xtask --locked

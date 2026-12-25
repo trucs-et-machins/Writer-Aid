@@ -221,3 +221,15 @@ strip = true
 
 [profile.release.package.wa-ui]
 opt-level = "z"
+
+# The debug Android APK's interface: release-like output without LTO, so the build is quick.
+# `opt-level` here is for wa-ui's dependencies; wa-ui's own level is the package setting below.
+[profile.ui-debug]
+inherits = "release"
+lto = false
+codegen-units = 16
+opt-level = 1
+
+# Inherited from `release` otherwise. Level 1 gives a smaller wasm file but builds slower.
+[profile.ui-debug.package.wa-ui]
+opt-level = "z"
