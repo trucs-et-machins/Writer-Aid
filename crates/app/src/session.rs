@@ -5,6 +5,7 @@
 
 pub(crate) mod follow;
 pub(crate) mod forget;
+pub(crate) mod import_folder;
 mod inner;
 mod manuscript;
 pub(crate) mod obey;

@@ -84,8 +84,8 @@ pub(crate) fn vault_id(inner: &mut Inner) -> Result<VaultId, AppError> {
         .ok_or(AppError::Api(ApiError::Locked))
 }
 
-/// The device check for one first picture or pin, the step both `image.import` and `pin.save`
-/// run before they write. `anyway` passes the check; a choice that passes a refusal is kept
+/// The device check for one first picture or pin, the step `image.import`, `pin.save` and an
+/// import with pins run before they write. `anyway` passes the check; a choice that passes a refusal is kept
 /// for this vault on this device. Nothing is written to the vault, so a refusal leaves the
 /// caller's token or draft as it was. A settings write that fails is logged and the check
 /// still passes.

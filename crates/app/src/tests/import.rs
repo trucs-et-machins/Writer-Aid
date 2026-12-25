@@ -10,6 +10,7 @@ fn import(device: &Device, path: &str) -> Result<ImportReport, ApiError> {
     device.ask(&ImportFromFolder {
         path: path.to_owned(),
         parent: None,
+        anyway: false,
     })
 }
 
@@ -119,7 +120,11 @@ fn a_backup_with_pins_imports_its_pages_and_leaves_the_pins_out_while_off() {
     let second = Device::created().0;
     let before = second.ask(&AllTitles).unwrap().len();
     let report = second
-        .ask(&ImportFromFolder { path, parent: None })
+        .ask(&ImportFromFolder {
+            path,
+            parent: None,
+            anyway: false,
+        })
         .unwrap();
     assert_eq!(
         (report.pins, report.pins_left_out),

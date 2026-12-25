@@ -65,7 +65,10 @@
     4 KiB, inside the object budget (ADR 0004).
   - Plain-text backups hold pins since PR 106: `writer-aid-pins.json`, with format 2
     (`crates/domain/src/export/pins.rs`). A backup with pins is format 2, which only 0.7 or
-    later can import. Pictures are not in backups yet; they are counted as left out.
+    later can import. Pictures are not in backups yet; they are counted as left out. While the
+    switch is off an import leaves the pins out and says so. An import adds up to 1 000 pins a
+    map (a merge may leave more than the 200 a save allows), and asks about older devices before
+    the first ones, as `pin.save` does.
 - **Alternatives:** pins inside the map's text (one file, one clash per edit, shown as raw
   text by 0.6.1); maps as records outside the page tree (no trash, snapshots, search or
   export for free).

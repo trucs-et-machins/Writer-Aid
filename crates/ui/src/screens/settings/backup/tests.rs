@@ -1,7 +1,7 @@
 use wa_api::{BackupCheck, ImportReport};
 use wa_domain::SkippedFile;
 
-use super::{check_warning, export_words, summary};
+use super::words::{check_warning, export_words, summary};
 
 #[test]
 fn the_export_warning_names_only_the_pictures_left_out() {
@@ -27,7 +27,7 @@ fn the_export_warning_names_only_the_pictures_left_out() {
     };
     assert_eq!(
         check_warning(both).as_deref(),
-        Some("2 map pictures are not in this backup."),
+        Some("2 map pictures are not in this backup. Keep your original image files."),
         "the question names the pictures and not the pins",
     );
 }
@@ -71,11 +71,11 @@ fn the_export_says_how_many_pins_it_holds_and_who_can_import_it() {
     );
     assert_eq!(
         export_words(4, 1),
-        "Exported 4 files, not encrypted. 1 pin included. Only version 0.7 or later can import this backup.",
+        "Exported 4 files, not encrypted. 1 pin included. Versions before 0.7 cannot import this backup.",
     );
     assert_eq!(
         export_words(4, 2),
-        "Exported 4 files, not encrypted. 2 pins included. Only version 0.7 or later can import this backup.",
+        "Exported 4 files, not encrypted. 2 pins included. Versions before 0.7 cannot import this backup.",
     );
 }
 
@@ -142,5 +142,24 @@ fn the_summary_says_how_many_maps_lack_their_picture() {
     assert_eq!(
         summary(&report),
         "Imported 1 page and 0 snapshots. 3 maps have no picture.",
+    );
+}
+
+#[test]
+fn the_summary_says_how_many_pins_came_and_why_others_did_not() {
+    let mut report = ImportReport {
+        pages: 2,
+        pins: 12,
+        ..ImportReport::default()
+    };
+    assert_eq!(
+        summary(&report),
+        "Imported 2 pages, 0 snapshots and 12 pins."
+    );
+    (report.pins, report.pins_left_out, report.pins_off) = (0, 12, true);
+    assert_eq!(
+        summary(&report),
+        "Imported 2 pages and 0 snapshots. 12 pins were not imported: this version cannot add \
+         pins yet, so keep the backup folder.",
     );
 }

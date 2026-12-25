@@ -76,7 +76,7 @@ pub(crate) fn import(cx: &mut Ctx<'_>, call: &ImportFiles) -> Result<ImportRepor
     let snapshot_ids = new_ids(read.snapshots.iter().map(|read| read.snapshot.id))?;
     let (mut pages, mut snapshots) = rebind(read, &ids, &snapshot_ids);
     drop_dangling(cx.state, &mut pages, &mut snapshots);
-    let maps_without_image = check::pictureless(&pages);
+    let maps_without_image = check::pictureless(cx.state, &pages);
     let first = place(cx.state, &mut pages, call.parent);
     let calendars = pages
         .iter_mut()
@@ -90,6 +90,7 @@ pub(crate) fn import(cx: &mut Ctx<'_>, call: &ImportFiles) -> Result<ImportRepor
         marks: count(marked.len()),
         pins: count(pinned.len()),
         pins_left_out: count(pins_left),
+        pins_off: !call.with_pins && pins_left > 0,
         maps_without_image,
         skipped,
         first,

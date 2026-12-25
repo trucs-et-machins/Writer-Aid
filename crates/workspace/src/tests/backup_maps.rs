@@ -2,10 +2,12 @@
 //! the manifest, and the format of a backup without maps.
 
 use serde_json::{Value, json};
+use wa_api::PictureState;
 use wa_domain::{Extra, ImageId, MapSpec, Page, PageId};
 
 use super::pins::map_page;
 use super::{Ws, call, fresh, ok, pid};
+use crate::PictureFact;
 
 /// A picture id in the form ids take.
 const PICTURE: &str = "1pj6se48sc43j6kvzvt5g08jrt";
@@ -174,4 +176,21 @@ fn a_subtree_check_counts_only_its_own_maps() {
         check_of(&mut ws, &json!({"type": "subtree", "root": book}))["mapsWithoutImage"],
         json!(0),
     );
+}
+
+#[test]
+fn an_imported_map_lacks_its_picture_only_where_the_picture_is_not() {
+    let (mut ws, _coast) = mapped_vault();
+    let files = export(&mut ws)["files"].clone();
+    let call = json!({"files": files, "parent": null});
+    let elsewhere = ok(&mut fresh(), "import.files", call.clone());
+    assert_eq!(elsewhere["maps_without_image"], json!(1));
+    let fact = PictureFact {
+        state: PictureState::Here,
+        width: 1,
+        height: 1,
+    };
+    ws.set_picture(ImageId::parse(PICTURE).unwrap(), Some(fact));
+    let here = ok(&mut ws, "import.files", call);
+    assert_eq!(here["maps_without_image"], json!(0));
 }

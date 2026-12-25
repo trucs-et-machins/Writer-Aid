@@ -8,8 +8,8 @@ use leptos::prelude::{
 use leptos::task::spawn_local;
 use wa_api::ExportToFolder;
 
-use super::export_words;
 use super::gate::{Export, Write};
+use super::words::export_words;
 use crate::components::{Button, ButtonStyle, Dialog};
 use crate::state::{AppState, use_app};
 

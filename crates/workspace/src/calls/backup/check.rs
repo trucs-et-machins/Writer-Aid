@@ -1,6 +1,6 @@
 //! `export.check`: what a backup would leave out, counted from the open vault; writes nothing.
 
-use wa_api::BackupCheck;
+use wa_api::{BackupCheck, PictureState};
 use wa_domain::{BackupCounts, ExportScope, Page, backup_counts};
 
 use super::pins;
@@ -21,16 +21,16 @@ pub(crate) fn check(state: &State, scope: &ExportScope) -> BackupCheck {
     }
 }
 
-/// How many of `pages` are maps with a picture, which an import cannot bring along yet.
-pub(super) fn pictureless(pages: &[Page]) -> u32 {
-    let pictured = pages
+/// How many of `pages` are maps whose picture is not here: the backup never brings one.
+pub(super) fn pictureless(state: &State, pages: &[Page]) -> u32 {
+    let here = |image| {
+        let fact = state.pictures.get(&image);
+        fact.is_some_and(|fact| fact.state == PictureState::Here)
+    };
+    let missing = pages
         .iter()
-        .filter(|page| {
-            page.meta
-                .map
-                .as_ref()
-                .is_some_and(|map| map.image.is_some())
-        })
+        .filter_map(|page| page.meta.map.as_ref()?.image)
+        .filter(|image| !here(*image))
         .count();
-    u32::try_from(pictured).unwrap_or(u32::MAX)
+    u32::try_from(missing).unwrap_or(u32::MAX)
 }

@@ -6,7 +6,7 @@ use leptos::prelude::{
     RwSignal, Set, Update, With, WithUntracked, component, view,
 };
 use leptos::task::spawn_local;
-use wa_api::{BackupCheck, ExportCheck, ImportFromFolder, ImportReport};
+use wa_api::{ExportCheck, ImportFromFolder};
 use wa_domain::{ExportScope, PageId, SkippedFile};
 
 use super::folder::FolderField;
@@ -14,10 +14,14 @@ use crate::components::{Button, ButtonStyle, Dialog, Icon};
 use crate::state::{AppState, use_app};
 
 pub mod gate;
+pub mod older;
 pub mod waiting;
+pub mod words;
 
 use gate::{Export, Write};
+use older::{Held, OlderDevices, import};
 use waiting::{Waiting, WaitingExport, write_files};
+use words::check_warning;
 
 /// What the dialog is asked to do.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,6 +50,7 @@ pub fn BackupDialog(
         export: RwSignal::new(Export::default()),
         open: RwSignal::new(false),
     };
+    let held = Held::new(skipped);
     Effect::new(move |_| {
         let wanted = ask.with(Option::is_some);
         if open.get_untracked() != wanted {
@@ -66,7 +71,7 @@ pub fn BackupDialog(
             return;
         }
         open.set(false);
-        run(app, request, target, skipped, waiting);
+        run(app, request, target, held, waiting);
     };
     view! {
         <Dialog open=open headline=move || words().0 icon="lock_open">
@@ -82,6 +87,7 @@ pub fn BackupDialog(
             </div>
         </Dialog>
         <WaitingExport waiting=waiting />
+        <OlderDevices held=held />
         <Skipped files=skipped />
     }
 }
@@ -102,13 +108,7 @@ const fn texts(ask: Option<Ask>) -> (&'static str, &'static str, &'static str) {
 
 /// Sends the call; tells the writer how it went. An export is checked first and waits in
 /// `waiting` when something is left out.
-fn run(
-    app: AppState,
-    ask: Ask,
-    path: String,
-    skipped: RwSignal<Vec<SkippedFile>>,
-    waiting: Waiting,
-) {
+fn run(app: AppState, ask: Ask, path: String, held: Held, waiting: Waiting) {
     spawn_local(async move {
         match ask {
             Ask::Export(root) => {
@@ -136,75 +136,16 @@ fn run(
                     None => waiting.open.set(true),
                 }
             },
-            Ask::Import(parent) => match app.call(&ImportFromFolder { path, parent }).await {
-                Ok(report) => {
-                    app.refresh_titles();
-                    app.toasts.show(summary(&report));
-                    skipped.set(report.skipped);
-                },
-                Err(error) => app.toasts.error(&error),
+            Ask::Import(parent) => {
+                let call = ImportFromFolder {
+                    path,
+                    parent,
+                    anyway: false,
+                };
+                import(app, held, call);
             },
         }
     });
-}
-
-/// What an export says once written: the files, and the pins it holds, which only version 0.7
-/// or later can import.
-pub fn export_words(files: u32, pins: u32) -> String {
-    let written = format!("Exported {files} files, not encrypted.");
-    match pins {
-        0 => written,
-        1 => format!("{written} 1 pin included. Only version 0.7 or later can import this backup."),
-        n => format!(
-            "{written} {n} pins included. Only version 0.7 or later can import this backup."
-        ),
-    }
-}
-
-/// What the backup leaves out, said before the write; `None` when nothing is left out.
-pub fn check_warning(check: BackupCheck) -> Option<String> {
-    let mut parts = Vec::new();
-    match check.maps_without_image {
-        0 => {},
-        1 => parts.push("1 map picture is not in this backup.".to_owned()),
-        n => parts.push(format!("{n} map pictures are not in this backup.")),
-    }
-    (!parts.is_empty()).then(|| parts.join(" "))
-}
-
-/// "Imported 12 pages and 2 snapshots.", with the skipped count when there are any.
-pub fn summary(report: &ImportReport) -> String {
-    let plural = |n: u32, one: &str| {
-        if n == 1 {
-            format!("1 {one}")
-        } else {
-            format!("{n} {one}s")
-        }
-    };
-    let pages = plural(report.pages, "page");
-    let snapshots = plural(report.snapshots, "snapshot");
-    let mut text = if report.marks == 0 {
-        format!("Imported {pages} and {snapshots}.")
-    } else {
-        let marks = plural(report.marks, "mark");
-        format!("Imported {pages}, {snapshots} and {marks}.")
-    };
-    match report.maps_without_image {
-        0 => {},
-        1 => text = format!("{text} 1 map has no picture."),
-        n => text = format!("{text} {n} maps have no picture."),
-    }
-    match report.pins_left_out {
-        0 => {},
-        1 => text = format!("{text} 1 pin was not imported."),
-        n => text = format!("{text} {n} pins were not imported."),
-    }
-    if let Ok(left) = u32::try_from(report.skipped.len())
-        && left > 0
-    {
-        text = format!("{text} {} left out.", plural(left, "file"));
-    }
-    text
 }
 
 /// The files an import left out, by name, with the reason.

@@ -77,9 +77,9 @@ Setups and payoffs are marks of kinds `setup` and `payoff`; a payoff also has `p
 setup's old id, which import maps to the setup's new id, or drops (an orphan) when the setup
 is not imported ([ADR 0025](../adr/0025-setup-payoff-ledger.md)).
 
-**Maps and pins (0.7).** A map keeps its picture id; pictures are not in the backup (the export asks first).
-Pins sit in `writer-aid-pins.json` with plain readable labels; a backup with pins is **format 2**, which only
-0.7 or later imports. Without pins it stays format 1, byte for byte; import leaves out pins with no page or map.
+**Maps and pins (0.7).** Pictures are not in the backup, so keep your image files. Pins sit in
+`writer-aid-pins.json`; with pins it is **format 2**, refused before 0.7, else format 1, byte for byte. Import
+takes 1 000 a map, needs page and map, and while pins are switched off adds none: keep the backup folder.
 
 **Editing a backup by hand:** edit title, tags, aliases, synopsis, status and body freely
 (a byte order mark, CRLF lines and one-line lists like `tags: [a, "b, c"]` are fine). Sheet

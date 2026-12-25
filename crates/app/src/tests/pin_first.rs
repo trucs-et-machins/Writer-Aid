@@ -26,7 +26,7 @@ fn call(device: &Device, name: &str, args: Value) -> Result<Value, ApiError> {
 }
 
 /// A map page and a character page to pin.
-fn map_and_spot(device: &Device) -> (Value, Value) {
+pub(super) fn map_and_spot(device: &Device) -> (Value, Value) {
     let map = call(
         device,
         "page.create",
@@ -43,7 +43,7 @@ fn map_and_spot(device: &Device) -> (Value, Value) {
 }
 
 /// Removes the demo's pins, so the vault starts with no live pin; their removal leaves markers.
-fn without_demo_pins(device: &Device) {
+pub(super) fn without_demo_pins(device: &Device) {
     for name in ["archive", "harbor", "maren"] {
         let page = wa_workspace::demo_page_id(name);
         let shown = call(device, "pin.on_page", json!({"page": page})).unwrap();
@@ -61,7 +61,12 @@ fn page_id(value: &Value) -> PageId {
 }
 
 /// Saves a pin the way the session does after the switch: the device check, then the workspace.
-fn pin(device: &Device, map: &Value, spot: &Value, anyway: bool) -> Result<Value, ApiError> {
+pub(super) fn pin(
+    device: &Device,
+    map: &Value,
+    spot: &Value,
+    anyway: bool,
+) -> Result<Value, ApiError> {
     let call = PinSave {
         id: None,
         base: None,
@@ -79,7 +84,7 @@ fn pin(device: &Device, map: &Value, spot: &Value, anyway: bool) -> Result<Value
 }
 
 /// How many pin files the open vault holds.
-fn pin_files(device: &Device) -> usize {
+pub(super) fn pin_files(device: &Device) -> usize {
     let mut inner = device.manager.lock();
     let open = inner.session.unlocked_mut().unwrap();
     wa_vault::stored_ids(open.vault(), ObjectKind::Pin)

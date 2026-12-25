@@ -29,6 +29,7 @@ mod image_purge_sync;
 mod image_read;
 mod images_held;
 mod import;
+mod import_pins;
 pub(crate) mod join;
 mod join_interrupted;
 mod kept;

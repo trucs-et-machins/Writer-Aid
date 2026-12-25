@@ -30,7 +30,8 @@
   - **Amendment (0.7, ADR 0029):** map pages keep their picture id in the `map` key; pins go to
     `writer-aid-pins.json`. A backup with pins is format 2 (`PINS_FORMAT`), refused whole by
     readers before 0.7; a backup without pins stays format 1, byte for byte. Pictures are not in
-    backups yet; the manifest counts the map pictures left out (`images_left_out`).
+    backups yet; the manifest counts the map pictures left out (`images_left_out`). An import adds at
+    most 1 000 pins a map; while pins are switched off (`PICTURES_ON`) it adds none and says why.
 - **Changing it:** a new optional front matter key or manifest key is additive. Anything a
   format 1 reader would get wrong (a renamed key, another layout, a changed meaning) is
   format 2: raise `EXPORT_FORMAT`, keep reading 1, add a fixture. See

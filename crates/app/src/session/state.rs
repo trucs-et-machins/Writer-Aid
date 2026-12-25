@@ -4,19 +4,17 @@ use std::path::PathBuf;
 
 use serde_json::Value;
 use wa_api::{
-    ApiError, Call as _, ExportBackup, ExportToFolder, ExportedFiles, ImportFiles,
-    ImportFromFolder, ImportReport, Request, SaveManuscript, SessionStatus, Settings,
+    ApiError, Call as _, ExportBackup, ExportToFolder, ExportedFiles, ImportFromFolder, Request,
+    SaveManuscript, SessionStatus, Settings,
 };
 use wa_domain::Timestamp;
 use wa_vault::{Profile, Vault};
 
 use super::unlocked::on_vault;
-use super::{Event, Inner, Session, SessionManager, manuscript, reply, vault};
+use super::{Event, Inner, Session, SessionManager, import_folder, manuscript, reply, vault};
 use crate::error::AppError;
 use crate::export;
 use crate::files;
-use crate::import;
-use crate::story_maps;
 use crate::sync;
 use crate::typed_path::{absolute, is_within};
 
@@ -147,7 +145,7 @@ pub(crate) fn file_or_workspace_call(
             manuscript::save_docx(manager, &call)
         }),
         ImportFromFolder::NAME => reply(request, |call: ImportFromFolder| {
-            import_from_folder(manager, &call)
+            import_folder::import_from_folder(manager, &call)
         }),
         _ => workspace_call(manager, request),
     }
@@ -174,32 +172,6 @@ pub(crate) fn export_to_folder(
     let written = export::write_folder(&folder, &exported.files, &call.scope)?;
     log::info!("exported {written} files as plain text");
     Ok(written)
-}
-
-/// `import.from_folder`: reads an export folder and adds its pages as new pages.
-pub(crate) fn import_from_folder(
-    manager: &SessionManager,
-    call: &ImportFromFolder,
-) -> Result<ImportReport, AppError> {
-    let folder = outside_path(manager, &call.path)?;
-    let read = import::read_folder(&folder)?;
-    let request = Request::new(&ImportFiles {
-        files: read.files,
-        parent: call.parent,
-        with_pins: story_maps::PICTURES_ON,
-    })?;
-    let reply = workspace_call(manager, &request)?;
-    let mut report: ImportReport =
-        serde_json::from_value(reply).map_err(|_err| AppError::Malformed)?;
-    report.skipped.extend(read.skipped);
-    report.skipped.sort_by(|a, b| a.file.cmp(&b.file));
-    log::info!(
-        "imported {} pages and {} snapshots; {} files skipped",
-        report.pages,
-        report.snapshots,
-        report.skipped.len()
-    );
-    Ok(report)
 }
 
 /// An absolute folder outside the app's own data folder, with `~`, links and `..` resolved.

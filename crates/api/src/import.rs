@@ -21,7 +21,10 @@ pub struct ImportReport {
     /// Pins left out: their page or map was not imported, or there were too many on a map.
     #[serde(default)]
     pub pins_left_out: u32,
-    /// Imported maps whose picture is not in the backup, so they show no picture yet.
+    /// Whether those pins were left out because this build cannot add pins yet.
+    #[serde(default)]
+    pub pins_off: bool,
+    /// Imported maps whose picture is not on this device, so they show no picture.
     #[serde(default)]
     pub maps_without_image: u32,
     /// Files left out, by path inside the export, with fixed-word reasons.
@@ -57,6 +60,9 @@ pub struct ImportFromFolder {
     /// Where the top pages go; `None` for the top level.
     #[serde(default)]
     pub parent: Option<PageId>,
+    /// Import pins although a listed device is too old to show them.
+    #[serde(default)]
+    pub anyway: bool,
 }
 
 impl Call for ImportFromFolder {
