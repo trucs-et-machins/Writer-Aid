@@ -1,5 +1,7 @@
-//! The card's actions: Edit, Move and Remove for a pin; a conflict copy only has Remove (its
-//! choices come from `KeepChoices`). Move is disabled, with its reason, without a picture.
+//! The card's actions: Edit, Move and Remove for a pin.
+//!
+//! A conflict copy has none of them: its choices come from `KeepChoices`, which offers Remove
+//! when the copy is the only version left. Move is disabled, with its reason, without a picture.
 
 use leptos::prelude::{AddAnyAttr, ClassAttribute, ElementChild, IntoView, Set, component, view};
 use wa_api::PinView;
@@ -12,7 +14,7 @@ use super::words_edit::{EDIT, MOVE, MOVE_NEEDS_PICTURE, REMOVE};
 use crate::components::{Button, ButtonStyle};
 use crate::state::use_app;
 
-/// Edit, Move and Remove for `pin`, which the card shows.
+/// Edit, Move and Remove for `pin`, which the card shows (none for a conflict copy).
 #[component]
 pub fn PinActions(
     /// The map's state.
@@ -45,12 +47,12 @@ pub fn PinActions(
                 {MOVE}
             </Button>
             <p class="wa-map__peek-copy wa-map__peek-gone" class:wa-map__edit-hint--hidden=ready>{MOVE_NEEDS_PICTURE}</p>
+            <Button variant=ButtonStyle::Text on:click=move |_| {
+                state.peek.set(None);
+                edit::remove(app, edit, id, remove_draft.clone(), map);
+            }>
+                {REMOVE}
+            </Button>
         })}
-        <Button variant=ButtonStyle::Text on:click=move |_| {
-            state.peek.set(None);
-            edit::remove(app, id, remove_draft.clone(), map);
-        }>
-            {REMOVE}
-        </Button>
     }
 }

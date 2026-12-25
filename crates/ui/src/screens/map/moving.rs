@@ -22,7 +22,8 @@ pub fn begin(edit: Editing, map: PageId, pin: &PinView) {
     edit.mode.set(Mode::Moving(pin.id, view_draft(map, pin)));
 }
 
-/// Saves the move the map is showing, or says why it could not.
+/// Saves the move the map is showing, or says why it could not. After a problem that is not a
+/// conflict the pin stays where the writer put it, to try again.
 pub fn save(app: AppState, state: MapState) {
     let edit = state.edit;
     let Mode::Moving(id, base) = edit.mode.get_untracked() else {
@@ -45,12 +46,12 @@ pub fn save(app: AppState, state: MapState) {
         edit,
         call,
         Callback::new(move |()| edit.stop()),
-        Callback::new(move |refused: Refused| {
-            edit.stop();
-            match refused {
-                Refused::Conflict => app.toasts.show(CHANGED),
-                Refused::Words(text) => app.toasts.show(text),
-            }
+        Callback::new(move |refused: Refused| match refused {
+            Refused::Conflict => {
+                edit.stop();
+                app.toasts.show(CHANGED);
+            },
+            Refused::Words(text) => app.toasts.show(text),
         }),
     );
 }

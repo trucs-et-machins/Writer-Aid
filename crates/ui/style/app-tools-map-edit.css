@@ -45,31 +45,52 @@
   pointer-events: none;
 }
 
-.wa-map__pin--pair .wa-map__mark path {
-  fill: var(--md-sys-color-secondary);
-}
-
 .wa-map__cross {
   position: absolute;
-  width: 40px;
-  height: 40px;
-  margin: -20px 0 0 -20px;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
   pointer-events: none;
   background:
-    linear-gradient(var(--md-sys-color-on-surface), var(--md-sys-color-on-surface)) center / 2px 100% no-repeat,
-    linear-gradient(var(--md-sys-color-on-surface), var(--md-sys-color-on-surface)) center / 100% 2px no-repeat;
-  opacity: 0.8;
+    linear-gradient(var(--md-sys-color-on-surface), var(--md-sys-color-on-surface)) center / 3px 100% no-repeat,
+    linear-gradient(var(--md-sys-color-on-surface), var(--md-sys-color-on-surface)) center / 100% 3px no-repeat,
+    linear-gradient(var(--md-sys-color-surface), var(--md-sys-color-surface)) center / 7px 100% no-repeat,
+    linear-gradient(var(--md-sys-color-surface), var(--md-sys-color-surface)) center / 100% 7px no-repeat;
 }
 
 .wa-map__stage--placing {
   cursor: crosshair;
 }
 
+.wa-map__stage--placing .wa-map__pin:not(.wa-map__pin--draft),
+.wa-map__stage--placing .wa-map__label {
+  opacity: 0.45;
+}
+
+.wa-map__keys-hint {
+  display: inline;
+}
+
+@media not all and (any-pointer: fine) {
+  .wa-map__keys-hint {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 .wa-pin-form__hint {
   min-height: 1.5em;
   margin: 0;
-  color: var(--md-sys-color-error);
+  color: var(--md-sys-color-on-surface-variant);
   font: var(--wa-type-body-medium);
+}
+
+.wa-pin-form__hint--error {
+  color: var(--md-sys-color-error);
 }
 
 .wa-pin-form__count {

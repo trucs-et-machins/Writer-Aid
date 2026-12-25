@@ -90,7 +90,8 @@ fn fetch(app: AppState, state: MapState, page: PageId) {
     });
 }
 
-/// The card's text and its actions, for one pin.
+/// The card's text and its actions, for one pin. A conflict copy opens with its choice, and
+/// its Open page link is set apart from that choice.
 fn body(state: MapState, pin: PinView) -> impl IntoView {
     let page = pin.page;
     let reason = pin.gone.map(gone);
@@ -106,8 +107,19 @@ fn body(state: MapState, pin: PinView) -> impl IntoView {
         })
     };
     let copy = pin;
+    let row = if conflict {
+        "wa-map__peek-actions wa-map__peek-actions--apart"
+    } else {
+        "wa-map__peek-actions"
+    };
+    let link = if conflict {
+        "wa-btn wa-btn--outlined"
+    } else {
+        "wa-btn wa-btn--filled"
+    };
     view! {
         <div class="wa-map__peek-body">
+            {conflict.then(|| view! { <KeepChoices state=state copy=copy.clone() /> })}
             {conflict.then(|| view! { <p class="wa-map__peek-copy">{CONFLICT}</p> })}
             <dl class="wa-map__facts">
                 {shows_page.then(|| view! { <dt>"Page"</dt><dd>{page_title}</dd> })}
@@ -119,9 +131,8 @@ fn body(state: MapState, pin: PinView) -> impl IntoView {
                 <p class="wa-map__peek-copy">{COPY_WAITS}</p>
                 <Button variant=ButtonStyle::Tonal on:click=move |_| state.peek.set(Some(id))>{OPEN_COPY}</Button>
             })}
-            <div class="wa-map__peek-actions">
-                {reason.is_none().then(|| view! { <a class="wa-btn wa-btn--filled" href=page_href(page)>{OPEN_PAGE}</a> })}
-                {conflict.then(|| view! { <KeepChoices state=state copy=copy.clone() /> })}
+            <div class=row>
+                {reason.is_none().then(|| view! { <a class=link href=page_href(page)>{OPEN_PAGE}</a> })}
                 <PinActions state=state pin=copy.clone() />
             </div>
         </div>

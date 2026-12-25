@@ -4,7 +4,7 @@
 //! Every save or removal calls `changes::bump()`, so the open map reads the pins again. A
 //! refusal is said calmly; a conflict reloads the map and never overwrites what is held.
 
-use leptos::prelude::{Callback, Get, RwSignal, Set, StoredValue, With};
+use leptos::prelude::{Callback, Get, GetUntracked, RwSignal, Set, StoredValue, With};
 use wa_api::{OldDevice, PinDraft, PinSave};
 use wa_domain::PinId;
 
@@ -14,7 +14,7 @@ mod calls;
 mod geometry;
 mod input;
 
-pub use self::calls::{remove, resend_anyway, save};
+pub use self::calls::{drop_pending, remove, resend_anyway, restore, save};
 pub use self::geometry::{
     dragged, from_stage, held, layout_of, middle, middle_of, nudged, on_stage, view_draft,
 };
@@ -85,6 +85,8 @@ pub struct Editing {
     pub pending: StoredValue<Scratch>,
     /// A pin to bring into view and open, asked by a list row or `?show=`.
     pub centre: RwSignal<Option<PinId>>,
+    /// Whether a save, move, removal or choice is on its way: a second press does nothing.
+    pub busy: RwSignal<bool>,
 }
 
 impl Editing {
@@ -99,6 +101,7 @@ impl Editing {
             older_open: RwSignal::new(false),
             pending: StoredValue::new(Scratch::default()),
             centre: RwSignal::new(None),
+            busy: RwSignal::new(false),
         }
     }
 
@@ -124,6 +127,21 @@ impl Editing {
                 })
                 .flatten(),
         }
+    }
+
+    /// Takes the busy mark for a call; false when a call is already on its way. Undo may run after
+    /// the map was left and its signals are gone: nothing else can be on its way then.
+    pub fn claim(self) -> bool {
+        if self.busy.try_get_untracked().unwrap_or(false) {
+            return false;
+        }
+        let _gone: Option<bool> = self.busy.try_set(true);
+        true
+    }
+
+    /// Clears the busy mark once the call has answered, or the question was dropped.
+    pub fn release(self) {
+        let _gone: Option<bool> = self.busy.try_set(false);
     }
 
     /// Back to looking: no placing, no moving.
