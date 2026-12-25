@@ -157,6 +157,7 @@ pub fn rebind_pins(
             y: pin.y,
             label: pin.label,
             conflict: pin.conflict,
+            of: None,
             created,
             updated: Timestamp::parse_iso(&pin.updated).unwrap_or(created),
             extra: pin.extra,

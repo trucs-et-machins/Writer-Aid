@@ -6,7 +6,8 @@ use wa_domain::PageId;
 use crate::ctx::Ctx;
 
 /// Replaces every pin on a page or map `purged` says yes to by its marker; answers how many.
-/// A copy flagged `conflict` holds an edit made meanwhile, so it is never marked (ADR 0018).
+/// A copy flagged `conflict` holds an edit made meanwhile, so a purged page leaves it
+/// (ADR 0018). A purged map takes it: there is no map left to show it on.
 /// A failed write skips only that pin; the first error is answered once all were tried.
 pub(crate) fn purge_pins(
     cx: &mut Ctx<'_>,
@@ -16,7 +17,7 @@ pub(crate) fn purge_pins(
         .state
         .pins
         .all()
-        .filter(|pin| !pin.conflict && (purged(pin.map) || purged(pin.page)))
+        .filter(|pin| purged(pin.map) || (!pin.conflict && purged(pin.page)))
         .map(|pin| pin.id)
         .collect();
     let (mut written, mut failed) = (0, None);

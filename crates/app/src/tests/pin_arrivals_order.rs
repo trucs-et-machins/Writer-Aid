@@ -5,7 +5,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use wa_api::{LockVault, PinRemove, UnreadableVersions};
+use wa_api::{LockVault, PinDraft, PinRemove, UnreadableVersions};
 use wa_domain::{Id, PinId};
 use wa_sync::lineage::{Dot, Lineage};
 use wa_vault::{ObjectKind, fsx};
@@ -36,6 +36,25 @@ fn live() -> String {
         r#"{{"state":"live","id":"{ID}","map":"00000000000000000000000001",
         "page":"00000000000000000000000002","x":7,"y":8,"label":"the version","created":1,"updated":2}}"#
     )
+}
+
+/// [`live`] as the writer sees it.
+fn seen_draft() -> PinDraft {
+    PinDraft {
+        map: Id::from_bytes(
+            *Id::<()>::parse("00000000000000000000000001")
+                .unwrap()
+                .as_bytes(),
+        ),
+        page: Id::from_bytes(
+            *Id::<()>::parse("00000000000000000000000002")
+                .unwrap()
+                .as_bytes(),
+        ),
+        x: 7,
+        y: 8,
+        label: "the version".to_owned(),
+    }
 }
 
 fn marker() -> String {
@@ -96,6 +115,7 @@ fn set_aside(seen: Seen, order: Order) -> (Device, Vec<u8>, PathBuf) {
         device
             .ask(&PinRemove {
                 id: PinId::from_bytes(raw_id()),
+                base: seen_draft(),
             })
             .unwrap();
         device

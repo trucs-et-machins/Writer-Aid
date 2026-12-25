@@ -10,6 +10,7 @@ use super::{Device, PASSPHRASE};
 use crate::fence::Fence;
 
 mod copies;
+mod dealt;
 mod more;
 
 /// Sends a workspace call to the open device, as the UI does (the switch only gates `pin.save`
@@ -151,7 +152,17 @@ pub(super) fn placed(cloud: &Cloud) -> (Device, Device, Value, String) {
 
 /// Removes pin `id` on `device`, writing its marker.
 pub(super) fn remove_pin(device: &Device, id: &str) {
-    call(device, "pin.remove", json!({"id": id})).unwrap();
+    let args = json!({"id": id, "base": base_of(device, id)});
+    call(device, "pin.remove", args).unwrap();
+}
+
+/// What `device` holds for the pin `id`, as the base of a change or removal.
+pub(super) fn base_of(device: &Device, id: &str) -> Value {
+    let mut inner = device.manager.lock();
+    let open = inner.session.unlocked_mut().unwrap();
+    let key = serde_json::from_value(json!(id)).unwrap();
+    let pin = open.workspace.pins().get(key).unwrap().clone();
+    json!({"map": pin.map, "page": pin.page, "x": pin.x, "y": pin.y, "label": pin.label})
 }
 
 /// The uploads the cloud took for pin files, so far.

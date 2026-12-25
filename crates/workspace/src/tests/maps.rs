@@ -56,7 +56,7 @@ fn map_and_pin_calls_use_the_contract_names_and_shapes() {
     assert_eq!(on_page[0]["pins"][0]["id"], pin_id);
     let shown = ok(&mut ws, "map.get", json!({"id": map}));
     assert_eq!(shown["pins"][0]["pageTitle"], "Maren");
-    assert_eq!(shown["pins"][0]["here"], true);
+    assert!(shown["pins"][0].get("gone").is_none(), "the page is here");
     assert_eq!(shown["pins"][0]["conflict"], false);
 }
 
@@ -124,10 +124,11 @@ fn pin_remove_works_on_a_held_pin_and_says_not_found_for_an_unknown_one() {
     let mut ws = fresh();
     let (map, spot) = map_and_spot(&mut ws, "Harbour");
     let pin = save(&mut ws, map, spot, "Boat").unwrap();
-    ok(&mut ws, "pin.remove", json!({"id": pin}));
+    let base = json!({"map": map, "page": spot, "x": 1, "y": 1, "label": "Boat"});
+    ok(&mut ws, "pin.remove", json!({"id": pin, "base": base}));
     let gone = ok(&mut ws, "pin.on_page", json!({"page": spot}));
     assert_eq!(gone, json!([]));
-    let again = call(&mut ws, "pin.remove", json!({"id": pin}));
+    let again = call(&mut ws, "pin.remove", json!({"id": pin, "base": base}));
     assert_eq!(again, Err(ApiError::NotFound));
 }
 

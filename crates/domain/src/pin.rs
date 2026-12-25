@@ -44,6 +44,9 @@ pub struct Pin {
     /// Whether sync kept this pin from a version that lost a conflict.
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
     pub conflict: bool,
+    /// The pin a conflict copy was made from; a save drops it with `conflict`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub of: Option<PinId>,
     /// When it was made.
     pub created: Timestamp,
     /// When it last changed.
@@ -155,6 +158,24 @@ mod tests {
         let text = LIVE.replace("\"live\"", "\"later\"");
         let read: Result<PinRecord, _> = serde_json::from_str(&text);
         read.expect_err("a newer state is not read");
+    }
+
+    #[test]
+    fn a_copy_names_its_source_and_a_record_without_one_reads() {
+        let bare: PinRecord = serde_json::from_str(LIVE).unwrap();
+        let written = serde_json::to_value(&bare).unwrap();
+        assert!(written.get("of").is_none(), "none is omitted");
+        let text = LIVE.replace("\"hue\"", "\"of\":\"00000000000000000000000009\",\"hue\"");
+        let copy: PinRecord = serde_json::from_str(&text).unwrap();
+        let PinRecord::Live(pin) = &copy else {
+            panic!("a live pin");
+        };
+        assert!(
+            pin.of.is_some() && !pin.extra.contains_key("of"),
+            "read as `of`"
+        );
+        let again = serde_json::to_string(&copy).unwrap();
+        assert_eq!(serde_json::from_str::<PinRecord>(&again).unwrap(), copy);
     }
 
     #[test]

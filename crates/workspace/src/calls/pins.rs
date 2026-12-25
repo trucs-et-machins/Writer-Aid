@@ -2,13 +2,14 @@
 
 use std::collections::BTreeMap;
 
-use wa_api::{ApiError, MapPins, PinDraft, PinRef, PinSave};
+use wa_api::{ApiError, MapPins, PinDraft, PinRef, PinRemove, PinSave};
 use wa_domain::{PageId, PinId};
 
 use super::maps::live_map;
 use crate::ctx::Ctx;
-use crate::pins::{PinDraft as Draft, remove_pin, save_pin};
+use crate::pins::{PinDraft as Draft, remove_pin, save_pin, shown};
 use crate::state::State;
+use crate::text::title_key;
 
 /// Saves a pin.
 ///
@@ -22,19 +23,20 @@ pub(crate) fn save(cx: &mut Ctx<'_>, call: PinSave) -> Result<PinId, ApiError> {
 /// Removes a pin, leaving its marker.
 ///
 /// # Errors
-/// `NotFound` for an unknown pin, or a storage failure.
-pub(crate) fn remove(cx: &mut Ctx<'_>, id: PinId) -> Result<(), ApiError> {
-    remove_pin(cx, id)
+/// `NotFound` for an unknown pin, [`ApiError::Conflict`] when it changed since the base, or a
+/// storage failure.
+pub(crate) fn remove(cx: &mut Ctx<'_>, call: PinRemove) -> Result<(), ApiError> {
+    remove_pin(cx, call.id, &to_draft(call.base))
 }
 
-/// The pins that point at `page`, grouped by their live map, by title.
+/// The shown pins that point at `page`, grouped by their live map, by title.
 pub(crate) fn on_page(state: &State, page: PageId) -> Vec<MapPins> {
     let mut groups: BTreeMap<PageId, Vec<PinRef>> = BTreeMap::new();
     for id in state.pins.reverse.get(&page).into_iter().flatten() {
         let Some(pin) = state.pins.get(*id) else {
             continue;
         };
-        if live_map(state, pin.map).is_none() {
+        if !shown(state, pin) {
             continue;
         }
         groups.entry(pin.map).or_default().push(PinRef {
@@ -52,7 +54,7 @@ pub(crate) fn on_page(state: &State, page: PageId) -> Vec<MapPins> {
             pins,
         })
         .collect();
-    maps.sort_by(|a, b| a.map_title.cmp(&b.map_title).then(a.map.cmp(&b.map)));
+    maps.sort_by_cached_key(|group| live_map(state, group.map).map(title_key));
     maps
 }
 

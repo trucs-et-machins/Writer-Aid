@@ -11,6 +11,7 @@ use wa_domain::{PageId, PinId, PinRecord};
 use super::pins::{held, map_page, spot_page};
 use super::{NOW, Ws, call, fresh};
 use crate::PinDraft;
+use crate::pins::draft_of;
 
 /// Maps and spots made before the events run.
 const MAPS: u8 = 2;
@@ -68,6 +69,14 @@ fn assert_indexes(ws: &Ws) {
     );
 }
 
+/// Removes the pin `id` as it is held, when it is.
+fn remove(ws: &mut Ws, id: PinId) {
+    let Some(base) = ws.pins().get(id).map(draft_of) else {
+        return;
+    };
+    drop(ws.pins().remove(id, &base, NOW));
+}
+
 /// Trashes and purges `page`; a page that is gone already answers an error, which is fine.
 fn purge(ws: &mut Ws, page: PageId) {
     drop(call(ws, "page.trash", json!({"id": page})));
@@ -90,7 +99,7 @@ proptest! {
                     let pin = held(pin_id(id), page_id(map), page_id(page), conflict);
                     ws.pins().apply(PinRecord::Live(Box::new(pin)));
                 },
-                Event::Remove(id) => drop(ws.pins().remove(pin_id(id), NOW)),
+                Event::Remove(id) => remove(&mut ws, pin_id(id)),
                 Event::Forget(id) => ws.pins().forget(pin_id(id)),
                 Event::Copy(id, map, page) => {
                     let version = held(pin_id(id), page_id(map), page_id(page), false);

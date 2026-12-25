@@ -30,6 +30,7 @@ pub(super) fn held(id: PinId, map: PageId, page: PageId, conflict: bool) -> Pin 
         y: 1,
         label: String::new(),
         conflict,
+        of: None,
         created: NOW,
         updated: NOW,
         extra: Extra::new(),
@@ -86,7 +87,9 @@ fn a_refused_write_changes_nothing_in_memory() {
         "the held pin is unchanged"
     );
     assert!(
-        ws.pins().remove(kept, NOW).is_err(),
+        ws.pins()
+            .remove(kept, &draft(map, spot, 1, 1, "the well"), NOW)
+            .is_err(),
         "the removal's write is refused"
     );
     assert!(ws.pins().get(kept).is_some(), "the pin is still held");

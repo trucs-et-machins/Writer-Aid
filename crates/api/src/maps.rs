@@ -48,6 +48,9 @@ pub struct MapSummary {
     pub picture: Option<PictureState>,
     /// How many pins the map holds.
     pub pins: u32,
+    /// How many of those pins are copies kept from a conflict.
+    #[serde(default)]
+    pub conflicts: u32,
 }
 
 /// A map with its picture and pins.

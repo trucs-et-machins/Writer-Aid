@@ -1,8 +1,9 @@
 //! Keeping a pin version that lost (ADR 0029): as a copy flagged `conflict`, under an id every
 //! device derives the same way (ADR 0013), so that devices keep the same copy and settle. A
 //! removal holds nothing to keep, and a version that says the same pin as the winner adds none.
+//! A copy the writer has since removed or edited has been dealt with, so it is not made again.
 
-use wa_domain::{Pin, PinRecord, Timestamp};
+use wa_domain::{Pin, PinId, PinRecord, Timestamp};
 use wa_sync::Content;
 use wa_sync::SyncError;
 use wa_sync::lineage::Lineage;
@@ -29,7 +30,8 @@ pub(crate) fn content(vault: &Vault, object: Object, sealed: &[u8]) -> Content {
 }
 
 /// Makes sure a copy on disk holds the pin `record` says, if it is live, unless `instead` says
-/// the same pin. Answers the copy, and whether it is new.
+/// the same pin, or the version was dealt with: its copy was removed or saved by the writer, or
+/// `record` is an untouched copy that was. Answers the copy, and whether it is new.
 ///
 /// # Errors
 /// [`SyncError::Conflict`] if a copy was made but its file is gone or unreadable.
@@ -46,6 +48,13 @@ pub(super) fn keep(
     if matches!(instead, Version::Pin(PinRecord::Live(other)) if same_edit(&pin, other)) {
         return Ok(None);
     }
+    if pin.conflict && decided(instead) {
+        return Ok(None);
+    }
+    let pin = Pin {
+        of: Some(PinId::from_bytes(object.id)),
+        ..*pin
+    };
     let missing = || SyncError::Conflict("a conflict copy is missing".to_owned());
     for attempt in 0..=u32::MAX {
         let id = object
@@ -59,9 +68,11 @@ pub(super) fn keep(
             Read::Found((PinRecord::Live(held), _)) if same_edit(&held, &pin) => {
                 return Ok(Some((copy, false)));
             },
+            Read::Found((PinRecord::Gone(_), _)) => return Ok(None),
+            Read::Found((PinRecord::Live(held), _)) if !held.conflict => return Ok(None),
             Read::Found(_) | Read::Newer => {},
             Read::Absent => {
-                if !open.workspace.pins().add_copy(id, (*pin).clone(), now)? {
+                if !open.workspace.pins().add_copy(id, pin, now)? {
                     return Err(missing().into());
                 }
                 log::info!("sync kept a pin version as a conflict copy");
@@ -71,6 +82,12 @@ pub(super) fn keep(
         }
     }
     Err(missing().into())
+}
+
+/// Whether the winner is the writer's own word on a copy: its removal, or a save of it.
+const fn decided(winner: &Version) -> bool {
+    matches!(winner, Version::Pin(PinRecord::Gone(_)))
+        || matches!(winner, Version::Pin(PinRecord::Live(pin)) if !pin.conflict)
 }
 
 /// Whether two pins say the same thing: the same map, page, position, label and keys this

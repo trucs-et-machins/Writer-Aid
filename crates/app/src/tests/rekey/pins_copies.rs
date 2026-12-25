@@ -8,7 +8,7 @@ use wa_vault::fsx;
 
 use super::super::Device;
 use super::super::join::unlock;
-use super::super::pin_conflicts::{call, copies, move_pin, pin_uploads, settle, shown};
+use super::super::pin_conflicts::{call, copies, move_pin, pin_uploads, remove_pin, settle, shown};
 use super::flow::{confirm, start, three};
 use super::pins::follow;
 use super::pins_kept::{drop_new_pins, rekey};
@@ -79,7 +79,7 @@ fn removed_and_moved(cloud: &Cloud) -> (Device, Device, Device, Value, String) {
     move_pin(&phone, &map, &id, 200, 200);
     sync(&phone, cloud);
     sync(&laptop, cloud);
-    call(&laptop, "pin.remove", serde_json::json!({"id": id})).unwrap();
+    remove_pin(&laptop, &id);
     sync(&laptop, cloud);
     move_pin(&tablet, &map, &id, 300, 300);
     settle(&[&laptop, &phone, &tablet]);

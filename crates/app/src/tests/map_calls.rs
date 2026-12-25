@@ -51,6 +51,7 @@ fn removing_a_pin_and_a_picture_reach_their_handlers_with_the_switch_off() {
     let (device, _words) = Device::created();
     let removed = device.ask(&PinRemove {
         id: Id::from_bytes([4; 16]),
+        base: draft(),
     });
     assert_eq!(removed, Err(ApiError::NotFound));
     let unpinned = device.ask(&MapRemoveImage {

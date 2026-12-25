@@ -5,7 +5,9 @@ use wa_api::{ApiError, MapPicture, MapSummary, MapView, PictureState, PinView};
 use wa_domain::{Extra, ImageId, MapSpec, Page, PageId, Pin, builtin};
 
 use crate::ctx::Ctx;
+use crate::pins::{page_gone, shown};
 use crate::state::State;
+use crate::text::title_key;
 
 /// The live maps, by title.
 pub(crate) fn list(state: &State) -> Vec<MapSummary> {
@@ -14,15 +16,28 @@ pub(crate) fn list(state: &State) -> Vec<MapSummary> {
         .values()
         .filter(|page| live_map(state, page.id).is_some())
         .collect();
-    maps.sort_by(|a, b| a.meta.title.cmp(&b.meta.title).then(a.id.cmp(&b.id)));
-    maps.into_iter()
-        .map(|page| MapSummary {
-            id: page.id,
-            title: page.meta.title.clone(),
-            picture: image_of(page).map(|image| picture_state(state, image)),
-            pins: u32::try_from(state.pins.on_map(page.id)).unwrap_or(u32::MAX),
-        })
-        .collect()
+    maps.sort_by_cached_key(|page| title_key(page));
+    maps.into_iter().map(|page| summary(state, page)).collect()
+}
+
+/// One line of the map list, counting the pins shown on it.
+fn summary(state: &State, page: &Page) -> MapSummary {
+    let pins: Vec<&Pin> = pins_on(state, page.id).collect();
+    let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
+    MapSummary {
+        id: page.id,
+        title: page.meta.title.clone(),
+        picture: image_of(page).map(|image| picture_state(state, image)),
+        pins: count(pins.len()),
+        conflicts: count(pins.iter().filter(|pin| pin.conflict).count()),
+    }
+}
+
+/// The pins shown on `map`.
+fn pins_on(state: &State, map: PageId) -> impl Iterator<Item = &Pin> {
+    let ids = state.pins.forward.get(&map).into_iter().flatten();
+    ids.filter_map(|id| state.pins.get(*id))
+        .filter(|pin| shown(state, pin))
 }
 
 /// One map with its picture and pins.
@@ -40,15 +55,7 @@ pub(crate) fn get(state: &State, id: PageId) -> Result<MapView, ApiError> {
             height: fact.map_or(0, |fact| fact.height),
         }
     });
-    let pins = state
-        .pins
-        .forward
-        .get(&id)
-        .into_iter()
-        .flatten()
-        .filter_map(|pin| state.pins.get(*pin))
-        .map(|pin| pin_view(state, pin))
-        .collect();
+    let pins = pins_on(state, id).map(|pin| pin_view(state, pin)).collect();
     Ok(MapView {
         id,
         title: page.meta.title.clone(),
@@ -111,7 +118,7 @@ pub(crate) fn image_of(page: &Page) -> Option<ImageId> {
     spec.image
 }
 
-/// A pin as shown: its page's title, and whether the page is here.
+/// A pin as shown: its page's title, and why the page cannot be opened.
 fn pin_view(state: &State, pin: &Pin) -> PinView {
     PinView {
         id: pin.id,
@@ -123,8 +130,9 @@ fn pin_view(state: &State, pin: &Pin) -> PinView {
             .pages
             .get(&pin.page)
             .map_or_else(String::new, |found| found.meta.title.clone()),
-        here: state.pages.contains_key(&pin.page),
+        gone: page_gone(state, pin.page),
         conflict: pin.conflict,
+        of: pin.of,
     }
 }
 

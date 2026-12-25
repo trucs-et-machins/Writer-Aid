@@ -65,10 +65,14 @@ pub struct PinView {
     pub page: PageId,
     /// That page's title.
     pub page_title: String,
-    /// Whether the page is on this device.
-    pub here: bool,
+    /// Why the page cannot be opened; absent when it can.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gone: Option<PageGone>,
     /// Whether the pin is a copy kept from a conflict.
     pub conflict: bool,
+    /// The pin a conflict copy was made from, when recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub of: Option<PinId>,
 }
 
 /// Adds a pin (no `id`), or changes the pin `id` when `base` is the draft the writer started
@@ -95,13 +99,15 @@ impl Call for PinSave {
     type Reply = PinId;
 }
 
-/// Removes a pin; its removal is kept for sync.
+/// Removes a pin; its removal is kept for sync. `base` is the pin as the writer saw it.
 ///
-/// Errors: `NotFound`.
+/// Errors: `NotFound`, `Conflict` (the pin changed since `base`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PinRemove {
     /// The pin to remove.
     pub id: PinId,
+    /// The draft the writer saw.
+    pub base: PinDraft,
 }
 
 impl Call for PinRemove {

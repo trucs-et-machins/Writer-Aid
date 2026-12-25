@@ -76,6 +76,7 @@ fn live_pin(device: &Device) {
         y: 1,
         label: "a place".to_owned(),
         conflict: false,
+        of: None,
         created: Timestamp::from_millis(1),
         updated: Timestamp::from_millis(1),
         extra: Extra::new(),

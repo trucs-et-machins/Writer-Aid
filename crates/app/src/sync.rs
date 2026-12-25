@@ -230,21 +230,19 @@ pub(crate) fn open_remote_with<H: Http + Send + 'static>(
     }
 }
 
-/// Counts open conflict copies (pages not trashed, purged or untagged, relationships, marks).
+/// Counts open conflict copies (pages not trashed or untagged, relations, marks, shown pins).
 fn open_conflicts(unlocked: &mut Unlocked, now: Timestamp) -> u32 {
-    let ids: Vec<_> = unlocked.conflicts.iter().copied().collect();
-    for id in ids {
-        let open = Request::new(&GetPage { id })
-            .and_then(|request| unlocked.workspace.handle(&request, now))
+    let (conflicts, workspace) = (&mut unlocked.conflicts, &mut unlocked.workspace);
+    conflicts.retain(|&id| {
+        Request::new(&GetPage { id })
+            .and_then(|request| workspace.handle(&request, now))
             .ok()
             .and_then(|reply| serde_json::from_value::<PageView>(reply).ok())
-            .is_some_and(|view| is_open_conflict(&view.page));
-        if !open {
-            unlocked.conflicts.remove(&id);
-        }
-    }
-    let copies = unlocked.conflicts.len()
-        + unlocked.workspace.relations().flagged()
-        + unlocked.workspace.marks().open_conflicts();
+            .is_some_and(|view| is_open_conflict(&view.page))
+    });
+    let copies = conflicts.len()
+        + workspace.relations().flagged()
+        + workspace.marks().open_conflicts()
+        + workspace.pins().open_conflicts();
     u32::try_from(copies).unwrap_or(u32::MAX)
 }

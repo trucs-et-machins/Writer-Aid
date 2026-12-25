@@ -2,7 +2,7 @@
 
 use serde::Deserialize;
 use wa_api::{ApiError, PictureState};
-use wa_domain::{Extra, MapSpec, Page, PageMeta, Pin, Timestamp, builtin};
+use wa_domain::{Extra, ImageId, MapSpec, Page, PageId, PageMeta, Pin, PinId, Timestamp, builtin};
 
 use super::fixture::FIXTURE;
 use super::{Demo, demo_page_id, stable_id};
@@ -18,7 +18,7 @@ struct Fixture {
 struct Entry {
     key: String,
     title: String,
-    image: Image,
+    image: Option<Image>,
     pins: Vec<PinEntry>,
 }
 
@@ -36,6 +36,9 @@ struct PinEntry {
     x: u16,
     y: u16,
     label: String,
+    /// Makes the pin a conflict copy of the pin with this key.
+    #[serde(default)]
+    of: Option<String>,
 }
 
 /// Adds the demo's maps, their pins and picture facts to `demo`.
@@ -43,18 +46,10 @@ pub(super) fn add(demo: &mut Demo, now: Timestamp) -> Result<(), ApiError> {
     let fixture: Fixture = serde_json::from_str(FIXTURE)
         .map_err(|_err| ApiError::Invalid("demo fixture: bad maps".to_owned()))?;
     for entry in fixture.maps {
-        let image = stable_id(&format!("image:{}", entry.image.key));
-        demo.pictures.push((
-            image,
-            PictureFact {
-                state: PictureState::Here,
-                width: entry.image.width,
-                height: entry.image.height,
-            },
-        ));
+        let image = entry.image.map(|image| add_picture(demo, &image));
         let id = demo_page_id(&entry.key);
         let meta = PageMeta {
-            map: Some(MapSpec {
+            map: image.map(|image| MapSpec {
                 image: Some(image),
                 extra: Extra::new(),
             }),
@@ -66,18 +61,38 @@ pub(super) fn add(demo: &mut Demo, now: Timestamp) -> Result<(), ApiError> {
             body: String::new(),
             extra: Extra::new(),
         });
-        demo.pins.extend(entry.pins.into_iter().map(|pin| Pin {
-            id: stable_id(&format!("pin:{}", pin.key)),
-            map: id,
-            page: demo_page_id(&pin.page),
-            x: pin.x,
-            y: pin.y,
-            label: pin.label,
-            conflict: false,
-            created: now,
-            updated: now,
-            extra: Extra::new(),
-        }));
+        demo.pins
+            .extend(entry.pins.into_iter().map(|entry| pin(entry, id, now)));
     }
     Ok(())
+}
+
+/// Lists the picture `image` as here, and answers its id.
+fn add_picture(demo: &mut Demo, image: &Image) -> ImageId {
+    let id = stable_id(&format!("image:{}", image.key));
+    let fact = PictureFact {
+        state: PictureState::Here,
+        width: image.width,
+        height: image.height,
+    };
+    demo.pictures.push((id, fact));
+    id
+}
+
+/// The pin of `entry` on the map `map`.
+fn pin(entry: PinEntry, map: PageId, now: Timestamp) -> Pin {
+    let of: Option<PinId> = entry.of.map(|key| stable_id(&format!("pin:{key}")));
+    Pin {
+        id: stable_id(&format!("pin:{}", entry.key)),
+        map,
+        page: demo_page_id(&entry.page),
+        x: entry.x,
+        y: entry.y,
+        label: entry.label,
+        conflict: of.is_some(),
+        of,
+        created: now,
+        updated: now,
+        extra: Extra::new(),
+    }
 }

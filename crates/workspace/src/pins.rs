@@ -14,7 +14,9 @@ use wa_domain::{PageId, Pin, PinId, PinRecord, Timestamp};
 pub(crate) use cascade::purge_pins;
 pub(crate) use held::HeldPins;
 pub use rules::PinDraft;
-pub(crate) use rules::{remove as remove_pin, save as save_pin};
+#[cfg(test)]
+pub(crate) use rules::draft_of;
+pub(crate) use rules::{page_gone, remove as remove_pin, save as save_pin, shown};
 
 use crate::store::Store;
 use crate::workspace::Workspace;
@@ -52,10 +54,10 @@ impl<S: Store> Pins<'_, S> {
         self.workspace.state.pins.get(id)
     }
 
-    /// Whether the pin `id` is shown: its map and page are here and not in the trash.
+    /// Whether the pin `id` is shown: its map is a live map and its page is not in the trash.
     pub fn shown(&self, id: PinId) -> bool {
         self.get(id)
-            .is_some_and(|pin| rules::shown(&self.workspace.state, pin))
+            .is_some_and(|pin| shown(&self.workspace.state, pin))
     }
 
     /// The pins of `map`, as a set of ids.
@@ -72,6 +74,16 @@ impl<S: Store> Pins<'_, S> {
     /// How many held pins are copies flagged `conflict`.
     pub fn flagged(&self) -> usize {
         self.workspace.state.pins.conflicts()
+    }
+
+    /// How many shown pins are copies flagged `conflict`: those the writer can settle.
+    pub fn open_conflicts(&self) -> usize {
+        let state = &self.workspace.state;
+        state
+            .pins
+            .all()
+            .filter(|pin| pin.conflict && shown(state, pin))
+            .count()
     }
 
     /// Keeps `version`, which lost a conflict, as the pin `id`, flagged as a conflict copy.
@@ -118,16 +130,17 @@ impl<S: Store> Pins<'_, S> {
         rules::save(&mut self.workspace.cx(now), draft, id, base)
     }
 
-    /// Removes the pin `id`, writing its marker.
+    /// Removes the pin `id`, writing its marker, if it still is what `base` says.
     ///
     /// # Errors
-    /// `NotFound` for an unknown pin; a store failure leaves the pin in place.
-    pub fn remove(&mut self, id: PinId, now: Timestamp) -> Result<(), ApiError> {
-        rules::remove(&mut self.workspace.cx(now), id)
+    /// `NotFound` for an unknown pin, [`ApiError::Conflict`] for a stale base; a store failure
+    /// leaves the pin in place.
+    pub fn remove(&mut self, id: PinId, base: &PinDraft, now: Timestamp) -> Result<(), ApiError> {
+        rules::remove(&mut self.workspace.cx(now), id, base)
     }
 
     /// Replaces every pin of a purged page or map by its marker, and every pin that arrived
-    /// after such a purge; answers how many. Copies flagged `conflict` stay.
+    /// after such a purge; answers how many. Copies flagged `conflict` of a purged page stay.
     ///
     /// # Errors
     /// Fails if the store refuses a write; the rest wait for the next call.

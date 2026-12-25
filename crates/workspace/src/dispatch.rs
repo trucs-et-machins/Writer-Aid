@@ -154,7 +154,7 @@ fn map_calls(cx: &mut Ctx<'_>, request: &Request) -> Result<Value, ApiError> {
             maps::remove_image(cx, c.id, c.base)
         }),
         PinSave::NAME => run(request, |c: PinSave| pins::save(cx, c)),
-        PinRemove::NAME => run(request, |c: PinRemove| pins::remove(cx, c.id)),
+        PinRemove::NAME => run(request, |c: PinRemove| pins::remove(cx, c)),
         PinOnPage::NAME => run(request, |c: PinOnPage| Ok(pins::on_page(cx.state, c.page))),
         other => Err(ApiError::UnknownCall(other.to_owned())),
     }

@@ -10,6 +10,7 @@ use wa_vault::ObjectKind;
 use super::Device;
 use super::image_gate::{created_current, old_device};
 use super::image_import::import_now;
+use super::pin_conflicts::remove_pin;
 use crate::session::pins::save_checked;
 
 /// Sends a call to the open session's workspace.
@@ -48,7 +49,7 @@ fn without_demo_pins(device: &Device) {
         let shown = call(device, "pin.on_page", json!({"page": page})).unwrap();
         for group in shown.as_array().unwrap() {
             for pin in group["pins"].as_array().unwrap() {
-                call(device, "pin.remove", json!({"id": pin["id"]})).unwrap();
+                remove_pin(device, pin["id"].as_str().unwrap());
             }
         }
     }

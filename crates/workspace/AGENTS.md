@@ -40,7 +40,7 @@ flowchart TD
 | `forget_snapshot(id)` | A snapshot file can no longer be read: drop it from memory, write nothing |
 | `purge_leftover_snapshots(now)` | Markers for snapshots of purged pages that arrived later or a failed write left ([ADR 0016](../../docs/adr/0016-snapshot-tombstones.md)) |
 | `relations()` → `Relations` | `apply`, `forget`, `get`, `add_copy` (flagged `conflict`), `flagged` (open copies), `bury`, `sweep` (markers for relationships of purged pages, never for flagged copies; [ADR 0018](../../docs/adr/0018-relationship-records.md)) |
-| `pins()` → `Pins` | `save` (`base` is the draft the writer started from; a different held pin → `Conflict`), `remove` (marker), `get`, `shown`, `on_map`, `apply`, `forget`, `bury`, `add_copy` (flagged `conflict`), `flagged`, `sweep` (markers for pins of purged pages or maps, only once a purge marker exists; never for flagged copies; [ADR 0029](../../docs/adr/0029-maps-and-pins.md)) |
+| `pins()` → `Pins` | `save` (`base` is the draft the writer started from; a different held pin → `Conflict`), `remove` (marker; same `base` rule), `get`, `shown` (live map, page not in the trash), `open_conflicts`, `on_map`, `apply`, `forget`, `bury`, `add_copy` (flagged `conflict`), `flagged`, `sweep` (markers for pins of purged pages or maps, only once a purge marker exists; flagged copies only with their map; [ADR 0029](../../docs/adr/0029-maps-and-pins.md)) |
 | `marks()` → `Marks` | `apply`, `forget`, `add_copy` (another mark, false if its id was used), `bury`, `open_conflicts`, `sweep` (markers for marks of purged pages; one changed after the purge is kept as a conflict; [ADR 0019](../../docs/adr/0019-reading-marks.md)) |
 | `set_pictures(iter)` | What the app knows of each picture (state, size); a picture not listed is `NotYet` |
 | `picture_uses(image)`, `map_picture(page)` | Pages naming a picture (trashed maps and conflict copies count; the app purges a picture at zero); the picture a map names |
@@ -129,7 +129,7 @@ flowchart TD
   refused whole; a second template for one kind is skipped. `backup_meta_props.rs` round-trips
   every kind of metadata.
 
-- Pins (ADR 0029): a save or removal reaches memory only after the store accepted it. Trash hides a pin without writing. A purge of a page or map marks its pins, never a `conflict` copy; a pin whose page or map has not arrived is kept.
+- Pins (ADR 0029): a save or removal reaches memory only after the store accepted it. Trash hides a pin without writing. A purge of a page or map marks its pins, a `conflict` copy only with its map; a pin whose page or map has not arrived is kept.
 
 ## Tests
 

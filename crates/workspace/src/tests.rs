@@ -38,6 +38,7 @@ mod pins;
 mod pins_cascade;
 mod pins_props;
 mod pins_save;
+mod pins_shown;
 mod progress;
 mod props;
 mod purge_snapshots;
