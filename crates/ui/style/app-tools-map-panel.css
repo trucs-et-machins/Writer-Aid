@@ -163,3 +163,43 @@
   color: var(--md-sys-color-on-surface-variant);
   font: var(--wa-type-body-medium);
 }
+
+.wa-map__peek-title,
+.wa-map__peek-copy,
+.wa-map__summary,
+.wa-map__choice-title,
+.wa-map__row,
+.wa-map__row-name,
+.wa-map__row-page,
+.wa-map__row-note,
+.wa-map__facts dd {
+  overflow-wrap: anywhere;
+}
+
+.wa-toasts .wa-snackbar__text {
+  overflow-wrap: anywhere;
+}
+
+.wa-sheet:has(> .wa-sheet__close) {
+  position: relative;
+}
+
+.wa-sheet__close {
+  position: absolute;
+  inset-block-start: var(--wa-space-1);
+  inset-inline-end: var(--wa-space-1);
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--md-sys-color-on-surface-variant);
+  cursor: pointer;
+}
+
+.wa-map__choice-buttons .wa-btn {
+  overflow-wrap: anywhere;
+}
