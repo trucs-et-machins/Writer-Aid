@@ -3,28 +3,42 @@
 //! Reached from the wiki; its notes open at `/page/:id`. Pins open a card; the list of pins is
 //! there without a picture, and beside it on demand. `?pin=n` opens the card of the nth pin.
 
+pub mod actions;
+pub mod bar;
 pub mod canvas;
+pub mod draft;
+pub mod edit;
+pub mod form;
+pub mod frame;
 pub mod keys;
 pub mod labels;
 pub mod list;
 pub mod memory;
+pub mod moving;
 pub mod peek;
 pub mod picture;
 pub mod pin;
+pub mod placing;
 pub mod pointer;
+#[cfg(feature = "demo")]
+pub mod preview;
+pub mod settle;
+pub mod show;
 pub mod stage;
 pub mod state;
 pub mod words;
+pub mod words_edit;
 
 use leptos::prelude::{
-    Callback, ClassAttribute, Effect, ElementChild, Get, GetUntracked, GetValue, IntoAny, IntoView,
-    Memo, Set, SetValue, StoredValue, Track, With, component, view,
+    AddAnyAttr, Callback, ClassAttribute, Effect, ElementChild, Get, GetUntracked, GetValue,
+    IntoAny, IntoView, Memo, Set, SetValue, StoredValue, Track, Update, With, component, view,
 };
 use leptos_router::NavigateOptions;
 use leptos_router::hooks::{use_location, use_navigate, use_params_map};
 use wa_api::SyncStatus;
 use wa_domain::{PageId, Timestamp};
 
+use self::bar::EditBar;
 use self::canvas::MapCanvas;
 use self::list::PinList;
 use self::peek::Peek;
@@ -79,6 +93,9 @@ fn MapBody(id: PageId) -> impl IntoView {
     let state = MapState::new(id);
     reload(app, state, go);
     open_asked(state);
+    show::follow(state);
+    #[cfg(feature = "demo")]
+    preview::apply(state);
     let title = move || {
         state.loaded.with(|l| match l {
             Loaded::Found(view) => shown_title(&view.title),
@@ -100,7 +117,7 @@ fn actions(state: MapState, id: PageId) -> Option<impl IntoView> {
     let found = state.loaded.with(|l| matches!(l, Loaded::Found(_)));
     found.then(|| {
         view! {
-            <IconButton icon="format_list_bulleted" label=PINS pressed=state.list />
+            <IconButton icon="format_list_bulleted" label=PINS pressed=state.list on:click=move |_| state.list.update(|open| *open = !*open) />
             <a class="wa-btn wa-btn--text wa-map__notes" href=page_href(id)>{OPEN_NOTES}</a>
         }
     })
@@ -119,6 +136,7 @@ fn body(state: MapState) -> impl IntoView {
                 {move || picture_area(state)}
                 <Peek state=state />
             </div>
+            <EditBar state=state />
             {move || (state.list.get() || !state.has_picture()).then(|| view! { <PinList state=state /> })}
         }
         .into_any(),
