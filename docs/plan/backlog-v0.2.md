@@ -70,3 +70,4 @@
 | WB-71 | Pictures waiting for a purge (`local/picture-purges.json`) are not carried to the new generation by a re-key, so they stay and cost space | A removed picture goes, whatever happens meanwhile | S |
 | WB-72 | One damaged pin or page file stops a passphrase change; a damaged picture is skipped and listed instead | A damaged file never blocks a new passphrase | M |
 | WB-73 | ✓ Undo for a removed pin: a new pin from the same draft | A slip is easy to repair | S |
+| WB-74 | A picture imported but not yet set on its map when the vault locks stays as an unused encrypted copy (`crates/ui/src/screens/map/import/flow.rs`, `discard`); clear such leftovers at the next unlock | No wasted space | S |
