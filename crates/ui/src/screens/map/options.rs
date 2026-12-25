@@ -42,7 +42,7 @@ fn Options(
             {compact.then(|| view! { <MenuItem label=OPEN_NOTES icon="article" href=page_href(id) /> })}
             <MenuItem label=RENAME_MAP icon="edit" on:click=move |_| {
                 let title = rename::current(state).unwrap_or_default();
-                state.rename.begin(&title);
+                state.rename().begin(&title);
             } />
             {has.then(|| view! {
                 <MenuItem label=words::CHANGE icon="image" on:click=move |_| flow.ask(current_picture(state)) />

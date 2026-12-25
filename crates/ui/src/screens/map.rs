@@ -123,7 +123,7 @@ fn MapBody(id: PageId) -> impl IntoView {
     let on_title = Callback::new(move |()| {
         if state.is_found() {
             state
-                .rename
+                .rename()
                 .begin(&rename::current(state).unwrap_or_default());
         }
     });
