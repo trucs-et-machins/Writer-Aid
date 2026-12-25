@@ -10,6 +10,7 @@ use leptos::task::spawn_local;
 use wa_api::{ConfirmNewWords, GetNewWords};
 
 use super::rekey::{Flow, Stage};
+use super::remove_old::words::skipped_text;
 use crate::clock;
 use crate::components::{Button, ButtonStyle, FieldKind, TextField};
 use crate::screens::unlock::rules::PHRASE_WORDS;
@@ -59,6 +60,7 @@ pub fn NewWords(
     });
     view! {
         <p class="wa-dialog__body">"Your vault has a new key. These 24 words replace your old recovery words, which no longer open it. Write them on paper, in order, and keep it somewhere safe."</p>
+        {move || skipped_text(flow.status.get().skipped_images).map(|text| view! { <p class="wa-dialog__body">{text}</p> })}
         <WordGrid words=words />
         {move || flow.error.get().map(|text| view! { <p class="wa-attempt__error" role="alert">{text}</p> })}
         <label class="wa-check">
