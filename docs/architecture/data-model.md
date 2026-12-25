@@ -122,7 +122,7 @@ Links and the rank rule are in [links and ranks](links-and-ranks.md).
 - Permanent deletion replaces the page with `PageRecord::Gone(Tombstone)`, so the
   deletion reaches every device instead of looking like a page not synced yet. Each of its
   snapshots, relationships, marks and pins becomes a marker (`SnapshotRecord::Gone`,
-  `RelationRecord::Gone`, `MarkRecord::Gone`, `PinRecord::Gone`), also late ones; a pin copy flagged `conflict` is kept. A trashed page's relationships are only hidden.
+  `RelationRecord::Gone`, `MarkRecord::Gone`, `PinRecord::Gone`), also late ones; a pin copy flagged `conflict` of a purged page is kept, one on a purged map is not. A trashed page's relationships are only hidden.
 - The app never deletes a vault file; sync restores a missing one ([ADR 0012](../adr/0012-missing-is-not-deleted.md)).
   A tombstone wins; text it is not built on becomes a copy (purging those: [sync](sync.md)).
 - Each stored record has a `lineage` key naming the versions it is built on ([ADR 0013](../adr/0013-page-lineage.md)),

@@ -10,8 +10,8 @@
     `PageMeta.map: { image?: <image id> }`, an optional key written only on map pages. A
     page without it serializes exactly as before. Replacing the picture keeps the pins.
   - A pin is a record in `pins/<id>.wa`, envelope kind 9:
-    `{"state": "live", id, map, page, x, y, label?, conflict?, created, updated}` plus
-    unknown keys. `x` and `y` are integers in 0..=10 000, a fraction of the picture's width
+    `{"state": "live", id, map, page, x, y, label?, conflict?, of?, created, updated}` plus
+    unknown keys. `of` names the pin a conflict copy was made from. `x` and `y` are integers in 0..=10 000, a fraction of the picture's width
     and height. `label` is at most 80 characters, and is omitted when empty. `conflict` is
     written only when true.
   - Removal writes `{"state": "gone", id, deleted}` plus unknown keys, never a deletion
@@ -37,7 +37,9 @@
     `conflict`; a pin moved on one device while the other removed it unseen survives as a
     `conflict` copy; a removal made after seeing the move wins. A copy's id derives from the
     losing version, so every device makes the same copy and rounds settle. A version that
-    says the same edit (map, page, x, y, label) as the winner adds no copy.
+    says the same edit (map, page, x, y, label) as the winner adds no copy. A removed or saved
+    copy was dealt with: the same losing version makes none again, and an untouched copy that
+    loses against that removal or save adds none.
 - A version set aside in `local/conflicts/` is imported at the next unlock or round: a live
   pin the held one does not cover becomes a copy, and the set-aside file goes. A version set
   aside that nothing holds is stored as it was, with its lineage, so it stops blocking
@@ -71,8 +73,9 @@
 ## Rules for saving, removing and sweeping (PR 12)
 
 - A save or removal reaches memory only after the store accepted the write.
-- A save takes the draft the writer started from (map, page, x, y, label) as `base`; a held pin that differs answers `Conflict`. A save clears `conflict`.
-- Trash hides a pin without writing. A purge of its page or map marks it, except a `conflict` copy.
+- A save takes the draft the writer started from (map, page, x, y, label) as `base`; a held pin that differs answers `Conflict`, and so does a removal. A save clears `conflict` and `of`.
+- Trash hides a pin without writing. A purge of its page or map marks it, except a `conflict`
+  copy of a purged page. A purged map takes its copies too: there is no map to show them on.
 - The sweep marks only pins whose page or map has a purge marker; one that has not arrived yet stays.
 
 ## Purge of a picture (PR 16)
