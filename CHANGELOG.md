@@ -18,6 +18,7 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 - Long messages, such as the summary after an import, stay on screen long enough to read.
 - For contributors: pull request checks finish sooner, and every pull request gets a quick Windows check.
 - CI: cargo-deny 0.22.3, and a faster check that golden fixtures are only ever added.
+- For contributors: pnpm 12.29.0, which fixes a critical flaw in the tool that installs the editor's packages (GHSA-jg5c-8mvg-5wph). The app itself was not affected.
 
 ## 0.6.1 — 2026-12-21
 
