@@ -2,11 +2,11 @@
 //!
 //! The steps run in order; a conflict stops them and reads the map again, so nothing is
 //! overwritten. A choice that removes a pin says so with Undo, which brings that pin back as an
-//! ordinary pin.
+//! ordinary pin. On a phone the card closes, for it would cover that message.
 
 use leptos::prelude::{
     AddAnyAttr, AriaAttributes, ClassAttribute, CollectView, ElementChild, Get, GetValue,
-    GlobalAttributes, IntoView, Memo, StoredValue, With, component, view,
+    GlobalAttributes, IntoView, Memo, Set, StoredValue, With, component, view,
 };
 use leptos::task::spawn_local;
 use wa_api::{ApiError, PinDraft, PinView};
@@ -14,6 +14,7 @@ use wa_domain::PageId;
 
 use super::{Keep, Step, choices, other_of, remove_call, removed_draft, save_call, steps_for};
 use crate::components::{Button, ButtonStyle};
+use crate::screens::graph::stage::phone;
 use crate::screens::map::edit::{self, Editing, restore, view_draft};
 use crate::screens::map::state::MapState;
 use crate::screens::map::words_edit::{
@@ -102,7 +103,12 @@ pub fn run(app: AppState, state: MapState, keep: Keep, copy: &PinView) {
         state.edit.release();
         changes::bump();
         match outcome {
-            Ok(()) => finished(app, state.edit, state.id, keep, removed),
+            Ok(()) => {
+                if phone() {
+                    let _gone: Option<_> = state.peek.try_set(None);
+                }
+                finished(app, state.edit, state.id, keep, removed);
+            },
             Err(ApiError::Conflict) => app.toasts.show(CHANGED),
             Err(error) => app.toasts.error(&error),
         }
