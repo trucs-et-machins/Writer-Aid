@@ -52,5 +52,13 @@
       matchManagers: ["github-actions"],
       groupName: "GitHub Actions",
     },
+    {
+      description: "Maven Central rate-limits Renovate's shared servers, which ends the whole run: use Google's mirror.",
+      matchDatasources: ["maven"],
+      registryUrls: [
+        "https://dl.google.com/android/maven2/",
+        "https://maven-central.storage-download.googleapis.com/maven2/",
+      ],
+    },
   ],
 }

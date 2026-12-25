@@ -79,3 +79,6 @@ Work on GitHub only through pull requests; never push to `main`. Read `AGENTS.md
 2. Settings → Code security: keep **Dependabot alerts** on; turn **Dependabot security
    updates** off (Renovate proposes the fixes).
 3. Repository rulesets: see [GitHub settings](github-settings.md).
+
+Renovate looks up Android packages on Google's mirror of Maven Central: Central rate-limits
+Renovate's shared servers, and one refusal ends the whole run. The Android build is unchanged.

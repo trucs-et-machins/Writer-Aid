@@ -20,6 +20,7 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 - CI: cargo-deny 0.22.3, and a faster check that golden fixtures are only ever added.
 - For contributors: pnpm 12.29.0, which fixes a critical flaw in the tool that installs the editor's packages (GHSA-jg5c-8mvg-5wph). The app itself was not affected.
 - For contributors: serde 1.0.230 replaces the yanked 1.0.229, so its three advisory exceptions are gone.
+- For contributors: Renovate looks up Android packages on Google's mirror of Maven Central, whose rate limit stopped its runs.
 
 ## 0.6.1 — 2026-12-21
 
