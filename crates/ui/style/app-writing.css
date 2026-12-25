@@ -80,6 +80,22 @@
   box-shadow: 0 2px 0 var(--md-sys-color-primary);
 }
 
+.wa-page-bar__map {
+  min-height: 48px;
+  white-space: nowrap;
+}
+
+@media (max-width: 599px) {
+  .wa-page-bar__map {
+    min-width: 48px;
+    padding-inline: var(--wa-space-2);
+  }
+
+  .wa-page-bar__map-label {
+    display: none;
+  }
+}
+
 .wa-page-bar__actions {
   flex: none;
 }

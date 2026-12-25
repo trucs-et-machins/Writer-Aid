@@ -2051,3 +2051,75 @@ name = "about-dark-phone"
 route = "/settings?section=about"
 theme = "dark"
 viewport = "phone"
+
+[[shot]]
+name = "maps-wiki-light-desktop"
+route = "/wiki"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "maps-wiki-light-phone"
+route = "/wiki"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "maps-details-light-desktop"
+route = "/page/demo:maren"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "maps-details-light-phone"
+route = "/page/demo:maren?details"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "maps-page-light-desktop"
+route = "/page/demo:harbour_map"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "maps-page-light-phone"
+route = "/page/demo:harbour_map"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "maps-wiki-dark-desktop"
+route = "/wiki"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "maps-wiki-dark-phone"
+route = "/wiki"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "maps-details-dark-desktop"
+route = "/page/demo:maren"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "maps-details-dark-phone"
+route = "/page/demo:maren?details"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "maps-page-dark-desktop"
+route = "/page/demo:harbour_map"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "maps-page-dark-phone"
+route = "/page/demo:harbour_map"
+theme = "dark"
+viewport = "phone"

@@ -7,9 +7,9 @@ page shows how the pieces fit.
 
 | Route / place | Module | What |
 |---|---|---|
-| `/page/:id` | `screens/page.rs` | Top bar (`bar`), sheet (`sheet/`), editor, details (`details/`), thumb bar (`thumbs`) |
+| `/page/:id` | `screens/page.rs` | Top bar (`bar`, "Open map" on maps), sheet (`sheet/`), editor, details (`details/`), thumb bar (`thumbs`) |
 | list pane, `/binder` | `screens/binder.rs` | `BinderPane` tree (`tree`, `row`, `menu/`, `actions`); `BinderScreen` outline on wide windows |
-| list pane, `/wiki` | `screens/wiki.rs` | `WikiPane` by kind; `WikiScreen` card grid (`cards`) on wide windows |
+| list pane, `/wiki` | `screens/wiki.rs` | `WikiPane` by kind; `WikiScreen` card grid (`cards`) on wide windows; Maps group always listed (`maps.rs`: rows and cards open `/map/:id`, pin count, hint) |
 | `/read?from=<id>`, `/read` | `screens/read.rs` | Reading view: `text` (pieces tied to body bytes), `pager` (CSS columns, page per session), `select` (DOM selection → byte range), `dialog` (reading kinds, then Setup and Payoff; `story` picks a payoff's setup); demo `&mark` opens the dialog, `&mark=payoff` on a Payoff |
 | `/marks` | `screens/marks.rs` | Revision queue (reading kinds): filters by kind, chapter, open/done; a row opens `/page/:id?at=` |
 | `/ledger` | `screens/ledger.rs` | Setups and payoffs: open, paid off ("Ch. 2 → Ch. 5"), payoffs without a setup; words in `text`; each end opens `/page/:id?at=`; from the Desk menu and the queue's bar |
@@ -58,12 +58,11 @@ page shows how the pieces fit.
   windows, and on any window while the keyboard is up; it sits on `--wa-keyboard-inset` +
   `--wa-inset-bottom` and hides the bottom bar. With the keyboard up only the text and the bar
   show; a window under 400 px tall (a phone in landscape) also hides the page bar.
-- Details › "Mentioned" (`details/mentions.rs`): on wiki pages the scenes first
-  (`appearances.rs`, `page.appearances`, reloaded on `changes` and title or alias edits), with
-  Link / Link all (`mentions.link`; refused while that scene has unsaved text) and an Undo that
-  is a plain `page.save_text`; then the other linking pages. `?details` opens the sheet on phones.
-- Ignored harvester names live in memory (`names::ignore`); `SessionGuard` forgets them on
-  lock. Never in settings: names are writing and `settings.json` is plain text.
+- Details › "Mentioned" (`details/mentions.rs`): wiki scenes first (`appearances.rs`, Link /
+  Link all, Undo as `page.save_text`), then linking pages. `?details` opens the sheet on phones.
+- Details › "On maps" (`details/maps.rs`): `pin.on_page` per map; a pin links to
+  `/map/:id?show=<pin>`; a copy to settle is marked; hidden when on no map.
+- Ignored harvester names live in memory (`names::ignore`); `SessionGuard` forgets them on lock.
 - `details/relations/`: the Relationships section (both ways: "Iris — sister of" on Maren's
   page), its dialog (`editor.rs`, the sheet's `Picker` finds the other page) and the pure
   form (`form.rs`: direction kept, ready-made pairs).
