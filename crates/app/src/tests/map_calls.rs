@@ -27,7 +27,7 @@ fn a_first_pin_asks_about_older_devices_before_any_write() {
         anyway: false,
     });
     assert!(
-        matches!(refused, Err(ApiError::OldDevices { .. })),
+        matches!(&refused, Err(ApiError::OldDevices { devices }) if !devices.is_empty()),
         "{refused:?}"
     );
     assert!(!device.vault_dir().join("pins").exists(), "no pin file");

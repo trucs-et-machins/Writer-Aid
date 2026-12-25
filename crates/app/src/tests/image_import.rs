@@ -109,7 +109,7 @@ fn the_import_call_is_open_to_the_writer_and_asks_about_older_devices_first() {
         anyway: false,
     });
     assert!(
-        matches!(asked, Err(ApiError::OldDevices { .. })),
+        matches!(&asked, Err(ApiError::OldDevices { devices }) if !devices.is_empty()),
         "{asked:?}"
     );
     assert_eq!(blob_count(&device), 0, "no blob written");
