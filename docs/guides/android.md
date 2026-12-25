@@ -2,7 +2,7 @@
 
 ```mermaid
 flowchart LR
-    U["trunk build --release (crates/ui)"] --> R["cargo: libwa_app_lib.so per ABI"]
+    U["trunk build (crates/ui; debug: ui-debug profile, release: release)"] --> R["cargo: libwa_app_lib.so per ABI"]
     R --> G["Gradle (crates/app/gen/android)"] --> A["APK"]
     A -->|"adb install -r"| P["emulator or phone"]
 ```
@@ -15,7 +15,7 @@ The xtask sets the three variables when they are missing. See [getting started](
 
 | Command | What it does |
 |---|---|
-| `cargo xtask android build` | UI with `trunk build --release`, then a universal debug APK for x86_64 + aarch64 |
+| `cargo xtask android build` | UI with `trunk build --release --cargo-profile ui-debug` (release-like, no LTO), then a universal debug APK for x86_64 + aarch64 |
 | `cargo xtask android install` | `adb install -r` of the newest **debug** APK under `crates/app/gen/android/app/build/outputs/apk/` |
 | `cargo xtask android run` | Boots `wa_phone` if no device is up, installs, launches |
 | `cargo xtask android shot NAME` | Screenshot to `target/shots/android-NAME.png` |
@@ -100,7 +100,7 @@ manifest, `KeystorePlugin.kt`, `UnlockKey.kt` and `res/xml/data_extraction_rules
 
 | Symptom | Fix |
 |---|---|
-| `beforeBuildCommand ... failed` | The UI does not compile: `cd crates/ui && trunk build --release` shows why |
+| `beforeBuildCommand ... failed` | The UI does not compile: `cd crates/ui && trunk build --release --cargo-profile ui-debug` (debug) or `trunk build --release` (release) shows why |
 | `no devices/emulators found` | `cargo xtask android run` boots `wa_phone`; on a phone, accept the USB debugging prompt |
 | `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | The installed app has another signature (debug vs release key). Uninstalling deletes its data: sync first |
 | Black screenshots or recents | Privacy shield on: switch it off in Settings, then leave the app and come back |

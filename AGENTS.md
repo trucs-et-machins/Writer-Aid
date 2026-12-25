@@ -45,7 +45,7 @@ Rust everywhere, except one small TypeScript module wrapping the CodeMirror edit
 | Task | Command |
 |---|---|
 | Fast check before a commit | `cargo xtask quick` |
-| Everything CI runs | `cargo xtask ci` |
+| Everything CI runs | `cargo xtask ci`; CI also builds the release interface in the Clippy (wasm) job (not in `ci`) |
 | UI in a browser with demo data | `cargo xtask demo` |
 | Desktop app in dev mode | `cargo tauri dev` (run inside `crates/app`) |
 | Screenshots for review | `cargo xtask shots` |

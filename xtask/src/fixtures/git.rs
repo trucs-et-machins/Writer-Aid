@@ -1,8 +1,9 @@
 //! The few git questions the fixture gate asks, about the repository at a given root.
 
 use std::collections::BTreeMap;
+use std::io::Write as _;
 use std::path::Path;
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
 
 /// What to do when the history is missing.
 const FETCH: &str = "the fixture gate needs the full git history: run `git fetch --unshallow` \
@@ -81,24 +82,46 @@ pub(super) fn commits(root: &Path) -> Result<Vec<Commit>, String> {
     Ok(found)
 }
 
-/// The object ids of the files under `paths` in `commit`, by path.
-pub(super) fn blobs(
-    root: &Path,
-    commit: &str,
-    paths: &[&str],
-) -> Result<BTreeMap<String, String>, String> {
-    let mut args = vec!["ls-tree", "-r", "-z", "--full-tree", commit, "--"];
+/// What one commit changed under some paths: each path with its new object id, `None` when
+/// it was deleted.
+pub(super) type Changes = Vec<(String, Option<String>)>;
+
+/// What every commit reachable from HEAD changed under `paths`, against its first parent (or
+/// nothing, for a root commit), in one `git log`. A commit that is missing changed nothing.
+pub(super) fn changes(root: &Path, paths: &[&str]) -> Result<BTreeMap<String, Changes>, String> {
+    let mut args = vec![
+        "log",
+        "--raw",
+        "-z",
+        "--no-abbrev",
+        "--no-renames",
+        "--no-color",
+        "--no-show-signature",
+        "--root",
+        "--full-history",
+        "--diff-merges=first-parent",
+        "--format=%x01%H",
+        "HEAD",
+        "--",
+    ];
     args.extend(paths);
     let listed = text(root, &args)?;
     let mut found = BTreeMap::new();
-    for record in listed.split('\0').filter(|record| !record.is_empty()) {
-        let Some((info, path)) = record.split_once('\t') else {
-            return Err(format!(
-                "unexpected `git ls-tree` output in commit {commit}"
-            ));
-        };
-        let id = info.split_whitespace().nth(2).unwrap_or_default();
-        found.insert(path.to_owned(), id.to_owned());
+    for chunk in listed.split('\x01').filter(|chunk| !chunk.is_empty()) {
+        let mut fields = chunk.split('\0').map(str::trim);
+        let id = fields.next().unwrap_or_default().to_owned();
+        let mut changed = Vec::new();
+        while let Some(info) = fields.next() {
+            if info.is_empty() {
+                continue;
+            }
+            let (Some(path), Some(blob)) = (fields.next(), info.split_whitespace().nth(3)) else {
+                return Err(format!("unexpected `git log` output in commit {id}"));
+            };
+            let deleted = info.ends_with('D');
+            changed.push((path.to_owned(), (!deleted).then(|| blob.to_owned())));
+        }
+        found.insert(id, changed);
     }
     Ok(found)
 }
@@ -128,12 +151,50 @@ pub(super) fn show(root: &Path, commit: &str, path: &str) -> Result<Option<Vec<u
     }
 }
 
-/// The files under the folder `prefix` (ending in `/`) in `commit`.
-pub(super) fn files_at(root: &Path, commit: &str, prefix: &str) -> Result<Vec<String>, String> {
-    Ok(lines(&text(
+/// The object ids of the files under the folder `prefix` (ending in `/`) in `commit`.
+pub(super) fn ids_at(
+    root: &Path,
+    commit: &str,
+    prefix: &str,
+) -> Result<BTreeMap<String, String>, String> {
+    let listed = text(
         root,
-        &["ls-tree", "-r", "--name-only", commit, "--", prefix],
-    )?))
+        &["ls-tree", "-r", "-z", "--full-tree", commit, "--", prefix],
+    )?;
+    let mut found = BTreeMap::new();
+    for record in listed.split('\0').filter(|record| !record.is_empty()) {
+        let (info, path) = record
+            .split_once('\t')
+            .ok_or_else(|| format!("unexpected `git ls-tree` output in commit {commit}"))?;
+        let id = info.split_whitespace().nth(2).unwrap_or_default();
+        found.insert(path.to_owned(), id.to_owned());
+    }
+    Ok(found)
+}
+
+/// The object id git would give each file in `paths` (relative to `root`), byte for byte.
+pub(super) fn ids_on_disk(root: &Path, paths: &[String]) -> Result<Vec<String>, String> {
+    if paths.is_empty() {
+        return Ok(Vec::new());
+    }
+    let fail = |error: std::io::Error| format!("cannot run git: {error}");
+    let mut child = Command::new("git")
+        .args(["hash-object", "--no-filters", "--stdin-paths"])
+        .current_dir(root)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .map_err(fail)?;
+    let mut input = paths.join("\n");
+    input.push('\n');
+    if let Some(mut stdin) = child.stdin.take() {
+        stdin.write_all(input.as_bytes()).map_err(fail)?;
+    }
+    let out = child.wait_with_output().map_err(fail)?;
+    if !out.status.success() {
+        return Err(format!("`git hash-object` failed: {}", out.status));
+    }
+    Ok(lines(&String::from_utf8_lossy(&out.stdout)))
 }
 
 /// Files under `prefix` that git does not track, ignored ones included.

@@ -65,12 +65,24 @@ pub(super) fn walk(root: &Path) -> Result<Past, String> {
     Ok(past)
 }
 
-/// What each commit holds of the fixtures, the manifest and `RELEASED`.
+/// What each commit holds of the fixtures, the manifest and `RELEASED`: its first parent's
+/// files with its own changes on top, all read in one pass.
 fn read(root: &Path, commits: &[git::Commit]) -> Result<BTreeMap<String, Held>, String> {
+    let changes = git::changes(root, &[FOLDER, CODE])?;
     let mut texts: BTreeMap<String, String> = BTreeMap::new();
+    let mut trees: BTreeMap<&str, BTreeMap<String, String>> = BTreeMap::new();
     let mut held = BTreeMap::new();
-    for (id, _) in commits {
-        let mut files = git::blobs(root, id, &[FOLDER, CODE])?;
+    for (id, parents) in commits {
+        let first = parents
+            .first()
+            .and_then(|parent| trees.get(parent.as_str()));
+        let mut files = first.cloned().unwrap_or_default();
+        for (path, blob) in changes.get(id).into_iter().flatten() {
+            match blob {
+                Some(blob) => files.insert(path.clone(), blob.clone()),
+                None => files.remove(path),
+            };
+        }
         let mut text = |path: &str| -> Result<String, String> {
             let Some(blob) = files.get(path) else {
                 return Ok(String::new());
@@ -83,6 +95,7 @@ fn read(root: &Path, commits: &[git::Commit]) -> Result<BTreeMap<String, Held>, 
         };
         let pins = pins(&text(CODE)?).unwrap_or_default();
         let manifest = text(MANIFEST)?;
+        trees.insert(id, files.clone());
         files.retain(|path, _| path != CODE && path != MANIFEST);
         held.insert(
             id.clone(),

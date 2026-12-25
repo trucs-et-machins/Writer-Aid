@@ -33,7 +33,7 @@ Installs the pinned tools (`trunk`, `tauri-cli`, `wasm-bindgen-cli`, `cargo-deny
 | UI in a browser with demo data | `cargo xtask demo` |
 | Desktop app (dev mode) | `cd crates/app && cargo tauri dev` |
 | Quick check before a commit | `cargo xtask quick` |
-| Everything CI runs | `cargo xtask ci` |
+| Everything CI runs | `cargo xtask ci`; CI also builds the release interface in the Clippy (wasm) job (not in `ci`) |
 | Screenshots for review | `cargo xtask shots` |
 
 ## 4. Android emulator
@@ -48,8 +48,9 @@ Debug builds cannot open a real vault. For your phone, use `cargo xtask android 
 
 ## Windows and macOS (desktop)
 
-Development happens on Linux; these builds are checked by `cross-platform.yml` (on every push to `main`; run it by
-hand, or label a pull request `cross-platform`). Both use the same `cargo` commands.
+Development happens on Linux; these builds are checked by `ci.yml` (Windows clippy, on every pull request and push)
+and `cross-platform.yml` (the Windows tests and macOS clippy and tests, on every push to `main`, by hand, or on pull
+requests labelled `cross-platform`). All use the same `cargo` commands.
 Installable packages for every system, without a release: Actions → **Package check**
 ([releases](releases.md)).
 

@@ -88,12 +88,13 @@ fn fixture(root: &Path, name: &str, added: Option<&String>) -> Result<Vec<String
         .iter()
         .map(|path| format!("{path} is not tracked: commit it, or remove it"))
         .collect();
-    let then: BTreeSet<String> = git::files_at(root, added, &folder)?.into_iter().collect();
-    let now: BTreeSet<String> = git::files_on_disk(root, &folder).into_iter().collect();
-    for path in then.union(&now) {
-        let old = git::show(root, added, path)?;
-        let new = std::fs::read(root.join(path)).ok();
-        if old != new {
+    let then = git::ids_at(root, added, &folder)?;
+    let on_disk = git::files_on_disk(root, &folder);
+    let ids = git::ids_on_disk(root, &on_disk)?;
+    let now: BTreeMap<&String, &String> = on_disk.iter().zip(&ids).collect();
+    let paths: BTreeSet<&String> = then.keys().chain(now.keys().copied()).collect();
+    for path in paths {
+        if then.get(path) != now.get(path).copied() {
             wrong.push(format!("{path} differs from commit {added}"));
         }
     }
