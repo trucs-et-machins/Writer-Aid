@@ -11,9 +11,12 @@ use leptos::task::spawn_local;
 use wa_api::{GetPage, PinView};
 use wa_domain::PageId;
 
+use super::actions::PinActions;
+use super::settle::{copy_waiting, view::KeepChoices};
 use super::state::MapState;
 use super::words::{CLOSE, CONFLICT, OPEN_PAGE, gone, heading};
-use crate::components::{BottomSheet, IconButton};
+use super::words_edit::{COPY_WAITS, OPEN_COPY};
+use crate::components::{BottomSheet, Button, ButtonStyle, IconButton};
 use crate::screens::graph::preview::preview;
 use crate::screens::graph::stage::phone;
 use crate::screens::search::kit::page_href;
@@ -92,7 +95,9 @@ fn body(state: MapState, pin: PinView) -> impl IntoView {
     let page = pin.page;
     let reason = pin.gone.map(gone);
     let conflict = pin.conflict;
-    let page_title = pin.page_title;
+    let shows_page = !pin.label.trim().is_empty();
+    let page_title = pin.page_title.clone();
+    let waiting = copy_waiting(&state.pins(), pin.id);
     let facts = move || {
         state.preview.with(|p| {
             p.as_ref()
@@ -100,18 +105,24 @@ fn body(state: MapState, pin: PinView) -> impl IntoView {
                 .map(|(_, shown)| (shown.kind.clone(), shown.summary.clone()))
         })
     };
+    let copy = pin;
     view! {
         <div class="wa-map__peek-body">
             {conflict.then(|| view! { <p class="wa-map__peek-copy">{CONFLICT}</p> })}
             <dl class="wa-map__facts">
-                <dt>"Page"</dt>
-                <dd>{page_title}</dd>
+                {shows_page.then(|| view! { <dt>"Page"</dt><dd>{page_title}</dd> })}
                 {move || facts().map(|(kind, _)| view! { <dt>"Kind"</dt><dd>{kind}</dd> })}
             </dl>
             {move || facts().map(|(_, summary)| (!summary.is_empty()).then(|| view! { <p class="wa-map__summary">{summary}</p> }))}
             {reason.map(|text| view! { <p class="wa-map__peek-copy wa-map__peek-gone">{text}</p> })}
+            {waiting.map(|id| view! {
+                <p class="wa-map__peek-copy">{COPY_WAITS}</p>
+                <Button variant=ButtonStyle::Tonal on:click=move |_| state.peek.set(Some(id))>{OPEN_COPY}</Button>
+            })}
             <div class="wa-map__peek-actions">
                 {reason.is_none().then(|| view! { <a class="wa-btn wa-btn--filled" href=page_href(page)>{OPEN_PAGE}</a> })}
+                {conflict.then(|| view! { <KeepChoices state=state copy=copy.clone() /> })}
+                <PinActions state=state pin=copy.clone() />
             </div>
         </div>
     }

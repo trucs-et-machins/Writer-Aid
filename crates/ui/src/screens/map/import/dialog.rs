@@ -46,7 +46,7 @@ pub fn ImportDialog(
 /// "Add a picture".
 fn headline(flow: ImportFlow) -> &'static str {
     let asked = matches!(flow.step.get(), Step::Ask);
-    let has = flow.state.loaded.with(|loaded| {
+    let has = flow.state().loaded.with(|loaded| {
         matches!(loaded, Loaded::Found(view) if view.picture.is_some_and(|picture| picture.state != PictureState::Removed))
     });
     if asked || has {

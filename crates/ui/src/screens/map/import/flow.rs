@@ -79,7 +79,7 @@ pub fn import_picked(flow: ImportFlow, token: String, anyway: bool) {
 fn set_on_map(flow: ImportFlow, mine: u32, imported: ImportedImage) {
     flow.set_pending(Some(imported.id));
     let call = MapSetImage {
-        id: flow.state.id,
+        id: flow.state().id,
         base: flow.base(),
         image: imported.id,
     };
@@ -111,8 +111,8 @@ fn set_on_map(flow: ImportFlow, mine: u32, imported: ImportedImage) {
 /// Takes the picture off the map; its pins stay. A conflict reloads the map and says so.
 pub fn remove(flow: ImportFlow) {
     let call = MapRemoveImage {
-        id: flow.state.id,
-        base: current_picture(flow.state),
+        id: flow.state().id,
+        base: current_picture(flow.state()),
     };
     let app = flow.app();
     spawn_local(async move {

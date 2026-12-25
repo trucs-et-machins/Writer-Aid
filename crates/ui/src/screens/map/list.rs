@@ -8,6 +8,7 @@ use wa_api::PinView;
 
 use super::state::MapState;
 use super::words::{CONFLICT, NO_PINS, gone, heading};
+use crate::components::Icon;
 
 /// The map's pins, one button each.
 #[component]
@@ -38,10 +39,23 @@ fn row(state: MapState, pin: PinView) -> impl IntoView {
         .map(|title| format!("On {title}"));
     let reason = pin.gone.map(gone);
     let copy = pin.conflict.then_some(CONFLICT);
+    let icon = if pin.conflict {
+        "sync_problem"
+    } else if pin.gone.is_some() {
+        "cloud_off"
+    } else {
+        ""
+    };
     view! {
         <li>
-            <button type="button" class="wa-map__row" on:click=move |_| state.peek.set(Some(id))>
-                <span class="wa-map__row-name">{name}</span>
+            <button type="button" class="wa-map__row" on:click=move |_| {
+                state.peek.set(Some(id));
+                state.edit.centre.set(Some(id));
+            }>
+                <span class="wa-map__row-name">
+                    {(!icon.is_empty()).then(|| view! { <Icon name=icon /> })}
+                    {name}
+                </span>
                 {page.map(|text| view! { <span class="wa-map__row-page">{text}</span> })}
                 {reason.map(|text| view! { <span class="wa-map__row-note">{text}</span> })}
                 {copy.map(|text| view! { <span class="wa-map__row-note">{text}</span> })}

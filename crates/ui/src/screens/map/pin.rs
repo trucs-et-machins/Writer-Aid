@@ -19,7 +19,7 @@ pub const TARGET: f64 = 48.0;
 /// The tip of the pin inside its target: the point it marks.
 pub const TIP: Point = (24.0, 40.0);
 /// The head of the pin, drawn as a teardrop whose tip is [`TIP`].
-const MARK: &str = "M24 40C20 34 14 28 14 19A10 10 0 0 1 34 19C34 28 28 34 24 40Z";
+pub const MARK: &str = "M24 40C20 34 14 28 14 19A10 10 0 0 1 34 19C34 28 28 34 24 40Z";
 
 /// How a pin looks beyond the plain marker.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -28,6 +28,20 @@ pub struct Look {
     pub gone: bool,
     /// A copy kept from a conflict: drawn with a ring.
     pub conflict: bool,
+    /// Whether it is one of the pins being chosen between, or the one being moved.
+    pub focus: Focus,
+}
+
+/// What a pin is part of right now.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Focus {
+    /// Nothing special.
+    #[default]
+    Plain,
+    /// One of the two pins a conflict is chosen between: highlighted.
+    Pair,
+    /// The pin being moved: drawn faded, its provisional copy is what moves.
+    Moving,
 }
 
 /// A pin as drawn: where its tip is on the stage, what it says and how it looks.
@@ -59,10 +73,29 @@ pub fn spots(pins: &[PinView], camera: Camera, size: Point, extent: Point) -> Ve
                 look: Look {
                     gone: pin.gone.is_some(),
                     conflict: pin.conflict,
+                    ..Look::default()
                 },
             }
         })
         .collect()
+}
+
+/// Marks the pins that are open with their partner (`pair`) or being moved (`moving`).
+pub fn mark(
+    spots: &mut [Spot],
+    open: Option<PinId>,
+    partner: Option<PinId>,
+    moving: Option<PinId>,
+) {
+    for spot in spots {
+        spot.look.focus = if Some(spot.id) == moving {
+            Focus::Moving
+        } else if partner.is_some() && (Some(spot.id) == partner || Some(spot.id) == open) {
+            Focus::Pair
+        } else {
+            Focus::Plain
+        };
+    }
 }
 
 /// The top left corner of a pin's target, so that its tip sits on `at`.
@@ -91,6 +124,8 @@ pub fn PinButton(
             data-n=n
             class:wa-map__pin--gone=move || spot().is_some_and(|s| s.look.gone)
             class:wa-map__pin--conflict=move || spot().is_some_and(|s| s.look.conflict)
+            class:wa-map__pin--pair=move || spot().is_some_and(|s| s.look.focus == Focus::Pair)
+            class:wa-map__pin--moving=move || spot().is_some_and(|s| s.look.focus == Focus::Moving)
             style=move || spot().map(|s| {
                 let (x, y) = anchor(s.at);
                 format!("left:{x}px;top:{y}px")

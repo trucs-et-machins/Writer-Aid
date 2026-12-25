@@ -30,30 +30,33 @@ pub fn down(event: &PointerEvent, at: Stage) {
         .update_value(|p| p.press(event.pointer_id(), point, None, finger));
 }
 
-/// A pointer moves: a press drags the picture or pinches it.
-pub fn moved(event: &PointerEvent, at: Stage) {
+/// Tracks a moved pointer: the gesture it makes, if the press is one (`None` for a hover).
+pub fn track(event: &PointerEvent, at: Stage) -> Option<Gesture> {
     if !at.pointers.with_value(Pointers::pressed) {
-        return;
+        return None;
     }
     let (x, y) = at_pointer(event, at);
-    let Some(gesture) = at
+    let gesture = at
         .pointers
         .try_update_value(|p| p.track(event.pointer_id(), x, y))
-        .flatten()
-    else {
-        return;
-    };
+        .flatten()?;
     if let Some(el) = at.node.get_untracked() {
         let _kept = el.set_pointer_capture(event.pointer_id());
     }
-    match gesture {
-        Gesture::Pinch(factor, middle, dx, dy) => {
+    Some(gesture)
+}
+
+/// A pointer moves: a press drags the picture or pinches it.
+pub fn moved(event: &PointerEvent, at: Stage) {
+    match track(event, at) {
+        Some(Gesture::Pinch(factor, middle, dx, dy)) => {
             let size = at.size.get_untracked();
             at.fitted.set_value(false);
             at.camera
                 .update(|c| *c = c.pan(dx, dy).zoom(factor, middle, size, at.scales));
         },
-        Gesture::Pan(dx, dy) | Gesture::Link(dx, dy) => at.pan(dx, dy),
+        Some(Gesture::Pan(dx, dy) | Gesture::Link(dx, dy)) => at.pan(dx, dy),
+        None => {},
     }
 }
 

@@ -11,6 +11,7 @@ use leptos::task::spawn_local;
 use wa_api::{ApiError, GetImage, GetPage, ImageData, MapGet, MapPicture, MapView, PictureState};
 use wa_domain::{ImageId, PageId, PinId, builtin};
 
+use super::edit::Editing;
 use crate::state::AppState;
 
 /// The map as read: not yet, not here, or with its picture and pins.
@@ -69,6 +70,8 @@ pub struct MapState {
     pub asked: StoredValue<u32>,
     /// The picture last asked for: its id and state.
     pub key: StoredValue<Option<(ImageId, PictureState)>>,
+    /// The pin editing state: placing, moving, the pin form.
+    pub edit: Editing,
 }
 
 impl MapState {
@@ -83,6 +86,7 @@ impl MapState {
             preview: RwSignal::new(None),
             asked: StoredValue::new(0),
             key: StoredValue::new(None),
+            edit: Editing::new(),
         }
     }
 

@@ -28,8 +28,8 @@ pub use dialog::ImportDialog;
 pub struct ImportFlow {
     /// The app's shared handles, kept behind a handle so the flow stays small to copy.
     pub app_handle: StoredValue<AppState, LocalStorage>,
-    /// The map whose picture changes.
-    pub state: MapState,
+    /// The map whose picture changes, behind a handle for the same reason.
+    pub map: StoredValue<MapState>,
     /// What the dialog shows.
     pub step: RwSignal<Step>,
     /// Whether the dialog is open.
@@ -68,7 +68,7 @@ impl ImportFlow {
     pub fn new(app: AppState, state: MapState) -> Self {
         let flow = Self {
             app_handle: StoredValue::new_local(app),
-            state,
+            map: StoredValue::new(state),
             step: RwSignal::new(Step::Closed),
             open: RwSignal::new(false),
             older: RwSignal::new(false),
@@ -89,11 +89,11 @@ impl ImportFlow {
                 return true;
             }
             let read = self
-                .state
+                .state()
                 .loaded
                 .with(|loaded| matches!(loaded, Loaded::Found(_)));
             if read {
-                self.set_base(current_picture(self.state));
+                self.set_base(current_picture(self.state()));
                 if matches!(step, Step::Older(_)) {
                     self.hold_token(preview::PREVIEW_TOKEN.to_owned());
                 }
@@ -152,6 +152,11 @@ impl ImportFlow {
         self.hold
             .try_update_value(|hold| hold.pending.take())
             .flatten()
+    }
+
+    /// The map whose picture changes.
+    pub fn state(self) -> MapState {
+        self.map.get_value()
     }
 
     /// The app's shared handles.
