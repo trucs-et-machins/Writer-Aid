@@ -2051,3 +2051,123 @@ name = "about-dark-phone"
 route = "/settings?section=about"
 theme = "dark"
 viewport = "phone"
+
+[[shot]]
+name = "lost-one-light-phone"
+route = "/settings?rekey=lost&section=security"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "lost-one-light-desktop"
+route = "/settings?rekey=lost&section=security"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "lost-one-dark-phone"
+route = "/settings?rekey=lost&section=security"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "lost-one-dark-desktop"
+route = "/settings?rekey=lost&section=security"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "lost-many-light-phone"
+route = "/settings?rekey=lost-many&section=security"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "lost-many-light-desktop"
+route = "/settings?rekey=lost-many&section=security"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "lost-many-dark-phone"
+route = "/settings?rekey=lost-many&section=security"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "lost-many-dark-desktop"
+route = "/settings?rekey=lost-many&section=security"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "lost-notcopied-light-phone"
+route = "/settings?rekey=notcopied&section=security"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "lost-notcopied-light-desktop"
+route = "/settings?rekey=notcopied&section=security"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "lost-notcopied-dark-phone"
+route = "/settings?rekey=notcopied&section=security"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "lost-notcopied-dark-desktop"
+route = "/settings?rekey=notcopied&section=security"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "lost-skipped-light-phone"
+route = "/settings?rekey=skipped&section=security"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "lost-skipped-light-desktop"
+route = "/settings?rekey=skipped&section=security"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "lost-skipped-dark-phone"
+route = "/settings?rekey=skipped&section=security"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "lost-skipped-dark-desktop"
+route = "/settings?rekey=skipped&section=security"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "older-import-light-phone"
+route = "/settings?backup=older&section=export"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "older-import-light-desktop"
+route = "/settings?backup=older&section=export"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "older-import-dark-phone"
+route = "/settings?backup=older&section=export"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "older-import-dark-desktop"
+route = "/settings?backup=older&section=export"
+theme = "dark"
+viewport = "desktop"
