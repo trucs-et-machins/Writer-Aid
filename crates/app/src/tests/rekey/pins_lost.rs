@@ -60,6 +60,7 @@ fn lose(cloud: &Cloud, laptop: &Device, phone: &Device, write: impl FnOnce(&Devi
     relock(laptop, NEWER).unwrap();
     for _ in 0..3 {
         sync(laptop, cloud);
+        sync(phone, cloud);
     }
 }
 
@@ -77,7 +78,9 @@ fn pins_added_moved_and_removed_by_the_loser_reach_the_winner() {
         remove_pin(laptop, &removed);
         pin(laptop, &map, &spot, 30);
     });
-    assert_eq!(spots(&shown(&laptop, &map)), [(11, 1), (30, 1)]);
+    for device in [&laptop, &phone] {
+        assert_eq!(spots(&shown(device, &map)), [(11, 1), (30, 1)]);
+    }
 }
 
 #[test]
@@ -102,5 +105,7 @@ fn a_pin_set_aside_in_the_losers_generation_reaches_the_winner() {
         drop(vault);
         unlock(laptop, MINE).unwrap();
     });
-    assert_eq!(spots(&shown(&laptop, &map)), [(40, 1)]);
+    for device in [&laptop, &phone] {
+        assert_eq!(spots(&shown(device, &map)), [(40, 1)]);
+    }
 }

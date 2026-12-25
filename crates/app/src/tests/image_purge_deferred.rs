@@ -1,7 +1,7 @@
 //! With sync configured a released picture waits for a round that brings every page, so that
 //! a map of another device that names it keeps it. Real sessions on the fake Dropbox.
 
-use wa_api::{ApiError, GetImage, PictureState, SyncNow};
+use wa_api::{ApiError, DisconnectRemote, GetImage, PictureState, SyncNow};
 
 use super::image_purge::{blob_len, image, map, purge, readable, set, shown, store};
 use super::image_purge_sync::{pair, rounds};
@@ -51,4 +51,19 @@ fn a_released_picture_is_purged_after_the_next_round_also_after_a_lock() {
         Err(ApiError::PictureRemoved)
     );
     assert_eq!(blob_len(&phone, 31), Some(0));
+}
+
+#[test]
+fn a_disconnect_keeps_the_pictures_that_waited_for_a_round() {
+    let cloud = Cloud::default();
+    let (laptop, phone) = pair(&cloud);
+    store(&laptop, 32);
+    let (dock, pier) = (map(&laptop, "Dock"), map(&laptop, "Pier"));
+    set(&laptop, dock, 32);
+    rounds(&laptop, &phone, 2);
+    purge(&laptop, dock).unwrap();
+    laptop.ask(&DisconnectRemote).unwrap();
+    purge(&laptop, pier).unwrap();
+    relock_and_unlock(&laptop);
+    assert!(readable(&laptop, 32), "another device's map may name it");
 }

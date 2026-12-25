@@ -115,7 +115,7 @@ unlock a present blob reads as here until somebody opens it.
   left no file but blobs skipped or failed, with the uses counted again; so a map of another device
   that arrives in that round keeps its picture. A purge that fails stays queued for the next round
   or call. A damaged queue file is read as empty. The queue does not move to a new slot at a
-  re-key: what waits then stays, and costs only space. The marker and the emptying count as pending
+  re-key, and disconnecting sync empties it: what waited then stays, and costs only space. The marker and the emptying count as pending
   writes, so they sync soon.
 - **Order:** the gone marker is written first (`attachments/purge.rs`), then the blob is emptied:
   overwritten with an empty envelope that still opens, so sync reads it as a removal. Only the

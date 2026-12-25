@@ -55,6 +55,12 @@ impl PurgeQueue {
         }
     }
 
+    /// Forgets every id in memory; the caller removes the file.
+    pub(crate) fn forget(&mut self) {
+        self.ids.clear();
+        self.armed.clear();
+    }
+
     /// Notes that a sync round begins: what waits now may be purged when it succeeds.
     pub(crate) fn arm(&mut self) {
         self.armed.clone_from(&self.ids);
