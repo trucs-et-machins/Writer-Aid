@@ -7,9 +7,9 @@
 use std::rc::Rc;
 
 use leptos::prelude::{
-    AddAnyAttr, ClassAttribute, ElementChild, Get, GetUntracked, GetValue, IntoView, OnAttribute,
-    PropAttribute, RwSignal, Set, SetValue, StoredValue, WithUntracked, WithValue, component,
-    event_target_value, on_cleanup, view,
+    AddAnyAttr, ClassAttribute, Effect, ElementChild, Get, GetUntracked, GetValue, IntoView,
+    OnAttribute, PropAttribute, RwSignal, Set, SetValue, StoredValue, WithUntracked, WithValue,
+    component, event_target_value, on_cleanup, view,
 };
 use leptos::task::spawn_local;
 use wa_api::{ApiError, EditableMeta, GetPage, SaveMeta};
@@ -30,6 +30,8 @@ pub struct Rename {
     pub open: RwSignal<bool>,
     /// The title as typed.
     pub draft: RwSignal<String>,
+    /// The title the dialog opened with.
+    pub opened: StoredValue<String>,
 }
 
 impl Rename {
@@ -38,11 +40,13 @@ impl Rename {
         Self {
             open: RwSignal::new(false),
             draft: RwSignal::new(String::new()),
+            opened: StoredValue::new(String::new()),
         }
     }
 
     /// Opens the dialog with the map's title as it is now.
     pub fn begin(self, title: &str) {
+        self.opened.set_value(title.to_owned());
         self.draft.set(title.to_owned());
         self.open.set(true);
     }
@@ -77,6 +81,11 @@ fn after_save(app: AppState) {
     app.refresh_titles();
 }
 
+/// Whether the writer changed the title since the dialog opened (untracked).
+fn typed(rename: Rename) -> bool {
+    changed(&rename.opened.get_value(), &rename.draft.get_untracked())
+}
+
 /// The title on the map as read, if the map is read.
 pub fn current(state: MapState) -> Option<String> {
     state.loaded.with_untracked(|loaded| match loaded {
@@ -85,10 +94,15 @@ pub fn current(state: MapState) -> Option<String> {
     })
 }
 
-/// Saves what is typed, and closes the dialog once it is saved.
+/// Saves what is typed, and closes the dialog once it is saved. A title left as it was is not
+/// saved, so a newer one that sync brought meanwhile stays.
 fn save(app: AppState, state: MapState) {
-    let title = state.rename.draft.get_untracked();
     let rename = state.rename;
+    if !typed(rename) {
+        rename.open.set(false);
+        return;
+    }
+    let title = rename.draft.get_untracked();
     spawn_local(async move {
         match write(app, state.id, title).await {
             Ok(()) => {
@@ -103,25 +117,28 @@ fn save(app: AppState, state: MapState) {
 /// The save a typed title needs before a lock or a leave: nothing when it is not changed.
 fn pending(app: AppState, state: MapState) -> LocalFuture<()> {
     let rename = state.rename;
-    let typed = rename.draft.get_untracked();
-    let dirty =
-        rename.open.get_untracked() && current(state).is_some_and(|now| changed(&now, &typed));
-    if !dirty {
+    if !(rename.open.get_untracked() && typed(rename)) {
         return Box::pin(async {});
     }
+    let title = rename.draft.get_untracked();
     Box::pin(async move {
-        if write(app, state.id, typed).await.is_ok() {
+        if write(app, state.id, title).await.is_ok() {
             after_save(app);
         }
     })
 }
 
-/// Saves a typed title when the vault locks (the lock waits) or the screen goes.
+/// Saves a typed title when the vault locks (the lock waits) or the screen goes. The hook is set
+/// each time the dialog opens: a page the writer came from clears it while it goes.
 pub fn guard(state: MapState) {
     let app = use_app();
     let flush: BeforeLock = Rc::new(move || pending(app, state));
-    let mine = StoredValue::new_local(Rc::clone(&flush));
-    app.before_lock.set_value(Some(flush));
+    let mine = StoredValue::new_local(flush);
+    Effect::new(move |_| {
+        if state.rename.open.get() {
+            app.before_lock.set_value(Some(mine.get_value()));
+        }
+    });
     on_cleanup(move || {
         let ours = app.before_lock.with_value(|now| {
             now.as_ref()

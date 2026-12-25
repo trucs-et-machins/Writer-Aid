@@ -36,6 +36,12 @@ pub fn save(
                 done.run(());
             },
             Err(ApiError::OldDevices { devices }) => {
+                if edit.older.try_set(devices.clone()).is_some() {
+                    refused.run(Refused::Words(error_text(&ApiError::OldDevices {
+                        devices,
+                    })));
+                    return;
+                }
                 edit.pending.update_value(|scratch| {
                     scratch.pending = Some(Pending {
                         call,
@@ -43,7 +49,6 @@ pub fn save(
                         refused,
                     });
                 });
-                edit.older.set(devices);
                 edit.older_open.set(true);
             },
             Err(ApiError::Conflict) => {

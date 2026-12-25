@@ -129,18 +129,19 @@ impl Editing {
         }
     }
 
-    /// Takes the busy mark for a call; false when a call is already on its way.
+    /// Takes the busy mark for a call; false when a call is already on its way. Undo may run after
+    /// the map was left and its signals are gone: nothing else can be on its way then.
     pub fn claim(self) -> bool {
-        if self.busy.get_untracked() {
+        if self.busy.try_get_untracked().unwrap_or(false) {
             return false;
         }
-        self.busy.set(true);
+        let _gone: Option<bool> = self.busy.try_set(true);
         true
     }
 
     /// Clears the busy mark once the call has answered, or the question was dropped.
     pub fn release(self) {
-        self.busy.set(false);
+        let _gone: Option<bool> = self.busy.try_set(false);
     }
 
     /// Back to looking: no placing, no moving.

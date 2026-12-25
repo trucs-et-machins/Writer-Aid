@@ -139,9 +139,9 @@ pub fn PinButton(
             on:click=move |_| on_open.run(n)
         >
             <svg class="wa-map__mark" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
-                <path d=MARK />
                 <circle class="wa-map__halo" cx="24" cy="19" r="14" />
                 <circle cx="24" cy="19" r="14" />
+                <path d=MARK />
             </svg>
             {move || label(n, spots, sides)}
         </button>

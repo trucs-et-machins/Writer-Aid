@@ -123,9 +123,11 @@
   stroke-dasharray: 3 3;
 }
 
+.wa-map__pin--open .wa-map__halo,
 .wa-map__pin--conflict .wa-map__halo {
+  fill: rgb(from var(--md-sys-color-surface) r g b / 45%);
   stroke: var(--md-sys-color-surface);
-  stroke-width: 5;
+  stroke-width: 6;
 }
 
 .wa-map__pin--pair,
