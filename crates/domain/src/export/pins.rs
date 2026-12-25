@@ -20,7 +20,7 @@ const IMPORT_PINS_PER_MAP_MAX: usize = 1_000;
 /// Largest pin read, as JSON: a stored record holds 64 KiB, its own few keys included.
 const PIN_BYTES_MAX: usize = 63 * 1024;
 /// Keys the stored record writes itself, which a pin's unknown keys must not repeat.
-const RECORD_KEYS: [&str; 1] = ["state"];
+const RECORD_KEYS: [&str; 2] = ["state", "of"];
 
 /// One pin as the backup holds it: times as ISO 8601 UTC text, ids as they were.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -219,10 +219,14 @@ mod tests {
 
     #[test]
     fn record_keys_are_dropped_and_an_oversized_pin_is_counted() {
-        let hand_edit = ONE.replace("\"hue\":\"red\"", "\"hue\":\"red\",\"state\":\"gone\"");
+        let hand_edit = ONE.replace(
+            "\"hue\":\"red\"",
+            "\"hue\":\"red\",\"state\":\"gone\",\"of\":7",
+        );
         let (pins, bad) = read(&hand_edit).unwrap();
         assert_eq!((pins.len(), bad), (1, 0));
         assert!(!pins[0].extra.contains_key("state"), "not repeated");
+        assert!(!pins[0].extra.contains_key("of"), "nor a broken source");
         assert!(pins[0].extra.contains_key("hue"), "others stay");
         let huge = ONE.replace("red", &"r".repeat(64 * 1024));
         let (kept, counted) = read(&huge).unwrap();
