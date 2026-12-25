@@ -813,6 +813,13 @@
       "note": ""
     }
   ],
+  "spare_pictures": [
+    {
+      "key": "spare_picture",
+      "width": 1000,
+      "height": 700
+    }
+  ],
   "maps": [
     {
       "key": "harbour_map",
