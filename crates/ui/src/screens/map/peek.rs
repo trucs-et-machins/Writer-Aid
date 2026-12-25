@@ -1,0 +1,118 @@
+//! The card of a pin: its name, page, kind and synopsis.
+//!
+//! It shows "Open page", or why the page cannot be opened. On a phone it is a bottom sheet; on a
+//! desktop a side panel beside the picture. The actions slot is left empty for later actions.
+
+use leptos::prelude::{
+    AddAnyAttr, AriaAttributes, ClassAttribute, Effect, ElementChild, Get, IntoView, Memo,
+    RwSignal, Set, With, WithUntracked, component, view,
+};
+use leptos::task::spawn_local;
+use wa_api::{GetPage, PinView};
+use wa_domain::PageId;
+
+use super::state::MapState;
+use super::words::{CLOSE, CONFLICT, OPEN_PAGE, gone, heading};
+use crate::components::{BottomSheet, IconButton};
+use crate::screens::graph::preview::preview;
+use crate::screens::graph::stage::phone;
+use crate::screens::search::kit::page_href;
+use crate::state::{AppState, use_app};
+
+/// The open card: a bottom sheet on phones, a side panel otherwise.
+#[component]
+pub fn Peek(
+    /// The map's state.
+    state: MapState,
+) -> impl IntoView {
+    let app = use_app();
+    let current = Memo::new(move |_| {
+        let id = state.peek.get()?;
+        state.pins().into_iter().find(|pin| pin.id == id)
+    });
+    let shown = Memo::new(move |_| current.with(Option::is_some));
+    let sheet = RwSignal::new(false);
+    Effect::new(move |_| sheet.set(shown.get()));
+    Effect::new(move |_| {
+        if !sheet.get() {
+            state.peek.set(None);
+        }
+    });
+    Effect::new(move |_| fetch_when_needed(app, state, current.get()));
+    let title = move || {
+        current.with(|c| {
+            c.as_ref()
+                .map_or_else(String::new, |p| heading(&p.label, &p.page_title))
+        })
+    };
+    view! {
+        {move || (shown.get() && phone()).then(|| view! {
+            <BottomSheet open=sheet title=title>
+                {move || current.get().map(|pin| body(state, pin))}
+            </BottomSheet>
+        })}
+        {move || (shown.get() && !phone()).then(|| view! {
+            <aside class="wa-map__peek" aria-label="Pin">
+                <div class="wa-map__peek-head">
+                    <h2 class="wa-map__peek-title">{title}</h2>
+                    <IconButton icon="close" label=CLOSE on:click=move |_| state.peek.set(None) />
+                </div>
+                {move || current.get().map(|pin| body(state, pin))}
+            </aside>
+        })}
+    }
+}
+
+/// Reads the page of a pin that has one, once per page.
+fn fetch_when_needed(app: AppState, state: MapState, pin: Option<PinView>) {
+    let Some(pin) = pin.filter(|p| p.gone.is_none()) else {
+        return;
+    };
+    let have = state
+        .preview
+        .with_untracked(|p| p.as_ref().map(|(id, _)| *id));
+    if have != Some(pin.page) {
+        fetch(app, state, pin.page);
+    }
+}
+
+/// Reads a page's summary and kind for the card.
+fn fetch(app: AppState, state: MapState, page: PageId) {
+    spawn_local(async move {
+        let Ok(view) = app.call(&GetPage { id: page }).await else {
+            return;
+        };
+        let shown = app.titles.with_untracked(|titles| preview(&view, titles));
+        state.preview.set(Some((page, shown)));
+    });
+}
+
+/// The card's text and its actions, for one pin.
+fn body(state: MapState, pin: PinView) -> impl IntoView {
+    let page = pin.page;
+    let reason = pin.gone.map(gone);
+    let conflict = pin.conflict;
+    let page_title = pin.page_title;
+    let facts = move || {
+        state.preview.with(|p| {
+            p.as_ref()
+                .filter(|(id, _)| *id == page)
+                .map(|(_, shown)| (shown.kind.clone(), shown.summary.clone()))
+        })
+    };
+    view! {
+        <div class="wa-map__peek-body">
+            {conflict.then(|| view! { <p class="wa-map__peek-copy">{CONFLICT}</p> })}
+            <dl class="wa-map__facts">
+                <dt>"Page"</dt>
+                <dd>{page_title}</dd>
+                {move || facts().map(|(kind, _)| view! { <dt>"Kind"</dt><dd>{kind}</dd> })}
+            </dl>
+            {move || facts().map(|(_, summary)| (!summary.is_empty()).then(|| view! { <p class="wa-map__summary">{summary}</p> }))}
+            {reason.map(|text| view! { <p class="wa-map__peek-copy wa-map__peek-gone">{text}</p> })}
+            <div class="wa-map__peek-actions">
+                {reason.is_none().then(|| view! { <a class="wa-btn wa-btn--filled" href=page_href(page)>{OPEN_PAGE}</a> })}
+            </div>
+        </div>
+    }
+}

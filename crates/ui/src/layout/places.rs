@@ -13,6 +13,8 @@ pub enum Place {
     Relationships,
     /// `/graph`, reached from the wiki and the page menu.
     Graph,
+    /// `/map/:id`, reached from the wiki.
+    Map,
     /// `/page/:id`.
     Page,
     /// `/search`.
@@ -36,6 +38,7 @@ impl Place {
             "/wiki" => Self::Wiki,
             "/relationships" => Self::Relationships,
             "/graph" => Self::Graph,
+            map if map.starts_with("/map/") => Self::Map,
             "/search" => Self::Search,
             "/inbox" => Self::Inbox,
             "/capture" => Self::Capture,
@@ -115,6 +118,7 @@ mod tests {
             ("/page/3k9x", Place::Page),
             ("/relationships", Place::Relationships),
             ("/graph", Place::Graph),
+            ("/map/demo:harbour_map", Place::Map),
             ("/settings", Place::Settings),
             ("/settings/licenses", Place::Settings),
             ("/pages", Place::Other),
