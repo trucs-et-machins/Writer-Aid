@@ -29,7 +29,7 @@
 .wa-map__peek-body {
   display: flex;
   flex-direction: column;
-  gap: var(--wa-space-2);
+  gap: var(--wa-space-3);
 }
 
 .wa-map__facts {
@@ -68,7 +68,8 @@
 .wa-map__peek-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--wa-space-2);
+  align-items: center;
+  gap: var(--wa-space-3);
 }
 
 .wa-map__peek-actions .wa-btn {
