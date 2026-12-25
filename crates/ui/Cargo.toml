@@ -31,6 +31,7 @@ web-sys = { workspace = true, features = [
     "ScrollIntoViewOptions", "ScrollLogicalPosition", "VisibilityState",
     "Response", "Headers", "Selection", "Range", "TouchEvent", "Touch", "TouchList",
     "PointerEvent", "WheelEvent", "FocusEvent", "AddEventListenerOptions", "SvgElement",
+    "ResizeObserver",
 ] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
