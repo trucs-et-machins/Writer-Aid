@@ -4,6 +4,7 @@
 //! ([`table`]) shows one kind as a table. One search box filters them all.
 
 pub mod cards;
+pub mod maps;
 pub mod names;
 pub mod state;
 pub mod table;
@@ -14,11 +15,12 @@ use leptos::prelude::{
     IntoAny, IntoView, OnAttribute, PropAttribute, RwSignal, Show, Signal, Update, With, component,
     event_target_value, view,
 };
-use wa_api::{KindGroup, PageSummary, TitleEntry};
+use wa_api::{KindGroup, MapSummary, PageSummary, TitleEntry};
 use wa_domain::{Behavior, KindKey, builtin};
 
 pub use self::cards::WikiScreen;
-use self::state::{new_label, query, set_query, use_create, use_groups};
+use self::maps::{EMPTY_HINT, map_line, page_href};
+use self::state::{new_label, query, set_query, use_create, use_groups, use_maps};
 use self::text::matches;
 use crate::components::{Button, ButtonStyle, Icon, IconButton, ListItem, TopBar, aria_bool};
 use crate::layout::{Place, use_shell};
@@ -84,6 +86,7 @@ pub fn WikiPane() -> impl IntoView {
     let app = use_app();
     let shell = use_shell();
     let groups = use_groups(app);
+    let maps = use_maps(app);
     let create = Callback::new(use_create(app));
     let boxed =
         move || !(shell.place.get() == Place::Wiki && app.window.get() != WindowClass::Compact);
@@ -101,14 +104,18 @@ pub fn WikiPane() -> impl IntoView {
                 <ListItem headline="Graph" supporting="Pages as dots, links as lines" icon="link" href="/graph" />
             </div>
             {move || groups.get().map(|groups| {
-                groups.into_iter().map(|group| view! { <GroupList group=group create=create /> }).collect_view()
+                groups.into_iter().map(|group| view! { <GroupList group=group create=create maps=maps /> }).collect_view()
             })}
         </div>
     }
 }
 
 #[component]
-fn GroupList(group: KindGroup, create: Callback<KindKey>) -> impl IntoView {
+fn GroupList(
+    group: KindGroup,
+    create: Callback<KindKey>,
+    maps: RwSignal<Vec<MapSummary>>,
+) -> impl IntoView {
     let app = use_app();
     let template = group.behavior == Behavior::Template;
     let open = RwSignal::new(!template);
@@ -116,13 +123,18 @@ fn GroupList(group: KindGroup, create: Callback<KindKey>) -> impl IntoView {
     let label = group.label.clone();
     let kind = group.kind.clone();
     let count = group.pages.len();
+    let is_maps = kind.as_str() == builtin::MAP;
     let rows = move || {
         let needle = query();
         let pages = app
             .titles
             .with(|titles| shown_pages(&group, titles, &needle));
         let searching = !needle.trim().is_empty();
-        (open.get() || searching).then(|| pages.iter().map(row).collect_view())
+        let intro = (is_maps && pages.is_empty() && !searching)
+            .then(|| view! { <p class="wa-wiki-maps__intro">{EMPTY_HINT}</p> });
+        let list = (open.get() || searching)
+            .then(|| maps.with(|known| pages.iter().map(|page| row(page, known)).collect_view()));
+        view! { {intro} {list} }
     };
     view! {
         <section class="wa-wiki-group">
@@ -145,19 +157,26 @@ fn GroupList(group: KindGroup, create: Callback<KindKey>) -> impl IntoView {
     }
 }
 
-fn row(page: &PageSummary) -> impl IntoView + use<> {
+fn row(page: &PageSummary, maps: &[MapSummary]) -> impl IntoView + use<> {
     let app = use_app();
     let id = page.id;
     let icon = crate::screens::page::text::kind_icon(page.kind.as_str()).to_owned();
     let kind = page.kind.clone();
     let title = shown_title(&page.title);
     let face = title.clone();
+    let line = map_line(page, maps);
     let synopsis = (!page.synopsis.trim().is_empty()).then(|| page.synopsis.clone());
+    let supporting = if line.pins.is_empty() {
+        synopsis
+    } else {
+        Some(line.pins)
+    };
     view! {
         <ListItem
             headline=title
-            supporting=synopsis
-            href=format!("/page/{id}")
+            supporting=supporting
+            trailing=line.hint
+            href=page_href(&page.kind, id)
             current=Signal::derive(move || app.current_page.get() == Some(id))
             leading=move || avatar(&kind, &face, icon.clone())
         />

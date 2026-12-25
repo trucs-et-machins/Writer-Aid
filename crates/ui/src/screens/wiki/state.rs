@@ -9,9 +9,10 @@ use leptos::prelude::{
 use leptos::task::spawn_local;
 use leptos_router::NavigateOptions;
 use leptos_router::hooks::use_navigate;
-use wa_api::{ApiError, CreatePage, KindGroup, Wiki};
+use wa_api::{ApiError, CreatePage, KindGroup, MapList, MapSummary, Wiki};
 use wa_domain::{Behavior, KindKey};
 
+use super::maps::page_href;
 use crate::screens::binder::actions::{self, Go};
 use crate::screens::page::changes;
 use crate::state::AppState;
@@ -52,20 +53,41 @@ pub fn use_groups(app: AppState) -> RwSignal<Option<Vec<KindGroup>>> {
     groups
 }
 
-/// A way to create a page of a kind and open it, kept in the calling component.
+/// The maps `map.list` names, reloaded when pages change; empty until the first answer.
+pub fn use_maps(app: AppState) -> RwSignal<Vec<MapSummary>> {
+    let maps = RwSignal::new(Vec::new());
+    Effect::new(move |_| {
+        changes::track();
+        app.titles.track();
+        spawn_local(async move {
+            match app.call(&MapList).await {
+                Ok(found) => maps.set(found),
+                Err(ApiError::Locked) => {},
+                Err(error) => app.toasts.error(&error),
+            }
+        });
+    });
+    maps
+}
+
+/// A way to create a page of a kind and open it, kept in the calling component. A new map
+/// opens its map screen.
 pub fn use_create(app: AppState) -> impl Fn(KindKey) + Copy {
     let navigate = use_navigate();
     let go: StoredValue<Go, LocalStorage> = StoredValue::new_local(Rc::new(move |path: &str| {
         navigate(path, NavigateOptions::default());
     }));
     move |kind: KindKey| {
+        let open = kind.clone();
         let call = CreatePage {
             kind,
             title: String::new(),
             parent: None,
             after: None,
         };
-        actions::create(app, call, go.with_value(Rc::clone));
+        actions::create_then(app, call, go.with_value(Rc::clone), move |id| {
+            page_href(&open, id)
+        });
     }
 }
 

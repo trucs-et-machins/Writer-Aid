@@ -15,12 +15,22 @@ pub type Go = Rc<dyn Fn(&str)>;
 
 /// Creates a page, then opens it so the writer can name it.
 pub fn create(app: AppState, call: CreatePage, go: Go) {
+    create_then(app, call, go, |id| format!("/page/{id}"));
+}
+
+/// Creates a page and goes to `open(id)`: a map goes to its map screen.
+pub fn create_then(
+    app: AppState,
+    call: CreatePage,
+    go: Go,
+    open: impl FnOnce(PageId) -> String + 'static,
+) {
     spawn_local(async move {
         match app.call(&call).await {
             Ok(id) => {
                 changes::bump();
                 app.refresh_titles();
-                go(&format!("/page/{id}"));
+                go(&open(id));
             },
             Err(error) => app.toasts.error(&error),
         }

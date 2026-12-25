@@ -87,7 +87,7 @@ pub fn kind_icon(kind: &str) -> &'static str {
         builtin::CHAPTER => "article",
         builtin::SCENE => "segment",
         builtin::CHARACTER => "person",
-        builtin::PLACE => "location_on",
+        builtin::PLACE | builtin::MAP => "location_on",
         builtin::LORE => "auto_stories",
         builtin::CAPTURE => "inbox",
         builtin::TEMPLATE => "dashboard_customize",

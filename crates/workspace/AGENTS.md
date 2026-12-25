@@ -74,6 +74,7 @@ flowchart TD
 - One inherent `impl` per type (lint): logic lives in free functions taking `&State` or `&mut Ctx`.
 - Errors carry fixed messages only. `Debug` of `Workspace`, `Loaded`, `MemoryStore` shows counts.
 - Kind behavior: its template (first live by id, as `wa_domain::template_for`), else the built-in key, else note.
+- Maps (ADR 0029): every page of kind `map` is a story map; `wiki.list` always has its group ("Maps", `location_on`), even empty. The app makes no template for `map`.
 - Binder: live manuscript pages by parent and rank; top-level pages first, then pages whose
   parent is missing, trashed or not manuscript; a sync cycle is cut, never hidden.
 - Trash marks a page and its descendants with one time; restore brings back those trashed
