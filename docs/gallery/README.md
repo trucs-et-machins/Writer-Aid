@@ -67,6 +67,10 @@ Interview mode: a sheet filled in one question at a time.
 
 The graph: pages as dots, links and relationships as lines, centred on one character.
 
+<img src="map-light-desktop.webp" alt="A story map: your own picture, with pins for the places and people on it." width="720">
+
+A story map: your own picture, with pins for the places and people on it.
+
 <img src="timeline-visual-light-desktop.webp" alt="The visual timeline: scenes on the story's own calendar, a lane per character with births, absences and findings." width="720">
 
 The visual timeline: scenes on the story's own calendar, a lane per character with births, absences and findings.
