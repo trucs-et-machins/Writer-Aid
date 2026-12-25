@@ -104,6 +104,8 @@
   the same way. Counting and retry are those of pictures ([ADR 0027](0027-encrypted-images.md)).
   The pins a follow carries are shown in the open workspace at once, as a sync round shows
   them (PR 110, `crates/app/src/session/follow/pins.rs`).
+- A generation that lost a rival re-key (ADR 0026): its pins, and those set aside in its
+  `kept/`, are sealed under the older key into that key's `kept/`, so the winner carries them.
 - Remove-old: the survey covers pins as it covers pictures. It refuses while a pin of an older
   folder, or set aside in an older or this `kept/`, is in neither the new generation nor
   confirmed. A marker is not a pin to keep. A pin lost everywhere takes the existing

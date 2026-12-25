@@ -22,6 +22,10 @@ use crate::load::Object;
 use crate::paths::{Paths, free_damaged_name};
 use crate::session::Unlocked;
 
+mod stash;
+
+pub(crate) use stash::stash;
+
 /// Folds every pin file of the open vault into the workspace, as a sync round does for a pin it
 /// downloads, so that pins carried by a re-key show without another unlock. Then sweeps the
 /// pins of purged pages, as the sync round does.
@@ -183,19 +187,26 @@ fn set_aside_version(
     id: &[u8; 16],
     plain: &[u8],
 ) -> Result<bool, VaultError> {
-    let object = Id::<()>::from_bytes(*id);
-    for (kept_id, file) in kept_pins(new_kept) {
-        if kept_id == *id
-            && read_kept(new, ObjectKind::Pin, &object, &file)?
-                .is_some_and(|held| held.as_slice() == plain)
-        {
-            return Ok(false);
-        }
+    if holds_version(new, new_kept, id, plain) {
+        return Ok(false);
     }
+    let object = Id::<()>::from_bytes(*id);
     let sealed = seal_object(new, ObjectKind::Pin, &object, plain)?;
     let to = free_damaged_name(new_kept, ObjectKind::Pin, id).map_err(VaultError::from)?;
     wa_vault::fsx::write_atomic(&to, &sealed)?;
     Ok(true)
+}
+
+/// Whether `kept` holds a version of pin `id` with these bytes that opens with `vault`.
+fn holds_version(vault: &Vault, kept: &Path, id: &[u8; 16], plain: &[u8]) -> bool {
+    let object = Id::<()>::from_bytes(*id);
+    kept_pins(kept).into_iter().any(|(kept_id, file)| {
+        kept_id == *id
+            && matches!(
+                read_kept(vault, ObjectKind::Pin, &object, &file),
+                Ok(Some(held)) if held.as_slice() == plain
+            )
+    })
 }
 
 /// The pin files set aside in `kept`: their raw id and path.
