@@ -1,20 +1,21 @@
-//! The calm message that stands in place of a picture that is not shown: none yet, being
-//! read, not on this device, removed, damaged, or not read this time. Pure mapping, then the view.
+//! What stands in place of a map's picture: the empty map with "Add a picture", or a calm note
+//! for a picture that is not shown, with the one action its state allows.
 
 use leptos::prelude::{
-    ClassAttribute, ElementChild, GlobalAttributes, IntoView, With, component, view,
+    AddAnyAttr, AnyView, ClassAttribute, ElementChild, Get, GlobalAttributes, IntoAny, IntoView,
+    With, component, view,
 };
 use wa_api::PictureState;
 
+use super::import::{ImportFlow, current_picture, words};
 use super::state::{MapState, Picture};
-use super::words::{FAILED, NO_PICTURE, READING, picture_note};
-use crate::components::Icon;
+use super::words::{FAILED, READING, picture_note};
+use crate::components::{Button, ButtonStyle, EmptyState, Icon};
 
-/// The message for a picture that is not shown (`None` when it is shown).
+/// The message for a picture that is not shown (`None` when it is shown, or the map is empty).
 pub const fn note(picture: &Picture) -> Option<&'static str> {
     match picture {
-        Picture::Shown(_) => None,
-        Picture::Absent => Some(NO_PICTURE),
+        Picture::Shown(_) | Picture::Absent => None,
         Picture::Reading => Some(READING),
         Picture::Missing(state) => picture_note(*state),
         Picture::Failed => Some(FAILED),
@@ -31,11 +32,38 @@ pub const fn icon(picture: &Picture) -> &'static str {
     }
 }
 
-/// The message in place of the picture.
+/// The empty map: what to do, what is accepted, and whether its pins are listed below.
+#[component]
+pub fn PictureEmpty(
+    /// The map's state: its pins.
+    state: MapState,
+    /// The picture flow of the map.
+    flow: ImportFlow,
+) -> impl IntoView {
+    move || {
+        let body = if state.pins().is_empty() {
+            words::NO_PICTURE.to_owned()
+        } else {
+            format!("{} {}", words::NO_PICTURE, words::NO_PICTURE_PINS)
+        };
+        view! {
+            <EmptyState icon="image" title=words::EMPTY_TITLE body=body>
+                <Button attr:disabled=move || flow.busy.get() on:click=move |_| flow.start(None)>
+                    {words::ADD}
+                </Button>
+                <p class="wa-map__accepts">{words::ACCEPTS}</p>
+            </EmptyState>
+        }
+    }
+}
+
+/// The message in place of the picture, with the action its state allows.
 #[component]
 pub fn PictureNote(
     /// The map's state.
     state: MapState,
+    /// The picture flow of the map.
+    flow: ImportFlow,
 ) -> impl IntoView {
     move || {
         state.picture.with(|picture| {
@@ -45,10 +73,38 @@ pub fn PictureNote(
                     <div class="wa-map__absent" role="status">
                         <Icon name=name />
                         <p>{text}</p>
+                        {action(state, flow, picture)}
                     </div>
                 }
             })
         })
+    }
+}
+
+/// The one action a note offers: a removed picture can be replaced, a damaged one changed.
+fn action(state: MapState, flow: ImportFlow, picture: &Picture) -> Option<AnyView> {
+    match picture {
+        Picture::Missing(PictureState::Removed) => Some(
+            view! {
+                <Button variant=ButtonStyle::Tonal on:click=move |_| flow.start(current_picture(state))>
+                    {words::ADD}
+                </Button>
+            }
+            .into_any(),
+        ),
+        Picture::Missing(PictureState::Damaged) => Some(
+            view! {
+                <Button variant=ButtonStyle::Tonal on:click=move |_| flow.ask(current_picture(state))>
+                    {words::CHANGE}
+                </Button>
+            }
+            .into_any(),
+        ),
+        Picture::Shown(_)
+        | Picture::Absent
+        | Picture::Reading
+        | Picture::Missing(PictureState::Here | PictureState::NotYet)
+        | Picture::Failed => None,
     }
 }
 
@@ -67,6 +123,11 @@ mod tests {
             height: 1,
         });
         assert_eq!(note(&shown), None);
+        assert_eq!(
+            note(&Picture::Absent),
+            None,
+            "the empty map has its own view"
+        );
     }
 
     #[test]

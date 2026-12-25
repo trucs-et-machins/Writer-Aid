@@ -4,12 +4,14 @@
 //! there without a picture, and beside it on demand. `?pin=n` opens the card of the nth pin.
 
 pub mod canvas;
+pub mod import;
 pub mod keys;
 pub mod labels;
 pub mod list;
 pub mod memory;
 pub mod peek;
 pub mod picture;
+pub mod picture_menu;
 pub mod pin;
 pub mod pointer;
 pub mod stage;
@@ -26,9 +28,11 @@ use wa_api::SyncStatus;
 use wa_domain::{PageId, Timestamp};
 
 use self::canvas::MapCanvas;
+use self::import::{ImportDialog, ImportFlow};
 use self::list::PinList;
 use self::peek::Peek;
-use self::picture::PictureNote;
+use self::picture::{PictureEmpty, PictureNote};
+use self::picture_menu::menu_if_picture;
 use self::state::{Loaded, MapState, Picture};
 use self::words::{LOADING, MISSING_BODY, MISSING_TITLE, OPEN_NOTES, OVERLINE, PINS};
 use crate::components::{EmptyState, IconButton, TopBar};
@@ -77,6 +81,8 @@ fn MapBody(id: PageId) -> impl IntoView {
         );
     });
     let state = MapState::new(id);
+    let flow = ImportFlow::new(app, state);
+    flow.install();
     reload(app, state, go);
     open_asked(state);
     let title = move || {
@@ -87,27 +93,28 @@ fn MapBody(id: PageId) -> impl IntoView {
     };
     view! {
         <TopBar title=title overline=OVERLINE.to_owned() back="/wiki".to_owned()>
-            {move || actions(state, id)}
+            {move || actions(state, flow, id)}
         </TopBar>
         <div class="wa-pane__body wa-map">
-            {move || body(state)}
+            {move || body(state, flow)}
         </div>
     }
 }
 
 /// The top bar's actions once the map is read: its pins, and its notes.
-fn actions(state: MapState, id: PageId) -> Option<impl IntoView> {
+fn actions(state: MapState, flow: ImportFlow, id: PageId) -> Option<impl IntoView> {
     let found = state.loaded.with(|l| matches!(l, Loaded::Found(_)));
     found.then(|| {
         view! {
             <IconButton icon="format_list_bulleted" label=PINS pressed=state.list />
             <a class="wa-btn wa-btn--text wa-map__notes" href=page_href(id)>{OPEN_NOTES}</a>
+            {menu_if_picture(state, flow)}
         }
     })
 }
 
 /// The body under the bar: the map as read, or a calm note.
-fn body(state: MapState) -> impl IntoView {
+fn body(state: MapState, flow: ImportFlow) -> impl IntoView {
     match state.loaded.get() {
         Loaded::Waiting => view! { <p class="wa-map__note">{LOADING}</p> }.into_any(),
         Loaded::Missing => view! {
@@ -116,8 +123,9 @@ fn body(state: MapState) -> impl IntoView {
         .into_any(),
         Loaded::Found(_) => view! {
             <div class="wa-map__main">
-                {move || picture_area(state)}
+                {move || picture_area(state, flow)}
                 <Peek state=state />
+                <ImportDialog flow=flow />
             </div>
             {move || (state.list.get() || !state.has_picture()).then(|| view! { <PinList state=state /> })}
         }
@@ -126,7 +134,10 @@ fn body(state: MapState) -> impl IntoView {
 }
 
 /// The picture with its pins, or the note that stands in its place.
-fn picture_area(state: MapState) -> impl IntoView {
+fn picture_area(state: MapState, flow: ImportFlow) -> impl IntoView {
+    let empty = state
+        .picture
+        .with(|picture| matches!(picture, Picture::Absent));
     let shown = state.picture.with(|picture| match picture {
         Picture::Shown(bitmap) => Some((
             bitmap.url.clone(),
@@ -136,7 +147,8 @@ fn picture_area(state: MapState) -> impl IntoView {
     });
     match shown {
         Some((url, extent)) => view! { <MapCanvas url=url extent=extent state=state /> }.into_any(),
-        None => view! { <PictureNote state=state /> }.into_any(),
+        None if empty => view! { <PictureEmpty state=state flow=flow /> }.into_any(),
+        None => view! { <PictureNote state=state flow=flow /> }.into_any(),
     }
 }
 

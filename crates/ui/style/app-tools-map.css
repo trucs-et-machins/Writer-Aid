@@ -3,6 +3,7 @@
    conflict pin differs by shape and outline as well as by colour. */
 
 @import url("app-tools-map-panel.css");
+@import url("app-tools-map-picture.css");
 
 .wa-pane__body.wa-map {
   display: flex;

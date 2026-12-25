@@ -11,8 +11,6 @@ pub const LOADING: &str = "Opening the map…";
 pub const MISSING_TITLE: &str = "This map is not here";
 /// Body of the note for an unknown or trashed map.
 pub const MISSING_BODY: &str = "It may be in the trash, or it was never made on this device.";
-/// Shown in place of a picture the map does not have.
-pub const NO_PICTURE: &str = "This map has no picture yet. Its pins are listed below.";
 /// Shown while the picture's bytes are read.
 pub const READING: &str = "Opening the picture…";
 /// The picture's bytes are not on this device yet.
