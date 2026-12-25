@@ -97,7 +97,7 @@ pub fn current(state: MapState) -> Option<String> {
 /// Saves what is typed, and closes the dialog once it is saved. A title left as it was is not
 /// saved, so a newer one that sync brought meanwhile stays.
 fn save(app: AppState, state: MapState) {
-    let rename = state.rename;
+    let rename = state.rename();
     if !typed(rename) {
         rename.open.set(false);
         return;
@@ -116,7 +116,7 @@ fn save(app: AppState, state: MapState) {
 
 /// The save a typed title needs before a lock or a leave: nothing when it is not changed.
 fn pending(app: AppState, state: MapState) -> LocalFuture<()> {
-    let rename = state.rename;
+    let rename = state.rename();
     if !(rename.open.get_untracked() && typed(rename)) {
         return Box::pin(async {});
     }
@@ -135,7 +135,7 @@ pub fn guard(state: MapState) {
     let flush: BeforeLock = Rc::new(move || pending(app, state));
     let mine = StoredValue::new_local(flush);
     Effect::new(move |_| {
-        if state.rename.open.get() {
+        if state.rename().open.get() {
             app.before_lock.set_value(Some(mine.get_value()));
         }
     });
@@ -158,7 +158,7 @@ pub fn RenameDialog(
     state: MapState,
 ) -> impl IntoView {
     let app = use_app();
-    let rename = state.rename;
+    let rename = state.rename();
     view! {
         <Dialog open=rename.open headline=RENAME_MAP icon="edit">
             <div class="wa-dialog__body">

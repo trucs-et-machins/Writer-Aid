@@ -15,6 +15,7 @@ pub mod actions;
 pub mod bar;
 pub mod body;
 pub mod canvas;
+pub mod cluster;
 pub mod draft;
 pub mod edit;
 pub mod form;
@@ -35,6 +36,7 @@ pub mod pointer;
 pub mod preview;
 pub mod rename;
 pub mod settle;
+pub mod sharing;
 pub mod show;
 pub mod stage;
 pub mod state;
@@ -55,7 +57,7 @@ use self::import::ImportFlow;
 use self::options::options;
 use self::rename::guard;
 use self::state::{Loaded, MapState};
-use self::words::{MISSING_BODY, MISSING_TITLE, NAME_MAP, OPEN_NOTES, OVERLINE, PINS};
+use self::words::{MISSING_BODY, MISSING_TITLE, NAME_MAP, OPEN_NOTES, OVERLINE, pins_button};
 use crate::components::{EmptyState, IconButton, TopBar};
 use crate::screens::page::text::shown_title;
 use crate::screens::page::{changes, page_id};
@@ -121,7 +123,7 @@ fn MapBody(id: PageId) -> impl IntoView {
     let on_title = Callback::new(move |()| {
         if state.is_found() {
             state
-                .rename
+                .rename()
                 .begin(&rename::current(state).unwrap_or_default());
         }
     });
@@ -142,7 +144,7 @@ fn actions(state: MapState, flow: ImportFlow, id: PageId) -> Option<impl IntoVie
     let compact = use_app().window.get() == WindowClass::Compact;
     found.then(|| {
         view! {
-            <IconButton icon="format_list_bulleted" label=PINS pressed=state.list on:click=move |_| state.list.update(|open| *open = !*open) />
+            <IconButton icon="format_list_bulleted" label=move || pins_button(state.pins().len()) pressed=state.list on:click=move |_| state.list.update(|open| *open = !*open) />
             {(!compact).then(|| view! { <a class="wa-btn wa-btn--text wa-map__notes" href=page_href(id)>{OPEN_NOTES}</a> })}
             {options(state, flow, compact)}
         }

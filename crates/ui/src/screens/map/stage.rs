@@ -4,11 +4,13 @@
 
 use std::ops::Deref;
 
-use leptos::ev;
 use leptos::prelude::{
-    Effect, Get, GetUntracked, GetValue, Set, SetValue, StoredValue, Update, UpdateValue,
-    on_cleanup, request_animation_frame, window_event_listener,
+    Effect, Get, GetUntracked, GetValue, LocalStorage, Set, SetValue, StoredValue, Update,
+    UpdateValue, on_cleanup,
 };
+use wasm_bindgen::JsCast;
+use wasm_bindgen::prelude::Closure;
+use web_sys::ResizeObserver;
 
 use crate::screens::graph::gesture::Pointers;
 use crate::view::camera::{Camera, Point, Scales};
@@ -99,28 +101,36 @@ pub fn fit_camera(extent: Point, size: Point) -> Camera {
     Camera::fit_box((0.0, 0.0, extent.0, extent.1), room, SCALES)
 }
 
-/// Fits once the stage is laid out (unless a kept view came back), and again on a resize
-/// while the view is fitted; otherwise keeps the view and only measures the stage.
+/// Fits the picture whenever the stage changes size while the view is fitted (its first layout,
+/// the edit bar, the pin list, the window); otherwise keeps the view and only measures the stage.
 pub fn keep_fitted(at: Stage) {
+    let watch: StoredValue<Option<Watch>, LocalStorage> = StoredValue::new_local(None);
     Effect::new(move |_| {
-        if at.node.get().is_some() {
-            request_animation_frame(move || {
-                if at.fitted.get_value() {
-                    at.fit(false);
-                } else if let Some(size) = measure(at.node) {
-                    at.size.set(size);
-                }
-            });
+        let Some(el) = at.node.get() else { return };
+        let callback = Closure::<dyn FnMut()>::new(move || refit(at));
+        let Ok(observer) = ResizeObserver::new(callback.as_ref().unchecked_ref()) else {
+            return;
+        };
+        observer.observe(&el);
+        watch.set_value(Some((observer, callback)));
+    });
+    on_cleanup(move || {
+        if let Some(Some((observer, _callback))) = watch.try_update_value(Option::take) {
+            observer.disconnect();
         }
     });
-    let resize = window_event_listener(ev::resize, move |_| {
-        if at.fitted.get_value() {
-            at.fit(false);
-        } else {
-            at.remeasure();
-        }
-    });
-    on_cleanup(move || resize.remove());
+}
+
+/// The stage's resize watcher and the closure it calls (kept alive with it).
+type Watch = (ResizeObserver, Closure<dyn FnMut()>);
+
+/// Fits the picture while the view is fitted, else takes the stage's new size and keeps the view.
+fn refit(at: Stage) {
+    if at.fitted.get_value() {
+        at.fit(false);
+    } else {
+        at.remeasure();
+    }
 }
 
 #[cfg(test)]

@@ -25,6 +25,14 @@ pub const FAILED: &str = "The picture could not be shown just now. Try again in 
 pub const NO_PINS: &str = "No pins on this map yet.";
 /// Button and heading of the pin list.
 pub const PINS: &str = "Pins";
+/// The Pins button's name, with the map's pin count: "Pins, 60".
+pub fn pins_button(count: usize) -> String {
+    format!("{PINS}, {count}")
+}
+/// The accessible name of the button that goes to the previous pin on the same spot.
+pub const PREVIOUS_PIN: &str = "Previous pin here";
+/// The accessible name of the button that goes to the next pin on the same spot.
+pub const NEXT_PIN: &str = "Next pin here";
 /// Hint of the pin list when it is shown beside a picture.
 pub const PINS_HINT: &str = "Choose a pin to see its page.";
 /// The picture's alternative text.

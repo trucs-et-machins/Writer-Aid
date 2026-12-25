@@ -13,7 +13,7 @@ use super::placing;
 use super::state::MapState;
 use super::words_edit::{
     ADD_PIN, ANYWAY_PIN, CANCEL, MOVING_HINT, MOVING_KEYS, NO_PICTURE_PINS, PLACING_HINT,
-    PLACING_KEYS, SAVE,
+    PLACING_KEYS, SAVE, TAP_ON_PICTURE,
 };
 use crate::components::Icon;
 use crate::screens::older_devices::OlderDevicesDialog;
@@ -67,7 +67,7 @@ fn still(state: MapState) -> impl IntoView {
 fn placing_bar(state: MapState) -> impl IntoView {
     let edit = state.edit;
     view! {
-        <p class="wa-map__edit-hint" role="status">{PLACING_HINT} <span class="wa-map__keys-hint">{PLACING_KEYS}</span></p>
+        <p class="wa-map__edit-hint" role="status">{move || if edit.missed.get() { TAP_ON_PICTURE } else { PLACING_HINT }} <span class="wa-map__keys-hint">{PLACING_KEYS}</span></p>
         <button type="button" class="wa-btn wa-btn--text" on:click=move |_| edit.stop()>{CANCEL}</button>
     }
 }
@@ -77,7 +77,7 @@ fn moving_bar(state: MapState) -> impl IntoView {
     let app = use_app();
     let edit = state.edit;
     view! {
-        <p class="wa-map__edit-hint" role="status">{MOVING_HINT} <span class="wa-map__keys-hint">{MOVING_KEYS}</span></p>
+        <p class="wa-map__edit-hint" role="status">{move || if edit.missed.get() { TAP_ON_PICTURE } else { MOVING_HINT }} <span class="wa-map__keys-hint">{MOVING_KEYS}</span></p>
         <button type="button" class="wa-btn wa-btn--text" on:click=move |_| edit.stop()>{CANCEL}</button>
         <button type="button" class="wa-btn wa-btn--filled" on:click=move |_| moving::save(app, state)>{SAVE}</button>
     }

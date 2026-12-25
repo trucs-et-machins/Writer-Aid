@@ -51,7 +51,7 @@ fn show(state: MapState, search: &str) {
     if param(search, "rename").is_some()
         && let Some(title) = rename::current(state)
     {
-        state.rename.begin(&title);
+        state.rename().begin(&title);
     }
     if let Some(n) = param(search, "moving").and_then(|raw| raw.parse::<usize>().ok())
         && let Some(pin) = pins.get(n)

@@ -73,8 +73,8 @@ pub struct MapState {
     pub key: StoredValue<Option<(ImageId, PictureState)>>,
     /// The pin editing state: placing, moving, the pin form.
     pub edit: Editing,
-    /// The rename dialog: open, and the title as typed.
-    pub rename: Rename,
+    /// The rename dialog's signals, behind one handle to keep this value small.
+    pub renaming: StoredValue<Rename>,
 }
 
 impl MapState {
@@ -90,8 +90,13 @@ impl MapState {
             asked: StoredValue::new(0),
             key: StoredValue::new(None),
             edit: Editing::new(),
-            rename: Rename::new(),
+            renaming: StoredValue::new(Rename::new()),
         }
+    }
+
+    /// The rename dialog: open, and the title as typed.
+    pub fn rename(self) -> Rename {
+        self.renaming.get_value()
     }
 
     /// Reads the map again. `go` leads to another address (a page that is not a map).

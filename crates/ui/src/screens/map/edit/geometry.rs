@@ -24,6 +24,16 @@ pub fn from_stage(px: Point, camera: Camera, size: Point, extent: Point) -> (u32
     )
 }
 
+/// How far outside the picture a tap still counts as on it, in stage pixels.
+pub const TAP_SLACK: f64 = 12.0;
+
+/// Whether a stage pixel is on the picture, or within `TAP_SLACK` of its edge.
+pub fn on_picture(px: Point, camera: Camera, size: Point, extent: Point) -> bool {
+    let (x, y) = camera.to_layout(px, size);
+    let slack = TAP_SLACK * camera.scale;
+    (-slack..=extent.0 + slack).contains(&x) && (-slack..=extent.1 + slack).contains(&y)
+}
+
 /// The layout point (picture pixels) of a picture coordinate.
 pub fn layout_of(point: (u32, u32), extent: Point) -> Point {
     (
@@ -87,7 +97,7 @@ pub fn view_draft(map: PageId, pin: &PinView) -> PinDraft {
 
 #[cfg(test)]
 mod tests {
-    use super::{MAX, dragged, from_stage, held, nudged};
+    use super::{MAX, dragged, from_stage, held, nudged, on_picture};
     use crate::view::camera::Camera;
 
     #[test]
@@ -124,6 +134,29 @@ mod tests {
         assert_eq!(nudged((5_000, 5_000), (1, 0)), (5_100, 5_000));
         assert_eq!(nudged((50, 9_950), (-1, 1)), (0, MAX));
         assert_eq!(nudged((7, 7), (0, 0)), (7, 7));
+    }
+
+    #[test]
+    fn a_tap_counts_on_the_picture_or_just_past_its_edge_only() {
+        let camera = Camera {
+            x: 600.0,
+            y: 400.0,
+            scale: 1.0,
+        };
+        let (size, extent) = ((800.0, 600.0), (1200.0, 800.0));
+        assert!(on_picture((400.0, 300.0), camera, size, extent));
+        assert!(
+            on_picture((-205.0, 300.0), camera, size, extent),
+            "within 12 px of the left edge at -200"
+        );
+        assert!(
+            !on_picture((-250.0, 300.0), camera, size, extent),
+            "well outside"
+        );
+        assert!(
+            !on_picture((400.0, 720.0), camera, size, extent),
+            "below the bottom edge at 700"
+        );
     }
 
     #[test]

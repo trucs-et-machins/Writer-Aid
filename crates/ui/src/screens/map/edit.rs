@@ -16,7 +16,8 @@ mod input;
 
 pub use self::calls::{drop_pending, remove, resend_anyway, restore, save};
 pub use self::geometry::{
-    dragged, from_stage, held, layout_of, middle, middle_of, nudged, on_stage, view_draft,
+    TAP_SLACK, dragged, from_stage, held, layout_of, middle, middle_of, nudged, on_picture,
+    on_stage, view_draft,
 };
 pub use self::input::{key, tap};
 
@@ -87,6 +88,10 @@ pub struct Editing {
     pub centre: RwSignal<Option<PinId>>,
     /// Whether a save, move, removal or choice is on its way: a second press does nothing.
     pub busy: RwSignal<bool>,
+    /// Whether the last tap while placing or moving missed the picture, so the bar says so.
+    pub missed: RwSignal<bool>,
+    /// The pins that share the open pin's spot on screen, in order (the open pin included).
+    pub together: RwSignal<Vec<PinId>>,
 }
 
 impl Editing {
@@ -102,6 +107,8 @@ impl Editing {
             pending: StoredValue::new(Scratch::default()),
             centre: RwSignal::new(None),
             busy: RwSignal::new(false),
+            missed: RwSignal::new(false),
+            together: RwSignal::new(Vec::new()),
         }
     }
 
@@ -146,6 +153,7 @@ impl Editing {
 
     /// Back to looking: no placing, no moving.
     pub fn stop(self) {
+        self.missed.set(false);
         self.mode.set(Mode::Still);
     }
 }

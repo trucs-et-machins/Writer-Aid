@@ -126,6 +126,7 @@ pub fn PinButton(
             type="button"
             class="wa-map__pin"
             data-n=n
+            data-id=move || spot().map(|s| s.id.to_string())
             class:wa-map__pin--gone=move || spot().is_some_and(|s| s.look.gone)
             class:wa-map__pin--conflict=move || spot().is_some_and(|s| s.look.conflict)
             class:wa-map__pin--open=move || spot().is_some_and(|s| s.look.focus == Focus::Open)

@@ -9,7 +9,7 @@ use leptos::prelude::{
 use wa_domain::{PageId, builtin};
 
 use super::{Hint, count_shown, hint, over_limit};
-use crate::components::{Button, ButtonStyle, Dialog, Icon};
+use crate::components::{Button, ButtonStyle, Dialog, Icon, next_id};
 use crate::screens::map::edit::{self, Refused, view_draft};
 use crate::screens::map::state::MapState;
 use crate::screens::map::words_edit::{
@@ -19,6 +19,9 @@ use crate::screens::map::words_edit::{
 use crate::screens::page::sheet::links::Picker;
 use crate::screens::page::text::shown_title;
 use crate::state::{AppState, use_app};
+
+/// The id of the hint under the form, which describes the label field.
+const HINT_ID: &str = "wa-pin-form-hint";
 
 /// The pin form, open while the map's `edit.form_open` is true.
 #[component]
@@ -55,7 +58,7 @@ pub fn PinForm(
             <div class="wa-dialog__body wa-pin-form">
                 <PageField state=state picking=picking />
                 <LabelField state=state />
-                <p class="wa-pin-form__hint" class:wa-pin-form__hint--error=hint_error aria-live="polite">{hint_text}</p>
+                <p id=HINT_ID class="wa-pin-form__hint" class:wa-pin-form__hint--error=hint_error aria-live="polite">{hint_text}</p>
             </div>
             <div class="wa-dialog__actions">
                 <Button variant=ButtonStyle::Text on:click=move |_| edit.form_open.set(false)>{CANCEL}</Button>
@@ -192,15 +195,16 @@ fn LabelField(
     let label = Signal::derive(move || form.with(|form| form.label.clone()));
     let count = move || count_shown(&label.get()).map(label_count);
     let over = move || over_limit(&label.get());
+    let input = next_id("pin-label");
     view! {
-        <label class="wa-sheet-field wa-sheet-field--wide">
-            <span class="wa-sheet-field__label">{LABEL}</span>
-            <input class="wa-sheet-field__input" autocomplete="off" prop:value=move || label.get()
+        <div class="wa-sheet-field wa-sheet-field--wide wa-pin-form__label">
+            <label class="wa-sheet-field__label" for=input.clone()>{LABEL}</label>
+            <input id=input class="wa-sheet-field__input" autocomplete="off" aria-describedby=HINT_ID prop:value=move || label.get()
                 on:input=move |event| {
                     let text = event_target_value(&event);
                     form.update(|form| form.label = text);
                 } />
             <span class="wa-pin-form__count" class:wa-pin-form__count--over=over>{count}</span>
-        </label>
+        </div>
     }
 }

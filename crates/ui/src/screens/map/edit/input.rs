@@ -2,7 +2,7 @@
 
 use leptos::ev::{KeyboardEvent, MouseEvent};
 
-use super::{Editing, Mode, from_stage, layout_of, middle, nudged};
+use super::{Editing, Mode, from_stage, layout_of, middle, nudged, on_picture};
 use crate::screens::map::stage::Stage;
 use crate::screens::map::state::MapState;
 use crate::screens::map::{moving, placing, pointer};
@@ -33,12 +33,13 @@ pub fn tap(event: &MouseEvent, at: Stage, edit: Editing) {
         f64::from(event.client_y()),
         at.node,
     );
-    let point = from_stage(
-        px,
-        at.camera.get_untracked(),
-        at.size.get_untracked(),
-        at.extent,
-    );
+    let (camera, size) = (at.camera.get_untracked(), at.size.get_untracked());
+    if !on_picture(px, camera, size, at.extent) {
+        edit.missed.set(true);
+        return;
+    }
+    edit.missed.set(false);
+    let point = from_stage(px, camera, size, at.extent);
     match mode {
         Mode::Placing => placing::place(edit, point),
         Mode::Moving(..) => edit.at.set(Some(point)),
