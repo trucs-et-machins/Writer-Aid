@@ -125,6 +125,9 @@ unlock a present blob reads as here until somebody opens it.
   vault holds the picture's record as a gone marker (`sync/keep/image.rs`, `check`). Until then
   it is skipped, not failed: a live copy keeps serving, and a device with neither file shows the
   picture as not here yet. Waiting uploads nothing, and the next background round tries again.
+- **Across a re-key:** a gone marker crosses without its blob, also over a live record in the
+  new generation, whose blob is then emptied (`session/follow/images/gone.rs`). Remove-old asks
+  the place only for the marker of such a picture.
 - **What stays on disk:** the purge touches only the blob of the vault folder that is open. Older
   generations, and copies set aside under `kept/`, keep their encrypted bytes until their folder is
   removed. Dropbox version history can keep older encrypted bytes; the user docs say so ([Dropbox setup](../guides/dropbox-setup.md), Notes).

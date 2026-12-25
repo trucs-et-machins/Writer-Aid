@@ -4,8 +4,8 @@
 //! It runs from the stale-note import after a round, never from the unlock. Blobs go
 //! before their metadata, so a crash between the two leaves a readable state. Each file is
 //! read on its own after its size is checked. A file already in the new folder that opens
-//! is left alone; one that does not open is set aside under `kept/` first, and the good
-//! copy is written. Nothing is removed from an older folder. Every failure is counted, and
+//! is left alone, but a gone marker wins over a live record there; one that does not open is
+//! set aside under `kept/` first, and the good copy is written. Nothing is removed from an older folder. Every failure is counted, and
 //! a counted file stays for the next start: nothing here returns an error.
 //! PR 9 must connect the picture states (`picture.state`) to these counts.
 
@@ -13,13 +13,15 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use wa_domain::{AttachmentRecord, Id};
+use wa_domain::Id;
 use wa_vault::{
     ObjectKind, Vault, VaultError, read_kept, read_stored, stored_ids, write_new_object,
 };
 
 /// The kinds of an image, in the order they are carried: bytes first, then metadata.
 pub(crate) const IMAGE_KINDS: [ObjectKind; 2] = [ObjectKind::Blob, ObjectKind::Attachment];
+
+mod gone;
 
 /// What a carry did, counted over every file it looked at.
 pub(crate) use super::carried::Carried;
@@ -38,24 +40,16 @@ pub(crate) fn carry(
         match stored_ids(old, kind) {
             Ok(ids) => ids
                 .iter()
-                .filter(|id| !(kind == ObjectKind::Blob && removed_here(old, id)))
+                .filter(|id| !(kind == ObjectKind::Blob && gone::removed_in(old, id)))
                 .for_each(|id| carry_one((old, new, new_kept), kind, id, &mut carried)),
             Err(_) => carried.failed = carried.failed.saturating_add(1),
         }
     }
     for (kind, id, file) in set_aside_images(old_kept) {
-        carry_file((old, new), kind, &id, &file, &mut carried);
+        carry_file((old, new, new_kept), kind, &id, &file, &mut carried);
     }
+    gone::empty_removed(new);
     carried
-}
-
-/// Whether the old metadata of `id` is a gone marker: its blob is not carried (ADR 0027).
-fn removed_here(old: &Vault, id: &[u8; 16]) -> bool {
-    let object = Id::<()>::from_bytes(*id);
-    let Ok(Some(plain)) = read_stored(old, ObjectKind::Attachment, &object) else {
-        return false;
-    };
-    AttachmentRecord::read(&plain).is_ok_and(|record| record.is_gone())
 }
 
 /// Seals the images of a generation that lost a race (ADR 0026) under `older`, into `kept`
@@ -112,6 +106,12 @@ fn carry_one(
     carried: &mut Carried,
 ) {
     let object = Id::<()>::from_bytes(*id);
+    if kind == ObjectKind::Attachment
+        && let Ok(Some(plain)) = read_stored(old, kind, &object)
+        && gone::is_marker(&plain)
+    {
+        return gone::place((new, new_kept), id, &plain, carried);
+    }
     let here = read_stored(new, kind, &object);
     if matches!(here, Ok(Some(_))) {
         carried.present = carried.present.saturating_add(1);
@@ -156,13 +156,19 @@ fn blob_across(old: &Vault, new: &Vault, object: &Id<()>, carried: &mut Carried)
 
 /// Carries one image file set aside in an older `kept/`.
 fn carry_file(
-    (old, new): (&Vault, &Vault),
+    (old, new, new_kept): (&Vault, &Vault, &Path),
     kind: ObjectKind,
     id: &[u8; 16],
     file: &Path,
     carried: &mut Carried,
 ) {
     let object = Id::<()>::from_bytes(*id);
+    if kind == ObjectKind::Attachment
+        && let Ok(Some(plain)) = read_kept(old, kind, &object, file)
+        && gone::is_marker(&plain)
+    {
+        return gone::place((new, new_kept), id, &plain, carried);
+    }
     if matches!(read_stored(new, kind, &object), Ok(Some(_))) {
         return count(&mut carried.present);
     }
