@@ -120,14 +120,14 @@ pub enum RemoveOldRefusal {
         /// How many images are not copied.
         count: u32,
     },
-    /// Images lost everywhere or unreadable. Confirm with [`ConfirmRemoveOldVault`].
+    /// Images or pins lost everywhere or unreadable. Confirm with [`ConfirmRemoveOldVault`].
     LostImages {
         /// The images, by id, size and (if its metadata can be read) name.
         images: Vec<LostImage>,
     },
 }
 
-/// An image that is lost everywhere or cannot be read.
+/// An image or pin that is lost everywhere or cannot be read.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LostImage {
     /// The image's id, as a file name without `.wa`.
@@ -136,6 +136,10 @@ pub struct LostImage {
     pub bytes: u64,
     /// Its name, only when the metadata can be read.
     pub name: Option<String>,
+    /// Whether this is a pin and not a picture (a pin has no bytes or name). Absent in replies
+    /// of older builds.
+    #[serde(default)]
+    pub pin: bool,
 }
 
 /// A re-key, as the UI shows it.

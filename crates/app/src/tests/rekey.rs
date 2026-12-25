@@ -28,6 +28,7 @@ mod pins;
 mod pins_copies;
 mod pins_kept;
 mod pins_lost;
+mod pins_only;
 mod pins_race;
 mod place_guard;
 mod purged_kept;

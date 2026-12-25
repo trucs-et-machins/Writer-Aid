@@ -61,6 +61,7 @@ pub(super) fn survey(
                 id: Id::<()>::from_bytes(id).to_string(),
                 bytes: 0,
                 name: None,
+                pin: true,
             },
             here,
             old_copy,

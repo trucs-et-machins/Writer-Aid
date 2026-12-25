@@ -114,7 +114,7 @@ pub fn error_text(error: &ApiError) -> String {
                 .to_owned()
         },
         ApiError::RemoveOld(_) => {
-            "Some pictures are not safe to remove yet. Nothing was removed. Sync this device, then try again."
+            "Some pictures or pins are not safe to remove yet. Nothing was removed. Sync this device, then try again."
                 .to_owned()
         },
     }
