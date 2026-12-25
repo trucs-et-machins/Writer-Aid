@@ -6,6 +6,10 @@
 @import url("app-tools-map-picture.css");
 
 .wa-topbar__title-button {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   margin: 0;
   padding: 0;
   border: 0;

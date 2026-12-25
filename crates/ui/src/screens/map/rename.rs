@@ -161,7 +161,7 @@ pub fn RenameDialog(
     let rename = state.rename();
     view! {
         <Dialog open=rename.open headline=RENAME_MAP icon="edit">
-            <div class="wa-dialog__body">
+            <div class="wa-dialog__body wa-pin-form">
                 <label class="wa-sheet-field wa-sheet-field--wide">
                     <span class="wa-sheet-field__label">{NAME_LABEL}</span>
                     <input class="wa-sheet-field__input" autocomplete="off" prop:value=move || rename.draft.get()

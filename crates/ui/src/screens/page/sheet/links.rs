@@ -158,6 +158,9 @@ pub fn Picker(
     pick: Callback<PageId>,
     /// Shown while true; Escape or leaving it sets it to false.
     open: RwSignal<bool>,
+    /// Stays open when left, so a form around it does not move under a press.
+    #[prop(optional)]
+    stay: bool,
 ) -> impl IntoView {
     let app = use_app();
     let query = RwSignal::new(String::new());
@@ -166,10 +169,8 @@ pub fn Picker(
         let _focused: Result<(), JsValue> = el.focus();
     });
     let hits = Memo::new(move |_| {
-        let needle = query.get();
-        let skipped = skip.get();
         app.titles
-            .with(|titles| suggestions(titles, &needle, kind.as_ref(), &skipped))
+            .with(|titles| suggestions(titles, &query.get(), kind.as_ref(), &skip.get()))
     });
     let leave = move |event: FocusEvent| {
         let target = event
@@ -178,7 +179,9 @@ pub fn Picker(
         let root = event
             .current_target()
             .and_then(|r| r.dyn_into::<Node>().ok());
-        if !matches!((root, target), (Some(root), Some(target)) if root.contains(Some(&target))) {
+        if !stay
+            && !matches!((root, target), (Some(root), Some(target)) if root.contains(Some(&target)))
+        {
             open.set(false);
         }
     };
