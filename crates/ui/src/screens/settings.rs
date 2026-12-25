@@ -21,6 +21,7 @@ pub mod passphrase;
 pub mod rekey;
 pub mod rekey_lock;
 pub mod rekey_words;
+pub mod remove_old;
 pub mod row;
 pub mod security;
 pub mod spelling;

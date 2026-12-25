@@ -67,3 +67,41 @@
     background: var(--md-sys-color-primary);
   }
 }
+
+/* Removing the old folder (Settings › Security): the lost list scrolls inside the dialog. */
+.wa-dialog:has(.wa-remove-old__list) {
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+}
+
+ul.wa-remove-old__list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  max-height: min(40dvh, 18rem);
+  overflow-y: auto;
+  list-style: none;
+}
+
+.wa-remove-old__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wa-space-1) var(--wa-space-3);
+  min-height: var(--wa-size-target);
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.wa-remove-old__name {
+  flex: 1 1 8rem;
+  overflow-wrap: anywhere;
+  font: var(--wa-type-body-large);
+  letter-spacing: var(--md-sys-typescale-body-large-tracking);
+}
+
+.wa-remove-old__size {
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--wa-type-body-medium);
+  letter-spacing: var(--md-sys-typescale-body-medium-tracking);
+}

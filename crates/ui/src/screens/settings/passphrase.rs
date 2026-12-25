@@ -1,18 +1,16 @@
 //! The passphrase rows of Security: "Change passphrase", a re-key to resume or to confirm,
-//! and "Remove the old folder" once a re-key is done (ADR 0020).
+//! and "Remove the old folder" once a re-key is done (ADR 0020). The removal's dialogs are in
+//! [`remove_old`](super::remove_old).
 
-use leptos::prelude::{
-    AddAnyAttr, ClassAttribute, ElementChild, Get, IntoView, RwSignal, Set, Show, Signal,
-    component, view,
-};
+use leptos::prelude::{AddAnyAttr, Get, IntoView, RwSignal, Set, Show, Signal, component, view};
 use leptos::task::spawn_local;
-use wa_api::{GetRekey, RekeyStatus, RekeyStep, RemoveOldVault};
+use wa_api::{GetRekey, RekeyStatus, RekeyStep};
 
 use super::rekey::{Flow, RekeyDialog, Stage};
+use super::remove_old::{Refusals, RemoveDialogs, remove_old};
 use super::row::Row;
-use crate::components::{Button, ButtonStyle, Dialog};
-use crate::state::attempt::reason;
-use crate::state::{AppState, use_app};
+use crate::components::{Button, ButtonStyle};
+use crate::state::use_app;
 
 /// The rows, and the dialogs they open.
 #[component]
@@ -21,15 +19,17 @@ pub fn PassphraseRows() -> impl IntoView {
     let status = RwSignal::new(RekeyStatus::default());
     let flow = Flow::new(status);
     let removing = RwSignal::new(false);
+    let refusals = Refusals::new();
     spawn_local(async move {
         if let Ok(found) = app.call(&GetRekey).await {
             status.set(found);
             match preview() {
-                Some(Ok(stage)) => {
+                Some(Preview::Stage(stage)) => {
                     flow.rekey.set(found_again());
                     flow.show(stage);
                 },
-                Some(Err(Removing)) => removing.set(true),
+                Some(Preview::Confirm) => removing.set(true),
+                Some(Preview::Refuse) => remove_old(app, status, refusals),
                 None => {},
             }
         }
@@ -59,7 +59,7 @@ pub fn PassphraseRows() -> impl IntoView {
             </Row>
         </Show>
         <RekeyDialog flow=flow />
-        <RemoveDialog open=removing status=status />
+        <RemoveDialogs open=removing status=status refusals=refusals />
     }
 }
 
@@ -73,53 +73,29 @@ fn stopped_detail(switched: bool) -> String {
     }
 }
 
-/// Confirms, then removes the old folder; the app refuses while a device is behind.
-#[component]
-fn RemoveDialog(open: RwSignal<bool>, status: RwSignal<RekeyStatus>) -> impl IntoView {
-    let app = use_app();
-    let remove = move |_| {
-        open.set(false);
-        remove_old(app, status);
-    };
-    view! {
-        <Dialog open=open headline="Remove the old folder?" icon="delete">
-            <p class="wa-dialog__body">"This deletes the files under the old key, on this device and in the sync place. Older versions of the app still find the note that the vault moved."</p>
-            <p class="wa-dialog__body">"A device that has not unlocked with the new passphrase could still have writing there, so this is refused until every device in the list has followed."</p>
-            <div class="wa-dialog__actions">
-                <Button variant=ButtonStyle::Text on:click=move |_| open.set(false)>"Cancel"</Button>
-                <Button variant=ButtonStyle::Text on:click=remove>"Remove"</Button>
-            </div>
-        </Dialog>
-    }
+/// `?rekey=` previews, in the demo.
+enum Preview {
+    /// A step of the passphrase dialog.
+    Stage(Stage),
+    /// The first "Remove the old folder?" confirmation.
+    Confirm,
+    /// The removal is asked at once: the demo answers with what the address names.
+    Refuse,
 }
 
-fn remove_old(app: AppState, status: RwSignal<RekeyStatus>) {
-    spawn_local(async move {
-        match app.call(&RemoveOldVault).await {
-            Ok(found) => {
-                status.set(found);
-                app.toasts.show("The old folder is removed.");
-            },
-            Err(error) => app.toasts.show(reason(&error)),
-        }
-    });
-}
-
-/// `?rekey=remove` opens the removal dialog.
-struct Removing;
-
-/// The step `?rekey=` opens the dialog at, in the demo.
-fn preview() -> Option<Result<Stage, Removing>> {
+/// The preview `?rekey=` asks for.
+fn preview() -> Option<Preview> {
     let search = crate::start::search();
     let (_key, value) = crate::start::pairs(&search).find(|(key, _value)| *key == "rekey")?;
     match value {
-        "form" | "again" => Some(Ok(Stage::Form)),
-        "lock" => Some(Ok(Stage::Lock)),
-        "copying" => Some(Ok(Stage::Copying)),
-        "stopped" => Some(Ok(Stage::Resume)),
-        "words" => Some(Ok(Stage::Words)),
-        "confirm" => Some(Ok(Stage::Confirm)),
-        "remove" => Some(Err(Removing)),
+        "form" | "again" => Some(Preview::Stage(Stage::Form)),
+        "lock" => Some(Preview::Stage(Stage::Lock)),
+        "copying" => Some(Preview::Stage(Stage::Copying)),
+        "stopped" => Some(Preview::Stage(Stage::Resume)),
+        "words" | "skipped" => Some(Preview::Stage(Stage::Words)),
+        "confirm" => Some(Preview::Stage(Stage::Confirm)),
+        "remove" => Some(Preview::Confirm),
+        "lost" | "lost-many" | "notcopied" => Some(Preview::Refuse),
         _ => None,
     }
 }
