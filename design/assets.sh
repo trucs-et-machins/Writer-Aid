@@ -16,6 +16,7 @@ ICONS=(
   expand_more format_italic format_bold format_quote horizontal_rule undo redo link title
   visibility visibility_off dark_mode light_mode text_fields edit_note ios_share folder
   add_link account_tree calendar_view_week keyboard_hide format_list_bulleted
+  map image open_with
 )
 
 root="$(cd "$(dirname "$0")/.." && pwd)"

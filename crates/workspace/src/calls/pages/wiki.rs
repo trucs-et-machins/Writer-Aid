@@ -76,7 +76,7 @@ fn fallback_label(kind: &KindKey) -> String {
 fn fallback_icon(kind: &KindKey) -> String {
     match kind.as_str() {
         builtin::TEMPLATE => "dashboard_customize".to_owned(),
-        builtin::MAP => "location_on".to_owned(),
+        builtin::MAP => "map".to_owned(),
         _ => String::new(),
     }
 }

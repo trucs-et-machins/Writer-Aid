@@ -173,7 +173,7 @@ fn OpenMap(state: PageState) -> impl IntoView {
         <Show when=move || is_map.get()>
             {move || state.id.get().map(|id| view! {
                 <a class="wa-btn wa-btn--tonal wa-page-bar__map" href=map_href(id) aria-label="Open map" title="Open map">
-                    <Icon name="location_on" />
+                    <Icon name="map" />
                     <span class="wa-page-bar__map-label" aria-hidden="true">"Open map"</span>
                 </a>
             })}

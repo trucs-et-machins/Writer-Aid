@@ -55,22 +55,23 @@ fn pin_rows(maps: Vec<MapPins>) -> impl IntoView {
         .collect_view()
 }
 
-/// A pin's row: its label (or a plain name), the map under it, and a mark when it is a copy
-/// to settle.
+/// A pin's row: its label with the map under it (the map alone when it has no label), and a
+/// mark when it is a copy to settle.
 fn pin_row(map: PageId, map_title: &str, pin: &PinRef) -> impl IntoView + use<> {
-    let headline = if pin.label.trim().is_empty() {
-        "Unlabelled pin".to_owned()
+    let label = pin.label.trim();
+    let (headline, supporting) = if label.is_empty() {
+        (shown_title(map_title), None)
     } else {
-        pin.label.clone()
+        (label.to_owned(), Some(shown_title(map_title)))
     };
     let trailing = pin.conflict.then(|| "To settle".to_owned());
     view! {
         <ListItem
             headline=headline
-            supporting=shown_title(map_title)
+            supporting=supporting
             trailing=trailing
             href=pin_href(map, pin.id)
-            leading=move || view! { <Icon name="location_on" /> }.into_any()
+            leading=move || view! { <Icon name="map" /> }.into_any()
         />
     }
 }

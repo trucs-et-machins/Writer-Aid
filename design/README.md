@@ -112,13 +112,13 @@ the navigation bar and FAB step aside and the thumb bar rides on the keyboard.
 
 ## Icons
 
-50 Material Symbols Rounded, weight 400, fill 0, 24 px grid, as `<symbol id="i-NAME">`: menu_book
+53 Material Symbols Rounded, weight 400, fill 0, 24 px grid, as `<symbol id="i-NAME">`: menu_book
 bookmark article segment person location_on auto_stories sticky_note_2 inbox dashboard_customize
 search add edit delete restore_from_trash history sync sync_problem cloud_done cloud_off lock
 lock_open settings more_vert arrow_back close check chevron_right expand_more format_italic
 format_bold format_quote horizontal_rule undo redo link title visibility visibility_off dark_mode
 light_mode text_fields edit_note ios_share folder add_link account_tree calendar_view_week
-keyboard_hide format_list_bulleted. Add one by listing it in `design/assets.sh`, then
+keyboard_hide format_list_bulleted map image open_with. Add one by listing it in `design/assets.sh`, then
 `design/assets.sh icons`.
 
 ## Changing the theme

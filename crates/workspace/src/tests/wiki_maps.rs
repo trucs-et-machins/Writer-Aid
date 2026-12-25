@@ -18,10 +18,7 @@ fn maps_group_is_listed_on_an_empty_vault() {
     let groups = ok(&mut ws, "wiki.list", Value::Null);
     let group = maps_group(&groups);
     assert_eq!(group["label"], "Maps", "built-in label");
-    assert_eq!(
-        group["icon"], "location_on",
-        "icon that exists in the sprite"
-    );
+    assert_eq!(group["icon"], "map", "icon that exists in the sprite");
     assert_eq!(group["pages"], json!([]), "empty group");
 }
 
