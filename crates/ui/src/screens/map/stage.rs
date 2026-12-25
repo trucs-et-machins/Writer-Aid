@@ -74,7 +74,8 @@ impl Stage {
     /// Moves the view by `dx`, `dy` stage pixels; the writer has taken the view.
     pub fn pan(self, dx: f64, dy: f64) {
         self.fitted.set_value(false);
-        self.camera.update(|c| *c = c.pan(dx, dy));
+        self.camera
+            .update(|c| *c = over(c.pan(dx, dy), self.extent));
     }
 
     /// Glides until the picture point `at` is in the middle, keeping the zoom, then runs `done`.
@@ -89,6 +90,15 @@ impl Stage {
         let (camera, size) = (self.camera.get_untracked(), self.size.get_untracked());
         let (x, y) = camera.to_screen(at.0, at.1, size);
         (EDGE..size.0 - EDGE).contains(&x) && (EDGE..size.1 - EDGE).contains(&y)
+    }
+}
+
+/// The view with its middle held over the picture, so a drag never loses it.
+pub const fn over(camera: Camera, extent: Point) -> Camera {
+    Camera {
+        x: camera.x.clamp(0.0, extent.0),
+        y: camera.y.clamp(0.0, extent.1),
+        ..camera
     }
 }
 
@@ -136,6 +146,18 @@ fn refit(at: Stage) {
 #[cfg(test)]
 mod tests {
     use super::fit_camera;
+    use crate::view::camera::Camera;
+
+    #[test]
+    fn a_drag_never_takes_the_view_off_the_picture() {
+        let far = Camera {
+            x: -4_000.0,
+            y: 9_000.0,
+            scale: 1.0,
+        };
+        let held = super::over(far, (1_200.0, 800.0));
+        assert_eq!((held.x, held.y, held.scale), (0.0, 800.0, 1.0));
+    }
 
     #[test]
     fn a_picture_fits_with_its_middle_in_the_middle() {

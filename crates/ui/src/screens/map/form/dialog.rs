@@ -165,7 +165,7 @@ fn PageField(
                     </button>
                 </Show>
                 <Show when=move || picking.get()>
-                    <Picker kind=None skip=skip noun="page".to_owned() pick=pick open=picking />
+                    <Picker kind=None skip=skip noun="page".to_owned() pick=pick open=picking stay=true />
                 </Show>
             </div>
         </div>

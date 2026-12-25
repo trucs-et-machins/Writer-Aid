@@ -203,3 +203,14 @@
 .wa-map__choice-buttons .wa-btn {
   overflow-wrap: anywhere;
 }
+
+/* A phone on its side: the actions come into view without the summary. */
+@media (max-height: 500px) {
+  .wa-map__peek .wa-map__summary {
+    display: none;
+  }
+
+  .wa-map__peek .wa-map__peek-body {
+    gap: var(--wa-space-2);
+  }
+}

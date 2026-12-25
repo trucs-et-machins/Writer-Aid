@@ -4,7 +4,7 @@
 use leptos::prelude::{GetUntracked, SetValue, Update, UpdateValue, WithValue};
 use web_sys::PointerEvent;
 
-use super::stage::Stage;
+use super::stage::{Stage, over};
 use crate::screens::graph::gesture::{Gesture, Pointers};
 use crate::view::stage::local;
 
@@ -52,8 +52,10 @@ pub fn moved(event: &PointerEvent, at: Stage) {
         Some(Gesture::Pinch(factor, middle, dx, dy)) => {
             let size = at.size.get_untracked();
             at.fitted.set_value(false);
-            at.camera
-                .update(|c| *c = c.pan(dx, dy).zoom(factor, middle, size, at.scales));
+            at.camera.update(|c| {
+                let next = c.pan(dx, dy).zoom(factor, middle, size, at.scales);
+                *c = over(next, at.extent);
+            });
         },
         Some(Gesture::Pan(dx, dy) | Gesture::Link(dx, dy)) => at.pan(dx, dy),
         None => {},
