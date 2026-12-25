@@ -1,28 +1,58 @@
 //! Brings the view to a pin: focus when placing starts, centring on a pin asked for by a list
 //! row or `?show=`, and showing both pins of a conflict pair.
 
-use leptos::prelude::{Effect, Get, GetUntracked, Set, With, WithUntracked};
+use leptos::prelude::{Effect, Get, GetUntracked, Set, WithUntracked};
 use wa_api::PinView;
 use wa_domain::PinId;
+use wasm_bindgen::JsCast;
+use web_sys::HtmlElement;
 
-use super::edit::{Editing, Mode, layout_of};
+use super::edit::{Mode, layout_of};
 use super::settle::{pair_view, partner};
 use super::stage::Stage;
 use super::state::{Loaded, MapState};
 use crate::view::stage::measure;
 
-/// When placing starts, the stage takes focus so that the arrows reach the cross.
-pub fn focus_on_start(at: Stage, edit: Editing) {
-    Effect::new(move |was: Option<bool>| {
-        let now = edit.mode.with(|mode| *mode == Mode::Placing);
-        if now
-            && was != Some(true)
-            && let Some(el) = at.node.get_untracked()
-        {
-            let _focused = el.focus();
+/// Moves the focus with each change of mode: the stage when placing or moving starts (so the
+/// arrows reach the cross or the pin); when it ends, the pin moved, or the Add pin button.
+pub fn focus_on_start(at: Stage, state: MapState) {
+    let edit = state.edit;
+    Effect::new(move |was: Option<Mode>| {
+        let now = edit.mode.get();
+        match (was.unwrap_or(Mode::Still), &now) {
+            (Mode::Still, Mode::Placing | Mode::Moving(..)) => focus_stage(at),
+            (Mode::Moving(id, _), Mode::Still) => {
+                let pin = format!(".wa-map__pin[data-id=\"{id}\"]");
+                if !focus_selector(&pin) {
+                    focus_stage(at);
+                }
+            },
+            (Mode::Placing, Mode::Still) => {
+                let form = edit.form_open.get_untracked();
+                if !form && !focus_selector(".wa-map__add") {
+                    focus_stage(at);
+                }
+            },
+            _ => {},
         }
         now
     });
+}
+
+/// Gives the stage the focus, if it is on screen.
+fn focus_stage(at: Stage) {
+    if let Some(el) = at.node.get_untracked() {
+        let _focused = el.focus();
+    }
+}
+
+/// Gives the focus to the first element matching `selector`; whether one was found.
+fn focus_selector(selector: &str) -> bool {
+    web_sys::window()
+        .and_then(|window| window.document())
+        .and_then(|document| document.query_selector(selector).ok().flatten())
+        .and_then(|el| el.dyn_into::<HtmlElement>().ok())
+        .is_some_and(|el| el.focus().is_ok())
 }
 
 /// The pin asked for by a list row or `?show=`: brought to the middle of the view, once it is read.

@@ -13,6 +13,7 @@ use wa_domain::PageId;
 
 use super::actions::PinActions;
 use super::settle::{copy_waiting, view::KeepChoices};
+use super::sharing::Sharing;
 use super::state::MapState;
 use super::words::{CLOSE, CONFLICT, OPEN_PAGE, gone, heading};
 use super::words_edit::{COPY_WAITS, OPEN_COPY};
@@ -50,7 +51,7 @@ pub fn Peek(
     };
     view! {
         {move || (shown.get() && phone()).then(|| view! {
-            <BottomSheet open=sheet title=title>
+            <BottomSheet open=sheet title=title closable=true>
                 {move || current.get().map(|pin| body(state, pin))}
             </BottomSheet>
         })}
@@ -119,6 +120,7 @@ fn body(state: MapState, pin: PinView) -> impl IntoView {
     };
     view! {
         <div class="wa-map__peek-body">
+            <Sharing state=state />
             {conflict.then(|| view! { <KeepChoices state=state copy=copy.clone() /> })}
             {conflict.then(|| view! { <p class="wa-map__peek-copy">{CONFLICT}</p> })}
             <dl class="wa-map__facts">

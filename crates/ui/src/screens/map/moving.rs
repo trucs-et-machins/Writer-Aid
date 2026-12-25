@@ -18,6 +18,7 @@ use crate::state::AppState;
 
 /// Starts moving `pin` of `map`: the pin is drawn at its point, and the card closes.
 pub fn begin(edit: Editing, map: PageId, pin: &PinView) {
+    edit.missed.set(false);
     edit.at.set(Some((u32::from(pin.x), u32::from(pin.y))));
     edit.mode.set(Mode::Moving(pin.id, view_draft(map, pin)));
 }

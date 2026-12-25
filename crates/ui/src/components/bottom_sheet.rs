@@ -7,6 +7,7 @@ use leptos::prelude::{
     NodeRefAttribute, OnAttribute, RwSignal, Set, TextProp, component, view,
 };
 
+use super::Icon;
 use super::dialog::{close_outside, show_modal_while};
 use super::next_id;
 
@@ -22,6 +23,9 @@ pub fn BottomSheet(
     title: TextProp,
     /// The content.
     children: Children,
+    /// Whether a Close button sits in the sheet's corner, for a sheet with no room for the handle.
+    #[prop(optional)]
+    closable: bool,
 ) -> impl IntoView {
     let node = NodeRef::<html::Dialog>::new();
     let id = next_id("sheet");
@@ -41,6 +45,11 @@ pub fn BottomSheet(
                 aria-label="Close"
                 on:click=move |_| open.set(false)
             ></button>
+            {closable.then(|| view! {
+                <button type="button" class="wa-sheet__close" aria-label="Close" on:click=move |_| open.set(false)>
+                    <Icon name="close" />
+                </button>
+            })}
             <h2 class="wa-sheet__title" id=id tabindex="-1" autofocus=true>{move || title.get()}</h2>
             {children()}
         </dialog>

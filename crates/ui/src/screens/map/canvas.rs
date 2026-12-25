@@ -10,7 +10,9 @@ use leptos::prelude::{
     StyleAttribute, UpdateValue, With, WithUntracked, WithValue, component, view,
 };
 use wa_api::PinView;
+use wa_domain::PinId;
 
+use super::cluster::sharing;
 use super::draft::{Cross, Draft};
 use super::edit::{self, Editing, Mode, middle_of, on_stage};
 use super::frame::{centre, focus_on_start, pair};
@@ -45,7 +47,7 @@ pub fn MapCanvas(
     keep_fitted(at);
     remember(at, state);
     take_zoom(at.base);
-    focus_on_start(at, edit);
+    focus_on_start(at, state);
     centre(at, state);
     pair(at, state);
     let pins = Memo::new(move |_| state.pins());
@@ -58,6 +60,7 @@ pub fn MapCanvas(
         spots.with(|all| sides(all, at.size.get(), first))
     });
     let on_open = Callback::new(move |n: usize| open(at, state, spots, n));
+    share(state, spots);
     let (draft, cross) = overlays(at, edit, extent);
     view! {
         <div class="wa-map__frame">
@@ -102,6 +105,20 @@ fn spot_memo(
         mark(&mut found, open, with, state.edit.moving_id());
         found
     })
+}
+
+/// Keeps the open pin's shared spot up to date: the pins whose tips sit together on screen.
+fn share(state: MapState, spots: Memo<Vec<Spot>>) {
+    Effect::new(move |_| {
+        let open = state.peek.get();
+        let ids = spots.with(|all| {
+            let pins: Vec<(PinId, Point)> = all.iter().map(|s| (s.id, s.at)).collect();
+            open.map_or_else(Vec::new, |id| sharing(&pins, id))
+        });
+        if state.edit.together.with_untracked(|now| *now != ids) {
+            state.edit.together.set(ids);
+        }
+    });
 }
 
 /// Where the provisional pin and the cross are on the stage (each shown only when needed).

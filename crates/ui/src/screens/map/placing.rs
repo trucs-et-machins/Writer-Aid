@@ -8,6 +8,7 @@ use super::form::Form;
 
 /// Starts placing: the cross is in the middle of the view until it is moved.
 pub fn start(edit: Editing) {
+    edit.missed.set(false);
     edit.at.set(None);
     edit.mode.set(Mode::Placing);
 }

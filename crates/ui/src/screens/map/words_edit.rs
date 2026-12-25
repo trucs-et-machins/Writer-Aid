@@ -6,6 +6,8 @@ pub const ADD_PIN: &str = "Add pin";
 pub const NO_PICTURE_PINS: &str = "Pins can be placed and moved once the map has its picture here.";
 /// Said while placing a pin.
 pub const PLACING_HINT: &str = "Tap the picture where the pin goes.";
+/// The bar's words after a tap outside the picture while placing or moving.
+pub const TAP_ON_PICTURE: &str = "Tap on the picture.";
 /// The keyboard half of the placing hint: shown to fine pointers, read by screen readers.
 pub const PLACING_KEYS: &str = "Arrows move the cross; Enter places it.";
 /// Said while moving a pin.
