@@ -1,15 +1,13 @@
 //! The workspace: decrypted pages in memory, answering calls and persisting each change.
 
-use core::fmt;
-
 use serde_json::Value;
 use wa_api::{ApiError, Request};
 use wa_domain::{
-    DeviceId, DeviceState, ImageId, MarkRecord, Page, PageId, PageRecord, Pin, Relation, Snapshot,
-    SnapshotId, SnapshotRecord, Timestamp, Tombstone,
+    DeviceId, DeviceState, ImageId, Page, PageId, PageRecord, SnapshotId, SnapshotRecord, Timestamp,
 };
 
 use crate::ctx::Ctx;
+use crate::loaded::Loaded;
 use crate::marks::Marks;
 use crate::pictures::PictureFact;
 use crate::pins::Pins;
@@ -17,25 +15,6 @@ use crate::relations::Relations;
 use crate::state::State;
 use crate::store::Store;
 use crate::{dispatch, hooks, seed};
-
-/// Everything read from the vault at unlock, already decrypted.
-#[derive(Clone, Default)]
-pub struct Loaded {
-    /// Pages, trashed ones included.
-    pub pages: Vec<Page>,
-    /// Markers of purged pages; a page that has one is dropped.
-    pub tombstones: Vec<Tombstone>,
-    /// Every snapshot.
-    pub snapshots: Vec<Snapshot>,
-    /// Every device's state.
-    pub devices: Vec<DeviceState>,
-    /// Every reading mark, and markers of deleted ones.
-    pub marks: Vec<MarkRecord>,
-    /// Live relationships; removed ones are left out.
-    pub relations: Vec<Relation>,
-    /// Live pins; removed ones are left out (ADR 0029).
-    pub pins: Vec<Pin>,
-}
 
 /// The decrypted vault in memory: answers calls and writes every change to its [`Store`].
 ///
@@ -69,6 +48,16 @@ impl<S: Store> Workspace<S> {
             .pages
             .get(&id)
             .and_then(crate::calls::maps::image_of)
+    }
+
+    /// The pictures of the maps a purge of page `id` takes: its own, and those of the trashed
+    /// pages below it.
+    #[must_use]
+    pub fn pictures_purged_with(&self, id: PageId) -> Vec<ImageId> {
+        crate::calls::organize::purged_with(&self.state, id)
+            .into_iter()
+            .filter_map(|member| self.map_picture(member))
+            .collect()
     }
 
     /// Sets what the app knows of one picture; `None` forgets it.
@@ -230,19 +219,5 @@ impl<S: Store> Workspace<S> {
             store: &mut self.store,
             now,
         }
-    }
-}
-
-impl fmt::Debug for Loaded {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Loaded")
-            .field("pages", &self.pages.len())
-            .field("tombstones", &self.tombstones.len())
-            .field("snapshots", &self.snapshots.len())
-            .field("devices", &self.devices.len())
-            .field("marks", &self.marks.len())
-            .field("relations", &self.relations.len())
-            .field("pins", &self.pins.len())
-            .finish()
     }
 }

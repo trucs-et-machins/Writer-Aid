@@ -11,7 +11,7 @@ use wa_domain::{
 };
 
 use super::{Store, StoreError};
-use crate::workspace::Loaded;
+use crate::loaded::Loaded;
 
 /// A [`Store`] keeping the latest version of everything in memory, for tests and the demo.
 #[derive(Default)]

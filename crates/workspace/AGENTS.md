@@ -51,7 +51,7 @@ flowchart TD
 
 | File | Role |
 |---|---|
-| `workspace.rs` | `Workspace`, `Loaded`; the single inherent `impl` |
+| `workspace.rs`, `loaded.rs` | `Workspace` (the single inherent `impl`); `Loaded` |
 | `dispatch.rs` | Call name → handler; decode args, encode reply |
 | `calls/*.rs` | Handlers, one file per `wa-api` family (`pages/wiki.rs` for the wiki, `pages/table.rs` for its table with scene counts in one pass; `backup.rs`: `export.backup`, `import.files`; `backup/marks.rs` their reading marks; `backup/pins.rs` pins; `backup/check.rs` `export.check`; `backup/place.rs` where top pages go) |
 | `ctx.rs` | `Ctx`: store first, then memory; `update_device` stamps `build` and `seen` |

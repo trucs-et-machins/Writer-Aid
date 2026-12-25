@@ -13,10 +13,10 @@ use wa_domain::{
 use wa_search::{Index, SearchDoc};
 
 use self::derived::Derived;
+use crate::loaded::Loaded;
 use crate::pictures::Pictures;
 use crate::pins::HeldPins;
 use crate::text::plain;
-use crate::workspace::Loaded;
 
 /// Pages and everything kept alongside them while the vault is unlocked.
 pub(crate) struct State {

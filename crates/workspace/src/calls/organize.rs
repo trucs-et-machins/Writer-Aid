@@ -65,10 +65,15 @@ pub(crate) fn purge(cx: &mut Ctx<'_>, id: PageId) -> Result<(), ApiError> {
     if cx.state.page(id)?.meta.trashed.is_none() {
         return Err(invalid("only pages in the trash can be purged"));
     }
-    for member in tree::subtree(cx.state, id, |page| page.meta.trashed.is_some()) {
+    for member in purged_with(cx.state, id) {
         cx.purge(member)?;
     }
     Ok(())
+}
+
+/// The pages a purge of `id` takes: `id`, then the trashed pages below it.
+pub(crate) fn purged_with(state: &State, id: PageId) -> Vec<PageId> {
+    tree::subtree(state, id, |page| page.meta.trashed.is_some())
 }
 
 /// Every page not in the trash, as a link target, in title order.
