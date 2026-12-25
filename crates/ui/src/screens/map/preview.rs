@@ -9,6 +9,7 @@ use leptos_router::hooks::use_location;
 use super::form::Form;
 use super::moving;
 use super::placing;
+use super::rename;
 use super::state::{Loaded, MapState};
 use crate::screens::older_devices::preview_devices;
 use crate::screens::search::kit::param;
@@ -40,8 +41,17 @@ fn show(state: MapState, search: &str) {
         placing::start(edit);
     }
     if param(search, "pinform").is_some() {
-        edit.form.set(Form::new_at(5_000, 5_000));
+        let tried = param(search, "pinform").is_some_and(|raw| raw == "tried");
+        edit.form.set(Form {
+            tried,
+            ..Form::new_at(5_000, 5_000)
+        });
         edit.form_open.set(true);
+    }
+    if param(search, "rename").is_some()
+        && let Some(title) = rename::current(state)
+    {
+        state.rename.begin(&title);
     }
     if let Some(n) = param(search, "moving").and_then(|raw| raw.parse::<usize>().ok())
         && let Some(pin) = pins.get(n)

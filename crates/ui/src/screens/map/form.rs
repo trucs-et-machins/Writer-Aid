@@ -6,6 +6,8 @@ pub mod dialog;
 use wa_api::{PinDraft, PinSave};
 use wa_domain::{LABEL_MAX, PageId, PinId};
 
+use super::words_edit::{LABEL_OVER, NO_PAGE_YET, PAGE_HINT};
+
 /// Labels from this many characters on show their count.
 const COUNT_FROM: usize = 60;
 
@@ -37,6 +39,17 @@ pub struct Form {
     pub note: String,
     /// The pin changed on another device: the next read replaces the base.
     pub stale: bool,
+    /// Save was pressed while a problem stopped it: only then is the problem said in red.
+    pub tried: bool,
+}
+
+/// What the form says under its fields.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Hint {
+    /// Calm help, in the normal colour.
+    Neutral(String),
+    /// A problem the writer has been told about, in red.
+    Error(String),
 }
 
 impl Form {
@@ -98,6 +111,29 @@ impl Form {
     }
 }
 
+impl Hint {
+    /// The sentence, whichever its tone.
+    pub fn text(&self) -> &str {
+        match self {
+            Self::Neutral(text) | Self::Error(text) => text,
+        }
+    }
+}
+
+/// The line under the form: a refusal from the save, else the problem (red only once Save was
+/// pressed without a page, or for a label over the limit), else neutral help. `None` when all is fine.
+pub fn hint(form: &Form) -> Option<Hint> {
+    if !form.note.is_empty() {
+        return Some(Hint::Error(form.note.clone()));
+    }
+    match form.problem() {
+        Some(Problem::LongLabel) => Some(Hint::Error(LABEL_OVER.to_owned())),
+        Some(Problem::NoPage) if form.tried => Some(Hint::Error(NO_PAGE_YET.to_owned())),
+        Some(Problem::NoPage) => Some(Hint::Neutral(PAGE_HINT.to_owned())),
+        None => None,
+    }
+}
+
 /// Whether a label is longer than a pin may hold.
 pub fn over_limit(label: &str) -> bool {
     label.chars().count() > LABEL_MAX
@@ -114,7 +150,7 @@ mod tests {
     use wa_api::PinDraft;
     use wa_domain::{Id, PageId, PinId};
 
-    use super::{Form, Problem, count_shown, over_limit};
+    use super::{Form, Hint, Problem, count_shown, hint, over_limit};
 
     fn page(byte: u8) -> PageId {
         Id::from_bytes([byte; 16])
@@ -162,6 +198,25 @@ mod tests {
         assert_eq!(call.base, Some(draft()));
         assert_eq!(call.draft.label, "Gate");
         assert!(call.anyway);
+    }
+
+    #[test]
+    fn nothing_is_red_until_save_was_pressed_without_a_page() {
+        let mut form = Form::new_at(1, 1);
+        assert!(matches!(hint(&form), Some(Hint::Neutral(_))));
+        form.tried = true;
+        assert!(matches!(hint(&form), Some(Hint::Error(_))));
+        form.page = Some(page(2));
+        assert_eq!(hint(&form), None);
+    }
+
+    #[test]
+    fn a_long_label_is_red_at_once_and_a_refusal_wins() {
+        let mut form = Form::editing(Id::from_bytes([3; 16]), draft());
+        form.label = "a".repeat(81);
+        assert!(matches!(hint(&form), Some(Hint::Error(_))));
+        form.note = "Refused".to_owned();
+        assert_eq!(hint(&form), Some(Hint::Error("Refused".to_owned())));
     }
 
     #[test]

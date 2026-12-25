@@ -22,6 +22,7 @@ pub fn Draft(
                 <span class="wa-map__pin wa-map__pin--draft" style=format!("left:{x}px;top:{y}px") aria-hidden="true">
                     <svg class="wa-map__mark" viewBox="0 0 48 48" focusable="false">
                         <path d=MARK />
+                        <circle class="wa-map__halo" cx="24" cy="19" r="14" />
                         <circle cx="24" cy="19" r="14" />
                     </svg>
                 </span>

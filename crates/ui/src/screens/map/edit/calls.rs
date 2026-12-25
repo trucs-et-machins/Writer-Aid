@@ -1,4 +1,7 @@
 //! The calls that save, move, remove and undo a pin, with their outcomes.
+//!
+//! Each call takes the `busy` mark first, so a second press while one is on its way does nothing.
+//! The mark is cleared as soon as the call answers, before the answer is acted on.
 
 use leptos::prelude::{Callable, Callback, Set, UpdateValue};
 use leptos::task::spawn_local;
@@ -20,9 +23,14 @@ pub fn save(
     done: Callback<()>,
     refused: Callback<Refused>,
 ) {
+    if !edit.claim() {
+        return;
+    }
     spawn_local(async move {
         let sent = call.clone();
-        match app.call(&sent).await {
+        let outcome = app.call(&sent).await;
+        edit.release();
+        match outcome {
             Ok(_id) => {
                 changes::bump();
                 done.run(());
@@ -61,18 +69,28 @@ pub fn resend_anyway(app: AppState, edit: Editing) {
     save(app, edit, call, pending.done, pending.refused);
 }
 
+/// Forgets the save the older-devices question was about: the question was dropped, not answered.
+pub fn drop_pending(edit: Editing) {
+    edit.pending.update_value(|scratch| scratch.pending = None);
+}
+
 /// Removes a pin for good, then offers to undo it for a while.
-pub fn remove(app: AppState, id: PinId, base: PinDraft, map: PageId) {
+pub fn remove(app: AppState, edit: Editing, id: PinId, base: PinDraft, map: PageId) {
+    if !edit.claim() {
+        return;
+    }
     spawn_local(async move {
         let call = PinRemove {
             id,
             base: base.clone(),
         };
-        match app.call(&call).await {
+        let outcome = app.call(&call).await;
+        edit.release();
+        match outcome {
             Ok(()) => {
                 changes::bump();
-                let restore = Callback::new(move |()| restore(app, map, base.clone()));
-                app.toasts.with_action(PIN_REMOVED, UNDO, restore);
+                let undo = Callback::new(move |()| restore(app, edit, map, base.clone()));
+                app.toasts.with_action(PIN_REMOVED, UNDO, undo);
             },
             Err(ApiError::Conflict) => {
                 changes::bump();
@@ -84,7 +102,7 @@ pub fn remove(app: AppState, id: PinId, base: PinDraft, map: PageId) {
 }
 
 /// Saves the removed pin's draft again as a new pin (Undo).
-fn restore(app: AppState, map: PageId, draft: PinDraft) {
+pub fn restore(app: AppState, edit: Editing, map: PageId, draft: PinDraft) {
     let call = PinSave {
         id: None,
         base: None,
@@ -93,7 +111,7 @@ fn restore(app: AppState, map: PageId, draft: PinDraft) {
     };
     save(
         app,
-        Editing::new(),
+        edit,
         call,
         Callback::new(|()| {}),
         Callback::new(move |refused: Refused| match refused {

@@ -76,6 +76,36 @@
   min-height: 48px;
 }
 
+.wa-map__peek-actions--apart {
+  padding-top: var(--wa-space-3);
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.wa-map__choice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-2);
+}
+
+.wa-map__choice-title {
+  margin: 0;
+  font: var(--wa-type-title-small);
+}
+
+.wa-map__choice-buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  gap: var(--wa-space-2);
+}
+
+.wa-map__choice-buttons .wa-btn {
+  min-height: 48px;
+  padding-inline: var(--wa-space-2);
+  justify-content: center;
+  white-space: normal;
+  text-align: center;
+}
+
 .wa-map__absent {
   display: flex;
   flex: 1;

@@ -38,7 +38,9 @@ pub enum Focus {
     /// Nothing special.
     #[default]
     Plain,
-    /// One of the two pins a conflict is chosen between: highlighted.
+    /// The pin whose card is open: highlighted, larger and ringed, on top of the others.
+    Open,
+    /// The other pin of a conflict pair: highlighted, a little smaller than the open one.
     Pair,
     /// The pin being moved: drawn faded, its provisional copy is what moves.
     Moving,
@@ -80,7 +82,7 @@ pub fn spots(pins: &[PinView], camera: Camera, size: Point, extent: Point) -> Ve
         .collect()
 }
 
-/// Marks the pins that are open with their partner (`pair`) or being moved (`moving`).
+/// Marks the open pin (`open`), its conflict partner (`partner`) and the pin being moved.
 pub fn mark(
     spots: &mut [Spot],
     open: Option<PinId>,
@@ -90,7 +92,9 @@ pub fn mark(
     for spot in spots {
         spot.look.focus = if Some(spot.id) == moving {
             Focus::Moving
-        } else if partner.is_some() && (Some(spot.id) == partner || Some(spot.id) == open) {
+        } else if Some(spot.id) == open {
+            Focus::Open
+        } else if Some(spot.id) == partner {
             Focus::Pair
         } else {
             Focus::Plain
@@ -124,6 +128,7 @@ pub fn PinButton(
             data-n=n
             class:wa-map__pin--gone=move || spot().is_some_and(|s| s.look.gone)
             class:wa-map__pin--conflict=move || spot().is_some_and(|s| s.look.conflict)
+            class:wa-map__pin--open=move || spot().is_some_and(|s| s.look.focus == Focus::Open)
             class:wa-map__pin--pair=move || spot().is_some_and(|s| s.look.focus == Focus::Pair)
             class:wa-map__pin--moving=move || spot().is_some_and(|s| s.look.focus == Focus::Moving)
             style=move || spot().map(|s| {
@@ -135,6 +140,7 @@ pub fn PinButton(
         >
             <svg class="wa-map__mark" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
                 <path d=MARK />
+                <circle class="wa-map__halo" cx="24" cy="19" r="14" />
                 <circle cx="24" cy="19" r="14" />
             </svg>
             {move || label(n, spots, sides)}
@@ -159,67 +165,4 @@ fn label(
 }
 
 #[cfg(test)]
-mod tests {
-    use wa_api::{PageGone, PinView};
-    use wa_domain::{Id, PageId};
-
-    use super::{TIP, anchor, spots};
-    use crate::view::camera::Camera;
-
-    fn pin(x: u16, y: u16, label: &str, gone: Option<PageGone>, conflict: bool) -> PinView {
-        PinView {
-            id: Id::from_bytes([1; 16]),
-            x,
-            y,
-            label: label.to_owned(),
-            page: PageId::from_bytes([2; 16]),
-            page_title: "Maren".to_owned(),
-            gone,
-            conflict,
-            of: None,
-        }
-    }
-
-    #[test]
-    fn the_tip_sits_exactly_on_the_point() {
-        let (x, y) = anchor((300.0, 200.0));
-        assert_eq!((x + TIP.0, y + TIP.1), (300.0, 200.0));
-    }
-
-    #[test]
-    fn positions_are_fractions_of_the_picture_on_the_stage() {
-        let camera = Camera {
-            x: 600.0,
-            y: 400.0,
-            scale: 2.0,
-        };
-        let found = spots(
-            &[pin(5_000, 5_000, "", None, false)],
-            camera,
-            (1200.0, 800.0),
-            (1200.0, 800.0),
-        );
-        assert_eq!(
-            found[0].at,
-            (600.0, 400.0),
-            "the middle of the picture is the middle of the view"
-        );
-        assert_eq!(found[0].text, "Maren", "no label: the page's title");
-    }
-
-    #[test]
-    fn looks_follow_gone_and_conflict() {
-        let found = spots(
-            &[
-                pin(1, 1, "Door", Some(PageGone::NotHere), true),
-                pin(1, 1, "Door", None, false),
-            ],
-            Camera::default(),
-            (100.0, 100.0),
-            (100.0, 100.0),
-        );
-        assert!(found[0].look.gone && found[0].look.conflict);
-        assert!(!found[1].look.gone && !found[1].look.conflict);
-        assert!(found[0].name.contains("Conflict copy"));
-    }
-}
+mod tests;

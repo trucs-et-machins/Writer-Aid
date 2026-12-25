@@ -8,13 +8,13 @@ use leptos::prelude::{
 };
 use wa_domain::{PageId, builtin};
 
-use super::{Problem, count_shown, over_limit};
+use super::{Hint, count_shown, hint, over_limit};
 use crate::components::{Button, ButtonStyle, Dialog, Icon};
 use crate::screens::map::edit::{self, Refused, view_draft};
 use crate::screens::map::state::MapState;
 use crate::screens::map::words_edit::{
-    CANCEL, CHANGE_PAGE, CHANGED_FORM, FORM_EDIT, FORM_NEW, LABEL, LABEL_OVER, NO_PAGE_YET, PAGE,
-    PICK_PAGE, PIN_ADDED, PIN_SAVED, SAVE, label_count,
+    CANCEL, CHANGE_PAGE, CHANGED_FORM, FORM_EDIT, FORM_NEW, LABEL, PAGE, PICK_PAGE, PIN_ADDED,
+    PIN_SAVED, SAVE, label_count,
 };
 use crate::screens::page::sheet::links::Picker;
 use crate::screens::page::text::shown_title;
@@ -42,30 +42,24 @@ pub fn PinForm(
             FORM_NEW
         }
     };
-    let hint = move || {
-        edit.form.with(|form| {
-            if form.note.is_empty() {
-                match form.problem() {
-                    Some(Problem::NoPage) => NO_PAGE_YET.to_owned(),
-                    Some(Problem::LongLabel) => LABEL_OVER.to_owned(),
-                    None => String::new(),
-                }
-            } else {
-                form.note.clone()
-            }
-        })
+    let hint_text = move || {
+        edit.form
+            .with(|form| hint(form).map_or_else(String::new, |h| h.text().to_owned()))
+    };
+    let hint_error = move || {
+        edit.form
+            .with(|form| matches!(hint(form), Some(Hint::Error(_))))
     };
     view! {
         <Dialog open=edit.form_open headline=headline icon="location_on">
             <div class="wa-dialog__body wa-pin-form">
                 <PageField state=state picking=picking />
                 <LabelField state=state />
-                <p class="wa-pin-form__hint" aria-live="polite">{hint}</p>
+                <p class="wa-pin-form__hint" class:wa-pin-form__hint--error=hint_error aria-live="polite">{hint_text}</p>
             </div>
             <div class="wa-dialog__actions">
                 <Button variant=ButtonStyle::Text on:click=move |_| edit.form_open.set(false)>{CANCEL}</Button>
-                <Button attr:disabled=move || edit.form.with(|form| form.problem().is_some())
-                    on:click=move |_| save(app, state)>
+                <Button on:click=move |_| save(app, state)>
                     {SAVE}
                 </Button>
             </div>
@@ -77,6 +71,7 @@ pub fn PinForm(
 fn save(app: AppState, state: MapState) {
     let edit = state.edit;
     let Some(call) = edit.form.with_untracked(|form| form.call(state.id, false)) else {
+        edit.form.update(|form| form.tried = true);
         return;
     };
     let added = edit.form.with_untracked(|form| form.id.is_none());

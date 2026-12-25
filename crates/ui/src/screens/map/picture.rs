@@ -32,6 +32,17 @@ pub const fn icon(picture: &Picture) -> &'static str {
     }
 }
 
+/// Whether the bar with Add pin shows: once there is a picture or a pin. An empty map shows
+/// only its empty state.
+pub const fn bar_shown(has_picture: bool, pins: usize) -> bool {
+    has_picture || pins > 0
+}
+
+/// Whether pins with no picture to sit on are listed (the list shows then, whatever the writer chose).
+pub const fn listed_without_picture(has_picture: bool, pins: usize) -> bool {
+    !has_picture && pins > 0
+}
+
 /// The empty map: what to do, what is accepted, and whether its pins are listed below.
 #[component]
 pub fn PictureEmpty(
@@ -112,7 +123,7 @@ fn action(state: MapState, flow: ImportFlow, picture: &Picture) -> Option<AnyVie
 mod tests {
     use wa_api::PictureState;
 
-    use super::{icon, note};
+    use super::{bar_shown, icon, listed_without_picture, note};
     use crate::screens::map::state::{Bitmap, Picture};
 
     #[test]
@@ -127,6 +138,21 @@ mod tests {
             note(&Picture::Absent),
             None,
             "the empty map has its own view"
+        );
+    }
+
+    #[test]
+    fn an_empty_map_shows_only_its_empty_state() {
+        assert!(!bar_shown(false, 0));
+        assert!(!listed_without_picture(false, 0));
+        assert!(
+            bar_shown(false, 2),
+            "pins without a picture keep the explanation"
+        );
+        assert!(listed_without_picture(false, 2));
+        assert!(
+            !listed_without_picture(true, 2),
+            "with a picture the list is beside it"
         );
     }
 

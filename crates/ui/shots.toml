@@ -2639,3 +2639,27 @@ name = "mapedit-nopicture-dark-desktop"
 route = "/map/demo:marsh_map"
 theme = "dark"
 viewport = "desktop"
+
+[[shot]]
+name = "mapedit-rename-light-phone"
+route = "/map/demo:harbour_map?rename"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "mapedit-rename-dark-desktop"
+route = "/map/demo:harbour_map?rename"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "mapedit-pinform-tried-light-phone"
+route = "/map/demo:harbour_map?pinform=tried"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "mapedit-pinform-tried-dark-desktop"
+route = "/map/demo:harbour_map?pinform=tried"
+theme = "dark"
+viewport = "desktop"

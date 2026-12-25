@@ -31,6 +31,14 @@ pub const PINS_HINT: &str = "Choose a pin to see its page.";
 pub const PICTURE_ALT: &str = "The map's picture";
 /// The stage's accessible name.
 pub const STAGE: &str = "Map. Arrow keys move the view or, from a pin, to the next pin. Enter opens the pin's card. + and − zoom, 0 fits.";
+/// The map options menu's button and its label.
+pub const MAP_OPTIONS: &str = "Map options";
+/// The menu item and the dialog's headline that rename the map.
+pub const RENAME_MAP: &str = "Rename map";
+/// The title shown for a map with no title; tapping it renames the map.
+pub const NAME_MAP: &str = "Name this map";
+/// The rename dialog's field.
+pub const NAME_LABEL: &str = "Title";
 /// The top bar's link to the notes of the map.
 pub const OPEN_NOTES: &str = "Open notes";
 /// Closes the pin card.

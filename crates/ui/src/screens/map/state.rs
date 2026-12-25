@@ -12,6 +12,7 @@ use wa_api::{ApiError, GetImage, GetPage, ImageData, MapGet, MapPicture, MapView
 use wa_domain::{ImageId, PageId, PinId, builtin};
 
 use super::edit::Editing;
+use super::rename::Rename;
 use crate::state::AppState;
 
 /// The map as read: not yet, not here, or with its picture and pins.
@@ -72,6 +73,8 @@ pub struct MapState {
     pub key: StoredValue<Option<(ImageId, PictureState)>>,
     /// The pin editing state: placing, moving, the pin form.
     pub edit: Editing,
+    /// The rename dialog: open, and the title as typed.
+    pub rename: Rename,
 }
 
 impl MapState {
@@ -87,6 +90,7 @@ impl MapState {
             asked: StoredValue::new(0),
             key: StoredValue::new(None),
             edit: Editing::new(),
+            rename: Rename::new(),
         }
     }
 

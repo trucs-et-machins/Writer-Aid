@@ -5,6 +5,17 @@
 @import url("app-tools-map-panel.css");
 @import url("app-tools-map-picture.css");
 
+.wa-topbar__title-button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
 .wa-pane__body.wa-map {
   display: flex;
   flex-direction: column;
@@ -106,10 +117,47 @@
   stroke: none;
 }
 
-.wa-map__pin--conflict .wa-map__mark circle {
+.wa-map__pin--conflict .wa-map__mark circle:not(.wa-map__halo) {
   stroke: var(--md-sys-color-tertiary);
   stroke-width: 2;
   stroke-dasharray: 3 3;
+}
+
+.wa-map__pin--conflict .wa-map__halo {
+  stroke: var(--md-sys-color-surface);
+  stroke-width: 5;
+}
+
+.wa-map__pin--pair,
+.wa-map__pin--open {
+  z-index: 2;
+}
+
+.wa-map__pin--pair .wa-map__mark,
+.wa-map__pin--open .wa-map__mark {
+  transform-origin: 50% 83.3%;
+}
+
+.wa-map__pin--pair .wa-map__mark {
+  transform: scale(1.2);
+}
+
+.wa-map__pin--pair .wa-map__mark path,
+.wa-map__pin--open .wa-map__mark path {
+  fill: var(--md-sys-color-tertiary);
+}
+
+.wa-map__pin--open {
+  z-index: 3;
+}
+
+.wa-map__pin--open .wa-map__mark {
+  transform: scale(1.4);
+}
+
+.wa-map__pin--open .wa-map__mark circle:not(.wa-map__halo) {
+  stroke: var(--md-sys-color-on-surface);
+  stroke-width: 3;
 }
 
 .wa-map__pin--gone {
