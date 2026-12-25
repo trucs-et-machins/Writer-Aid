@@ -41,7 +41,7 @@ pub(crate) use self::manifest::{FORMAT_KEY, PINS_FORMAT, PLAIN_FORMAT};
 pub(crate) use self::marks::read as read_marks;
 pub use self::marks::{BackupMark, MARKS_FILE};
 pub(crate) use self::pins::read as read_pins;
-pub use self::pins::{BackupPin, PINS_FILE, rebind_pins, select_pins};
+pub use self::pins::{BackupPin, PINS_FILE, backup_has_pins, rebind_pins, select_pins};
 pub(crate) use self::snapshots::OF_KEY as SNAPSHOT_OF_KEY;
 use crate::ids::{PageId, SnapshotId};
 use crate::mark::Mark;

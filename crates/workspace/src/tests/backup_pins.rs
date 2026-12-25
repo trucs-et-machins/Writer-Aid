@@ -21,12 +21,12 @@ fn picture(ws: &mut Ws, id: PageId) {
 }
 
 /// The whole vault's backup reply.
-fn export(ws: &mut Ws) -> Value {
+pub(super) fn export(ws: &mut Ws) -> Value {
     ok(ws, "export.backup", json!({"scope": {"type": "vault"}}))
 }
 
 /// Imports `files` as new pages, with pins switched on.
-fn import_with_pins(ws: &mut Ws, files: &Value) -> Value {
+pub(super) fn import_with_pins(ws: &mut Ws, files: &Value) -> Value {
     call(
         ws,
         "import.files",
@@ -48,7 +48,7 @@ fn new_page(ws: &Ws, before: &[PageId], title: &str) -> Page {
 }
 
 /// A pin id from a number up to 2^32.
-fn pin_id(n: u32) -> PinId {
+pub(super) fn pin_id(n: u32) -> PinId {
     let mut bytes = [0; 16];
     bytes[..4].copy_from_slice(&n.to_be_bytes());
     bytes[15] = 2;
@@ -56,7 +56,7 @@ fn pin_id(n: u32) -> PinId {
 }
 
 /// A vault with a map (with a picture), a page, and one pin between them.
-fn pinned_vault() -> (Ws, PageId, PageId) {
+pub(super) fn pinned_vault() -> (Ws, PageId, PageId) {
     let mut ws = fresh();
     let coast = map_page(&mut ws, "Coast");
     picture(&mut ws, coast);
@@ -176,12 +176,12 @@ fn a_hostile_pins_file_stays_within_the_limits() {
         }
     }
     let report = import_with_pins(&mut ws, &reply["files"]);
-    assert_eq!(report["pins"], json!(200), "at most 200 pins on a map");
+    assert_eq!(report["pins"], json!(1_000), "at most 1 000 pins on a map");
     let duplicates = 1;
     let bad = 100;
     assert_eq!(
         report["pins_left_out"],
-        json!(100_000 - bad - duplicates - 200),
+        json!(100_000 - bad - duplicates - 1_000),
         "the rest are counted"
     );
     assert_eq!(

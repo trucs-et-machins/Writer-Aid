@@ -9,11 +9,18 @@ use serde::{Deserialize, Serialize};
 use super::ExportFile;
 use crate::ids::{PageId, PinId};
 use crate::page::Extra;
-use crate::pin::{LABEL_MAX, PINS_PER_MAP_MAX, POSITION_MAX, Pin};
+use crate::pin::{LABEL_MAX, POSITION_MAX, Pin};
 use crate::time::Timestamp;
 
 /// File name of the pins file, at the root of the export folder.
 pub const PINS_FILE: &str = "writer-aid-pins.json";
+
+/// Most pins an import adds to one map: a merge may leave a map above the limit for saving.
+const IMPORT_PINS_PER_MAP_MAX: usize = 1_000;
+/// Largest pin read, as JSON: a stored record holds 64 KiB, its own few keys included.
+const PIN_BYTES_MAX: usize = 63 * 1024;
+/// Keys the stored record writes itself, which a pin's unknown keys must not repeat.
+const RECORD_KEYS: [&str; 1] = ["state"];
 
 /// One pin as the backup holds it: times as ISO 8601 UTC text, ids as they were.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -63,9 +70,19 @@ impl BackupPin {
         }
     }
 
-    /// Whether the position and label fit the limits a saved pin keeps.
+    /// Whether the position, label and size fit what a stored pin may hold.
     fn fits(&self) -> bool {
-        self.x <= POSITION_MAX && self.y <= POSITION_MAX && self.label.chars().count() <= LABEL_MAX
+        self.x <= POSITION_MAX
+            && self.y <= POSITION_MAX
+            && self.label.chars().count() <= LABEL_MAX
+            && serde_json::to_vec(self).is_ok_and(|json| json.len() <= PIN_BYTES_MAX)
+    }
+
+    /// The pin without the unknown keys that the stored record writes itself.
+    fn without_record_keys(mut self) -> Self {
+        self.extra
+            .retain(|key, _| !RECORD_KEYS.contains(&key.as_str()));
+        self
     }
 }
 
@@ -98,8 +115,8 @@ pub(super) fn render<'a>(
 }
 
 /// The pins a pins file holds that fit the limits, and how many entries could not be read
-/// (a newer kind, a hand edit, a position or label out of range, a repeated id); `None` if the
-/// file itself is not a pins file.
+/// (a newer kind, a hand edit, a position or label out of range, too large, a repeated id);
+/// `None` if the file itself is not a pins file.
 pub(crate) fn read(text: &str) -> Option<(Vec<BackupPin>, usize)> {
     let file: PinsFile<serde_json::Value> = serde_json::from_str(text).ok()?;
     let total = file.pins.len();
@@ -108,6 +125,7 @@ pub(crate) fn read(text: &str) -> Option<(Vec<BackupPin>, usize)> {
         .pins
         .into_iter()
         .filter_map(|value| serde_json::from_value::<BackupPin>(value).ok())
+        .map(BackupPin::without_record_keys)
         .filter(BackupPin::fits)
         .filter(|pin| seen.insert(pin.id))
         .collect();
@@ -115,8 +133,16 @@ pub(crate) fn read(text: &str) -> Option<(Vec<BackupPin>, usize)> {
     Some((pins, bad))
 }
 
-/// The pins among `pins` whose map and page `ids` maps, at most [`PINS_PER_MAP_MAX`] per map;
-/// answers them and how many were left out.
+/// Whether the files of a backup hold at least one pin that can be read.
+pub fn backup_has_pins(files: &[(String, String)]) -> bool {
+    files
+        .iter()
+        .filter(|(path, _)| path == PINS_FILE)
+        .any(|(_, text)| read(text).is_some_and(|(pins, _)| !pins.is_empty()))
+}
+
+/// The pins among `pins` whose map and page `ids` maps, at most 1 000 per map; answers them and
+/// how many were left out.
 pub fn select_pins(
     pins: Vec<BackupPin>,
     ids: &BTreeMap<PageId, PageId>,
@@ -129,7 +155,7 @@ pub fn select_pins(
         .filter(|pin| {
             let count = per_map.entry(pin.map).or_default();
             *count += 1;
-            *count <= PINS_PER_MAP_MAX
+            *count <= IMPORT_PINS_PER_MAP_MAX
         })
         .collect();
     let left = total - kept.len();
@@ -189,6 +215,18 @@ mod tests {
             "out of range is counted"
         );
         assert!(read("not json").is_none(), "a damaged file is not read");
+    }
+
+    #[test]
+    fn record_keys_are_dropped_and_an_oversized_pin_is_counted() {
+        let hand_edit = ONE.replace("\"hue\":\"red\"", "\"hue\":\"red\",\"state\":\"gone\"");
+        let (pins, bad) = read(&hand_edit).unwrap();
+        assert_eq!((pins.len(), bad), (1, 0));
+        assert!(!pins[0].extra.contains_key("state"), "not repeated");
+        assert!(pins[0].extra.contains_key("hue"), "others stay");
+        let huge = ONE.replace("red", &"r".repeat(64 * 1024));
+        let (kept, counted) = read(&huge).unwrap();
+        assert_eq!((kept.len(), counted), (0, 1), "too large to store");
     }
 
     #[test]
