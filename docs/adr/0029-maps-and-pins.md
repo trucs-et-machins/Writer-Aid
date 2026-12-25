@@ -45,6 +45,8 @@
   aside that nothing holds is stored as it was, with its lineage, so it stops blocking
   Remove-old; a removal decides a version it saw whichever file is read first. A version set
   aside against a damaged or newer file stays set aside and that file is not replaced.
+- **Kind and group (WB-66):** every page of kind `map` is a story map. The app creates no template
+  for `map`, and Maps is a built-in wiki group, listed even when empty.
 - **Calls and the screen:** the `pin.*` and `map.*` calls exist (`crates/api/src/pins.rs`,
   `crates/api/src/maps.rs`). The map and pin screens are milestone C. While the switch
   `story_maps::PICTURES_ON` is off (`crates/app/src/story_maps.rs`), `pin.save` is refused

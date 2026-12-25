@@ -11,13 +11,17 @@ use crate::text::{fold, title_key};
 /// Groups sort by behavior, then by their template's rank (kinds without one last), then label.
 type GroupKey = (Behavior, bool, Option<Rank>, String);
 
-/// One group per bible, note or template kind, empty kinds included; captures excluded.
+/// One group per bible, note or template kind, empty kinds included, and always the Maps group
+/// (ADR 0029); captures excluded.
 pub(crate) fn wiki(state: &State) -> Vec<KindGroup> {
     let mut kinds: BTreeMap<KindKey, Vec<&Page>> = state
         .derived
         .template_kinds()
         .map(|kind| (kind.clone(), Vec::new()))
         .collect();
+    if let Ok(map) = KindKey::new(builtin::MAP) {
+        kinds.entry(map).or_default();
+    }
     for page in state
         .pages
         .values()
@@ -70,9 +74,9 @@ fn fallback_label(kind: &KindKey) -> String {
 }
 
 fn fallback_icon(kind: &KindKey) -> String {
-    if kind.as_str() == builtin::TEMPLATE {
-        "dashboard_customize".to_owned()
-    } else {
-        String::new()
+    match kind.as_str() {
+        builtin::TEMPLATE => "dashboard_customize".to_owned(),
+        builtin::MAP => "location_on".to_owned(),
+        _ => String::new(),
     }
 }
