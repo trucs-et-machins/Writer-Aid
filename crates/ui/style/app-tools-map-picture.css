@@ -14,19 +14,30 @@
   margin: var(--wa-space-2) 0;
   border: 0;
   border-radius: var(--md-sys-shape-corner-full);
-  background: var(--md-sys-color-secondary-container);
+  background: linear-gradient(var(--md-sys-color-primary) 0 0) -40% 0 / 40% 100% no-repeat
+    var(--md-sys-color-secondary-container);
   overflow: hidden;
   appearance: none;
+  animation: wa-import-run 1.6s ease-in-out infinite;
 
   &::-webkit-progress-bar {
-    background: var(--md-sys-color-secondary-container);
-  }
-
-  &::-webkit-progress-value {
-    background: var(--md-sys-color-primary);
+    background: transparent;
   }
 
   &::-moz-progress-bar {
-    background: var(--md-sys-color-primary);
+    background: transparent;
+  }
+}
+
+@keyframes wa-import-run {
+  from { background-position: -70% 0; }
+  to { background-position: 170% 0; }
+}
+
+/* Less motion: base.css stops the run; a still mark in the middle says it goes on. */
+@media (prefers-reduced-motion: reduce) {
+  .wa-import__bar {
+    background-position: 50% 0;
+    animation: none;
   }
 }

@@ -9,11 +9,9 @@ pub mod preview;
 pub mod step;
 pub mod words;
 
-use std::rc::Rc;
-
 use leptos::prelude::{
-    Effect, Get, GetUntracked, GetValue, LocalStorage, RwSignal, Set, SetValue, StoredValue,
-    UpdateValue, With, WithUntracked, WithValue, on_cleanup,
+    Effect, Get, GetUntracked, GetValue, LocalStorage, RwSignal, Set, StoredValue, UpdateValue,
+    With, WithUntracked, WithValue, on_cleanup,
 };
 use leptos::task::spawn_local;
 use wa_api::{DiscardImage, DropImage};
@@ -161,22 +159,12 @@ impl ImportFlow {
         self.app_handle.get_value()
     }
 
-    /// Hooks the flow into the app: the lock discards a pending import, leaving the screen
-    /// drops what is held.
+    /// Drops what is held when the screen goes (a lock leaves the screen too).
+    ///
+    /// Never touches `AppState::before_lock`: that is the page editor's, and the next screen may
+    /// be up before this one goes.
     pub fn install(self) {
-        let app = self.app();
-        app.before_lock.set_value(Some(Rc::new(move || {
-            let pending = self.take_pending();
-            Box::pin(async move {
-                if let Some(id) = pending {
-                    let _answered = app.call(&DiscardImage { id }).await;
-                }
-            })
-        })));
-        on_cleanup(move || {
-            self.leave();
-            app.before_lock.set_value(None);
-        });
+        on_cleanup(move || self.leave());
     }
 
     /// Starts from "Add a picture": the picker opens at once.

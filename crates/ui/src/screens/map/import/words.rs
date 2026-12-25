@@ -27,7 +27,7 @@ pub const ACCEPTS: &str = "PNG, JPEG or WebP, up to 25 MB. It is kept encrypted 
 /// Heading of the empty map.
 pub const EMPTY_TITLE: &str = "No picture yet";
 /// The empty map, before the pins sentence.
-pub const NO_PICTURE: &str = "This map has no picture yet.";
+pub const NO_PICTURE: &str = "Add the drawing or photo your pins belong on.";
 /// Added to the empty map's sentence when it has pins.
 pub const NO_PICTURE_PINS: &str = "Its pins are listed below.";
 /// Shown while the picture is read and cleaned.
@@ -37,7 +37,7 @@ pub const PREPARING_WAIT: &str = "A large photo can take 25 seconds or more. Kee
 /// The change note, before the picker opens.
 pub const CHANGE_NOTE: &str = "Pins keep their relative places. If the new picture has another shape, the pins may need moving.";
 /// The picked picture is no longer held.
-pub const GONE: &str = "The picked picture is no longer held. Choose it again.";
+pub const GONE: &str = "The app no longer has the picture you chose. Choose it again.";
 /// The new picture's bytes are not on this device yet.
 pub const NOT_HERE: &str =
     "That picture is not on this device yet, so it cannot be set. Sync brings it; then try again.";

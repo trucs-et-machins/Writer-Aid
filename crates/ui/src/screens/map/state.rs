@@ -166,6 +166,11 @@ impl MapState {
         });
     }
 
+    /// This map with the picture last read, as its kept view is filed.
+    pub fn shown(self) -> super::memory::Shown {
+        (self.id, self.key.get_value().map(|(image, _)| image))
+    }
+
     /// Whether the picture area shows a picture (tracked).
     pub fn has_picture(self) -> bool {
         self.picture.with(|p| matches!(p, Picture::Shown(_)))

@@ -31,7 +31,7 @@ pub fn MapCanvas(
     /// The map's state: its pins and the open card.
     state: MapState,
 ) -> impl IntoView {
-    let at = Stage::new(extent, memory::camera(state.id));
+    let at = Stage::new(extent, memory::camera(state.shown()));
     keep_fitted(at);
     remember(at, state);
     take_zoom(at.base);
@@ -96,10 +96,11 @@ fn picture_style(at: Stage, extent: Point) -> String {
 
 /// Remembers the view for the session once the writer has moved it.
 fn remember(at: Stage, state: MapState) {
+    let shown = state.shown();
     Effect::new(move |_| {
         let camera = at.camera.get();
         if !at.fitted.get_value() {
-            memory::keep(state.id, camera);
+            memory::keep(shown, camera);
         }
     });
 }
