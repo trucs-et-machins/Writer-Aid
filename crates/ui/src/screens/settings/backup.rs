@@ -2,8 +2,8 @@
 //! import a backup as new pages. Both say first that the files are not encrypted.
 
 use leptos::prelude::{
-    AddAnyAttr, ClassAttribute, CollectView, Effect, ElementChild, Get, GetUntracked, IntoView,
-    RwSignal, Set, Update, With, WithUntracked, component, view,
+    AddAnyAttr, Callback, ClassAttribute, CollectView, Effect, ElementChild, Get, GetUntracked,
+    IntoView, RwSignal, Set, Signal, Update, With, WithUntracked, component, view,
 };
 use leptos::task::spawn_local;
 use wa_api::{ExportCheck, ImportFromFolder};
@@ -11,6 +11,7 @@ use wa_domain::{ExportScope, PageId, SkippedFile};
 
 use super::folder::FolderField;
 use crate::components::{Button, ButtonStyle, Dialog, Icon};
+use crate::screens::older_devices::OlderDevicesDialog;
 use crate::state::{AppState, use_app};
 
 pub mod gate;
@@ -19,7 +20,7 @@ pub mod waiting;
 pub mod words;
 
 use gate::{Export, Write};
-use older::{Held, OlderDevices, import};
+use older::{Held, import, import_anyway, preview};
 use waiting::{Waiting, WaitingExport, write_files};
 use words::check_warning;
 
@@ -30,6 +31,21 @@ pub enum Ask {
     Export(Option<PageId>),
     /// Import a backup at the top level (`None`) or under a page.
     Import(Option<PageId>),
+}
+
+/// Keeps `open` and `ask` in step: a request opens the dialog, and closing it clears the request.
+fn follow(ask: RwSignal<Option<Ask>>, open: RwSignal<bool>) {
+    Effect::new(move |_| {
+        let wanted = ask.with(Option::is_some);
+        if open.get_untracked() != wanted {
+            open.set(wanted);
+        }
+    });
+    Effect::new(move |_| {
+        if !open.get() && ask.with_untracked(Option::is_some) {
+            ask.set(None);
+        }
+    });
 }
 
 /// The one-line warning, for both directions.
@@ -51,17 +67,8 @@ pub fn BackupDialog(
         open: RwSignal::new(false),
     };
     let held = Held::new(skipped);
-    Effect::new(move |_| {
-        let wanted = ask.with(Option::is_some);
-        if open.get_untracked() != wanted {
-            open.set(wanted);
-        }
-    });
-    Effect::new(move |_| {
-        if !open.get() && ask.with_untracked(Option::is_some) {
-            ask.set(None);
-        }
-    });
+    preview(held);
+    follow(ask, open);
     let words = move || texts(ask.get());
     let go = move |_| {
         let (Some(request), target) = (ask.get_untracked(), path.get_untracked()) else {
@@ -87,7 +94,12 @@ pub fn BackupDialog(
             </div>
         </Dialog>
         <WaitingExport waiting=waiting />
-        <OlderDevices held=held />
+        <OlderDevicesDialog
+            open=held.open
+            devices=Signal::derive(move || held.devices.get())
+            confirm="Import anyway"
+            on_confirm=Callback::new(move |()| import_anyway(app, held))
+        />
         <Skipped files=skipped />
     }
 }
