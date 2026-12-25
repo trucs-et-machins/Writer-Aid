@@ -61,7 +61,8 @@ pub use folder::{OpenLink, PickFolder};
 pub use graph::{GetGraph, Graph, GraphEdge, GraphKind, GraphNode};
 pub use history::{FreezeDraft, ListSnapshots, RestoreSnapshot, SnapshotInfo, TakeSnapshot};
 pub use image::{
-    DropImage, GetImage, ImageId, ImagePick, ImportImage, ImportedImage, PickImage, PictureRefusal,
+    DiscardImage, DropImage, GetImage, ImageData, ImageId, ImagePick, ImportImage, ImportedImage,
+    PickImage, PictureRefusal,
 };
 pub use import::{ImportFiles, ImportFromFolder, ImportReport};
 pub use inbox::{Capture, FileCapture, FileMode, ListInbox};

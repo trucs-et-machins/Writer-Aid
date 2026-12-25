@@ -88,7 +88,8 @@ unlock a present blob reads as here until somebody opens it.
 - **Pending:** an import counts one write per file (the blob and the record) until a sync round takes each one off; a file written before a failure still counts.
 - **Read** (`image.get`): the state comes from the record and the blob file; the bytes are
   refused before they are read when the record is over 8 MiB, and leave only when their length
-  and SHA-256 match the record. Base64 text goes to the UI.
+  and SHA-256 match the record. Base64 text and the `mime` go to the UI; the session lock is not
+  held while hashing and encoding.
 - **Switch:** `story_maps::PICTURES_ON` is off, so `image.import` answers `Unsupported` before
   any write (IMPL rule: nothing in a real vault creates a picture before the last milestone-C PR).
 - **Device check** (PR 11b): the first picture or pin (no live picture or pin in the vault) asks
@@ -101,23 +102,28 @@ unlock a present blob reads as here until somebody opens it.
 
 ## Purge (milestone B, PR 16)
 
-- **When:** only when the writer purges a map (`page.purge`), or replaces or removes its picture
-  (`map.set_image`, `map.remove_image`), and the picture is then used by no page of the vault.
-  Trash alone never purges. The session (`session/picture_purge.rs`) runs the purge after the call
-  succeeded; the call is never undone by a failed purge.
+- **When:** the writer purges a page (`page.purge`: the maps it takes, trashed ones below it too),
+  replaces or removes a map's picture, or discards an import that no map came to use
+  (`image.discard`, behind the switch). Only a picture no page of the vault names is released.
+  Trash alone never purges, and a failed purge never undoes the call (`session/picture_purge.rs`).
 - **Uses:** every page that names the picture counts: trashed maps and conflict copies included.
   Snapshots do not count: a restore copies the text, not the picture (`calls/history.rs`).
   Nothing is purged while any file of the vault cannot be read, since it may be an unreadable page.
+- **Queue:** released pictures wait in `local/picture-purges.json` of the slot (ids only, written
+  atomically; `attachments/queue.rs`). Without sync they are purged at once, and retried at unlock.
+  With sync they are purged only after a successful round that began after they were queued and
+  left no file but blobs skipped or failed, with the uses counted again; so a map of another device
+  that arrives in that round keeps its picture. A purge that fails stays queued for the next round
+  or call. A damaged queue file is read as empty. The queue does not move to a new slot at a
+  re-key: what waits then stays, and costs only space. The marker and the emptying count as pending
+  writes, so they sync soon.
 - **Order:** the gone marker is written first (`attachments/purge.rs`), then the blob is emptied:
   overwritten with an empty envelope that still opens, so sync reads it as a removal. Only the
-  marker means "deleted"; a blob without one is never taken as removed.
+  marker means "deleted"; a blob without one is never taken as removed. The marker is handed to the
+  open session as soon as it is written, so the picture reads `removed` even if emptying fails. A
+  crash between the steps is finished at the next unlock (blobs are read only for gone markers).
 - **Only a held live record is purged.** A picture whose record this device does not hold is left
   alone, so a record that arrives later is not removed unseen.
-- **Crash and retry:** a crash between the two steps is finished at the next unlock: every blob of a
-  gone marker that still holds bytes is emptied (blobs are read only for those markers). A failed
-  purge is kept in the open session and retried by the next purge call; a lock forgets it, and an
-  image still live then costs only space. The marker is handed to the open session as soon as it
-  is written, so the picture reads `removed` at once even when emptying its blob fails.
 - **Sync:** an emptied blob is `Gone` for the merge, and a removal replaces a live copy in either
   direction without a kept copy (`sync/engine/merge.rs`, `sync/keep/image.rs`). Two emptied copies
   of one image are the same image, so they are never uploaded again.

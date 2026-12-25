@@ -21,10 +21,11 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde_json::Value;
 use wa_api::{
-    ApiError, Call, CheckForget, ConnectFolder, CreateVault, DisconnectRemote, DropImage,
-    DropboxBegin, DropboxFinish, DropboxPending, ForgetVault, GetImage, GetSession, GetSettings,
-    ImportImage, LockVault, MapSetImage, OldBuilds, PinSave, RecoverVault, RefreshPage, Request,
-    SessionStatus, SetSettings, SyncNow, SyncStatus, UnlockVault, UnreadableVersions,
+    ApiError, Call, CheckForget, ConnectFolder, CreateVault, DiscardImage, DisconnectRemote,
+    DropImage, DropboxBegin, DropboxFinish, DropboxPending, ForgetVault, GetImage, GetSession,
+    GetSettings, ImportImage, LockVault, MapSetImage, OldBuilds, PinSave, RecoverVault,
+    RefreshPage, Request, SessionStatus, SetSettings, SyncNow, SyncStatus, UnlockVault,
+    UnreadableVersions,
 };
 use wa_vault::Vault;
 
@@ -181,7 +182,7 @@ impl SessionManager {
             ImportImage::NAME | GetImage::NAME | DropImage::NAME | OldBuilds::NAME => {
                 picture_call(self, request)
             },
-            MapSetImage::NAME | PinSave::NAME => pins::guarded(self, request),
+            MapSetImage::NAME | PinSave::NAME | DiscardImage::NAME => pins::guarded(self, request),
             wa_api::PurgePage::NAME | wa_api::MapRemoveImage::NAME => {
                 picture_purge::answer(self, request)
             },

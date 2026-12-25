@@ -3,7 +3,8 @@
 
 use serde_json::Value;
 use wa_api::{
-    ApiError, Call as _, DropImage, GetImage, ImportImage, Request, decode_args, encode_reply,
+    ApiError, Call as _, DiscardImage, DropImage, GetImage, ImageData, ImportImage, Request,
+    decode_args, encode_reply,
 };
 
 /// A 12 by 8 synthetic PNG, base64 encoded: a colour gradient, no photograph. Its 3:2 shape is
@@ -13,8 +14,13 @@ const BUNDLED_PNG: &str = "iVBORw0KGgoAAAANSUhEUgAAAAwAAAAICAIAAABChommAAAAuklEQ
 /// Answers the picture calls of the demo, or `None` for any other call.
 pub fn answer(request: &Request) -> Option<Result<Value, ApiError>> {
     let reply = match request.name.as_str() {
-        GetImage::NAME => decode_args::<GetImage>(request)
-            .and_then(|_call| encode_reply::<GetImage>(&BUNDLED_PNG.to_owned())),
+        GetImage::NAME => decode_args::<GetImage>(request).and_then(|_call| {
+            encode_reply::<GetImage>(&ImageData {
+                mime: "image/png".to_owned(),
+                data: BUNDLED_PNG.to_owned(),
+            })
+        }),
+        DiscardImage::NAME => encode_reply::<DiscardImage>(&()),
         DropImage::NAME => encode_reply::<DropImage>(&()),
         ImportImage::NAME => Err(ApiError::Unsupported(
             "the browser demo cannot read or write files".to_owned(),

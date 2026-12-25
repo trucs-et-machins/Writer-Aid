@@ -10,6 +10,7 @@ use wa_api::{
 use wa_domain::Timestamp;
 use wa_vault::{Profile, Vault};
 
+use super::unlocked::on_vault;
 use super::{Event, Inner, Session, SessionManager, manuscript, reply, vault};
 use crate::error::AppError;
 use crate::export;
@@ -128,21 +129,9 @@ pub(crate) fn workspace_call(
     request: &Request,
 ) -> Result<Value, ApiError> {
     let now = manager.clock.now();
-    let mut guard = manager.lock();
-    let inner = &mut *guard;
-    let unlocked = match &mut inner.session {
-        Session::Unlocked(unlocked) => unlocked,
-        Session::Locked => return Err(ApiError::Locked),
-        Session::NoVault => return Err(ApiError::NoVault),
-    };
-    let before = unlocked.workspace.store().pending();
-    let reply = unlocked.workspace.handle(request, now);
-    let copies = unlocked.workspace.take_copies();
-    unlocked.conflicts.extend(copies);
-    if unlocked.workspace.store().pending() != before {
-        inner.sync.last_write = Some(now);
-    }
-    reply
+    on_vault(&mut manager.lock(), now, |open| {
+        open.workspace.handle(request, now)
+    })
 }
 
 /// Answers the calls that write or read plain files; hands the others to the workspace.

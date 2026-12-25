@@ -2,7 +2,7 @@
 //! The picked picture is cleaned with no session lock held; the write happens only if the same
 //! vault is still open.
 
-use wa_api::{ApiError, GetImage, ImportImage, ImportedImage, OldDevice};
+use wa_api::{ApiError, GetImage, ImageData, ImportImage, ImportedImage, OldDevice};
 use wa_domain::{Id, Timestamp};
 use wa_vault::Zeroizing;
 
@@ -76,30 +76,61 @@ pub(crate) fn store_at(
     })
 }
 
-/// `image.get`: the stored bytes of a picture, base64 encoded.
+/// `image.get`: the stored bytes of a picture, base64 encoded, and their type. The session
+/// lock is held for reading the file only, not for hashing or encoding.
 ///
 /// # Errors
-/// [`ApiError::Locked`] with no open vault; the picture states of [`read::bytes_of`].
-pub(crate) fn get(manager: &SessionManager, call: &GetImage) -> Result<String, AppError> {
-    let mut inner = manager.lock();
-    let Session::Unlocked(open) = &mut inner.session else {
-        return Err(ApiError::Locked.into());
-    };
+/// [`ApiError::Locked`] with no open vault; the picture states of [`read::stored_of`], and
+/// [`ApiError::PictureDamaged`] when the bytes do not match the record.
+pub(crate) fn get(manager: &SessionManager, call: &GetImage) -> Result<ImageData, AppError> {
     let id = *call.id.as_bytes();
-    let was_damaged = open.images.is_damaged(&id);
-    let read = read::bytes_of(open.vault(), &open.images, id);
-    match read {
-        Ok(_) if was_damaged => {
-            open.images.clear_damaged(id);
-            open.publish_picture(id);
-        },
-        Err(ApiError::PictureDamaged) => {
-            open.images.mark_damaged(id);
-            open.publish_picture(id);
-        },
-        _ => {},
+    let (mark, found) = {
+        let mut inner = manager.lock();
+        let mark = inner.locks;
+        let Session::Unlocked(open) = &mut inner.session else {
+            return Err(ApiError::Locked.into());
+        };
+        (mark, read::stored_of(open.vault(), &open.images, id))
+    };
+    let checked = found.and_then(|(plain, picture)| {
+        if read::matches_record(&plain, &picture) {
+            Ok((plain, picture.mime))
+        } else {
+            Err(ApiError::PictureDamaged)
+        }
+    });
+    let damaged = match &checked {
+        Ok(_) => Some(false),
+        Err(ApiError::PictureDamaged) => Some(true),
+        Err(_) => None,
+    };
+    if let Some(damaged) = damaged {
+        note_damage(manager, mark, id, damaged);
     }
-    Ok(base64::encode(&read?))
+    let (plain, mime) = checked?;
+    Ok(ImageData {
+        mime,
+        data: base64::encode(&plain),
+    })
+}
+
+/// Keeps what a read found about picture `id`, if the vault open at `mark` is still open.
+fn note_damage(manager: &SessionManager, mark: u64, id: [u8; 16], damaged: bool) {
+    let mut inner = manager.lock();
+    if inner.locks != mark {
+        return;
+    }
+    let Some(open) = inner.session.unlocked_mut() else {
+        return;
+    };
+    if damaged {
+        open.images.mark_damaged(id);
+    } else if open.images.is_damaged(&id) {
+        open.images.clear_damaged(id);
+    } else {
+        return;
+    }
+    open.publish_picture(id);
 }
 
 /// `devices.old_builds`: the other devices that would refuse the first picture now. Empty

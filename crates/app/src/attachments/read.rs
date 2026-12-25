@@ -24,13 +24,33 @@ fn nibble(value: u8) -> char {
 /// The stored bytes of picture `id`, checked against its record.
 ///
 /// # Errors
-/// [`ApiError::PictureNotHere`] while the bytes are not on this device, [`ApiError::PictureRemoved`]
-/// for a gone marker, [`ApiError::PictureDamaged`] when the bytes do not match the record.
+/// Those of [`stored_of`], and [`ApiError::PictureDamaged`] when the bytes do not match the
+/// record.
+#[cfg(test)]
 pub(crate) fn bytes_of(
     vault: &Vault,
     records: &Records,
     id: [u8; 16],
 ) -> Result<Zeroizing<Vec<u8>>, ApiError> {
+    let (plain, picture) = stored_of(vault, records, id)?;
+    if matches_record(&plain, &picture) {
+        Ok(plain)
+    } else {
+        Err(ApiError::PictureDamaged)
+    }
+}
+
+/// The bytes of picture `id` and its record, not yet checked against each other, so that the
+/// caller can hash them without the session lock.
+///
+/// # Errors
+/// [`ApiError::PictureNotHere`] while the bytes are not on this device, [`ApiError::PictureRemoved`]
+/// for a gone marker, [`ApiError::PictureDamaged`] when the blob does not open.
+pub(crate) fn stored_of(
+    vault: &Vault,
+    records: &Records,
+    id: [u8; 16],
+) -> Result<(Zeroizing<Vec<u8>>, Attachment), ApiError> {
     match picture_of(vault, records, &id) {
         PictureState::NotYet => Err(ApiError::PictureNotHere),
         PictureState::Removed => Err(ApiError::PictureRemoved),
@@ -39,27 +59,26 @@ pub(crate) fn bytes_of(
 }
 
 /// Reads the bytes of a picture whose blob file is there.
-fn here(vault: &Vault, records: &Records, id: [u8; 16]) -> Result<Zeroizing<Vec<u8>>, ApiError> {
+fn here(
+    vault: &Vault,
+    records: &Records,
+    id: [u8; 16],
+) -> Result<(Zeroizing<Vec<u8>>, Attachment), ApiError> {
     let Some(AttachmentRecord::Live(picture)) = records.get(&id) else {
         return Err(ApiError::PictureNotHere);
     };
     if picture.bytes > STORED_MAX {
         return Err(ApiError::PictureDamaged);
     }
-    let plain = match read_stored(vault, ObjectKind::Blob, &Id::<()>::from_bytes(id)) {
-        Ok(Some(plain)) => plain,
-        Ok(None) => return Err(ApiError::PictureNotHere),
-        Err(_err) => return Err(ApiError::PictureDamaged),
-    };
-    if matches_record(&plain, picture) {
-        Ok(plain)
-    } else {
-        Err(ApiError::PictureDamaged)
+    match read_stored(vault, ObjectKind::Blob, &Id::<()>::from_bytes(id)) {
+        Ok(Some(plain)) => Ok((plain, picture.as_ref().clone())),
+        Ok(None) => Err(ApiError::PictureNotHere),
+        Err(_err) => Err(ApiError::PictureDamaged),
     }
 }
 
 /// Whether `plain` has the length and the SHA-256 that `picture` records.
-fn matches_record(plain: &[u8], picture: &Attachment) -> bool {
+pub(crate) fn matches_record(plain: &[u8], picture: &Attachment) -> bool {
     u64::try_from(plain.len()).is_ok_and(|len| len == picture.bytes)
         && sha256_hex(plain) == picture.sha256
 }

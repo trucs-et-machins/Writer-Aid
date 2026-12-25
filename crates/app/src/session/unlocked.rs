@@ -3,10 +3,13 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use wa_domain::{Id, Page, PageId, PageRecord};
+use wa_api::ApiError;
+use wa_domain::{Id, Page, PageId, PageRecord, Timestamp};
 use wa_vault::{ObjectKind, Vault};
 use wa_workspace::Workspace;
 
+use super::{Inner, Session};
+use crate::attachments::queue::PurgeQueue;
 use crate::attachments::{self, Records};
 use crate::error::AppError;
 use crate::files::DeviceInfo;
@@ -36,8 +39,8 @@ pub(crate) struct Unlocked {
     pub(crate) images: Records,
     /// The picture picked last, held in memory until a new pick, a lock or an import (ADR 0028).
     pub(crate) picked: Option<super::picked::Picked>,
-    /// Pictures whose purge failed and waits for the next purge call of this session (ADR 0027).
-    pub(crate) purges: BTreeSet<[u8; 16]>,
+    /// Pictures waiting to be purged, kept in a device-local file (ADR 0027).
+    pub(crate) purges: PurgeQueue,
 }
 
 impl Unlocked {
@@ -76,8 +79,8 @@ impl Unlocked {
             images.len(),
             images.unreadable_count()
         );
-        attachments::purge::finish(&vault, &images);
-        let mut store = VaultStore::new(vault, pending);
+        let emptied = attachments::purge::finish(&vault, &images);
+        let mut store = VaultStore::new(vault, pending.saturating_add(emptied));
         for (object, lineage) in lineages {
             store.holds(object, lineage);
         }
@@ -93,7 +96,7 @@ impl Unlocked {
             image_passes: 0,
             images,
             picked: None,
-            purges: BTreeSet::new(),
+            purges: PurgeQueue::default(),
         };
         open.publish_pictures();
         Ok(open)
@@ -207,6 +210,31 @@ impl Unlocked {
             ObjectKind::Page | ObjectKind::Device | ObjectKind::Secret | ObjectKind::Blob => {},
         }
     }
+}
+
+/// Runs `work` on the open vault, then keeps the conflict copies it made and, when it wrote,
+/// the time of the write, so that sync sends it soon. The caller holds the session lock.
+///
+/// # Errors
+/// [`ApiError::Locked`] or [`ApiError::NoVault`] with no open vault, or those of `work`.
+pub(crate) fn on_vault<T>(
+    inner: &mut Inner,
+    now: Timestamp,
+    work: impl FnOnce(&mut Unlocked) -> Result<T, ApiError>,
+) -> Result<T, ApiError> {
+    let unlocked = match &mut inner.session {
+        Session::Unlocked(unlocked) => unlocked,
+        Session::Locked => return Err(ApiError::Locked),
+        Session::NoVault => return Err(ApiError::NoVault),
+    };
+    let before = unlocked.workspace.store().pending();
+    let done = work(unlocked);
+    let copies = unlocked.workspace.take_copies();
+    unlocked.conflicts.extend(copies);
+    if unlocked.workspace.store().pending() != before {
+        inner.sync.last_write = Some(now);
+    }
+    done
 }
 
 /// Whether `page` is a conflict copy nobody has dealt with yet.

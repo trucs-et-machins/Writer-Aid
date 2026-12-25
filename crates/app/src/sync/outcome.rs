@@ -8,6 +8,7 @@ use wa_vault::{Vault, VaultError};
 
 use super::import_kept;
 use crate::error::{AppError, sync_reason};
+use crate::session::picture_purge;
 use crate::session::{Inner, Session, SessionManager, import_stale, lock_inner, notice};
 
 /// Records the outcome; true if the session changed (a vault arrived on a device that had
@@ -43,6 +44,9 @@ pub(super) fn conclude(
         },
     }
     import_kept(inner, &manager.paths, manager.clock.now());
+    if outcome.as_ref().is_ok_and(brought_every_page) {
+        picture_purge::after_round(inner, manager.clock.now());
+    }
     let arrived =
         matches!(inner.session, Session::NoVault) && Vault::exists(&manager.paths.vault());
     if arrived {
@@ -50,6 +54,12 @@ pub(super) fn conclude(
         log::info!("a vault arrived from the remote");
     }
     changed || arrived
+}
+
+/// Whether the round left nothing behind that could name a picture: only blobs may be left.
+fn brought_every_page(report: &SyncReport) -> bool {
+    let mut left = report.skipped.iter().chain(&report.failed);
+    left.all(|path| wa_sync::is_blob(path))
 }
 
 /// How many of the writes pending at the start of the round it took care of.

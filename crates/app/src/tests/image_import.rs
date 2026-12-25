@@ -143,7 +143,8 @@ fn an_import_stores_a_blob_and_a_record_and_reads_back() {
             .expect("opens")
             .expect("there")
     };
-    assert_eq!(shown, base64::encode(&stored));
+    assert_eq!(shown.data, base64::encode(&stored));
+    assert_eq!(shown.mime, "image/png");
     assert_eq!(record.sha256, sha256_hex(&stored));
     assert_eq!(record.bytes, u64::try_from(stored.len()).expect("fits"));
 }

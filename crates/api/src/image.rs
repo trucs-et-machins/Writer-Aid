@@ -92,7 +92,7 @@ pub struct ImportedImage {
 
 /// Reads the stored bytes of a picture, base64 encoded.
 ///
-/// Answers the base64 text. Errors: [`ApiError::PictureNotHere`](crate::ApiError),
+/// Answers [`ImageData`]. Errors: [`ApiError::PictureNotHere`](crate::ApiError),
 /// `PictureRemoved`, `PictureDamaged` (the bytes do not match the record), `Locked`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GetImage {
@@ -102,7 +102,30 @@ pub struct GetImage {
 
 impl Call for GetImage {
     const NAME: &'static str = "image.get";
-    type Reply = String;
+    type Reply = ImageData;
+}
+
+/// What [`GetImage`] answers: enough to build a `data:` URL.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ImageData {
+    /// The type of the bytes: `image/png` or `image/jpeg`.
+    pub mime: String,
+    /// The bytes, base64 encoded.
+    pub data: String,
+}
+
+/// Removes an imported picture that no map came to use: the writer closed the dialog, or
+/// setting it on the map failed. A picture some page names is left alone. Refused while
+/// story maps are switched off.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DiscardImage {
+    /// The picture to remove.
+    pub id: ImageId,
+}
+
+impl Call for DiscardImage {
+    const NAME: &'static str = "image.discard";
+    type Reply = ();
 }
 
 /// Drops the picked picture, if there is one. Not part of the contract's list: the import
@@ -117,7 +140,9 @@ impl Call for DropImage {
 
 #[cfg(test)]
 mod tests {
-    use super::{DropImage, GetImage, ImagePick, ImportImage, PickImage, PictureRefusal};
+    use super::{
+        DiscardImage, DropImage, GetImage, ImagePick, ImportImage, PickImage, PictureRefusal,
+    };
     use crate::Call as _;
 
     #[test]
@@ -125,6 +150,7 @@ mod tests {
         assert_eq!(ImportImage::NAME, "image.import");
         assert_eq!(GetImage::NAME, "image.get");
         assert_eq!(DropImage::NAME, "image.drop");
+        assert_eq!(DiscardImage::NAME, "image.discard");
         let import = crate::Request::new(&ImportImage {
             token: "t".to_owned(),
             anyway: false,

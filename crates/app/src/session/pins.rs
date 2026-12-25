@@ -4,10 +4,11 @@
 use wa_api::{ApiError, Call, PinSave, Request, decode_args};
 
 use super::SessionManager;
+use super::unlocked::on_vault;
 use crate::attachments::first;
 use crate::story_maps;
 
-/// Answers `map.set_image` and `pin.save`; both are refused while the switch is off.
+/// Answers `map.set_image`, `image.discard` and `pin.save`; all are refused while the switch is off.
 ///
 /// # Errors
 /// `Unsupported` while the switch is off, then the errors of the call.
@@ -47,7 +48,7 @@ pub(crate) fn save_checked(
 ) -> Result<serde_json::Value, ApiError> {
     first::admit(manager, call.anyway)?;
     let now = manager.clock.now();
-    let mut inner = manager.lock();
-    let open = inner.session.unlocked_mut().ok_or(ApiError::Locked)?;
-    open.workspace.handle(request, now)
+    on_vault(&mut manager.lock(), now, |open| {
+        open.workspace.handle(request, now)
+    })
 }

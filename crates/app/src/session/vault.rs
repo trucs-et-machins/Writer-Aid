@@ -6,12 +6,13 @@
 use std::sync::Arc;
 
 use secrecy::SecretString;
-use wa_api::{CreateVault, CreatedVault, RecoverVault, UnlockVault};
+use wa_api::{CreateVault, CreatedVault, RecoverVault, RemoteKind, UnlockVault};
 use wa_vault::{RecoveryPhrase, Vault, VaultError};
 use wa_workspace::Workspace;
 use zeroize::Zeroizing;
 
 use super::{Inner, Session, SessionManager, Unlocked, emit_session};
+use crate::attachments::queue::{self, PurgeQueue};
 use crate::error::AppError;
 use crate::fence::Fence;
 use crate::store::VaultStore;
@@ -152,7 +153,8 @@ pub(crate) fn open(
         let mut guard = manager.lock();
         let inner = &mut *guard;
         let pending = inner.sync.pending_locked.saturating_add(extra);
-        let unlocked = Unlocked::load(vault, &inner.device, pending)?;
+        let mut unlocked = Unlocked::load(vault, &inner.device, pending)?;
+        unlocked.purges = PurgeQueue::load(manager.paths.local().join(queue::FILE));
         if matches!(inner.session, Session::Unlocked(_)) {
             // An open vault is replaced (recovery): that is a change of session, as a lock is.
             inner.locks = inner.locks.wrapping_add(1);
@@ -162,6 +164,9 @@ pub(crate) fn open(
         inner.background = None;
         sync::import_kept(inner, &manager.paths, manager.clock.now());
         sync::attach_token(manager, inner);
+        if inner.remote.kind == RemoteKind::None {
+            super::picture_purge::retry(inner, manager.clock.now());
+        }
         crate::shared::file_held(inner, manager.clock.now());
     }
     log::info!("vault unlocked");

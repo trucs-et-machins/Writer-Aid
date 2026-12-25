@@ -14,7 +14,7 @@ use super::{Device, PASSPHRASE};
 use crate::fence::Fence;
 
 /// A laptop and a phone, both linked to `cloud` and unlocked.
-fn pair(cloud: &Cloud) -> (Device, Device) {
+pub(super) fn pair(cloud: &Cloud) -> (Device, Device) {
     let (laptop, _words) = Device::created();
     cloud.link(&laptop).unwrap();
     let phone = Device::new(Fence::Dev);
@@ -29,7 +29,7 @@ fn puts(cloud: &Cloud) -> usize {
 }
 
 /// Lets both devices sync, `times` times.
-fn rounds(laptop: &Device, phone: &Device, times: usize) {
+pub(super) fn rounds(laptop: &Device, phone: &Device, times: usize) {
     for _ in 0..times {
         laptop.ask(&SyncNow).unwrap();
         phone.ask(&SyncNow).unwrap();

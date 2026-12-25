@@ -84,12 +84,14 @@
   included, and no vault file is unreadable (a page this build cannot read may name it). Snapshots
   are not counted: a restore copies no picture. The rules and the order are in
   [attachments](../architecture/attachments.md#purge-milestone-b-pr-16).
-- **A map not yet synced here** that names a picture this device purges cannot be seen. The
-  purge is not undone: the picture's marker and emptied blob sync everywhere, and that map shows
-  the picture as `removed` when it arrives. The bytes cannot be recovered from this vault, and
-  nothing is swept. This is a known loss when a picture is purged while another device still has
-  an unsynced map on it. It is accepted for v1 and open for the owner: a stricter rule would keep
-  every picture until every device agrees, which needs the sweep that ADR 0027 rules out.
+- **A map not yet synced here.** With sync configured, a released picture is purged only after a
+  later round brought every page, and the uses are counted again, so another device's map that was
+  uploaded by then keeps it ([attachments](../architecture/attachments.md#purge-milestone-b-pr-16)).
+  A map another device has not uploaded yet still cannot be seen: the purge is not undone, the
+  marker and emptied blob sync everywhere, and that map shows the picture as `removed` when it
+  arrives. The bytes cannot be recovered from this vault, and nothing is swept. This remaining
+  loss is accepted for v1 and open for the owner: a stricter rule would keep every picture until
+  every device agrees, which needs the sweep that ADR 0027 rules out.
 - A removal that arrives before its marker waits on the other devices: an emptied blob is taken
   only once the picture's gone marker is here, so no device holds a live record over an emptied
   file ([attachments](../architecture/attachments.md#purge-milestone-b-pr-16)).
