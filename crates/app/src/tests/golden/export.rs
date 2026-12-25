@@ -38,7 +38,7 @@ fn every_export_fixture_imports_whole_into_a_new_vault() {
             .ask(&ImportFromFolder {
                 path,
                 parent: None,
-                anyway: false,
+                anyway: true,
             })
             .unwrap();
         let text = std::fs::read_to_string(folder.join(MANIFEST_FILE)).unwrap();

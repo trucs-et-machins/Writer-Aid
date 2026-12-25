@@ -1,11 +1,11 @@
-//! The off switch of story maps. While [`PICTURES_ON`] is false, every call that would create
-//! a picture or a pin is refused with `Unsupported`, before anything is written. Reading,
-//! syncing, re-keying and removing always work.
+//! The switch of story maps, on since milestone C. Were [`PICTURES_ON`] false, every call that
+//! would create a picture or a pin would be refused with `Unsupported`, before anything is
+//! written. Reading, syncing, re-keying and removing always work.
 
 use wa_api::ApiError;
 
-/// Whether pictures and pins may be created. Off until the last milestone-C PR.
-pub(crate) const PICTURES_ON: bool = false;
+/// Whether pictures and pins may be created.
+pub(crate) const PICTURES_ON: bool = true;
 
 /// Refuses a call that creates a picture or a pin while the switch is off.
 ///

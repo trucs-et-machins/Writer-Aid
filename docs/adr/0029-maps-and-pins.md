@@ -48,9 +48,9 @@
 - **Kind and group (WB-66):** every page of kind `map` is a story map. The app creates no template
   for `map`, and Maps is a built-in wiki group, listed even when empty.
 - **Calls and the screen:** the `pin.*` and `map.*` calls exist (`crates/api/src/pins.rs`,
-  `crates/api/src/maps.rs`). The map and pin screens are milestone C. While the switch
-  `story_maps::PICTURES_ON` is off (`crates/app/src/story_maps.rs`), `pin.save` is refused
-  before any write.
+  `crates/api/src/maps.rs`). The screens are in `crates/ui/src/screens/map/`. The switch
+  `story_maps::PICTURES_ON` (`crates/app/src/story_maps.rs`) is on since milestone C; were it
+  off, `pin.save` would be refused before any write.
 - **Older builds (0.6.1):** it lists five folders and ignores `pins/`, so a pin is invisible
   to it. A map page shows as an empty note under its bare key `map`. It does not copy pins
   when it re-keys, and its cleanup removes what it listed in the old folders. Proof, run
@@ -67,8 +67,7 @@
     4 KiB, inside the object budget (ADR 0004).
   - Plain-text backups hold pins since PR 106: `writer-aid-pins.json`, with format 2
     (`crates/domain/src/export/pins.rs`). A backup with pins is format 2, which only 0.7 or
-    later can import. Pictures are not in backups yet; they are counted as left out. While the
-    switch is off an import leaves the pins out and says so. An import adds up to 1 000 pins a
+    later can import. Pictures are not in backups yet; they are counted as left out. An import adds up to 1 000 pins a
     map (a merge may leave more than the 200 a save allows), and asks about older devices before
     the first ones, as `pin.save` does.
 - **Alternatives:** pins inside the map's text (one file, one clash per edit, shown as raw

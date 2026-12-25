@@ -1,4 +1,4 @@
-//! The device check on the first pin, through the inner `pin.save` (switch off, as always):
+//! The device check on the first pin, through the inner `pin.save` (`session::pins::save_checked`):
 //! an older device refuses it with nothing written; `anyway` passes it and is remembered; a
 //! second pin and a vault with a picture are not asked.
 

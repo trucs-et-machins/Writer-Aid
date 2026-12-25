@@ -99,7 +99,7 @@ fn imported(device: &Device, name: &str) -> Vec<Page> {
         .ask(&ImportFromFolder {
             path,
             parent: None,
-            anyway: false,
+            anyway: true,
         })
         .unwrap();
     titles()

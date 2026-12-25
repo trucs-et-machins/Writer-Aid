@@ -100,20 +100,28 @@ pub(super) fn import_now(device: &Device) -> ImportedImage {
 }
 
 #[test]
-fn the_switch_refuses_the_import_before_any_write() {
-    let (device, _words) = super::image_gate::created_current();
+fn the_import_call_is_open_to_the_writer_and_asks_about_older_devices_first() {
+    let (device, _words) = Device::created();
     let token = pick(&device, png());
     let before = pending(&device);
-    let refused = device.ask(&ImportImage {
-        token,
+    let asked = device.ask(&ImportImage {
+        token: token.clone(),
         anyway: false,
     });
     assert!(
-        matches!(refused, Err(ApiError::Unsupported(_))),
-        "{refused:?}"
+        matches!(asked, Err(ApiError::OldDevices { .. })),
+        "{asked:?}"
     );
     assert_eq!(blob_count(&device), 0, "no blob written");
     assert_eq!(pending(&device), before, "nothing counted");
+    let imported = device
+        .ask(&ImportImage {
+            token,
+            anyway: true,
+        })
+        .expect("the picture is imported");
+    assert_eq!((imported.width, imported.height), (4, 4));
+    assert_eq!(blob_count(&device), 1, "one blob");
 }
 
 #[test]
