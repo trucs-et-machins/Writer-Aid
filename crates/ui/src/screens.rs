@@ -12,6 +12,7 @@ pub mod graph;
 pub mod inbox;
 pub mod interview;
 pub mod ledger;
+pub mod map;
 pub mod marks;
 pub mod page;
 pub mod read;

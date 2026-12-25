@@ -21,6 +21,7 @@ use crate::screens::graph::{self, GraphScreen};
 use crate::screens::inbox::Inbox;
 use crate::screens::interview::InterviewScreen;
 use crate::screens::ledger::LedgerScreen;
+use crate::screens::map::{self, MapScreen};
 use crate::screens::marks::MarksScreen;
 use crate::screens::page::{PageScreen, saver};
 use crate::screens::read::ReadScreen;
@@ -72,6 +73,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("page/:id/interview") view=InterviewScreen />
                     <Route path=path!("relationships") view=RelationsScreen />
                     <Route path=path!("graph") view=GraphScreen />
+                    <Route path=path!("map/:id") view=MapScreen />
                     <Route path=path!("search") view=Search />
                     <Route path=path!("inbox") view=Inbox />
                     <Route path=path!("read") view=ReadScreen />
@@ -109,6 +111,7 @@ fn SessionGuard() -> impl IntoView {
             names::forget();
             continuity::forget();
             graph::memory::forget();
+            map::memory::forget();
             timeline::memory::forget();
         }
         unlocked

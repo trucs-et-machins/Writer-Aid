@@ -85,7 +85,7 @@ page shows how the pieces fit.
 | Route | Module | What |
 |---|---|---|
 | `/` | `screens/desk.rs` | Greeting, bridge note, week, inbox and loose-end cards, recent pages, Stop for today |
-| `/sync` | `screens/desk/sync.rs` | `SyncScreen`: status, Sync now, conflict copies, files sync could not reach (also a dialog from the desk, `/?sync`) |
+| `/sync` | `screens/desk/sync.rs` | `SyncScreen`: status, Sync now, conflict copies, files sync could not reach (also a dialog from the desk, `/?sync`; the sync chip links here) |
 | `/search` | `screens/search.rs` | Titles, Text and Loose ends tabs over one field (`?q=`, `?tab=`) |
 | `/inbox` | `screens/inbox.rs` | Captures newest first; "File into…" (`inbox/file.rs`) |
 | `/capture` | `screens/capture.rs` | One box; after saving goes back (or to the desk) |
@@ -94,6 +94,7 @@ page shows how the pieces fit.
 | `/timeline/visual` | `screens/timeline/visual.rs` | `timeline.board` drawn on an axis in the story calendar (`ticks`, `axis`): blocks (`model`, `rows`), character lanes, markers (`marks`), undated `tray`; card, side panel (`side.rs`), `lanes.rs` (Characters dialog, phone picker); `?from=` today cursor, `?open=` |
 | `/graph`, `/graph?of=<id>` | `screens/graph.rs` | Pages as dots, links and relationships as lines; hops (1, 2, 3, All: the whole vault) and a "Centred on … ×" chip back to `/graph` (centre only from `?of=`, `address.rs`), lines and kind chips, search (`bar.rs`); a card on hover or long press, a tap opens the side panel (`side.rs`); drag dot to dot to relate; `?open=`/`?card=`/`?hops=` for shots |
 | `/continuity` | `screens/continuity.rs` | Findings of `continuity.list` as cards (`card`); filter chips and sentences in `text`; Hide keeps keys (ids only) in memory, forgotten on lock; from the Desk menu and the Timeline bar |
+| `/map/:id` | `screens/map.rs` | Read-only map (ADR 0029): picture on a stage (`stage`, `canvas`, `pointer`, `keys` on `view/`), pins as buttons (`pin`, `labels`), the card (`peek`), the pin list (`list`), notes for a picture not shown (`picture`); `state` reads `map.get` and `image.get`, again on `changes` and sync rounds; from the wiki; demo `?pin=n`, `?picture=` |
 | `/timeline/calendar` | `screens/timeline/calendar.rs` | Story calendar form (`form`, `months`), other versions sync kept (`others`) |
 
 - `QuickSwitcher` (`search/switcher.rs`) is mounted once in `AppShell`: Ctrl/Cmd+K opens it,
@@ -108,7 +109,6 @@ page shows how the pieces fit.
   items), `input` (wheel, keys; the graph's `Pointers` and wheel rules) are tested; `stage`,
   `listen`, `pointer` mirror the graph's. "Along" is time, "across" the lanes, so phones
   (`.wa-vtl--down`) swap axes only. Lanes, colours and zoom stay in memory until lock.
-- The sync chip links to `/sync`.
 - `search/kit.rs`: page addresses (`page_href`, `page_at`), kind icons, query parameters,
   highlighted snippets.
 - Styles: `style/app-tools.css` (imports `app-tools-*.css`), linked by `index.html`.

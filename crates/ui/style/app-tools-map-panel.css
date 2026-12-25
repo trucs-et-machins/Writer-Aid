@@ -1,0 +1,134 @@
+/* The map's panels: the pin card (side panel or bottom sheet), the note in place of a picture
+   and the plain list of pins. Imported by app-tools-map.css. */
+
+.wa-map__peek {
+  flex: none;
+  width: min(22rem, 36%);
+  overflow: auto;
+  padding: var(--wa-space-3);
+  border-radius: var(--md-sys-shape-corner-large);
+  background: var(--md-sys-color-surface-container);
+}
+
+.wa-map__peek-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--wa-space-2);
+}
+
+.wa-map__peek-head .wa-icon-btn {
+  flex: none;
+  margin-left: auto;
+}
+
+.wa-map__peek-title {
+  margin: 0 0 var(--wa-space-2);
+  font: var(--wa-type-title-medium);
+}
+
+.wa-map__peek-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-2);
+}
+
+.wa-map__facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--wa-space-1) var(--wa-space-3);
+  margin: 0;
+}
+
+.wa-map__facts dt {
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.wa-map__facts dd {
+  margin: 0;
+}
+
+.wa-map__summary,
+.wa-map__note {
+  margin: 0;
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--wa-type-body-medium);
+}
+
+.wa-map__peek-copy {
+  margin: 0;
+  color: var(--md-sys-color-on-surface);
+  font: var(--wa-type-body-medium);
+}
+
+.wa-map__peek-gone {
+  color: var(--md-sys-color-on-surface-variant);
+  font-style: italic;
+}
+
+.wa-map__peek-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wa-space-2);
+}
+
+.wa-map__peek-actions .wa-btn {
+  min-height: 48px;
+}
+
+.wa-map__absent {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wa-space-2);
+  min-height: 12rem;
+  padding: var(--wa-space-4);
+  border-radius: var(--md-sys-shape-corner-large);
+  background: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-on-surface-variant);
+  text-align: center;
+  font: var(--wa-type-body-medium);
+}
+
+.wa-map__absent p {
+  margin: 0;
+  max-width: 36ch;
+}
+
+.wa-map__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-1);
+  max-height: 40vh;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.wa-map__row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  min-height: 48px;
+  padding: var(--wa-space-2) var(--wa-space-3);
+  border: 0;
+  border-radius: var(--md-sys-shape-corner-medium);
+  background: var(--md-sys-color-surface-container-low);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.wa-map__row-name {
+  font: var(--wa-type-body-large);
+}
+
+.wa-map__row-page,
+.wa-map__row-note {
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--wa-type-body-medium);
+}

@@ -2123,3 +2123,55 @@ name = "maps-page-dark-phone"
 route = "/page/demo:harbour_map"
 theme = "dark"
 viewport = "phone"
+
+
+# `/map/demo:harbour_map` is the demo map with a picture and four pins (`?pin=n`, 0-based, opens
+# that pin's card); `/map/demo:marsh_map` has no picture; `?picture=notyet|removed|damaged` shows those states.
+
+[[shot]]
+name = "map-light-desktop"
+route = "/map/demo:harbour_map"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "map-dark-phone"
+route = "/map/demo:harbour_map"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "map-peek-light-desktop"
+route = "/map/demo:harbour_map?pin=2"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "map-peek-dark-phone"
+route = "/map/demo:harbour_map?pin=2"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "map-nopicture-light-phone"
+route = "/map/demo:marsh_map"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "map-nopicture-dark-desktop"
+route = "/map/demo:marsh_map"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "map-damaged-light-desktop"
+route = "/map/demo:harbour_map?picture=damaged"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "map-damaged-dark-phone"
+route = "/map/demo:harbour_map?picture=damaged"
+theme = "dark"
+viewport = "phone"
