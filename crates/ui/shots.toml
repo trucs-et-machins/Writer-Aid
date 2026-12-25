@@ -2296,3 +2296,176 @@ name = "older-import-dark-desktop"
 route = "/settings?backup=older&section=export"
 theme = "dark"
 viewport = "desktop"
+
+# Pictures on maps (milestone C): `?import=ask|busy|gone|older|failed|<refusal>` opens that state of
+# the add-a-picture dialog (refusals: toobig, notapicture, svg, animated, cmyk, toolarge, transparent,
+# unreadable); the empty map is `marsh_map`, `?picture=removed` shows the removed note with its button.
+
+[[shot]]
+name = "mappic-empty-light-phone"
+route = "/map/demo:marsh_map"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "mappic-empty-light-desktop"
+route = "/map/demo:marsh_map"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "mappic-empty-dark-phone"
+route = "/map/demo:marsh_map"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "mappic-empty-dark-desktop"
+route = "/map/demo:marsh_map"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "mappic-ask-light-phone"
+route = "/map/demo:harbour_map?import=ask"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "mappic-ask-light-desktop"
+route = "/map/demo:harbour_map?import=ask"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "mappic-ask-dark-phone"
+route = "/map/demo:harbour_map?import=ask"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "mappic-ask-dark-desktop"
+route = "/map/demo:harbour_map?import=ask"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "mappic-busy-light-phone"
+route = "/map/demo:harbour_map?import=busy"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "mappic-busy-light-desktop"
+route = "/map/demo:harbour_map?import=busy"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "mappic-busy-dark-phone"
+route = "/map/demo:harbour_map?import=busy"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "mappic-busy-dark-desktop"
+route = "/map/demo:harbour_map?import=busy"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "mappic-svg-light-phone"
+route = "/map/demo:harbour_map?import=svg"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "mappic-svg-light-desktop"
+route = "/map/demo:harbour_map?import=svg"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "mappic-svg-dark-phone"
+route = "/map/demo:harbour_map?import=svg"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "mappic-svg-dark-desktop"
+route = "/map/demo:harbour_map?import=svg"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "mappic-older-light-phone"
+route = "/map/demo:harbour_map?import=older"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "mappic-older-light-desktop"
+route = "/map/demo:harbour_map?import=older"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "mappic-older-dark-phone"
+route = "/map/demo:harbour_map?import=older"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "mappic-older-dark-desktop"
+route = "/map/demo:harbour_map?import=older"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "mappic-gone-light-phone"
+route = "/map/demo:harbour_map?import=gone"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "mappic-gone-light-desktop"
+route = "/map/demo:harbour_map?import=gone"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "mappic-gone-dark-phone"
+route = "/map/demo:harbour_map?import=gone"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "mappic-gone-dark-desktop"
+route = "/map/demo:harbour_map?import=gone"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "mappic-removed-light-phone"
+route = "/map/demo:harbour_map?picture=removed"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "mappic-removed-light-desktop"
+route = "/map/demo:harbour_map?picture=removed"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "mappic-removed-dark-phone"
+route = "/map/demo:harbour_map?picture=removed"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "mappic-removed-dark-desktop"
+route = "/map/demo:harbour_map?picture=removed"
+theme = "dark"
+viewport = "desktop"
+
