@@ -1,6 +1,8 @@
 //! The older generations' folders after a re-key: their stubs kept in the sync place, the
 //! late writes counted, and their removal once every device followed.
 
+use std::collections::BTreeSet;
+
 use wa_api::{ApiError, RekeyStatus, RemoteKind};
 use wa_sync::{FORMAT_DIR, FORMAT3_DIR, Remote, Scope, SyncError, SyncState, Versioned};
 use wa_vault::{Format, HEADER_FILE, Header, Moved, Vault, fsx};
@@ -88,7 +90,10 @@ pub(crate) fn remove_old(
             .ok_or_else(|| AppError::invalid("sync must work to remove the old folder"))?;
         let checked = images::bring_across(manager, paths, &older)
             .and_then(|()| images::check(manager, paths, &older, Some(&mut *remote), confirmed));
-        let removed = checked.and_then(|()| remove_there(paths, &mut *remote, &older, confirmed));
+        let removed = checked.and_then(|()| {
+            let gone = images::removed(manager)?;
+            remove_there(paths, &mut *remote, &older, (confirmed, &gone))
+        });
         manager.lock().live = Some(remote);
         removed?;
     } else {
@@ -123,7 +128,7 @@ fn remove_there(
     paths: &Paths,
     remote: &mut dyn Remote,
     older: &[Paths],
-    confirmed: &[String],
+    (confirmed, gone): (&[String], &BTreeSet<String>),
 ) -> Result<(), AppError> {
     let current = rekeyed::local_header(paths)?;
     let now = paths.slot();
@@ -148,7 +153,7 @@ fn remove_there(
     for scope in &moved {
         listings.push(Versioned::scoped(&mut *remote, scope.clone()).list()?);
     }
-    images::refuse_unplaced(paths, remote, &listings, confirmed)?;
+    images::refuse_unplaced(paths, remote, &listings, confirmed, gone)?;
     for (scope, listed) in moved.into_iter().zip(listings) {
         let mut old = Versioned::scoped(&mut *remote, scope);
         for entry in listed {

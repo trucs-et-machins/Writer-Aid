@@ -17,6 +17,7 @@ mod markers;
 mod mentions;
 mod names;
 mod page;
+mod pin;
 mod rank;
 mod relation;
 mod sizes;
@@ -42,13 +43,15 @@ pub use device::lock::{
 };
 pub use device::{BridgeNote, DeviceState, LastOpen, WeekSummary, latest_bridge, week_summary};
 pub use export::{
-    BackupMark, BackupOptions, EXPORT_FORMAT, ExportFile, ExportManifest, ExportScope,
-    MANIFEST_FILE, MARKS_FILE, ManuscriptFont, ManuscriptStyle, compile_manuscript, export_backup,
-    export_backup_marked, export_markdown, manuscript_docx, manuscript_file_name,
+    BackupCounts, BackupMark, BackupOptions, BackupPin, EXPORT_FORMAT, ExportFile, ExportManifest,
+    ExportScope, MANIFEST_FILE, MARKS_FILE, ManuscriptFont, ManuscriptStyle, PINS_FILE,
+    backup_counts, backup_has_pins, compile_manuscript, export_backup, export_backup_marked,
+    export_backup_with, export_markdown, manuscript_docx, manuscript_file_name, rebind_pins,
+    select_pins,
 };
 pub use ids::{
-    DeviceId, DeviceTag, ID_TEXT_LEN, Id, IdError, MarkId, MarkTag, PageId, PageTag, RelationId,
-    RelationTag, SnapshotId, SnapshotTag, VaultId, VaultTag,
+    DeviceId, DeviceTag, ID_TEXT_LEN, Id, IdError, ImageId, MarkId, MarkTag, PageId, PageTag,
+    PinId, PinTag, RelationId, RelationTag, SnapshotId, SnapshotTag, VaultId, VaultTag,
 };
 pub use import::{
     ReadBackup, ReadPage, ReadSnapshot, SkippedFile, read_backup, rebind, rebind_marks,
@@ -62,6 +65,7 @@ pub use markers::{LooseEnd, LooseEndKind, loose_ends, strip_comments};
 pub use mentions::{Mention, find_mentions, link_spans};
 pub use names::{Found, Harvested, harvest_names};
 pub use page::{Extra, FieldValue, Page, PageMeta, PageRecord, Status, Tombstone};
+pub use pin::{LABEL_MAX, MapSpec, PINS_PER_MAP_MAX, POSITION_MAX, Pin, PinRecord, PinTombstone};
 pub use rank::{Rank, RankError};
 pub use relation::{RELATION_PAIRS, Relation, RelationRecord, RelationTombstone};
 pub use sizes::strip_sizes;

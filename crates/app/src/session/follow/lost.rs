@@ -18,7 +18,8 @@ pub(super) const UNSAVED: &str = "another device's re-key won over the one made 
      once with the passphrase this device used, so what it wrote is kept, then with the new one";
 
 /// While the vault in use is open and a rival re-key is staged: sets aside every version
-/// written in this generation for it, once.
+/// written in this generation for it, once. A disk that refuses a pin leaves the [`LOST`] note
+/// unwritten, so this runs again: the losing folder is not read once the device followed.
 ///
 /// # Errors
 /// The disk's, or an older key that does not open.
@@ -45,6 +46,7 @@ pub(crate) fn stash_lost(paths: &Paths, vault: &Vault) -> Result<(), AppError> {
     if images > 0 {
         log::warn!("{images} images of a re-key that lost could not be set aside");
     }
+    super::pins::stash((vault, &active.kept()), (&older, &base.kept()))?;
     let bytes = serde_json::to_vec(&id).map_err(|_err| AppError::Malformed)?;
     fsx::write_atomic(&note, &bytes)?;
     log::info!("{count} versions of a re-key that lost are set aside for the winner");

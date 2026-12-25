@@ -13,11 +13,13 @@
 //! The shared place is listed only when an image is known. PR 9 must connect the picture
 //! states to this check and replace the name and marker reads in `survey`.
 
+mod pin_check;
 mod survey;
 
 use std::collections::BTreeSet;
 
 use wa_api::{ApiError, LostImage, RemoveOldRefusal};
+use wa_domain::{AttachmentRecord, Id};
 use wa_sync::{Remote, RemoteEntry, Versioned};
 
 use wa_vault::fsx;
@@ -25,9 +27,10 @@ use wa_vault::fsx;
 use crate::error::AppError;
 use crate::paths::Paths;
 use crate::session::SessionManager;
-use crate::session::follow::images;
+use crate::session::follow::{images, pins};
 use crate::sync::rekeyed;
-use survey::{CONFIRMED, both_listed, older_copies, read_confirmed, survey};
+use pin_check::{Verdict, listed_here, verdict};
+use survey::{CONFIRMED, older_copies, read_confirmed, survey};
 
 /// The paths of the new generation's files in the sync place.
 ///
@@ -53,7 +56,8 @@ pub(crate) fn check(
     remote: Option<&mut dyn Remote>,
     confirmed: &[String],
 ) -> Result<(), AppError> {
-    let known = survey(manager, paths, older)?;
+    let mut known = survey(manager, paths, older)?;
+    known.extend(pin_check::survey(manager, paths, older)?);
     if known.is_empty() {
         return Ok(());
     }
@@ -63,15 +67,11 @@ pub(crate) fn check(
     };
     let (mut waiting, mut lost) = (0_u32, Vec::new());
     for item in known {
-        let there = shared
-            .as_deref()
-            .map(|listed| both_listed(listed, &item.id));
-        match (item.here, there, item.old_copy) {
-            (true, None | Some(true), _) => {},
-            (true, Some(false), _) | (false, Some(true), _) | (false, None | Some(false), true) => {
-                waiting = waiting.saturating_add(1);
-            },
-            (false, None | Some(false), false) => lost.push(item.image),
+        let there = shared.as_deref().map(|listed| listed_here(listed, &item));
+        match verdict((item.here, there), item.old_copy) {
+            Verdict::Done => {},
+            Verdict::Waiting => waiting = waiting.saturating_add(1),
+            Verdict::Lost => lost.push(item.image),
         }
     }
     if waiting > 0 {
@@ -114,7 +114,9 @@ const fn refusal(reason: RemoveOldRefusal) -> AppError {
 
 /// Refuses while an image in one of the older scopes of the place, which remove-old is about
 /// to delete, is not in the new generation of the place by listing. An image the writer
-/// confirmed lost, or that is kept here, is exempt. No listing is made without such an image.
+/// confirmed lost, or that is kept here, is exempt. A picture of `removed` (a gone marker in the
+/// vault in use) needs only its marker listed: a removal wins, so its bytes are not wanted.
+/// No listing is made without such an image.
 ///
 /// # Errors
 /// [`RemoveOldRefusal::NotCopied`] with the count; listing errors.
@@ -123,11 +125,12 @@ pub(crate) fn refuse_unplaced(
     remote: &mut dyn Remote,
     going: &[Vec<RemoteEntry>],
     confirmed: &[String],
+    removed: &BTreeSet<String>,
 ) -> Result<(), AppError> {
-    let ids: BTreeSet<&str> = going
+    let ids: BTreeSet<(bool, &str)> = going
         .iter()
         .flatten()
-        .filter_map(|entry| image_id(&entry.path))
+        .filter_map(|entry| image_id(&entry.path).or_else(|| pin_id(&entry.path)))
         .collect();
     if ids.is_empty() {
         return Ok(());
@@ -136,8 +139,9 @@ pub(crate) fn refuse_unplaced(
     let known = read_confirmed(&paths.local())?;
     let missing = ids
         .iter()
-        .filter(|id| !confirmed.iter().chain(&known).any(|c| c == *id))
-        .filter(|id| !both_in(&shared, id))
+        .filter(|(_, id)| !confirmed.iter().chain(&known).any(|c| c == id))
+        .filter(|(pin, id)| !placed(&shared, *pin, id))
+        .filter(|(pin, id)| *pin || !(removed.contains(*id) && marked(&shared, id)))
         .count();
     match u32::try_from(missing) {
         Ok(count) if count > 0 => Err(refusal(RemoveOldRefusal::NotCopied { count })),
@@ -154,21 +158,58 @@ pub(crate) fn skipped_ids(raw: &[[u8; 16]]) -> Vec<String> {
         );
     }
     raw.iter()
-        .map(|id| wa_domain::Id::<()>::from_bytes(*id).to_string())
+        .map(|id| Id::<()>::from_bytes(*id).to_string())
         .collect()
 }
 
 /// The id of an image file of the place, from `attachments/<id>.wa` or `blobs/<id>.wa`.
-fn image_id(path: &str) -> Option<&str> {
+fn image_id(path: &str) -> Option<(bool, &str)> {
     path.strip_prefix("attachments/")
         .or_else(|| path.strip_prefix("blobs/"))?
         .strip_suffix(".wa")
+        .map(|id| (false, id))
+}
+
+/// The id, as text, of a pin file of the place (`pins/<id>.wa`), marked as a pin.
+fn pin_id(path: &str) -> Option<(bool, &str)> {
+    path.strip_prefix("pins/")?
+        .strip_suffix(".wa")
+        .map(|id| (true, id))
+}
+
+/// Whether the new generation's listing holds the file of an image (both files) or of a pin.
+fn placed(listed: &[String], pin: bool, id: &str) -> bool {
+    if pin {
+        listed.iter().any(|p| p == &format!("pins/{id}.wa"))
+    } else {
+        both_in(listed, id)
+    }
+}
+
+/// Whether a listing holds the metadata file of the image `id`.
+fn marked(listed: &[String], id: &str) -> bool {
+    listed.iter().any(|p| p == &format!("attachments/{id}.wa"))
 }
 
 /// Whether a listing holds both files of the image `id`.
 fn both_in(listed: &[String], id: &str) -> bool {
     listed.iter().any(|p| p == &format!("attachments/{id}.wa"))
         && listed.iter().any(|p| p == &format!("blobs/{id}.wa"))
+}
+
+/// The ids, as text, of the pictures the vault in use holds as gone markers.
+///
+/// # Errors
+/// [`ApiError::Locked`].
+pub(crate) fn removed(manager: &SessionManager) -> Result<BTreeSet<String>, AppError> {
+    let mut inner = manager.lock();
+    let open = inner.session.unlocked_mut().ok_or(ApiError::Locked)?;
+    let records = crate::attachments::read_records(open.vault());
+    Ok(records
+        .iter()
+        .filter(|(_, record)| matches!(record, AttachmentRecord::Gone(_)))
+        .map(|(id, _)| Id::<()>::from_bytes(*id).to_string())
+        .collect())
 }
 
 /// Brings across, before the check, what the older folders hold and the new generation does
@@ -183,6 +224,7 @@ pub(crate) fn bring_across(
     paths: &Paths,
     older: &[Paths],
 ) -> Result<(), AppError> {
+    let now = manager.clock.now();
     let mut inner = manager.lock();
     let open = inner.session.unlocked_mut().ok_or(ApiError::Locked)?;
     let mut total = images::Carried::default();
@@ -193,8 +235,10 @@ pub(crate) fn bring_across(
             (&kept, &paths.kept()),
             &images::IMAGE_KINDS,
         ));
+        total.add(pins::carry(&old, open.vault(), &kept, &paths.kept()));
     }
-    open.pass_done(total.written);
+    open.pass_done(total.written, &total.rewritten);
+    pins::show_all(open, now);
     if total.failed > 0 {
         return Err(refusal(RemoveOldRefusal::NotCopied {
             count: total.failed,

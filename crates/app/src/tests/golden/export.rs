@@ -35,7 +35,11 @@ fn every_export_fixture_imports_whole_into_a_new_vault() {
         let before = device.ask(&AllTitles).unwrap().len();
         let path = folder.to_str().unwrap().to_owned();
         let report = device
-            .ask(&ImportFromFolder { path, parent: None })
+            .ask(&ImportFromFolder {
+                path,
+                parent: None,
+                anyway: false,
+            })
             .unwrap();
         let text = std::fs::read_to_string(folder.join(MANIFEST_FILE)).unwrap();
         let written: ExportManifest = serde_json::from_str(&text).unwrap();

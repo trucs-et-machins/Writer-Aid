@@ -31,3 +31,18 @@ fn a_gone_images_blob_is_neither_listed_nor_carried() {
     );
     drop(vault);
 }
+
+#[test]
+fn a_removed_picture_whose_bytes_never_reached_the_new_place_does_not_hold_up_remove_old() {
+    let cloud = Cloud::default();
+    let (laptop, _phone, _tablet) = rekeyed(&cloud, "gone", |_| {});
+    let name = format!("{}.wa", Id::<()>::from_bytes(IMAGE));
+    let blob = format!("blobs/{name}");
+    for (key, _) in cloud.raw() {
+        if key.starts_with("v3/") && key.ends_with(&blob) {
+            cloud.discard_raw(&key);
+        }
+    }
+    fs::remove_file(laptop.manager.paths.vault().join(&blob)).unwrap();
+    laptop.ask(&RemoveOldVault).unwrap();
+}

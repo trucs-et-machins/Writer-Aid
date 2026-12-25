@@ -1,12 +1,12 @@
 //! The survey of images this device knows, and where each stands in the new generation.
 
+mod holds;
 mod kept;
 #[cfg(test)]
 mod tests;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::io;
 use std::path::{Path, PathBuf};
 
 use wa_api::{ApiError, LostImage};
@@ -15,9 +15,13 @@ use wa_vault::{
     ObjectKind, Vault, VaultError, fsx, open_previous, read_kept, read_stored, stored_ids,
 };
 
+use super::pin_check::Kind;
 use crate::error::AppError;
 use crate::paths::Paths;
 use crate::session::SessionManager;
+#[cfg(test)]
+use holds::folder_present;
+use holds::holds_pictures_or_pins;
 use kept::{kept_ids, set_aside};
 
 /// The lost images the writer confirmed, in this device's `local/` (a JSON list of ids).
@@ -33,6 +37,8 @@ pub(super) struct Known {
     pub(super) here: bool,
     /// Whether an older folder or set-aside file holds bytes that open.
     pub(super) old_copy: bool,
+    /// Whether this is an image or a pin (ADR 0029).
+    pub(super) kind: Kind,
 }
 
 /// The images known here and whether each is here, and whether an older copy opens.
@@ -81,29 +87,10 @@ pub(super) fn survey(
             image,
             here,
             old_copy,
+            kind: Kind::Image,
         });
     }
     Ok(known)
-}
-
-/// Whether an older folder or its `kept/` holds an image; older folders with none are not
-/// opened at all.
-pub(super) fn holds_images(slot: &Paths) -> Result<bool, AppError> {
-    let vault = slot.vault();
-    let folder = |name: &str| folder_present(&vault.join(name));
-    Ok(folder("attachments")? || folder("blobs")? || !kept_ids(&slot.kept()).is_empty())
-}
-
-/// Whether `path` is a folder. A missing one is `false`; anything else that is not a folder, or
-/// that cannot be read, refuses, so an older folder is never skipped in silence.
-pub(super) fn folder_present(path: &Path) -> Result<bool, AppError> {
-    match fs::metadata(path) {
-        Ok(meta) if meta.is_dir() => Ok(true),
-        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(false),
-        _ => Err(AppError::invalid(
-            "an older folder could not be read: nothing was removed",
-        )),
-    }
 }
 
 /// An image known only from a file set aside: no name, no size yet.
@@ -112,6 +99,7 @@ fn unknown_image(id: [u8; 16]) -> LostImage {
         id: Id::<()>::from_bytes(id).to_string(),
         bytes: 0,
         name: None,
+        pin: false,
     }
 }
 
@@ -131,6 +119,7 @@ fn image_of(old: &Vault, id: &[u8; 16]) -> Result<Option<LostImage>, AppError> {
         id: object.to_string(),
         bytes,
         name,
+        pin: false,
     }))
 }
 
@@ -226,14 +215,14 @@ pub(super) fn read_confirmed(local: &Path) -> Result<Vec<String>, AppError> {
     }
 }
 
-/// The older folders that hold images, opened under their keys, with their `kept/`.
+/// The older folders that hold pictures or pins, opened under their keys, with their `kept/`.
 pub(super) fn older_copies(
     current: &Vault,
     older: &[Paths],
 ) -> Result<Vec<(Vault, PathBuf)>, AppError> {
     let mut copies = Vec::new();
     for slot in older {
-        if !holds_images(slot)? {
+        if !holds_pictures_or_pins(slot)? {
             continue;
         }
         let header = Vault::read_header(&slot.vault())?;

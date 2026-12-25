@@ -46,5 +46,25 @@ pub fn write_new_object<K>(
     }
 }
 
+/// Empties the blob of `id`, if a file of that name exists (ADR 0027, purge).
+///
+/// The envelope stays valid, so the blob still opens, as empty: sync reads it as a removal.
+/// Nothing is written when there is no file.
+///
+/// # Errors
+/// [`VaultError::Retired`] for a retired key generation; I/O errors.
+pub fn empty_blob(vault: &Vault, id: &Id<()>) -> Result<(), VaultError> {
+    if vault.retired {
+        return Err(VaultError::Retired);
+    }
+    if !vault.holds_file(ObjectKind::Blob, id) {
+        return Ok(());
+    }
+    let path = layout::object_path(&vault.dir, ObjectKind::Blob, id.as_bytes())?;
+    let address = vault.address(ObjectKind::Blob, id.as_bytes());
+    let sealed = envelope::seal(&vault.objects, &address, &[])?;
+    fsx::write_atomic(&path, &sealed).map_err(VaultError::from)
+}
+
 #[cfg(test)]
 mod tests;

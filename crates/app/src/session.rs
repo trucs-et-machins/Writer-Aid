@@ -5,10 +5,13 @@
 
 pub(crate) mod follow;
 pub(crate) mod forget;
+pub(crate) mod import_folder;
 mod inner;
 mod manuscript;
 pub(crate) mod obey;
 pub(crate) mod picked;
+pub(crate) mod picture_purge;
+pub(crate) mod pins;
 mod reply;
 mod state;
 mod unlocked;
@@ -19,8 +22,9 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde_json::Value;
 use wa_api::{
-    ApiError, Call, CheckForget, ConnectFolder, CreateVault, DisconnectRemote, DropboxBegin,
-    DropboxFinish, DropboxPending, ForgetVault, GetSession, GetSettings, LockVault, RecoverVault,
+    ApiError, Call, CheckForget, ConnectFolder, CreateVault, DiscardImage, DisconnectRemote,
+    DropImage, DropboxBegin, DropboxFinish, DropboxPending, ForgetVault, GetImage, GetSession,
+    GetSettings, ImportImage, LockVault, MapSetImage, OldBuilds, PinSave, RecoverVault,
     RefreshPage, Request, SessionStatus, SetSettings, SyncNow, SyncStatus, UnlockVault,
     UnreadableVersions,
 };
@@ -33,13 +37,32 @@ pub(crate) use self::reply::{reply, secret};
 pub(crate) use self::state::{check_idle, emit_session, outside_path};
 pub(crate) use self::unlocked::{Unlocked, is_open_conflict};
 pub(crate) use self::vault::{lock_inner, open_vault};
+use crate::attachments::calls as image_calls;
 use crate::clock::Clock;
 use crate::error::AppError;
 use crate::fence::Fence;
 use crate::files::{self, DeviceInfo};
 use crate::paths::Paths;
 use crate::rekey;
+use crate::story_maps;
 use crate::sync;
+
+/// The picture calls: import (refused while the switch is off), read, drop, and the devices
+/// the first picture waits for.
+fn picture_call(manager: &SessionManager, request: &Request) -> Result<Value, ApiError> {
+    match request.name.as_str() {
+        ImportImage::NAME => reply(request, |call: ImportImage| {
+            story_maps::refuse_while_off()?;
+            image_calls::import(manager, &call)
+        }),
+        GetImage::NAME => reply(request, |call: GetImage| image_calls::get(manager, &call)),
+        OldBuilds::NAME => reply(request, |OldBuilds| image_calls::old_builds(manager)),
+        _ => reply(request, |DropImage| {
+            picked::drop_any(manager);
+            Ok(())
+        }),
+    }
+}
 
 /// What the UI hears without asking: the events `session` and `sync`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -157,6 +180,13 @@ impl SessionManager {
             SetSettings::NAME => reply(request, |call: SetSettings| {
                 state::set_settings(self, call.settings)
             }),
+            ImportImage::NAME | GetImage::NAME | DropImage::NAME | OldBuilds::NAME => {
+                picture_call(self, request)
+            },
+            MapSetImage::NAME | PinSave::NAME | DiscardImage::NAME => pins::guarded(self, request),
+            wa_api::PurgePage::NAME | wa_api::MapRemoveImage::NAME => {
+                picture_purge::answer(self, request)
+            },
             _ => state::file_or_workspace_call(self, request),
         }
     }

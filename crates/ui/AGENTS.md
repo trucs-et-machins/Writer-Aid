@@ -77,7 +77,7 @@ Passphrase and recovery-word fields use `autocomplete="off"`; keys, codes and pa
   sync is a fake Dropbox "synced 2 minutes ago"; `export.to_folder` and `import.from_folder` are
   Unsupported (`export.save_docx` too); `/settings?manuscript=markdown|docx` opens the manuscript
   export dialog on the first book (`settings/manuscript.rs`, `manuscript_docx.rs`; also from a book,
-  part or chapter row menu; DOCX hidden on Android); `/settings?backup=export|import` opens the backup dialog (`settings/backup.rs`,
+  part or chapter row menu; DOCX hidden on Android); `/settings?backup=export|import` opens the backup dialog (`settings/backup.rs`, `backup/`: words, the export and older-devices questions;
   also opened from the binder row menu; hidden on Android).
 - `cargo xtask gallery` puts the shots listed in `docs/gallery/screens.toml` in the newcomers'
   gallery: run it when one of those screens changes (`--check` says which).

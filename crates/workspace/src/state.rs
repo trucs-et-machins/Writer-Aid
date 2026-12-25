@@ -13,8 +13,10 @@ use wa_domain::{
 use wa_search::{Index, SearchDoc};
 
 use self::derived::Derived;
+use crate::loaded::Loaded;
+use crate::pictures::Pictures;
+use crate::pins::HeldPins;
 use crate::text::plain;
-use crate::workspace::Loaded;
 
 /// Pages and everything kept alongside them while the vault is unlocked.
 pub(crate) struct State {
@@ -26,6 +28,10 @@ pub(crate) struct State {
     pub(crate) marks: BTreeMap<MarkId, MarkRecord>,
     /// Live relationships; removed ones are not kept.
     pub(crate) relations: BTreeMap<RelationId, Relation>,
+    /// Live pins with their indexes; removed ones are not kept.
+    pub(crate) pins: HeldPins,
+    /// What the app knows of each picture: state and size.
+    pub(crate) pictures: Pictures,
     pub(crate) me: DeviceId,
     pub(crate) device_name: String,
     /// The writer's UTC offset, fixed by the first `stats.week` after unlock (the desk
@@ -53,6 +59,14 @@ impl State {
             devices: loaded.devices.into_iter().map(|d| (d.device, d)).collect(),
             marks: loaded.marks.into_iter().map(|m| (m.id(), m)).collect(),
             relations: loaded.relations.into_iter().map(|r| (r.id, r)).collect(),
+            pins: loaded
+                .pins
+                .into_iter()
+                .fold(HeldPins::default(), |mut held, pin| {
+                    held.insert(pin);
+                    held
+                }),
+            pictures: Pictures::new(),
             me,
             device_name,
             utc_offset: None,
@@ -200,6 +214,7 @@ pub(crate) fn blank_meta(kind: KindKey, title: String, now: Timestamp) -> PageMe
         trashed: None,
         story_date: None,
         calendar: None,
+        map: None,
         extra: BTreeMap::new(),
     }
 }

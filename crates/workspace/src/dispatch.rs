@@ -4,10 +4,11 @@ use serde_json::Value;
 use wa_api::{
     AddMark, AddWord, AllRelations, AllTitles, ApiError, Appearances, Binder, Call, Capture,
     ClearDictionary, CompileManuscript, Continuity, CreatePage, DeleteMark, EditMark, ExportBackup,
-    ExportMarkdown, FileCapture, FreezeDraft, GetBridge, GetCalendar, GetDictionary, GetGraph,
-    GetLens, GetPage, GetStoryBoard, GetTimeline, HarvestNames, ImportFiles, LinkMentions,
-    ListDevices, ListInbox, ListLedger, ListMarks, ListRelations, ListSnapshots, LockOthers,
-    LooseEnds, ManuscriptDocx, MovePage, PageMarks, PeekPage, PurgePage, ReadPages, RefreshPage,
+    ExportCheck, ExportMarkdown, FileCapture, FreezeDraft, GetBridge, GetCalendar, GetDictionary,
+    GetGraph, GetLens, GetPage, GetStoryBoard, GetTimeline, HarvestNames, ImportFiles,
+    LinkMentions, ListDevices, ListInbox, ListLedger, ListMarks, ListRelations, ListSnapshots,
+    LockOthers, LooseEnds, ManuscriptDocx, MapGet, MapList, MapRemoveImage, MapSetImage, MovePage,
+    PageMarks, PeekPage, PinOnPage, PinRemove, PinSave, PurgePage, ReadPages, RefreshPage,
     RemoveRelation, RemoveWord, Request, RestorePage, RestoreSnapshot, SaveBody, SaveMeta,
     SaveRelation, SearchText, SearchTitles, SetBridge, SetCalendar, SetLastOpen, SetMarkDone,
     TakeSnapshot, TrashPage, UseCalendar, WeekStats, Wiki, WikiTable, WordTotal, decode_args,
@@ -15,8 +16,8 @@ use wa_api::{
 };
 
 use crate::calls::{
-    backup, continuity, dictionary, find, graph, history, inbox, ledger, marks, mentions, names,
-    organize, pages, peek, progress, reading, relations, story,
+    backup, continuity, dictionary, find, graph, history, inbox, ledger, maps, marks, mentions,
+    names, organize, pages, peek, pins, progress, reading, relations, story,
 };
 use crate::ctx::Ctx;
 use crate::devices;
@@ -89,6 +90,9 @@ fn story_call(cx: &mut Ctx<'_>, request: &Request) -> Result<Value, ApiError> {
         ExportBackup::NAME => run(request, |c: ExportBackup| {
             backup::export(cx.state, &c.scope, cx.now)
         }),
+        ExportCheck::NAME => run(request, |c: ExportCheck| {
+            Ok(backup::check(cx.state, &c.scope))
+        }),
         ImportFiles::NAME => run(request, |c: ImportFiles| backup::import(cx, &c)),
         _ => relation_calls(cx, request),
     }
@@ -134,6 +138,24 @@ fn mark_calls(cx: &mut Ctx<'_>, request: &Request) -> Result<Value, ApiError> {
         DeleteMark::NAME => run(request, |c: DeleteMark| marks::delete(cx, c.id)),
         ListDevices::NAME => run(request, |ListDevices| Ok(devices::list(cx.state))),
         LockOthers::NAME => run(request, |LockOthers| devices::lock_others(cx)),
+        _ => map_calls(cx, request),
+    }
+}
+
+/// Answers the map and pin calls; any other name is unknown.
+fn map_calls(cx: &mut Ctx<'_>, request: &Request) -> Result<Value, ApiError> {
+    match request.name.as_str() {
+        MapList::NAME => run(request, |MapList| Ok(maps::list(cx.state))),
+        MapGet::NAME => run(request, |c: MapGet| maps::get(cx.state, c.id)),
+        MapSetImage::NAME => run(request, |c: MapSetImage| {
+            maps::set_image(cx, c.id, c.base, c.image)
+        }),
+        MapRemoveImage::NAME => run(request, |c: MapRemoveImage| {
+            maps::remove_image(cx, c.id, c.base)
+        }),
+        PinSave::NAME => run(request, |c: PinSave| pins::save(cx, c)),
+        PinRemove::NAME => run(request, |c: PinRemove| pins::remove(cx, c)),
+        PinOnPage::NAME => run(request, |c: PinOnPage| Ok(pins::on_page(cx.state, c.page))),
         other => Err(ApiError::UnknownCall(other.to_owned())),
     }
 }

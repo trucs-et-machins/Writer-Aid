@@ -8,7 +8,7 @@
 use std::path::Path;
 
 use secrecy::SecretString;
-use wa_domain::{Id, VaultId};
+use wa_domain::{Id, Timestamp, VaultId};
 use wa_vault::{Format, ObjectKind, Vault, fsx, open_object, open_previous};
 
 use super::Inner;
@@ -18,8 +18,10 @@ use crate::load::Object;
 use crate::paths::Paths;
 use crate::sync::rekeyed;
 
+mod carried;
 pub(crate) mod images;
 mod lost;
+pub(crate) mod pins;
 
 pub(crate) use lost::stash_lost;
 
@@ -91,7 +93,7 @@ pub(crate) const PAGES_DONE: &str = "stale-pages.done";
 /// an image is still to bring across, and pages are not carried again once their marker is
 /// written. Pages are retried at the next round on any error; the images are tried once per
 /// unlock, so a pending image waits for the next unlock once that try has run.
-pub(crate) fn import_stale(inner: &mut Inner, paths: &Paths) {
+pub(crate) fn import_stale(inner: &mut Inner, paths: &Paths, now: Timestamp) {
     let file = paths.local().join(STALE);
     let marker = paths.local().join(PAGES_DONE);
     if paths.active() != Format::V3 || !file.is_file() {
@@ -118,16 +120,9 @@ pub(crate) fn import_stale(inner: &mut Inner, paths: &Paths) {
             Err(err) => return log::warn!("versions written under the old key wait: {err}"),
         }
     }
-    let mut carried = images::Carried::default();
-    for (old, old_paths) in &copies {
-        carried.add(images::carry(
-            old,
-            open.vault(),
-            (&old_paths.kept(), &paths.kept()),
-            &images::IMAGE_KINDS,
-        ));
-    }
-    open.pass_done(carried.written);
+    let carried = pins::carry_all(&copies, open.vault(), paths);
+    open.pass_done(carried.written, &carried.rewritten);
+    pins::show_all(open, now);
     if carried.pending() > 0 {
         return log::warn!("{} images wait for a later start", carried.pending());
     }
@@ -213,7 +208,9 @@ fn carry(
     (source, tag): (&Path, &str),
     paths: &Paths,
 ) -> Result<bool, AppError> {
-    let Some(object) = object.filter(|object| object.kind != ObjectKind::Device) else {
+    let Some(object) =
+        object.filter(|object| !matches!(object.kind, ObjectKind::Device | ObjectKind::Pin))
+    else {
         return Ok(false);
     };
     let Some(sealed) = fsx::read_optional(source)? else {

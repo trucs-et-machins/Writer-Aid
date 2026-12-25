@@ -96,7 +96,11 @@ fn imported(device: &Device, name: &str) -> Vec<Page> {
     let before: BTreeSet<PageId> = titles().map(|t| t.id).collect();
     let path = root().join(name).to_str().unwrap().to_owned();
     device
-        .ask(&ImportFromFolder { path, parent: None })
+        .ask(&ImportFromFolder {
+            path,
+            parent: None,
+            anyway: false,
+        })
         .unwrap();
     titles()
         .filter(|t| !before.contains(&t.id))

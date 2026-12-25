@@ -15,11 +15,21 @@ mod golden;
 mod header;
 #[cfg(unix)]
 mod header_writes;
+mod image_gate;
+mod image_gate_states;
+mod image_import;
+mod image_import_states;
 mod image_permission;
 mod image_pick;
+mod image_purge;
+mod image_purge_deferred;
+mod image_purge_edges;
+mod image_purge_queue;
+mod image_purge_sync;
 mod image_read;
 mod images_held;
 mod import;
+mod import_pins;
 pub(crate) mod join;
 mod join_interrupted;
 mod kept;
@@ -28,12 +38,21 @@ mod lineage;
 mod lineage_bad;
 mod lock;
 mod login;
+mod map_calls;
 mod marks;
 mod missing;
 mod moved;
 mod newer;
 mod no_global;
 mod own_key;
+mod picture_damage;
+mod picture_facts;
+mod pin_arrivals;
+mod pin_arrivals_order;
+mod pin_conflicts;
+mod pin_first;
+mod pins;
+mod pins_unlock;
 mod prefix;
 mod purge;
 mod purge_snapshots;
@@ -54,7 +73,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use tempfile::TempDir;
-use wa_api::{ApiError, Call, CreateVault, Request, SessionState};
+use wa_api::{ApiError, Call, CreateVault, LockVault, Request, SessionState};
 
 use crate::fence::Fence;
 use crate::paths::Paths;
@@ -90,7 +109,9 @@ impl Device {
         }
     }
 
-    /// A development device with a new demo vault, and its recovery words.
+    /// A development device with a new demo vault, and its recovery words. The demo's pins
+    /// are taken away again, so a test starts with no live pin: the vault is locked and read
+    /// back without them.
     pub(crate) fn created() -> (Self, Vec<String>) {
         let device = Self::new(Fence::Dev);
         let created = device
@@ -98,6 +119,12 @@ impl Device {
                 passphrase: PASSPHRASE.to_owned(),
             })
             .unwrap();
+        let pins = device.vault_dir().join("pins");
+        assert!(pins.is_dir(), "the demo vault holds its pins");
+        fs::remove_dir_all(&pins).unwrap();
+        assert!(!pins.exists(), "the demo's pins are gone");
+        device.ask(&LockVault).unwrap();
+        join::unlock(&device, PASSPHRASE).unwrap();
         (device, created.recovery_phrase)
     }
 

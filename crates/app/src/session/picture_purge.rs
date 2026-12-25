@@ -1,0 +1,125 @@
+//! The calls that can end a picture's use, and the purges they make possible (ADR 0027,
+//! ADR 0029): a purged map, a replaced, removed or discarded picture. The call runs first; a
+//! failed purge never undoes it. With sync configured, a picture is purged only after a sync
+//! round that began later brought everything: another device's map may still name it.
+
+use std::collections::BTreeSet;
+
+use serde_json::Value;
+use wa_api::{
+    ApiError, Call, DiscardImage, MapRemoveImage, MapSetImage, PurgePage, RemoteKind, Request,
+    decode_args,
+};
+use wa_domain::{Id, ImageId, Timestamp};
+
+use super::unlocked::{Unlocked, on_vault};
+use super::{Inner, SessionManager};
+use crate::attachments;
+
+/// Answers a call that can end a picture's use, then purges or queues the pictures it released.
+///
+/// # Errors
+/// [`ApiError::Locked`] with no open vault, or the call's own refusals; a purge never fails
+/// the call.
+pub(crate) fn answer(manager: &SessionManager, request: &Request) -> Result<Value, ApiError> {
+    let now = manager.clock.now();
+    let mut inner = manager.lock();
+    let synced = inner.remote.kind != RemoteKind::None;
+    on_vault(&mut inner, now, |open| {
+        let offered = offered(open, request)?;
+        let reply = if request.name == DiscardImage::NAME {
+            Value::Null
+        } else {
+            open.workspace.handle(request, now)?
+        };
+        release(open, now, &offered, synced);
+        Ok(reply)
+    })
+}
+
+/// Purges everything queued: what an unlock does when no sync is configured.
+pub(crate) fn retry(inner: &mut Inner, now: Timestamp) {
+    // With no open vault there is nothing to purge: the queue waits in its file.
+    let _closed = on_vault(inner, now, |open| {
+        let waiting = open.purges.waiting();
+        purge_ready(open, now, &waiting);
+        Ok(())
+    });
+}
+
+/// Purges what waited when the sync round that just succeeded began.
+pub(crate) fn after_round(inner: &mut Inner, now: Timestamp) {
+    // With no open vault there is nothing to purge: the queue waits in its file.
+    let _closed = on_vault(inner, now, |open| {
+        let ready = open.purges.take_armed();
+        purge_ready(open, now, &ready);
+        Ok(())
+    });
+}
+
+/// The pictures a call may release: those of the purged pages, the picture a call replaces or
+/// removes (its `base`), or the discarded one.
+fn offered(open: &Unlocked, request: &Request) -> Result<Vec<ImageId>, ApiError> {
+    match request.name.as_str() {
+        PurgePage::NAME => {
+            let call: PurgePage = decode_args(request)?;
+            Ok(open.workspace.pictures_purged_with(call.id))
+        },
+        MapSetImage::NAME => {
+            let call: MapSetImage = decode_args(request)?;
+            Ok(call.base.into_iter().collect())
+        },
+        MapRemoveImage::NAME => {
+            let call: MapRemoveImage = decode_args(request)?;
+            Ok(call.base.into_iter().collect())
+        },
+        DiscardImage::NAME => {
+            let call: DiscardImage = decode_args(request)?;
+            Ok(vec![call.id])
+        },
+        _ => Ok(Vec::new()),
+    }
+}
+
+/// Queues the offered pictures no page names; without sync, purges everything queued at once.
+fn release(open: &mut Unlocked, now: Timestamp, offered: &[ImageId], synced: bool) {
+    let unused = offered
+        .iter()
+        .filter(|image| open.workspace.picture_uses(**image) == 0)
+        .map(|image| *image.as_bytes())
+        .collect::<Vec<_>>();
+    open.purges.add(unused);
+    if !synced {
+        let waiting = open.purges.waiting();
+        purge_ready(open, now, &waiting);
+    }
+}
+
+/// Purges each of `ready` that no page of the vault names, and takes it from the queue.
+/// Nothing is purged while a file of the vault cannot be read: that file may be a page that
+/// names the picture. A purge that fails stays queued.
+fn purge_ready(open: &mut Unlocked, now: Timestamp, ready: &BTreeSet<[u8; 16]>) {
+    if ready.is_empty() {
+        return;
+    }
+    if open.unreadable_files() > 0 {
+        log::warn!("vault files could not be read: pictures are kept for now");
+        return;
+    }
+    let mut done = Vec::new();
+    for &id in ready {
+        if open.workspace.picture_uses(Id::from_bytes(id)) > 0 {
+            done.push(id);
+            continue;
+        }
+        let mut written = 0;
+        let vault = open.workspace.store().vault();
+        match attachments::purge::purge(vault, &mut open.images, id, now, &mut written) {
+            Ok(()) => done.push(id),
+            Err(err) => log::warn!("a picture could not be purged yet, and is retried: {err}"),
+        }
+        open.workspace.store_mut().count_writes(written);
+        open.publish_picture(id);
+    }
+    open.purges.remove(&done);
+}

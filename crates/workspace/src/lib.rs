@@ -10,12 +10,16 @@
 mod backlinks;
 mod calls;
 mod ctx;
+mod debug;
 #[cfg(feature = "demo")]
 mod demo;
 mod devices;
 mod dispatch;
 mod hooks;
+mod loaded;
 mod marks;
+mod pictures;
+mod pins;
 mod relations;
 mod seed;
 mod state;
@@ -31,7 +35,10 @@ mod tests;
 pub use demo::demo_page_id;
 pub use devices::Devices;
 pub use hooks::{is_copy_of, is_mark_copy_of};
+pub use loaded::Loaded;
 pub use marks::Marks;
+pub use pictures::PictureFact;
+pub use pins::{PinDraft, Pins};
 pub use relations::Relations;
 pub use store::{MemoryStore, Store, StoreError};
-pub use workspace::{Loaded, Workspace};
+pub use workspace::Workspace;

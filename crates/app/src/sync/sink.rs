@@ -115,8 +115,8 @@ impl ConflictSink for Sink<'_, '_> {
     }
 
     fn inspect(&self, path: &str, version: &[u8]) -> Content {
-        if let Some(object) = Object::parse(path)
-            .filter(|it| matches!(it.kind, ObjectKind::Attachment | ObjectKind::Blob))
+        if let Some(object) =
+            Object::parse(path).filter(|it| image::CONTENT_KINDS.contains(&it.kind))
         {
             return self
                 .with_vault(|vault| image::content(vault, object, version))
@@ -145,7 +145,7 @@ impl ConflictSink for Sink<'_, '_> {
                 | Version::Device(_),
                 _,
             )) => Content::Live,
-            Some((Version::Unknown, _)) | None => Content::Sealed,
+            Some((Version::Unknown | Version::Pin(_), _)) | None => Content::Sealed,
         }
     }
 

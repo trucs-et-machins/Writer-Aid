@@ -3,10 +3,13 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use wa_domain::{Id, Page, PageId, PageRecord};
+use wa_api::ApiError;
+use wa_domain::{Id, Page, PageId, PageRecord, Timestamp};
 use wa_vault::{ObjectKind, Vault};
 use wa_workspace::Workspace;
 
+use super::{Inner, Session};
+use crate::attachments::queue::PurgeQueue;
 use crate::attachments::{self, Records};
 use crate::error::AppError;
 use crate::files::DeviceInfo;
@@ -36,6 +39,8 @@ pub(crate) struct Unlocked {
     pub(crate) images: Records,
     /// The picture picked last, held in memory until a new pick, a lock or an import (ADR 0028).
     pub(crate) picked: Option<super::picked::Picked>,
+    /// Pictures waiting to be purged, kept in a device-local file (ADR 0027).
+    pub(crate) purges: PurgeQueue,
 }
 
 impl Unlocked {
@@ -74,14 +79,15 @@ impl Unlocked {
             images.len(),
             images.unreadable_count()
         );
-        let mut store = VaultStore::new(vault, pending);
+        let emptied = attachments::purge::finish(&vault, &images);
+        let mut store = VaultStore::new(vault, pending.saturating_add(emptied));
         for (object, lineage) in lineages {
             store.holds(object, lineage);
         }
         let mut workspace = Workspace::open(loaded, device.id, device.name.clone(), store);
         workspace.devices().set_vault(generation.0, generation.1);
         let floor = super::obey::Floor::at_unlock(&mut workspace);
-        Ok(Self {
+        let mut open = Self {
             workspace,
             conflicts,
             unreadable: 0,
@@ -90,15 +96,35 @@ impl Unlocked {
             image_passes: 0,
             images,
             picked: None,
-        })
+            purges: PurgeQueue::default(),
+        };
+        open.publish_pictures();
+        Ok(open)
+    }
+
+    /// Hands the workspace what the picture records say (state and size); no blob is opened.
+    /// After a re-key the follower moves to the new generation only at unlock, which reads
+    /// everything again.
+    pub(crate) fn publish_pictures(&mut self) {
+        let facts = attachments::facts(self.workspace.store().vault(), &self.images);
+        self.workspace.set_pictures(facts);
+    }
+
+    /// Hands the workspace the state of picture `id` alone, the one a sync or an import changed.
+    pub(crate) fn publish_picture(&mut self, id: [u8; 16]) {
+        let fact = attachments::fact_of(self.workspace.store().vault(), &self.images, &id);
+        self.workspace.set_picture(Id::from_bytes(id), fact);
     }
 
     /// Counts a carry pass. When `written` images went into the vault, the picture records are
     /// read again, so the open session holds them without a new unlock.
-    pub(crate) fn pass_done(&mut self, written: u32) {
+    pub(crate) fn pass_done(&mut self, written: u32, rewritten: &BTreeSet<[u8; 16]>) {
         self.image_passes = self.image_passes.saturating_add(1);
         if written > 0 {
-            self.images = attachments::read_records(self.vault());
+            let mut fresh = attachments::read_records(self.vault());
+            fresh.keep_damage(&self.images, rewritten);
+            self.images = fresh;
+            self.publish_pictures();
         }
     }
 
@@ -117,7 +143,11 @@ impl Unlocked {
     pub(crate) fn fold(&mut self, object: Object) -> bool {
         let vault = self.workspace.store().shared();
         let read = match object.kind {
-            ObjectKind::Attachment => return self.images.refresh(&vault, object.id),
+            ObjectKind::Attachment => {
+                let readable = self.images.refresh(&vault, object.id);
+                self.publish_picture(object.id);
+                return readable;
+            },
             ObjectKind::Page => load::fold_one(&vault, object, |record: PageRecord| {
                 if let PageRecord::Live(page) = &record
                     && is_open_conflict(page)
@@ -138,7 +168,13 @@ impl Unlocked {
             ObjectKind::Relation => load::fold_one(&vault, object, |record| {
                 self.workspace.relations().apply(record);
             }),
-            ObjectKind::Secret | ObjectKind::Blob => Read::Absent,
+            ObjectKind::Pin => load::fold_pin(&vault, object, |it| self.workspace.pins().apply(it)),
+            ObjectKind::Blob => {
+                self.images.clear_damaged(object.id);
+                self.publish_picture(object.id);
+                Read::Absent
+            },
+            ObjectKind::Secret => Read::Absent,
         };
         match read {
             Read::Found(lineage) => {
@@ -166,10 +202,39 @@ impl Unlocked {
             ObjectKind::Relation => {
                 self.workspace.relations().forget(Id::from_bytes(object.id));
             },
-            ObjectKind::Attachment => self.images.forget(object.id),
+            ObjectKind::Attachment => {
+                self.images.forget(object.id);
+                self.publish_picture(object.id);
+            },
+            ObjectKind::Pin => self.workspace.pins().forget(Id::from_bytes(object.id)),
             ObjectKind::Page | ObjectKind::Device | ObjectKind::Secret | ObjectKind::Blob => {},
         }
     }
+}
+
+/// Runs `work` on the open vault, then keeps the conflict copies it made and, when it wrote,
+/// the time of the write, so that sync sends it soon. The caller holds the session lock.
+///
+/// # Errors
+/// [`ApiError::Locked`] or [`ApiError::NoVault`] with no open vault, or those of `work`.
+pub(crate) fn on_vault<T>(
+    inner: &mut Inner,
+    now: Timestamp,
+    work: impl FnOnce(&mut Unlocked) -> Result<T, ApiError>,
+) -> Result<T, ApiError> {
+    let unlocked = match &mut inner.session {
+        Session::Unlocked(unlocked) => unlocked,
+        Session::Locked => return Err(ApiError::Locked),
+        Session::NoVault => return Err(ApiError::NoVault),
+    };
+    let before = unlocked.workspace.store().pending();
+    let done = work(unlocked);
+    let copies = unlocked.workspace.take_copies();
+    unlocked.conflicts.extend(copies);
+    if unlocked.workspace.store().pending() != before {
+        inner.sync.last_write = Some(now);
+    }
+    done
 }
 
 /// Whether `page` is a conflict copy nobody has dealt with yet.

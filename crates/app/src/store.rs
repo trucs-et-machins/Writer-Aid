@@ -6,8 +6,8 @@ use std::sync::Arc;
 
 use serde::Serialize;
 use wa_domain::{
-    DeviceState, Id, MarkRecord, Page, PageId, PageRecord, Relation, RelationRecord,
-    RelationTombstone, Snapshot, SnapshotRecord, SnapshotTombstone, Tombstone,
+    DeviceState, Id, MarkRecord, Page, PageId, PageRecord, Pin, PinRecord, PinTombstone, Relation,
+    RelationRecord, RelationTombstone, Snapshot, SnapshotRecord, SnapshotTombstone, Tombstone,
 };
 use wa_sync::lineage::{Dot, Lineage};
 use wa_vault::{ObjectKind, Vault};
@@ -88,6 +88,12 @@ impl VaultStore {
         self.pending
     }
 
+    /// Counts `files` writes made outside the store (an imported picture is two files), until
+    /// a sync uploads them.
+    pub(crate) const fn count_writes(&mut self, files: u32) {
+        self.pending = self.pending.saturating_add(files);
+    }
+
     /// Forgets `count` writes that a sync round uploaded.
     pub(crate) const fn synced(&mut self, count: u32) {
         self.pending = self.pending.saturating_sub(count);
@@ -136,6 +142,29 @@ impl VaultStore {
             ours: true,
         };
         self.heads.insert(key, head);
+        self.pending = self.pending.saturating_add(1);
+        Ok(())
+    }
+
+    /// Stores a version set aside here as it is, with the lineage it came with. It counts as an
+    /// unsynced write, as any write does.
+    pub(crate) fn keep_version(
+        &mut self,
+        object: Object,
+        plain: &[u8],
+        lineage: Lineage,
+    ) -> Result<(), StoreError> {
+        let id = Id::<()>::from_bytes(object.id);
+        self.vault
+            .write(object.kind, &id, plain)
+            .map_err(|err| StoreError::Write(err.to_string()))?;
+        self.heads.insert(
+            object.key(),
+            Head {
+                lineage,
+                ours: false,
+            },
+        );
         self.pending = self.pending.saturating_add(1);
         Ok(())
     }
@@ -196,5 +225,15 @@ impl Store for VaultStore {
     fn put_relation_tombstone(&mut self, tombstone: &RelationTombstone) -> Result<(), StoreError> {
         let record = RelationRecord::Gone(Box::new(tombstone.clone()));
         self.put(ObjectKind::Relation, &tombstone.id, &record, Parent::Held)
+    }
+
+    fn put_pin(&mut self, pin: &Pin) -> Result<(), StoreError> {
+        let record = PinRecord::Live(Box::new(pin.clone()));
+        self.put(ObjectKind::Pin, &pin.id, &record, Parent::Held)
+    }
+
+    fn put_pin_tombstone(&mut self, tombstone: &PinTombstone) -> Result<(), StoreError> {
+        let record = PinRecord::Gone(Box::new(tombstone.clone()));
+        self.put(ObjectKind::Pin, &tombstone.id, &record, Parent::Held)
     }
 }

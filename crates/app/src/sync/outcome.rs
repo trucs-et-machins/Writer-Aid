@@ -8,6 +8,7 @@ use wa_vault::{Vault, VaultError};
 
 use super::import_kept;
 use crate::error::{AppError, sync_reason};
+use crate::session::picture_purge;
 use crate::session::{Inner, Session, SessionManager, import_stale, lock_inner, notice};
 
 /// Records the outcome; true if the session changed (a vault arrived on a device that had
@@ -31,7 +32,7 @@ pub(super) fn conclude(
             }
             changed |= notice(inner, manager.clock.now());
             if report.failed.iter().all(|path| wa_sync::is_blob(path)) {
-                import_stale(inner, &manager.paths);
+                import_stale(inner, &manager.paths, manager.clock.now());
             }
             log_report(report);
         },
@@ -43,6 +44,9 @@ pub(super) fn conclude(
         },
     }
     import_kept(inner, &manager.paths, manager.clock.now());
+    if outcome.as_ref().is_ok_and(brought_every_page) {
+        picture_purge::after_round(inner, manager.clock.now());
+    }
     let arrived =
         matches!(inner.session, Session::NoVault) && Vault::exists(&manager.paths.vault());
     if arrived {
@@ -50,6 +54,12 @@ pub(super) fn conclude(
         log::info!("a vault arrived from the remote");
     }
     changed || arrived
+}
+
+/// Whether the round left nothing behind that could name a picture: only blobs may be left.
+fn brought_every_page(report: &SyncReport) -> bool {
+    let mut left = report.skipped.iter().chain(&report.failed);
+    left.all(|path| wa_sync::is_blob(path))
 }
 
 /// How many of the writes pending at the start of the round it took care of.
@@ -150,5 +160,36 @@ mod tests {
         report.skipped = vec!["pages/b.wa".to_owned()];
         assert_eq!(synced_writes(&report, 7), 1, "one file sent, one left");
         assert_eq!(synced_writes(&report, 0), 0, "never below zero");
+    }
+
+    #[test]
+    fn a_picture_import_is_two_writes_taken_off_file_by_file() {
+        let blob = "blobs/a.wa".to_owned();
+        let record = "attachments/a.wa".to_owned();
+        let full = SyncReport {
+            uploaded: vec![blob.clone(), record.clone()],
+            ..SyncReport::default()
+        };
+        assert_eq!(synced_writes(&full, 2), 2, "a full round takes both");
+        let blob_only = SyncReport {
+            uploaded: vec![blob.clone()],
+            skipped: vec![record.clone()],
+            ..SyncReport::default()
+        };
+        assert_eq!(
+            synced_writes(&blob_only, 2),
+            1,
+            "the record is still pending"
+        );
+        let neither = SyncReport {
+            skipped: vec![blob, record],
+            failed: vec!["blobs/a.wa".to_owned()],
+            ..SyncReport::default()
+        };
+        assert_eq!(
+            synced_writes(&neither, 2),
+            0,
+            "nothing uploaded takes nothing off"
+        );
     }
 }

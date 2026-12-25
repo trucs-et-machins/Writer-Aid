@@ -6,12 +6,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::hash::DefaultHasher;
 
 use wa_domain::{
-    DeviceId, DeviceState, MarkId, MarkRecord, Page, PageId, Relation, RelationId,
-    RelationTombstone, Snapshot, SnapshotId, SnapshotTombstone, Tombstone,
+    DeviceId, DeviceState, MarkId, MarkRecord, Page, PageId, Pin, PinId, PinTombstone, Relation,
+    RelationId, RelationTombstone, Snapshot, SnapshotId, SnapshotTombstone, Tombstone,
 };
 
 use super::{Store, StoreError};
-use crate::workspace::Loaded;
+use crate::loaded::Loaded;
 
 /// A [`Store`] keeping the latest version of everything in memory, for tests and the demo.
 #[derive(Default)]
@@ -34,6 +34,12 @@ pub struct MemoryStore {
     pub relations: BTreeMap<RelationId, Relation>,
     /// Markers of removed relationships.
     pub relation_tombstones: BTreeMap<RelationId, RelationTombstone>,
+    /// Pins that are not removed.
+    pub pins: BTreeMap<PinId, Pin>,
+    /// Markers of removed pins.
+    pub pin_tombstones: BTreeMap<PinId, PinTombstone>,
+    /// Pins whose writes this store refuses, to exercise a failed save or removal.
+    pub refuse_pins: BTreeSet<PinId>,
     /// Number of files written so far.
     pub writes: usize,
     /// When `true`, every write fails, to exercise error paths.
@@ -56,6 +62,7 @@ impl MemoryStore {
             devices: self.devices.values().cloned().collect(),
             marks: self.marks.values().cloned().collect(),
             relations: self.relations.values().cloned().collect(),
+            pins: self.pins.values().cloned().collect(),
         }
     }
 
@@ -145,6 +152,26 @@ impl Store for MemoryStore {
         Ok(())
     }
 
+    fn put_pin(&mut self, pin: &Pin) -> Result<(), StoreError> {
+        if self.refuse_pins.contains(&pin.id) {
+            return Err(StoreError::Write("this pin file is refused".to_owned()));
+        }
+        self.accept()?;
+        self.pin_tombstones.remove(&pin.id);
+        self.pins.insert(pin.id, pin.clone());
+        Ok(())
+    }
+
+    fn put_pin_tombstone(&mut self, tombstone: &PinTombstone) -> Result<(), StoreError> {
+        if self.refuse_pins.contains(&tombstone.id) {
+            return Err(StoreError::Write("this pin file is refused".to_owned()));
+        }
+        self.accept()?;
+        self.pins.remove(&tombstone.id);
+        self.pin_tombstones.insert(tombstone.id, tombstone.clone());
+        Ok(())
+    }
+
     fn put_relation_tombstone(&mut self, tombstone: &RelationTombstone) -> Result<(), StoreError> {
         if self.refuse_relations.contains(&tombstone.id) {
             return Err(StoreError::Write(
@@ -175,6 +202,9 @@ impl fmt::Debug for MemoryStore {
             .field("refuse_snapshots", &self.refuse_snapshots.len())
             .field("refuse_relations", &self.refuse_relations.len())
             .field("refuse_marks", &self.refuse_marks.len())
+            .field("pins", &self.pins.len())
+            .field("pin_tombstones", &self.pin_tombstones.len())
+            .field("refuse_pins", &self.refuse_pins.len())
             .field("accept_only", &self.accept_only)
             .finish()
     }

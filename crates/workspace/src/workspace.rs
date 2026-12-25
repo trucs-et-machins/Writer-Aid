@@ -1,37 +1,20 @@
 //! The workspace: decrypted pages in memory, answering calls and persisting each change.
 
-use core::fmt;
-
 use serde_json::Value;
 use wa_api::{ApiError, Request};
 use wa_domain::{
-    DeviceId, DeviceState, MarkRecord, Page, PageId, PageRecord, Relation, Snapshot, SnapshotId,
-    SnapshotRecord, Timestamp, Tombstone,
+    DeviceId, DeviceState, ImageId, Page, PageId, PageRecord, SnapshotId, SnapshotRecord, Timestamp,
 };
 
 use crate::ctx::Ctx;
+use crate::loaded::Loaded;
 use crate::marks::Marks;
+use crate::pictures::PictureFact;
+use crate::pins::Pins;
 use crate::relations::Relations;
 use crate::state::State;
 use crate::store::Store;
 use crate::{dispatch, hooks, seed};
-
-/// Everything read from the vault at unlock, already decrypted.
-#[derive(Clone, Default)]
-pub struct Loaded {
-    /// Pages, trashed ones included.
-    pub pages: Vec<Page>,
-    /// Markers of purged pages; a page that has one is dropped.
-    pub tombstones: Vec<Tombstone>,
-    /// Every snapshot.
-    pub snapshots: Vec<Snapshot>,
-    /// Every device's state.
-    pub devices: Vec<DeviceState>,
-    /// Every reading mark, and markers of deleted ones.
-    pub marks: Vec<MarkRecord>,
-    /// Live relationships; removed ones are left out.
-    pub relations: Vec<Relation>,
-}
 
 /// The decrypted vault in memory: answers calls and writes every change to its [`Store`].
 ///
@@ -42,6 +25,49 @@ pub struct Workspace<S> {
 }
 
 impl<S: Store> Workspace<S> {
+    /// Replaces what the app knows of the pictures (state and size); the bytes stay in the app.
+    pub fn set_pictures(&mut self, pictures: impl IntoIterator<Item = (ImageId, PictureFact)>) {
+        self.state.pictures = pictures.into_iter().collect();
+    }
+
+    /// How many pages name `image` as their map's picture. Trashed pages and conflict copies
+    /// count: a picture is in use while any page of the vault names it (ADR 0029).
+    #[must_use]
+    pub fn picture_uses(&self, image: ImageId) -> usize {
+        self.state
+            .pages
+            .values()
+            .filter(|page| crate::calls::maps::image_of(page) == Some(image))
+            .count()
+    }
+
+    /// The picture the map page `id` names, if it has one.
+    #[must_use]
+    pub fn map_picture(&self, id: PageId) -> Option<ImageId> {
+        self.state
+            .pages
+            .get(&id)
+            .and_then(crate::calls::maps::image_of)
+    }
+
+    /// The pictures of the maps a purge of page `id` takes: its own, and those of the trashed
+    /// pages below it.
+    #[must_use]
+    pub fn pictures_purged_with(&self, id: PageId) -> Vec<ImageId> {
+        crate::calls::organize::purged_with(&self.state, id)
+            .into_iter()
+            .filter_map(|member| self.map_picture(member))
+            .collect()
+    }
+
+    /// Sets what the app knows of one picture; `None` forgets it.
+    pub fn set_picture(&mut self, id: ImageId, fact: Option<PictureFact>) {
+        match fact {
+            Some(fact) => self.state.pictures.insert(id, fact),
+            None => self.state.pictures.remove(&id),
+        };
+    }
+
     /// Opens what the vault held at unlock, for the device `me` called `device_name`.
     pub fn open(loaded: Loaded, me: DeviceId, device_name: String, store: S) -> Self {
         Self {
@@ -172,6 +198,11 @@ impl<S: Store> Workspace<S> {
         Relations { workspace: self }
     }
 
+    /// The pins of story maps, for sync and the app (ADR 0029).
+    pub const fn pins(&mut self) -> Pins<'_, S> {
+        Pins { workspace: self }
+    }
+
     /// The store, for the app to inspect (pending uploads, for example).
     pub const fn store(&self) -> &S {
         &self.store
@@ -188,30 +219,5 @@ impl<S: Store> Workspace<S> {
             store: &mut self.store,
             now,
         }
-    }
-}
-
-impl fmt::Debug for Loaded {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Loaded")
-            .field("pages", &self.pages.len())
-            .field("tombstones", &self.tombstones.len())
-            .field("snapshots", &self.snapshots.len())
-            .field("devices", &self.devices.len())
-            .field("marks", &self.marks.len())
-            .field("relations", &self.relations.len())
-            .finish()
-    }
-}
-
-impl<S> fmt::Debug for Workspace<S> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Workspace")
-            .field("pages", &self.state.pages.len())
-            .field("snapshots", &self.state.snapshots.len())
-            .field("devices", &self.state.devices.len())
-            .field("marks", &self.state.marks.len())
-            .field("relations", &self.state.relations.len())
-            .finish_non_exhaustive()
     }
 }

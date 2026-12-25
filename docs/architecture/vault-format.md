@@ -19,6 +19,7 @@ Format 3 ([ADR 0020](../adr/0020-passphrase-change-and-rekey.md), [0026](../adr/
 | `marks/<id>.wa` | one `MarkRecord`: a reading mark, or its marker once deleted or its page purged | any device, with lineage ([ADR 0019](../adr/0019-reading-marks.md)) |
 | `attachments/<id>.wa` | one image's metadata (kind 7), or its marker; synced | the device that imports the image ([ADR 0027](../adr/0027-encrypted-images.md)) |
 | `blobs/<id>.wa` | one image's bytes (kind 8), written once and never replaced; synced | the device that imports it ([attachments](attachments.md)) |
+| `pins/<id>.wa` | one map pin (kind 9), or its marker once removed or purged; synced | whoever places, moves or removes it ([ADR 0029](../adr/0029-maps-and-pins.md)) |
 
 `<id>` is the 26-character text form of a 128-bit random id. Any other name (temp
 `*.tmp-write`, conflict copies, stray files) is ignored by listing. Secrets sealed with
@@ -50,7 +51,7 @@ phrase *is* the vault key (BIP39: 256-bit entropy, checksum = first byte of SHA-
 | Offset | Bytes | Field |
 |---|---|---|
 | 0 | 4 | magic `WAV2` (`57 41 56 32`) |
-| 4 | 1 | kind: 1 page, 2 snapshot, 3 device, 4 secret, 5 relationship, 6 mark, 7 image metadata, 8 image blob ([attachments](attachments.md)) |
+| 4 | 1 | kind: 1 page, 2 snapshot, 3 device, 4 secret, 5 relationship, 6 mark, 7 image metadata, 8 image blob ([attachments](attachments.md)), 9 map pin ([ADR 0029](../adr/0029-maps-and-pins.md)) |
 | 5 | 16 | vault id |
 | 21 | 16 | object id (all zero for secrets) |
 | 37 | 24 | nonce, random per write |

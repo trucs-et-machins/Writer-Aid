@@ -62,10 +62,10 @@ fn group(state: &State, kind: KindKey, mut pages: Vec<&Page>) -> Option<(GroupKe
 
 /// Label of a kind no template defines; template pages have no template of their own.
 fn fallback_label(kind: &KindKey) -> String {
-    if kind.as_str() == builtin::TEMPLATE {
-        "Templates".to_owned()
-    } else {
-        kind.to_string()
+    match kind.as_str() {
+        builtin::TEMPLATE => "Templates".to_owned(),
+        builtin::MAP => "Maps".to_owned(),
+        _ => kind.to_string(),
     }
 }
 

@@ -55,10 +55,115 @@ pub enum PictureRefusal {
     Unreadable,
 }
 
+/// Random id of a stored picture: the same text form as the other ids.
+pub type ImageId = wa_domain::Id<()>;
+
+/// Stores the picked picture under `token` as a new picture of the open vault.
+///
+/// Answers [`ImportedImage`]. The token is used up by a success, a refusal, a storage failure
+/// and a drop; a lock drops the picture too. An `OldDevices` refusal leaves the
+/// token in place, so the writer can answer with `anyway` without picking again. Errors:
+/// [`ApiError::TokenGone`](crate::ApiError) when no picture has that token, the picture
+/// refusals, `OldDevices` for the first picture while an older device is listed.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ImportImage {
+    /// The token [`PickImage`] answered.
+    pub token: String,
+    /// Goes on past the device check for the first picture of this vault (remembered here).
+    #[serde(default)]
+    pub anyway: bool,
+}
+
+impl Call for ImportImage {
+    const NAME: &'static str = "image.import";
+    type Reply = ImportedImage;
+}
+
+/// What [`ImportImage`] answers: the new picture and its size after cleaning.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ImportedImage {
+    /// The id the picture is kept under.
+    pub id: ImageId,
+    /// Width in pixels.
+    pub width: u32,
+    /// Height in pixels.
+    pub height: u32,
+}
+
+/// Reads the stored bytes of a picture, base64 encoded.
+///
+/// Answers [`ImageData`]. Errors: [`ApiError::PictureNotHere`](crate::ApiError),
+/// `PictureRemoved`, `PictureDamaged` (the bytes do not match the record), `Locked`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GetImage {
+    /// The picture to read.
+    pub id: ImageId,
+}
+
+impl Call for GetImage {
+    const NAME: &'static str = "image.get";
+    type Reply = ImageData;
+}
+
+/// What [`GetImage`] answers: enough to build a `data:` URL.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ImageData {
+    /// The type of the bytes: `image/png` or `image/jpeg`.
+    pub mime: String,
+    /// The bytes, base64 encoded.
+    pub data: String,
+}
+
+/// Removes an imported picture that no map came to use: the writer closed the dialog, or
+/// setting it on the map failed. A picture some page names is left alone. Refused while
+/// story maps are switched off.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DiscardImage {
+    /// The picture to remove.
+    pub id: ImageId,
+}
+
+impl Call for DiscardImage {
+    const NAME: &'static str = "image.discard";
+    type Reply = ();
+}
+
+/// Drops the picked picture, if there is one. Not part of the contract's list: the import
+/// dialog calls it when it closes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DropImage;
+
+impl Call for DropImage {
+    const NAME: &'static str = "image.drop";
+    type Reply = ();
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{ImagePick, PickImage, PictureRefusal};
+    use super::{
+        DiscardImage, DropImage, GetImage, ImagePick, ImportImage, PickImage, PictureRefusal,
+    };
     use crate::Call as _;
+
+    #[test]
+    fn the_import_calls_have_their_wire_names() {
+        assert_eq!(ImportImage::NAME, "image.import");
+        assert_eq!(GetImage::NAME, "image.get");
+        assert_eq!(DropImage::NAME, "image.drop");
+        assert_eq!(DiscardImage::NAME, "image.discard");
+        let import = crate::Request::new(&ImportImage {
+            token: "t".to_owned(),
+            anyway: false,
+        })
+        .expect("packs");
+        assert_eq!(
+            import.args,
+            serde_json::json!({"token": "t", "anyway": false})
+        );
+        let older: ImportImage =
+            serde_json::from_value(serde_json::json!({"token": "t"})).expect("decodes");
+        assert!(!older.anyway, "a call without anyway is not anyway");
+    }
 
     #[test]
     fn the_wire_forms_match_the_contract() {

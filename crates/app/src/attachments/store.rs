@@ -2,11 +2,6 @@
 //! always wins (ADR 0027). A file that does not read is never written over. Callers hold the
 //! session lock from reading the records to writing them, so no other write comes between.
 
-#![cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the import (F4b) and the purge (F5) call these")
-)]
-
 use wa_domain::{Attachment, AttachmentRecord, AttachmentTombstone, Extra, Id, Timestamp};
 use wa_vault::{ObjectKind, Vault, read_stored};
 

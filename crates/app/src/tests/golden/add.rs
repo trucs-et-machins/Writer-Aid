@@ -18,7 +18,7 @@ use wa_vault::{
 
 use super::super::files_under;
 use super::cases::{fill, id};
-use super::{Expected, hashes, manifest, root};
+use super::{Expected, hashes, manifest, pictures, pins, root};
 use crate::load::Object;
 use crate::sync::rekeyed::generation;
 
@@ -137,9 +137,11 @@ fn records(vault: &Vault) -> BTreeMap<String, serde_json::Value> {
     for kind in ObjectKind::SYNCED {
         for id in vault.list(kind).unwrap() {
             let (inside, file) = Object { kind, id }.parts();
-            let plain = vault.read(kind, &Id::<()>::from_bytes(id)).unwrap();
-            let record = serde_json::from_slice(&plain.unwrap()).unwrap();
-            records.insert(format!("{inside}/{file}"), record);
+            let plain = vault
+                .read(kind, &Id::<()>::from_bytes(id))
+                .unwrap()
+                .unwrap();
+            records.insert(format!("{inside}/{file}"), pictures::value_of(kind, &plain));
         }
     }
     records
@@ -167,6 +169,12 @@ fn add() {
     let (created, phrase) = Vault::create(&v2, &first, profile, kdf).unwrap();
     let vault = second_keyslot(created, PASSPHRASES, kdf);
     fill(&vault);
+    if name == "format-2-h" {
+        pictures::fill(&vault);
+    }
+    if name == "format-2-i" {
+        pins::fill(&vault);
+    }
     let scratch = tempfile::tempdir().unwrap();
     let rekeys: u8 = std::env::var("WA_GOLDEN_REKEYS").map_or(0, |it| it.parse().unwrap());
     let (vault, words, passphrases) = if rekeys == 0 {

@@ -7,10 +7,12 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use wa_domain::{Id, MarkRecord, PageRecord, RelationRecord, Timestamp};
+use wa_domain::{Id, MarkRecord, PageRecord, PinRecord, RelationRecord, Timestamp};
+use wa_sync::lineage::Lineage;
 use wa_vault::{ObjectKind, fsx};
 
 use super::keep::{self, Version};
+use super::peek;
 use crate::error::AppError;
 use crate::load::Object;
 use crate::paths::Paths;
@@ -57,6 +59,9 @@ pub(crate) fn import_kept(inner: &mut Inner, paths: &Paths, now: Timestamp) {
     if let Err(err) = open.workspace.relations().sweep(now) {
         log::warn!("relationships of purged pages wait for the next round: {err}");
     }
+    if let Err(err) = open.workspace.pins().sweep(now) {
+        log::warn!("pins of purged pages wait for the next round: {err}");
+    }
     if open.workspace.store().pending() != pending {
         inner.sync.last_write = Some(now);
     }
@@ -100,6 +105,9 @@ fn import(
     let (Some(object), Some(sealed)) = (object(file), fsx::read_optional(file)?) else {
         return Ok(false);
     };
+    if object.kind == ObjectKind::Pin {
+        return import_pin(open, paths, (object, file, &sealed), now);
+    }
     let (version, Some(lineage)) = keep::read(open.vault(), object, &sealed) else {
         return Ok(false);
     };
@@ -122,6 +130,69 @@ fn import(
     {
         keep::keep(open, paths, (object, &sealed, here), now)?;
     }
+    fsx::remove_optional(file)?;
+    Ok(true)
+}
+
+/// Imports one pin set aside (ADR 0029). A pin nothing here holds is stored as it is, with its
+/// lineage, so that a later version is judged against it. A pin the held one covers goes. A
+/// live pin that lost stays set aside. A removal sets a live pin it did not see aside, then buries it;
+/// a live pin the removal covers goes.
+fn import_pin(
+    open: &mut Unlocked,
+    paths: &Paths,
+    (object, file, sealed): (Object, &Path, &[u8]),
+    now: Timestamp,
+) -> Result<bool, AppError> {
+    let (Version::Pin(record), Some(lineage)) = keep::read(open.vault(), object, sealed) else {
+        return Ok(false);
+    };
+    let (folder, name) = object.parts();
+    let current = fsx::read_optional(&open.vault().dir().join(folder).join(name))?;
+    if current.is_none() {
+        return store_arrived(open, (object, file, sealed), lineage, record);
+    }
+    let here = current.as_deref().unwrap_or_default();
+    let (held, holds) = keep::read(open.vault(), object, here);
+    if !matches!(held, Version::Pin(_)) {
+        return Ok(false);
+    }
+    match &record {
+        PinRecord::Live(_) => {
+            if !holds.is_some_and(|holds| holds.covers(&lineage)) {
+                keep::keep(open, paths, (object, sealed, here), now)?;
+            }
+        },
+        PinRecord::Gone(_) => {
+            let live = matches!(held, Version::Pin(PinRecord::Live(_)));
+            if live && !holds.is_some_and(|holds| lineage.covers(&holds)) {
+                keep::keep(open, paths, (object, here, sealed), now)?;
+            }
+            if live {
+                bury(open, object, now)?;
+            }
+        },
+    }
+    fsx::remove_optional(file)?;
+    Ok(true)
+}
+
+/// Stores a set-aside pin that nothing here holds, as it is, and applies it to the open
+/// workspace; the file goes once that is stored.
+fn store_arrived(
+    open: &mut Unlocked,
+    (object, file, sealed): (Object, &Path, &[u8]),
+    lineage: Lineage,
+    record: PinRecord,
+) -> Result<bool, AppError> {
+    let Ok(Some(plain)) = peek::open_theirs(open.vault(), object, sealed) else {
+        return Ok(false);
+    };
+    open.workspace
+        .store_mut()
+        .keep_version(object, &plain, lineage)
+        .map_err(wa_api::ApiError::from)?;
+    open.workspace.pins().apply(record);
     fsx::remove_optional(file)?;
     Ok(true)
 }
@@ -158,6 +229,7 @@ fn bury(open: &mut Unlocked, object: Object, now: Timestamp) -> Result<(), AppEr
             .workspace
             .marks()
             .bury(Id::from_bytes(object.id), now)?,
+        ObjectKind::Pin => open.workspace.pins().bury(Id::from_bytes(object.id), now)?,
         ObjectKind::Page | ObjectKind::Snapshot | ObjectKind::Device | ObjectKind::Secret => {
             open.workspace.bury(Id::from_bytes(object.id), now)?;
         },

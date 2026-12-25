@@ -3,15 +3,25 @@
 
 use leptos::prelude::{
     AddAnyAttr, ClassAttribute, CollectView, Effect, ElementChild, Get, GetUntracked, IntoView,
-    RwSignal, Set, With, WithUntracked, component, view,
+    RwSignal, Set, Update, With, WithUntracked, component, view,
 };
 use leptos::task::spawn_local;
-use wa_api::{ExportToFolder, ImportFromFolder, ImportReport};
+use wa_api::{ExportCheck, ImportFromFolder};
 use wa_domain::{ExportScope, PageId, SkippedFile};
 
 use super::folder::FolderField;
 use crate::components::{Button, ButtonStyle, Dialog, Icon};
 use crate::state::{AppState, use_app};
+
+pub mod gate;
+pub mod older;
+pub mod waiting;
+pub mod words;
+
+use gate::{Export, Write};
+use older::{Held, OlderDevices, import};
+use waiting::{Waiting, WaitingExport, write_files};
+use words::check_warning;
 
 /// What the dialog is asked to do.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,6 +46,11 @@ pub fn BackupDialog(
     let open = RwSignal::new(false);
     let path = RwSignal::new(String::new());
     let skipped = RwSignal::new(Vec::<SkippedFile>::new());
+    let waiting = Waiting {
+        export: RwSignal::new(Export::default()),
+        open: RwSignal::new(false),
+    };
+    let held = Held::new(skipped);
     Effect::new(move |_| {
         let wanted = ask.with(Option::is_some);
         if open.get_untracked() != wanted {
@@ -56,7 +71,7 @@ pub fn BackupDialog(
             return;
         }
         open.set(false);
-        run(app, request, target, skipped);
+        run(app, request, target, held, waiting);
     };
     view! {
         <Dialog open=open headline=move || words().0 icon="lock_open">
@@ -71,6 +86,8 @@ pub fn BackupDialog(
                 <Button variant=ButtonStyle::Text on:click=go>{move || words().2}</Button>
             </div>
         </Dialog>
+        <WaitingExport waiting=waiting />
+        <OlderDevices held=held />
         <Skipped files=skipped />
     }
 }
@@ -89,54 +106,46 @@ const fn texts(ask: Option<Ask>) -> (&'static str, &'static str, &'static str) {
     }
 }
 
-/// Sends the call; tells the writer how it went.
-fn run(app: AppState, ask: Ask, path: String, skipped: RwSignal<Vec<SkippedFile>>) {
+/// Sends the call; tells the writer how it went. An export is checked first and waits in
+/// `waiting` when something is left out.
+fn run(app: AppState, ask: Ask, path: String, held: Held, waiting: Waiting) {
     spawn_local(async move {
         match ask {
             Ask::Export(root) => {
                 let scope = root.map_or(ExportScope::Vault, |root| ExportScope::Subtree { root });
-                match app.call(&ExportToFolder { path, scope }).await {
-                    Ok(files) => app
-                        .toasts
-                        .show(format!("Exported {files} files, not encrypted.")),
-                    Err(error) => app.toasts.error(&error),
+                let check = match app
+                    .call(&ExportCheck {
+                        scope: scope.clone(),
+                    })
+                    .await
+                {
+                    Ok(check) => check,
+                    Err(error) => return app.toasts.error(&error),
+                };
+                let write = Write {
+                    path,
+                    scope,
+                    pins: check.pins,
+                };
+                let released = waiting
+                    .export
+                    .try_update(|g| g.checked(write, check_warning(check)))
+                    .flatten();
+                match released {
+                    Some(released) => write_files(app, released),
+                    None => waiting.open.set(true),
                 }
             },
-            Ask::Import(parent) => match app.call(&ImportFromFolder { path, parent }).await {
-                Ok(report) => {
-                    app.refresh_titles();
-                    app.toasts.show(summary(&report));
-                    skipped.set(report.skipped);
-                },
-                Err(error) => app.toasts.error(&error),
+            Ask::Import(parent) => {
+                let call = ImportFromFolder {
+                    path,
+                    parent,
+                    anyway: false,
+                };
+                import(app, held, call);
             },
         }
     });
-}
-
-/// "Imported 12 pages and 2 snapshots.", with the skipped count when there are any.
-pub fn summary(report: &ImportReport) -> String {
-    let plural = |n: u32, one: &str| {
-        if n == 1 {
-            format!("1 {one}")
-        } else {
-            format!("{n} {one}s")
-        }
-    };
-    let pages = plural(report.pages, "page");
-    let snapshots = plural(report.snapshots, "snapshot");
-    let mut text = if report.marks == 0 {
-        format!("Imported {pages} and {snapshots}.")
-    } else {
-        let marks = plural(report.marks, "mark");
-        format!("Imported {pages}, {snapshots} and {marks}.")
-    };
-    if let Ok(left) = u32::try_from(report.skipped.len())
-        && left > 0
-    {
-        text = format!("{text} {} left out.", plural(left, "file"));
-    }
-    text
 }
 
 /// The files an import left out, by name, with the reason.
@@ -173,39 +182,5 @@ fn Skipped(files: RwSignal<Vec<SkippedFile>>) -> impl IntoView {
 }
 
 #[cfg(test)]
-mod tests {
-    use wa_api::ImportReport;
-    use wa_domain::SkippedFile;
-
-    use super::summary;
-
-    #[test]
-    fn the_summary_counts() {
-        let mut report = ImportReport {
-            pages: 1,
-            snapshots: 2,
-            ..ImportReport::default()
-        };
-        assert_eq!(
-            summary(&report),
-            "Imported 1 page and 2 snapshots.",
-            "plain"
-        );
-        report.skipped.push(SkippedFile {
-            file: "a.md".into(),
-            reason: "x".into(),
-        });
-        assert_eq!(
-            summary(&report),
-            "Imported 1 page and 2 snapshots. 1 file left out.",
-            "left out"
-        );
-        report.marks = 3;
-        report.skipped.clear();
-        assert_eq!(
-            summary(&report),
-            "Imported 1 page, 2 snapshots and 3 marks.",
-            "marks"
-        );
-    }
-}
+#[path = "backup/tests.rs"]
+mod tests;

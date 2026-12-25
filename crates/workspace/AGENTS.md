@@ -40,7 +40,10 @@ flowchart TD
 | `forget_snapshot(id)` | A snapshot file can no longer be read: drop it from memory, write nothing |
 | `purge_leftover_snapshots(now)` | Markers for snapshots of purged pages that arrived later or a failed write left ([ADR 0016](../../docs/adr/0016-snapshot-tombstones.md)) |
 | `relations()` → `Relations` | `apply`, `forget`, `get`, `add_copy` (flagged `conflict`), `flagged` (open copies), `bury`, `sweep` (markers for relationships of purged pages, never for flagged copies; [ADR 0018](../../docs/adr/0018-relationship-records.md)) |
+| `pins()` → `Pins` | `save` (`base` is the draft the writer started from; a different held pin → `Conflict`), `remove` (marker; same `base` rule), `get`, `shown` (live map, page not in the trash), `open_conflicts`, `on_map`, `apply`, `forget`, `bury`, `add_copy` (flagged `conflict`), `flagged`, `sweep` (markers for pins of purged pages or maps, only once a purge marker exists; flagged copies only with their map; [ADR 0029](../../docs/adr/0029-maps-and-pins.md)) |
 | `marks()` → `Marks` | `apply`, `forget`, `add_copy` (another mark, false if its id was used), `bury`, `open_conflicts`, `sweep` (markers for marks of purged pages; one changed after the purge is kept as a conflict; [ADR 0019](../../docs/adr/0019-reading-marks.md)) |
+| `set_pictures(iter)` | What the app knows of each picture (state, size); a picture not listed is `NotYet` |
+| `picture_uses(image)`, `map_picture(page)` | Pages naming a picture (trashed maps and conflict copies count; the app purges a picture at zero); the picture a map names |
 | `store()`, `store_mut()` | The store (pending counts live there) |
 | `Store`, `StoreError`, `MemoryStore`, `Loaded` | The storage port and its in-memory version |
 
@@ -48,18 +51,21 @@ flowchart TD
 
 | File | Role |
 |---|---|
-| `workspace.rs` | `Workspace`, `Loaded`; the single inherent `impl` |
+| `workspace.rs`, `loaded.rs` | `Workspace` (the single inherent `impl`); `Loaded` |
 | `dispatch.rs` | Call name → handler; decode args, encode reply |
-| `calls/*.rs` | Handlers, one file per `wa-api` family (`pages/wiki.rs` for the wiki, `pages/table.rs` for its table with scene counts in one pass; `backup.rs`: `export.backup`, `import.files`; `backup/marks.rs` their reading marks) |
+| `calls/*.rs` | Handlers, one file per `wa-api` family (`pages/wiki.rs` for the wiki, `pages/table.rs` for its table with scene counts in one pass; `backup.rs`: `export.backup`, `import.files`; `backup/marks.rs` their reading marks; `backup/pins.rs` pins; `backup/check.rs` `export.check`; `backup/place.rs` where top pages go) |
 | `ctx.rs` | `Ctx`: store first, then memory; `update_device` stamps `build` and `seen` |
 | `devices.rs` | `devices.list`, `devices.lock_others`, and the methods above; writes only this device's file |
 | `state.rs`, `state/derived.rs` | Pages, snapshots, devices, index; words, links, titles, kinds |
 | `tree.rs`, `backlinks.rs`, `text.rs` | Ranks and the binder; backlink context and `excerpt`; text helpers |
 | `calls/mentions.rs`, `calls/names.rs` | Appearances and linking mentions; the name harvester (manuscript bodies only, names of live pages known) |
-| `seed.rs`, `demo.rs`, `demo/fixture.rs`, `demo/relations.rs`, `demo/marks.rs`, `demo/ledger.rs`, `hooks.rs` | New vault, demo world (with relationships, marks, setups and payoffs), conflict copies |
+| `seed.rs`, `demo.rs`, `demo/fixture.rs`, `demo/relations.rs`, `demo/marks.rs`, `demo/ledger.rs`, `demo/maps.rs`, `hooks.rs` | New vault, demo world (with relationships, marks, setups, payoffs and one map with three pins), conflict copies |
 | `calls/continuity.rs` + `continuity/` | `continuity.list`: `links`, `dates` (undated, out of order), `lives` (after death, before birth), `relations`, `setups` (open in the last fifth, orphan payoffs) |
 | `calls/ledger.rs` | `ledger.list`; `check` (a setup's label, a payoff's live setup); `Places` (binder order, chapter numbers) ([ADR 0025](../../docs/adr/0025-setup-payoff-ledger.md)) |
 | `relations.rs`, `calls/relations.rs` | `Relations` for the app around sync; the `relation.*` calls |
+| `pins.rs`, `pins/` | `Pins` for the app around sync; `held.rs` keeps live pins with a forward (by map) and a reverse (by page) index; `rules.rs` save, remove and `shown`; `cascade.rs` the purge of pins |
+| `calls/maps.rs`, `calls/pins.rs` | `map.*` and `pin.*` calls; the first-pin old-build check is in the app (`attachments/first.rs`), before any write |
+| `pictures.rs` | `PictureFact`: the app's state and size of each picture; the bytes stay in the app |
 | `calls/graph.rs` + `graph/` | `graph.get`: `whole` (dots, lines, hops by breadth-first search), `layout` (force layout) |
 | `marks.rs`, `calls/marks.rs`, `calls/reading.rs` | `Marks` for the app around sync; `mark.*` (never change the text); `read.pages` in binder order, `mark.list` (the queue, detached marks included) |
 
@@ -122,6 +128,8 @@ flowchart TD
   ([guide](../../docs/guides/plaintext-backup.md)). A missing, damaged or newer manifest is
   refused whole; a second template for one kind is skipped. `backup_meta_props.rs` round-trips
   every kind of metadata.
+
+- Pins (ADR 0029): a save or removal reaches memory only after the store accepted it. Trash hides a pin without writing. A purge of a page or map marks its pins, a `conflict` copy only with its map; a pin whose page or map has not arrived is kept.
 
 ## Tests
 

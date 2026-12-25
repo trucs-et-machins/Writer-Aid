@@ -20,10 +20,12 @@ mod image;
 mod import;
 mod inbox;
 mod ledger;
+mod maps;
 mod marks;
 mod mentions;
 mod organize;
 mod pages;
+mod pins;
 mod progress;
 mod rekey;
 mod relations;
@@ -46,20 +48,28 @@ pub use board::{
     BoardCharacter, BoardFinding, BoardGroup, BoardRelation, BoardScene, GetStoryBoard, StoryBoard,
 };
 pub use continuity::{Continuity, Finding, FindingKind, Severity, Why};
-pub use devices::{DeviceList, DeviceRow, ListDevices, LockAnswer, LockOthers};
+pub use devices::{
+    DeviceList, DeviceRow, ListDevices, LockAnswer, LockOthers, OldBuilds, OldDevice,
+};
 pub use dictionary::{AddWord, ClearDictionary, GetDictionary, RemoveWord};
 pub use export::{
-    CompileManuscript, ExportBackup, ExportMarkdown, ExportToFolder, ExportedFiles, ManuscriptDocx,
-    SaveManuscript,
+    BackupCheck, CompileManuscript, ExportBackup, ExportCheck, ExportMarkdown, ExportToFolder,
+    ExportedFiles, ManuscriptDocx, SaveManuscript,
 };
 pub use find::{LooseEndRow, LooseEnds, SearchText, SearchTitles, TextHit, TitleHit};
 pub use folder::{OpenLink, PickFolder};
 pub use graph::{GetGraph, Graph, GraphEdge, GraphKind, GraphNode};
 pub use history::{FreezeDraft, ListSnapshots, RestoreSnapshot, SnapshotInfo, TakeSnapshot};
-pub use image::{ImagePick, PickImage, PictureRefusal};
+pub use image::{
+    DiscardImage, DropImage, GetImage, ImageData, ImageId, ImagePick, ImportImage, ImportedImage,
+    PickImage, PictureRefusal,
+};
 pub use import::{ImportFiles, ImportFromFolder, ImportReport};
 pub use inbox::{Capture, FileCapture, FileMode, ListInbox};
 pub use ledger::{Ledger, LedgerEnd, LedgerSetup, ListLedger};
+pub use maps::{
+    MapGet, MapList, MapPicture, MapRemoveImage, MapSetImage, MapSummary, MapView, PictureState,
+};
 pub use marks::{
     AddMark, DeleteMark, EditMark, ListMarks, MarkRow, MarkSpan, PageMarks, ReadPage, ReadPages,
     SetMarkDone,
@@ -74,6 +84,9 @@ pub use organize::{
 pub use pages::{
     Backlink, Binder, CreatePage, Crumb, EditableMeta, GetPage, KindGroup, PageSummary, PageView,
     RefreshPage, SaveBody, SaveMeta, Saved, TreeNode, Wiki,
+};
+pub use pins::{
+    MapPins, PageGone, PinDraft, PinOnPage, PinRef, PinRefusal, PinRemove, PinSave, PinView,
 };
 pub use progress::{GetBridge, SetBridge, SetLastOpen, WeekStats, WordTotal};
 pub use rekey::{
@@ -173,6 +186,31 @@ pub enum ApiError {
     /// A picture was refused; the reason is a fixed word, never the file name or content.
     #[error("the picture was refused")]
     Picture(PictureRefusal),
+    /// No picture was picked under this token: it was used, dropped, locked away or replaced.
+    #[error("the picked picture is no longer held")]
+    TokenGone,
+    /// A pin was refused; the reason is a fixed word.
+    #[error("the pin was refused")]
+    Pin(PinRefusal),
+    /// The item changed on another device since the version this request was built on.
+    #[error("it changed on another device")]
+    Conflict,
+    /// The picture's bytes are not in this device yet; sync brings them.
+    #[error("the picture is not here yet")]
+    PictureNotHere,
+    /// The picture was removed.
+    #[error("the picture was removed")]
+    PictureRemoved,
+    /// The stored bytes do not match the picture's record.
+    #[error("the picture is damaged")]
+    PictureDamaged,
+    /// The first picture or pin waits: these devices are older than this release. The writer
+    /// may go on once with `anyway`.
+    #[error("older devices must update first")]
+    OldDevices {
+        /// The devices that would refuse, by name and build.
+        devices: Vec<OldDevice>,
+    },
 }
 
 /// Decodes the arguments of a request into the call type `C`.

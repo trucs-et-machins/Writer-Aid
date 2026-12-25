@@ -11,13 +11,6 @@ use super::{Inner, Session, SessionManager, Unlocked};
 pub(crate) struct PictureToken;
 
 /// One picked picture: its token and its bytes.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the import (next PR) reads the token and takes the bytes"
-    )
-)]
 pub(crate) struct Picked {
     /// Random text naming the picture; holds no path and no file name.
     pub(crate) token: String,
@@ -60,8 +53,33 @@ pub(crate) fn hold_picture(
     Ok(token)
 }
 
+/// Takes the picture held under `token` out of the open vault. `TokenGone` when no picture has
+/// that token; the picture held then is left as it is. The bytes leave the session with it.
+pub(crate) fn take(
+    manager: &SessionManager,
+    token: &str,
+) -> Result<(u64, Zeroizing<Vec<u8>>), ApiError> {
+    let mut inner = manager.lock();
+    let mark = inner.locks;
+    let open = open_at(&mut inner, mark)?;
+    match open.picked.take() {
+        Some(picked) if picked.token == token => Ok((mark, picked.bytes)),
+        other => {
+            open.picked = other;
+            Err(ApiError::TokenGone)
+        },
+    }
+}
+
+/// Drops the picked picture of the open vault, if one is open; nothing to drop otherwise.
+pub(crate) fn drop_any(manager: &SessionManager) {
+    if let Session::Unlocked(open) = &mut manager.lock().session {
+        open.picked = None;
+    }
+}
+
 /// The open vault, if it is still the one `mark` was taken from.
-fn open_at(inner: &mut Inner, mark: u64) -> Result<&mut Unlocked, ApiError> {
+pub(crate) fn open_at(inner: &mut Inner, mark: u64) -> Result<&mut Unlocked, ApiError> {
     let locks = inner.locks;
     match &mut inner.session {
         Session::Unlocked(open) if locks == mark => Ok(open.as_mut()),

@@ -98,6 +98,8 @@ pub(super) fn build(now: Timestamp) -> Result<Demo, ApiError> {
         pages,
         devices,
         relations: Vec::new(),
+        pins: Vec::new(),
+        pictures: Vec::new(),
     })
 }
 

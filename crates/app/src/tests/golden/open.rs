@@ -7,12 +7,14 @@ use std::path::Path;
 use serde::Serialize;
 use serde_json::Value;
 use wa_api::{ApiError, ConnectFolder, RecoverVault, UnreadableVersions};
-use wa_domain::{DeviceState, Id, MarkRecord, PageRecord, RelationRecord, SnapshotRecord};
+use wa_domain::{
+    DeviceState, Id, MarkRecord, PageRecord, PinRecord, RelationRecord, SnapshotRecord,
+};
 use wa_vault::{ObjectKind, SecretString, Vault, fsx};
 
 use super::super::join::{unlock, write};
 use super::super::{Device, files_under};
-use super::{Expected, copied, expected, fence_for, root, vaults, write_local};
+use super::{Expected, copied, expected, fence_for, pictures, root, vaults, write_local};
 use crate::fence::Fence;
 use crate::load::{self, Object, Read};
 
@@ -44,14 +46,32 @@ pub(super) fn assert_records(vault: &Vault, expected: &Expected) {
         for id in vault.list(kind).unwrap() {
             let object = Object { kind, id };
             let (folder, name) = object.parts();
-            let plain = vault.read(kind, &Id::<()>::from_bytes(id)).unwrap();
-            let record: Value = serde_json::from_slice(&plain.unwrap()).unwrap();
+            let plain = vault
+                .read(kind, &Id::<()>::from_bytes(id))
+                .unwrap()
+                .unwrap();
+            if kind == ObjectKind::Blob && !plain.is_empty() {
+                let records = crate::attachments::read_records(vault);
+                let checked = crate::attachments::read::bytes_of(vault, &records, id)
+                    .expect("a full blob opens against its record");
+                assert_eq!(
+                    checked.as_slice(),
+                    plain.as_slice(),
+                    "{folder}/{name}: its record"
+                );
+            }
+            if matches!(kind, ObjectKind::Attachment | ObjectKind::Blob) {
+                found.insert(format!("{folder}/{name}"), pictures::value_of(kind, &plain));
+                continue;
+            }
+            let record: Value = serde_json::from_slice(&plain).unwrap();
             let lineage = match kind {
                 ObjectKind::Page => understood::<PageRecord>(vault, object),
                 ObjectKind::Snapshot => understood::<SnapshotRecord>(vault, object),
                 ObjectKind::Device => understood::<DeviceState>(vault, object),
                 ObjectKind::Mark => understood::<MarkRecord>(vault, object),
                 ObjectKind::Relation => understood::<RelationRecord>(vault, object),
+                ObjectKind::Pin => understood::<PinRecord>(vault, object),
                 ObjectKind::Secret | ObjectKind::Attachment | ObjectKind::Blob => None,
             };
             let lineage = lineage.unwrap();

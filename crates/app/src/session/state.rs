@@ -4,17 +4,17 @@ use std::path::PathBuf;
 
 use serde_json::Value;
 use wa_api::{
-    ApiError, Call as _, ExportBackup, ExportToFolder, ExportedFiles, ImportFiles,
-    ImportFromFolder, ImportReport, Request, SaveManuscript, SessionStatus, Settings,
+    ApiError, Call as _, ExportBackup, ExportToFolder, ExportedFiles, ImportFromFolder, Request,
+    SaveManuscript, SessionStatus, Settings,
 };
 use wa_domain::Timestamp;
 use wa_vault::{Profile, Vault};
 
-use super::{Event, Inner, Session, SessionManager, manuscript, reply, vault};
+use super::unlocked::on_vault;
+use super::{Event, Inner, Session, SessionManager, import_folder, manuscript, reply, vault};
 use crate::error::AppError;
 use crate::export;
 use crate::files;
-use crate::import;
 use crate::sync;
 use crate::typed_path::{absolute, is_within};
 
@@ -72,6 +72,10 @@ pub(crate) fn set_settings(manager: &SessionManager, settings: Settings) -> Resu
         ));
     }
     let mut inner = manager.lock();
+    let settings = Settings {
+        import_anyway: inner.settings.import_anyway.clone(),
+        ..settings
+    };
     files::write_json(&manager.paths.settings(), &settings)?;
     inner.settings = settings;
     Ok(())
@@ -123,21 +127,9 @@ pub(crate) fn workspace_call(
     request: &Request,
 ) -> Result<Value, ApiError> {
     let now = manager.clock.now();
-    let mut guard = manager.lock();
-    let inner = &mut *guard;
-    let unlocked = match &mut inner.session {
-        Session::Unlocked(unlocked) => unlocked,
-        Session::Locked => return Err(ApiError::Locked),
-        Session::NoVault => return Err(ApiError::NoVault),
-    };
-    let before = unlocked.workspace.store().pending();
-    let reply = unlocked.workspace.handle(request, now);
-    let copies = unlocked.workspace.take_copies();
-    unlocked.conflicts.extend(copies);
-    if unlocked.workspace.store().pending() != before {
-        inner.sync.last_write = Some(now);
-    }
-    reply
+    on_vault(&mut manager.lock(), now, |open| {
+        open.workspace.handle(request, now)
+    })
 }
 
 /// Answers the calls that write or read plain files; hands the others to the workspace.
@@ -153,7 +145,7 @@ pub(crate) fn file_or_workspace_call(
             manuscript::save_docx(manager, &call)
         }),
         ImportFromFolder::NAME => reply(request, |call: ImportFromFolder| {
-            import_from_folder(manager, &call)
+            import_folder::import_from_folder(manager, &call)
         }),
         _ => workspace_call(manager, request),
     }
@@ -180,31 +172,6 @@ pub(crate) fn export_to_folder(
     let written = export::write_folder(&folder, &exported.files, &call.scope)?;
     log::info!("exported {written} files as plain text");
     Ok(written)
-}
-
-/// `import.from_folder`: reads an export folder and adds its pages as new pages.
-pub(crate) fn import_from_folder(
-    manager: &SessionManager,
-    call: &ImportFromFolder,
-) -> Result<ImportReport, AppError> {
-    let folder = outside_path(manager, &call.path)?;
-    let read = import::read_folder(&folder)?;
-    let request = Request::new(&ImportFiles {
-        files: read.files,
-        parent: call.parent,
-    })?;
-    let reply = workspace_call(manager, &request)?;
-    let mut report: ImportReport =
-        serde_json::from_value(reply).map_err(|_err| AppError::Malformed)?;
-    report.skipped.extend(read.skipped);
-    report.skipped.sort_by(|a, b| a.file.cmp(&b.file));
-    log::info!(
-        "imported {} pages and {} snapshots; {} files skipped",
-        report.pages,
-        report.snapshots,
-        report.skipped.len()
-    );
-    Ok(report)
 }
 
 /// An absolute folder outside the app's own data folder, with `~`, links and `..` resolved.

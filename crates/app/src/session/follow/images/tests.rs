@@ -53,8 +53,8 @@ fn a_malformed_gone_marker_keeps_its_blob_behind() {
     assert!(
         read_stored(&new, ObjectKind::Attachment, &id)
             .unwrap()
-            .is_none(),
-        "the metadata follows only once its blob is across, as for a well-formed marker"
+            .is_some(),
+        "the marker crosses without its blob, as a well-formed one does"
     );
 }
 

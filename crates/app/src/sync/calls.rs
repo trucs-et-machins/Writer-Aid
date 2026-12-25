@@ -14,6 +14,7 @@ use wa_vault::fsx;
 use super::join::{self, check_remote};
 use super::round::round;
 use super::{RemoteConfig, SyncInfo, attach_token, sync_reply, token};
+use crate::attachments::queue;
 use crate::error::AppError;
 use crate::files;
 use crate::session::{Session, SessionManager, outside_path};
@@ -81,10 +82,21 @@ pub(crate) fn unreadable_versions(manager: &SessionManager) -> Result<u32, AppEr
     }
 }
 
+/// Forgets the pictures waiting for a round, which stay in the vault: another device's map may
+/// still name one, and with sync off no round would show it before the purge (ADR 0027).
+fn forget_purges(manager: &SessionManager) -> Result<(), AppError> {
+    fsx::remove_optional(&manager.paths.local().join(queue::FILE))?;
+    if let Some(open) = manager.lock().session.unlocked_mut() {
+        open.purges.forget();
+    }
+    Ok(())
+}
+
 /// `sync.disconnect`: stops syncing and forgets the remote and its credentials. Vault files
 /// stay, even those of an unfinished join.
 pub(crate) fn disconnect(manager: &SessionManager) -> Result<SyncStatus, AppError> {
     let _rounds = manager.rounds();
+    forget_purges(manager)?;
     forget_remote(manager, RemoteConfig::default(), false)?;
     log::info!("sync disconnected");
     Ok(sync_reply(manager))

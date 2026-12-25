@@ -113,3 +113,5 @@ every file afresh: a page that differs from Dropbox keeps both versions, one as 
 | Free account | 2 GB; inactive accounts are deleted after 12 months, so keep an offline backup |
 | Contents | Only ciphertext and random file names; Dropbox and the app's owner cannot read your writing |
 | Tests | Never point tests at a real `Apps/` folder; the suite uses a fake server |
+
+Dropbox keeps earlier versions of files for a while. An encrypted copy of something deleted in the app can therefore stay in its version history. It stays encrypted.

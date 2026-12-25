@@ -10,12 +10,11 @@ changing any of it.
 
 | Kind byte | Kind | Folder | Holds | Written |
 |---|---|---|---|---|
-| 7 | `Attachment` | `attachments/` | An image's metadata: live `{state:"live", id, name, mime, width, height, bytes, sha256, created, extra}`, or marker `{state:"gone", id, deleted}` | Replaced by a newer version, except that a live copy beats a gone one on either side (sync merge). *Shape comes later (the app).* |
+| 7 | `Attachment` | `attachments/` | An image's metadata: live `{state:"live", id, name, mime, width, height, bytes, sha256, created, extra}`, or marker `{state:"gone", id, deleted}` | Replaced by a newer version, except that a live copy beats a gone one on either side (sync merge). |
 | 8 | `Blob` | `blobs/` | The cleaned image bytes, at most 16 MiB of content | Once only: `write_new_object`. Never replaced. |
 
-- Neither kind is in `ObjectKind::SYNCED` or in the sync folder list (`crates/sync/src/layout.rs`,
-  `DIRS`). No release reads or writes these folders yet; the sync carry comes in a later PR.
-- Kind 9 is reserved for pins (ADR 0029). It is not used here.
+- Both kinds are in `ObjectKind::SYNCED` (`crates/vault/src/envelope.rs`) and in the sync folders
+  (`crates/sync/src/layout.rs`, `DIRS`). Kind 9 is for pins in `pins/` ([ADR 0029](../adr/0029-maps-and-pins.md)).
 - Blob bytes are never read as text.
 
 ## The metadata record
@@ -28,7 +27,7 @@ changing any of it.
 - **Other:** a state this version does not know. It is read, shown by its name where it has one,
   and written back exactly as read. Nothing writes over it.
 
-Limits, checked before a write: name 1 to 255 characters (the contract sets none; this is a choice),
+Limits, checked before a write: name 1 to 255 characters (`NAME_MAX`),
 sides 1 to 4096 pixels, stored bytes 1 to 8 MiB, `image/jpeg` or `image/png`, SHA-256 in lower-case
 hex. The store (`crates/app/src/attachments/store.rs`) writes a live record once, then at most a
 gone marker; it never writes over a gone marker, a record of another state or a file that does not
@@ -71,15 +70,73 @@ unlock a present blob reads as here until somebody opens it.
   and `vault.json` are unchanged. Two new kind bytes are additive under the guide. Format 4
   would need a full copy of every vault and a new re-key path, for no gain.
 - **Old apps:** a release that does not list `attachments/` or `blobs/` never sees these files.
-  Two things still need checking before any image is stored, and they come later: the Dropbox
-  listing (it lists recursively, with no folder filter) and remove-old (it deletes what the
-  listing returns). The check is the real v0.6.1 run, recorded in ADR 0027.
+  The real v0.6.1 run that checks this (sync, re-key, remove-old) is recorded in
+  [ADR 0027](../adr/0027-encrypted-images.md). It covered the folder remote only; v0.6.1 with
+  Dropbox was not driven (same ADR).
 
-## Not yet in code
+## Import and read (milestone B, PR 11a)
 
-*Comes later:* the carry of kinds 7 and 8 on re-key, into the new vault folder and never into
-`kept/`; purge (marker first, then emptying the blob); the round order (text records before
-blobs); the eager download; the device check.
+- **Import** (`image.import`): the picked bytes leave the session under their token; cleaning
+  (`images::ingest`) runs with no session lock held; then, under the lock and only if the same
+  vault is still open, the blob is written (write-once, a new random id), then the record. A
+  failure between the two leaves no record, so the picture reads as *not here yet*. A blob
+  without a record is never swept (ADR 0027).
+- **Token:** used up by a success, a refusal, a storage failure and `image.drop`; a lock drops
+  it; a new pick replaces it. An unknown token answers `TokenGone`.
+- **Name:** the record gets the placeholder name `Picture` (the domain requires a name); the
+  file name is never kept.
+- **Pending:** an import counts one write per file (the blob and the record) until a sync round takes each one off; a file written before a failure still counts.
+- **Read** (`image.get`): the state comes from the record and the blob file; the bytes are
+  refused before they are read when the record is over 8 MiB, and leave only when their length
+  and SHA-256 match the record. Base64 text and the `mime` go to the UI; the session lock is not
+  held while hashing and encoding.
+- **Switch:** `story_maps::PICTURES_ON` is off, so `image.import` answers `Unsupported` before
+  any write (IMPL rule: nothing in a real vault creates a picture before the last milestone-C PR).
+- **Device check** (PR 11b): the first picture or pin (no live picture or pin in the vault) asks
+  first. `devices.old_builds` lists the other devices below `FIRST_IMAGE_BUILD`
+  (`crates/app/src/attachments/gate.rs`), and `image.import` refuses with `OldDevices` until
+  `anyway` is sent. The choice is kept per vault id in this device's settings (`import_anyway`),
+  never in the vault.
+- **Device file:** a successful import writes this device's state file, so a device that only
+  imports is listed (`crates/app/src/attachments/calls.rs`).
+
+## Purge (milestone B, PR 16)
+
+- **When:** the writer purges a page (`page.purge`: the maps it takes, trashed ones below it too),
+  replaces or removes a map's picture, or discards an import that no map came to use
+  (`image.discard`, behind the switch). Only a picture no page of the vault names is released.
+  Trash alone never purges, and a failed purge never undoes the call (`session/picture_purge.rs`).
+- **Uses:** every page that names the picture counts: trashed maps and conflict copies included.
+  Snapshots do not count: a restore copies the text, not the picture (`calls/history.rs`).
+  Nothing is purged while any file of the vault cannot be read, since it may be an unreadable page.
+- **Queue:** released pictures wait in `local/picture-purges.json` of the slot (ids only, written
+  atomically; `attachments/queue.rs`). Without sync they are purged at once, and retried at unlock.
+  With sync they are purged only after a successful round that began after they were queued and
+  left no file but blobs skipped or failed, with the uses counted again; so a map of another device
+  that arrives in that round keeps its picture. A purge that fails stays queued for the next round
+  or call. A damaged queue file is read as empty. The queue does not move to a new slot at a
+  re-key, and disconnecting sync empties it: what waited then stays, and costs only space. The marker and the emptying count as pending
+  writes, so they sync soon.
+- **Order:** the gone marker is written first (`attachments/purge.rs`), then the blob is emptied:
+  overwritten with an empty envelope that still opens, so sync reads it as a removal. Only the
+  marker means "deleted"; a blob without one is never taken as removed. The marker is handed to the
+  open session as soon as it is written, so the picture reads `removed` even if emptying fails. A
+  crash between the steps is finished at the next unlock (blobs are read only for gone markers).
+- **Only a held live record is purged.** A picture whose record this device does not hold is left
+  alone, so a record that arrives later is not removed unseen.
+- **Sync:** an emptied blob is `Gone` for the merge, and a removal replaces a live copy in either
+  direction without a kept copy (`sync/engine/merge.rs`, `sync/keep/image.rs`). Two emptied copies
+  of one image are the same image, so they are never uploaded again.
+- **An emptied blob waits for its marker.** A downloaded emptied blob is installed only when this
+  vault holds the picture's record as a gone marker (`sync/keep/image.rs`, `check`). Until then
+  it is skipped, not failed: a live copy keeps serving, and a device with neither file shows the
+  picture as not here yet. Waiting uploads nothing, and the next background round tries again.
+- **Across a re-key:** a gone marker crosses without its blob, also over a live record in the
+  new generation, whose blob is then emptied (`session/follow/images/gone.rs`). Remove-old asks
+  the place only for the marker of such a picture.
+- **What stays on disk:** the purge touches only the blob of the vault folder that is open. Older
+  generations, and copies set aside under `kept/`, keep their encrypted bytes until their folder is
+  removed. Dropbox version history can keep older encrypted bytes; the user docs say so ([Dropbox setup](../guides/dropbox-setup.md), Notes).
 
 ## Tests
 

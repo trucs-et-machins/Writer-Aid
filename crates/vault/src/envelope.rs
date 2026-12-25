@@ -46,11 +46,13 @@ pub enum ObjectKind {
     Attachment,
     /// The cleaned bytes of one encrypted image, in `blobs/`, written once (ADR 0027).
     Blob,
+    /// A pin on a map, in `pins/` (ADR 0029).
+    Pin,
 }
 
 impl ObjectKind {
     /// The kinds stored in, and synced with, the vault folder.
-    pub const SYNCED: [Self; 7] = [
+    pub const SYNCED: [Self; 8] = [
         Self::Page,
         Self::Snapshot,
         Self::Device,
@@ -58,6 +60,7 @@ impl ObjectKind {
         Self::Mark,
         Self::Attachment,
         Self::Blob,
+        Self::Pin,
     ];
 
     /// The folder holding this kind, or `None` for [`ObjectKind::Secret`].
@@ -70,6 +73,7 @@ impl ObjectKind {
             Self::Mark => Some("marks"),
             Self::Attachment => Some("attachments"),
             Self::Blob => Some("blobs"),
+            Self::Pin => Some("pins"),
             Self::Secret => None,
         }
     }
@@ -84,6 +88,7 @@ impl ObjectKind {
             Self::Mark => 6,
             Self::Attachment => 7,
             Self::Blob => 8,
+            Self::Pin => 9,
         }
     }
 
@@ -97,6 +102,7 @@ impl ObjectKind {
             6 => Some(Self::Mark),
             7 => Some(Self::Attachment),
             8 => Some(Self::Blob),
+            9 => Some(Self::Pin),
             _ => None,
         }
     }

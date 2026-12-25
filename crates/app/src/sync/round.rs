@@ -109,6 +109,9 @@ fn prepare(manager: &SessionManager) -> Option<Job> {
     };
     inner.sync.phase = SyncPhase::Syncing;
     inner.sync.problem = None;
+    if let Some(open) = inner.session.unlocked_mut() {
+        open.purges.arm();
+    }
     let pending = pending(inner);
     Some(Job {
         remote,

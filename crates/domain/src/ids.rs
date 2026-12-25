@@ -31,7 +31,9 @@ pub struct MarkTag;
 /// Tag for [`RelationId`].
 #[derive(Debug)]
 pub struct RelationTag;
-
+/// Tag for [`PinId`].
+#[derive(Debug)]
+pub struct PinTag;
 /// Identifies a page.
 pub type PageId = Id<PageTag>;
 /// Identifies a vault.
@@ -44,7 +46,10 @@ pub type SnapshotId = Id<SnapshotTag>;
 pub type MarkId = Id<MarkTag>;
 /// Identifies a relationship between two pages.
 pub type RelationId = Id<RelationTag>;
-
+/// Identifies a pin on a map.
+pub type PinId = Id<PinTag>;
+/// Identifies a picture of a map, stored under `attachments/` and `blobs/` (ADR 0027).
+pub type ImageId = Id<()>;
 /// A random 128-bit identifier, written as 26 lowercase Crockford base32 characters.
 ///
 /// The tag `K` only records what the id points at, so a [`PageId`] can never be
