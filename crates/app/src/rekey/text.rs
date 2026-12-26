@@ -2,9 +2,10 @@
 //! but images and pins, which [`images`](super::images) checks.
 //!
 //! What the vault in use does not open is saved again from memory first, else brought over from
-//! the newest older folder that opens it. When a newer file of it is damaged, that is an older
-//! version: it is listed for the writer to confirm before it comes back, as is what opens
-//! nowhere, by id: a damaged file tells no title. A version set aside in an older `kept/` counts like a file of the folder.
+//! the newest older folder that opens it. That can be an older version, as the last one is
+//! damaged or gone: it is listed for the writer to confirm before it comes back, as is what
+//! opens nowhere, by id: a damaged file tells no title. A version set aside in an older `kept/`
+//! counts like a file of the folder.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -12,7 +13,7 @@ use std::path::{Path, PathBuf};
 use wa_api::{ApiError, LostImage, LostKind, RemoveOldRefusal};
 use wa_domain::Id;
 use wa_sync::{RemoteEntry, SyncState};
-use wa_vault::{ObjectKind, Vault, VaultError, open_previous, read_kept, read_stored};
+use wa_vault::{ObjectKind, Vault, VaultError, fsx, open_previous, read_kept, read_stored};
 
 use super::images::refusal;
 use crate::error::AppError;
@@ -33,8 +34,6 @@ const KINDS: [ObjectKind; 5] = [
 /// What [`settle`] found and did.
 #[derive(Default)]
 struct Found {
-    /// Records with a damaged file newer than any that opens.
-    damaged: BTreeSet<[u8; 16]>,
     /// What the writer confirms.
     lost: BTreeMap<[u8; 16], LostImage>,
     /// Records written into the vault in use.
@@ -80,7 +79,8 @@ pub(super) fn settle(
 }
 
 /// Settles one record the vault in use does not open: from memory, which is newer than any
-/// older folder, else from `file` of the older vault.
+/// older folder, else from `file` of the older vault. All that opened there was carried before,
+/// so what comes back now can be older than what was lost; a device's state is its own.
 fn one(
     open: &mut Unlocked,
     (paths, file): (&Paths, &Path),
@@ -92,21 +92,12 @@ fn one(
         found.brought += 1;
         return Ok(());
     }
-    if open
-        .vault()
-        .holds_file(object.kind, &Id::<()>::from_bytes(object.id))
-    {
-        found.damaged.insert(object.id);
-    }
     let Some(plain) = read_old(old, object, file)? else {
-        found.damaged.insert(object.id);
-        found
-            .lost
-            .entry(object.id)
-            .or_insert_with(|| entry(object, file, false));
+        let lost = found.lost.entry(object.id);
+        lost.or_insert_with(|| entry(object, file, false));
         return Ok(());
     };
-    if found.damaged.contains(&object.id) {
+    if object.kind != ObjectKind::Device {
         let listed = entry(object, file, true);
         let agreed = confirmed.contains(&listed.id);
         found.lost.insert(object.id, listed);
@@ -120,25 +111,28 @@ fn one(
 }
 
 /// Refuses while a record that opens here, and that an older folder of the place still lists in
-/// `going`, was never agreed with the new folder of the place.
+/// `going`, is not agreed as it is now with the new folder of the place.
 ///
 /// # Errors
 /// [`RemoveOldRefusal::NotCopied`] with the count; a sync state that does not read.
 pub(super) fn refuse_unsent(paths: &Paths, going: &[Vec<RemoteEntry>]) -> Result<(), AppError> {
     let state = SyncState::load(paths.sync_state())?;
+    let unsent = |path: &str| {
+        let ours = fsx::read_optional(&paths.vault().join(path));
+        matches!(ours, Ok(Some(bytes)) if !state.agrees(path, &bytes))
+    };
     let waiting: BTreeSet<&str> = going
         .iter()
         .flatten()
         .map(|entry| entry.path.as_str())
         .filter(|path| Object::parse(path).is_some_and(|object| KINDS.contains(&object.kind)))
-        .filter(|path| paths.vault().join(path).is_file() && !state.knows(path))
+        .filter(|path| unsent(path))
         .collect();
-    match u32::try_from(waiting.len()) {
-        Ok(0) => Ok(()),
-        count => Err(refusal(RemoveOldRefusal::NotCopied {
-            count: count.unwrap_or(u32::MAX),
-        })),
+    if waiting.is_empty() {
+        return Ok(());
     }
+    let count = u32::try_from(waiting.len()).unwrap_or(u32::MAX);
+    Err(refusal(RemoveOldRefusal::NotCopied { count }))
 }
 
 /// The older generation in `slot`, or `None` when the vault in use has no key for it (one that

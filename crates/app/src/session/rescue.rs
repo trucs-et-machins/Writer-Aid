@@ -1,6 +1,7 @@
-//! Writing again, from the open workspace, what a damaged file no longer holds (ADR 0031). It
-//! runs before a sync round, which would else take the older version the place holds, and
-//! before a re-key or the removal of an old folder.
+//! Writing again, from the open workspace, what a damaged or missing file no longer holds
+//! (ADR 0031): when a sync round meets it ([`Sink`](crate::sync)), before a re-key, and before
+//! the removal of an old folder. It is the same version with the same lineage, so a newer one
+//! of another device still wins.
 
 use wa_domain::Id;
 use wa_vault::{ObjectKind, VaultError, read_stored, stored_ids};
@@ -10,10 +11,11 @@ use super::follow::images::IMAGE_KINDS;
 use crate::error::AppError;
 use crate::load::Object;
 
-/// Saves again the objects this session wrote whose file no longer opens.
-pub(crate) fn written(open: &mut Unlocked) {
-    let ours = open.workspace.store().written();
-    again(open, &ours);
+/// Saves again the objects the workspace holds whose file is gone, before a sync round would take
+/// an older version of them for a new file.
+pub(crate) fn vanished(open: &mut Unlocked) {
+    let gone = open.workspace.store().vanished();
+    again(open, &gone);
 }
 
 /// Saves again every object whose file no longer opens and that the workspace still holds.
@@ -41,7 +43,10 @@ pub(crate) fn again(open: &mut Unlocked, objects: &[Object]) -> usize {
             continue;
         }
         let (folder, _name) = object.parts();
-        match open.workspace.write_again(folder, object.id) {
+        open.workspace.store_mut().write_again(true);
+        let written = open.workspace.write_again(folder, object.id);
+        open.workspace.store_mut().write_again(false);
+        match written {
             Ok(done) => saved += usize::from(done),
             Err(err) => log::warn!("a damaged file could not be written again: {err}"),
         }

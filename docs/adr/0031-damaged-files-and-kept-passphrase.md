@@ -10,12 +10,13 @@ could not act until the file was repaired, which may be impossible. Pictures wer
 skipped and counted. Now every kind is:
 
 - **Written again from memory** (`session/rescue.rs`): what the open vault still holds of a
-  damaged file is saved again before every sync round (what this session wrote), before the
-  re-key and before the removal of an old folder (everything). It comes first, as a round would
-  else take the older version the place holds, and an edit not sent yet would be lost.
+  damaged or missing file is saved again when a sync round meets it, before the re-key and
+  before the removal of an old folder. It is the **same version, with the lineage it had**: a
+  newer one of another device still wins, and an edit not sent yet is not lost.
 - **Before the copy:** the last round takes a whole version from the place when there is one. A
   file damaged or refused in the place does not stop the re-key: this device's copy is staged,
-  and goes to a new folder.
+  and goes to a new folder. A remote file that is no vault file at all gives way to a whole one
+  of this device; its bytes are set aside. The re-key starts only after a round that ended well.
 - **Left out:** what is still damaged or missing is not copied. The journal keeps its path
   (`left_out`; images: `skipped`), never a title, and the last step says how many pages,
   pictures, pins and other details stayed behind. A **disk error** still stops the re-key.
@@ -26,10 +27,11 @@ skipped and counted. Now every kind is:
   damaged file: then a device that never heard of the purge brings the page back.
 - **Removing the old folder** (`rekey/text.rs`): every page, snapshot, device state,
   relationship and mark of an older folder must open in the vault in use, else it is saved from
-  memory, else brought over from the newest older folder that opens it (with a sync place the
-  removal then waits for the next sync). If a newer file of it is damaged, that is an **older
-  version**, and nothing is touched before the writer confirms it. What opens nowhere is
-  confirmed too, in the same list as pictures and pins.
+  memory, else brought over from the newest older folder that opens it. What opened there was
+  carried over before, so what comes back now can be an **older version**: it is listed, and
+  nothing is touched before the writer confirms it. What opens nowhere is confirmed too, in the
+  same list as pictures and pins. With a sync place the removal waits until the place holds
+  each of these files as this device has it.
 - **Without a sync place**, what the old folder still owed is imported at the unlock of the new
   generation, as there is no round to wait for, and the removal does not wait for devices that
   can never follow: only this device's own copy goes. Before, that folder could never go.

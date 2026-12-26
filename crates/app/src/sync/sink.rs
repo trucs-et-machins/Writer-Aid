@@ -5,7 +5,7 @@ use wa_sync::lineage::{Lineage, Relation};
 use wa_sync::{ConflictSink, Content, SyncError};
 use wa_vault::{
     HEADER_FILE, Header, HeaderMerge, ObjectKind, Vault, VaultError, is_other_format, merge_header,
-    merge_headers, named_vault, rolled_back, widened,
+    merge_headers, named_vault, rolled_back,
 };
 
 use super::guard::Held;
@@ -14,6 +14,8 @@ use super::keep::{self, Version, header, image};
 use crate::error::AppError;
 use crate::load::Object;
 use crate::session::{Session, SessionManager};
+
+mod ours;
 
 /// Judges and keeps versions during one round.
 ///
@@ -61,24 +63,16 @@ impl<'a, 'm> Sink<'a, 'm> {
         Some(run(unlocked.vault()))
     }
 
-    /// Without a key: adds what `theirs` brings to this device's header, removing nothing,
-    /// and leaves the join for a round with the key.
-    fn widen(&self, ours: &[u8], theirs: &[u8]) -> SyncError {
-        if let Some(wide) = widened(ours, theirs) {
-            let file = self.manager.paths.vault().join(HEADER_FILE);
-            if let Err(err) = wa_vault::fsx::write_atomic(&file, &wide) {
-                log::warn!("the header could not be widened: {err}");
-            }
-        }
-        SyncError::Conflict(HEADER_FILE.to_owned())
+    /// Whether `version` of `path` opens with the open vault.
+    fn is_whole(&self, path: &str, version: &[u8]) -> bool {
+        self.read(path, version)
+            .is_some_and(|(read, _)| !matches!(read, Version::Damaged))
     }
 
     /// Reads `version` with the open vault; `None` without a key.
     fn read(&self, path: &str, version: &[u8]) -> Option<(Version, Option<Lineage>)> {
         let object = Object::parse(path)?;
-        let mut slot = self.held.borrow_mut();
-        let unlocked = slot.as_mut()?.session.unlocked_mut()?;
-        Some(keep::read(unlocked.vault(), object, version))
+        self.with_vault(|vault| keep::read(vault, object, version))
     }
 }
 
@@ -101,7 +95,10 @@ impl ConflictSink for Sink<'_, '_> {
                 _ if is_other_format(theirs, format) => Err(AppError::unsupported(OTHER_FORMAT)),
                 Some(id) if self.bound == Some(id) => Ok(()),
                 Some(_) => Err(AppError::invalid(OTHER_VAULT)),
-                None if self.manager.paths.vault().join(path).exists() => {
+                None if !ours::may_replace(&self.manager.paths, path, |it| {
+                    self.is_whole(path, it)
+                }) =>
+                {
                     log::warn!("a damaged remote file was left alone");
                     return Err(SyncError::unreadable(path, "damaged"));
                 },
@@ -151,11 +148,8 @@ impl ConflictSink for Sink<'_, '_> {
 
     fn relation(&self, path: &str, ours: &[u8], theirs: &[u8]) -> Relation {
         let lineage = |version| self.read(path, version)?.1;
-        lineage(ours)
-            .zip(lineage(theirs))
-            .map_or(Relation::Unproven, |(ours, theirs)| {
-                Lineage::compare(&ours, &theirs)
-            })
+        let both = lineage(ours).zip(lineage(theirs));
+        both.map_or(Relation::Unproven, |it| Lineage::compare(&it.0, &it.1))
     }
 
     fn same_image(&self, path: &str, ours: &[u8], theirs: &[u8]) -> Option<bool> {
@@ -184,6 +178,12 @@ impl ConflictSink for Sink<'_, '_> {
         };
         let now = self.manager.clock.now();
         let paths = &self.manager.paths;
+        if let Session::Unlocked(open) = &mut inner.session
+            && ours::saved_again(open, object, version)
+        {
+            inner.sync.last_write = Some(now);
+            return Err(SyncError::Conflict(path.to_owned()));
+        }
         let kept = match &mut inner.session {
             Session::Unlocked(open) => keep::keep(open, paths, (object, version, instead), now),
             Session::NoVault if join::only_downloads(paths) => {
@@ -220,7 +220,7 @@ impl ConflictSink for Sink<'_, '_> {
         }
         match self.with_vault(|vault| merge_header(vault, ours, theirs)) {
             Some(merged) => merged.map_err(|_err| SyncError::Refused),
-            None => Err(self.widen(ours, theirs)),
+            None => Err(ours::widen(&self.manager.paths, ours, theirs)),
         }
     }
 
@@ -229,7 +229,7 @@ impl ConflictSink for Sink<'_, '_> {
             return Ok(None);
         }
         self.with_vault(|vault| rolled_back(vault, ours, theirs))
-            .ok_or_else(|| self.widen(ours, theirs))
+            .ok_or_else(|| ours::widen(&self.manager.paths, ours, theirs))
     }
 
     fn only_downloads(&self) -> bool {

@@ -8,7 +8,7 @@ use leptos::prelude::{
     RwSignal, Set, Show, Signal, component, view,
 };
 use leptos::task::spawn_local;
-use wa_api::{ApiError, KeepOnlyMine, RekeyStatus, RekeyStep};
+use wa_api::{ApiError, GetRekey, KeepOnlyMine, RekeyStatus, RekeyStep};
 
 use super::row::Row;
 use crate::components::{Button, ButtonStyle, Dialog, FieldKind, TextField};
@@ -55,12 +55,10 @@ const fn detail(rekeyed: bool) -> &'static str {
 fn kept(left: u32) -> String {
     if left > 1 {
         format!(
-            "Another device chose its own passphrase meanwhile, so {left} still open this vault. \
-             Fingerprint unlock is off."
+            "Another device chose its own passphrase meanwhile, so {left} still open this vault."
         )
     } else {
-        "Only your passphrase is left. Your other devices follow at their next sync. \
-         Fingerprint unlock is off."
+        "Only your passphrase is left here. Your other devices follow once this change has synced."
             .to_owned()
     }
 }
@@ -94,6 +92,9 @@ fn KeepDialog(status: RwSignal<RekeyStatus>, open: RwSignal<bool>) -> impl IntoV
                 },
                 Err(ApiError::BadSecret) => {
                     error.set(Some("That passphrase does not open this vault.".to_owned()));
+                    if let Ok(found) = app.call(&GetRekey).await {
+                        status.set(found);
+                    }
                 },
                 Err(other) => error.set(Some(reason(&other))),
             }
@@ -121,7 +122,7 @@ mod tests {
     #[test]
     fn the_row_counts_and_points_a_vault_never_rekeyed_to_the_change() {
         assert_eq!(title(2), "2 passphrases open this vault");
-        assert!(kept(1).starts_with("Only your passphrase is left"));
+        assert!(kept(1).starts_with("Only your passphrase is left here"));
         assert!(kept(2).contains("so 2 still open this vault"));
         assert!(detail(true).ends_with("keep only yours."));
         assert!(detail(false).ends_with("change the passphrase above."));

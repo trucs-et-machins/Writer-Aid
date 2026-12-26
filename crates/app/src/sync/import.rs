@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use wa_domain::{Id, MarkRecord, PageRecord, PinRecord, RelationRecord, Timestamp};
 use wa_sync::lineage::Lineage;
-use wa_vault::{ObjectKind, fsx, read_stored};
+use wa_vault::{ObjectKind, fsx, named_vault, read_stored};
 
 use super::keep::{self, Version};
 use super::peek;
@@ -79,11 +79,13 @@ fn versions(folder: &Path) -> Result<Vec<PathBuf>, AppError> {
     Ok(files)
 }
 
-/// Whether `file` is a damaged copy set aside after a good one took its place: it stays, and
-/// nothing is missing.
+/// Whether `file` is a damaged copy set aside after a good one took its place, or is no vault
+/// file at all, while the object opens here: it stays, and nothing is missing.
 fn repaired(open: &Unlocked, file: &Path) -> bool {
     let named = file.file_stem().and_then(|name| name.to_str());
-    let damaged = named.is_some_and(|name| name.contains("-damaged"));
+    let junk =
+        || fsx::read_optional(file).is_ok_and(|it| it.is_some_and(|it| named_vault(&it).is_none()));
+    let damaged = named.is_some_and(|name| name.contains("-damaged")) || junk();
     damaged
         && kept_object(file).is_some_and(|it| {
             let id = Id::<()>::from_bytes(it.id);
