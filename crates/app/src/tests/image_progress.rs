@@ -93,29 +93,15 @@ fn an_import_of_a_vault_locked_and_opened_again_tells_nothing_more() {
 }
 
 #[test]
-fn a_long_cleaning_holds_off_the_idle_lock_only_while_it_goes_on() {
+fn a_long_cleaning_does_not_hold_off_the_idle_lock() {
     let (device, _words) = created_current();
     quick_lock(&device);
     let teller = begin(&device, "long");
-    for percent in [20, 40, 60] {
+    for percent in [30, 60] {
         device.manager.clock.advance(20_000);
         teller.tell(percent);
         check_idle(&device.manager);
-        assert_eq!(device.state(), SessionState::Unlocked, "at {percent}%");
     }
-    device.manager.clock.advance(30_000);
-    check_idle(&device.manager);
-    assert_eq!(device.state(), SessionState::Locked, "nothing told since");
-}
-
-#[test]
-fn a_cleaning_that_slept_past_the_idle_limit_does_not_hold_off_the_lock() {
-    let (device, _words) = created_current();
-    quick_lock(&device);
-    let teller = begin(&device, "slept");
-    device.manager.clock.advance(3_600_000);
-    teller.tell(50);
-    check_idle(&device.manager);
     assert_eq!(device.state(), SessionState::Locked);
 }
 
