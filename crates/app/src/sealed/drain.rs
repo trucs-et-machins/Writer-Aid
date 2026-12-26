@@ -7,9 +7,11 @@ use wa_vault::{Vault, fsx, open_inbox};
 use wa_workspace::Workspace;
 
 use super::files::{self, Waiting};
+use super::handover;
 use super::{Payload, check_text};
 use crate::error::AppError;
 use crate::paths::Paths;
+use crate::session::follow::losing_base;
 use crate::session::{Inner, Session};
 use crate::store::VaultStore;
 
@@ -39,11 +41,23 @@ enum Outcome {
 /// After an unlock: writes the inbox key of the slot in use, files every capture waiting in
 /// it and in each older slot, and records the counts. Filed captures count in
 /// `shared.filed`, which the UI reads after an unlock. The caller holds the session lock.
+///
+/// In a generation that lost to another re-key nothing is filed, as edits made there may stay
+/// behind: the captures move on for the winner instead ([`handover`]).
 pub(crate) fn after_unlock(inner: &mut Inner, paths: &Paths, now: Timestamp) {
     let Session::Unlocked(unlocked) = &mut inner.session else {
         return;
     };
     files::refresh_key_logged(paths, unlocked.vault());
+    match losing_base(paths) {
+        Ok(None) => {},
+        Ok(Some(base)) => {
+            handover::to_base(unlocked.vault(), paths, &base);
+            inner.sealed_unreadable = 0;
+            return;
+        },
+        Err(err) => log::warn!("whether a re-key lost could not be told: {err}"),
+    }
     let before = unlocked.workspace.store().pending();
     let current = unlocked.workspace.store().shared();
     let mut counts = Counts::default();
@@ -132,7 +146,7 @@ fn file_one(workspace: &mut Workspace<VaultStore>, vault: &Vault, waiting: &Wait
         log::warn!("a sealed capture does not open with this key; it stays");
         return Outcome::Kept;
     };
-    let Ok(payload) = serde_json::from_slice::<Payload>(plain.as_slice()) else {
+    let Ok(mut payload) = serde_json::from_slice::<Payload>(plain.as_slice()) else {
         log::warn!("a sealed capture holds nothing readable; it stays");
         return Outcome::Kept;
     };
@@ -140,7 +154,11 @@ fn file_one(workspace: &mut Workspace<VaultStore>, vault: &Vault, waiting: &Wait
         log::warn!("a sealed capture holds no usable text; it stays");
         return Outcome::Kept;
     }
-    let filed = workspace.file_sealed(waiting.id, payload.text, Timestamp::from_millis(payload.at));
+    let filed = workspace.file_sealed(
+        waiting.id,
+        core::mem::take(&mut payload.text),
+        Timestamp::from_millis(payload.at),
+    );
     let Ok(new) = filed else {
         log::warn!("a sealed capture could not be filed; it stays");
         return Outcome::Kept;

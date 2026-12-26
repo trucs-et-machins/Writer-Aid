@@ -4,6 +4,7 @@
 
 pub(crate) mod drain;
 pub(crate) mod files;
+mod handover;
 #[cfg(test)]
 mod tests;
 
@@ -11,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use wa_api::{ApiError, Call as _, Capture, GetSealedInbox, Request, SealCapture, SealedInbox};
 use wa_domain::{PageId, Timestamp};
-use zeroize::Zeroizing;
+use zeroize::{Zeroize as _, Zeroizing};
 
 use crate::error::AppError;
 use crate::paths::Paths;
@@ -39,6 +40,12 @@ pub(crate) struct Payload {
     /// Room for later fields; empty today.
     #[serde(default)]
     pub(crate) extra: Value,
+}
+
+impl Drop for Payload {
+    fn drop(&mut self) {
+        self.text.zeroize();
+    }
 }
 
 /// Answers `inbox.seal` (the text is wiped from the request) and `inbox.sealed`.
@@ -85,7 +92,7 @@ pub(crate) fn report(paths: &Paths, inner: &Inner) -> SealedInbox {
     let open = matches!(inner.session, Session::Unlocked(_));
     SealedInbox {
         ready: open || files::read_key(paths).is_some(),
-        waiting: count_waiting(paths),
+        waiting: count_waiting(paths).saturating_sub(inner.sealed_unreadable),
         unreadable: inner.sealed_unreadable,
     }
 }
@@ -126,14 +133,12 @@ pub(crate) fn seal_locked(paths: &Paths, text: &str, now: Timestamp) -> Result<(
         return Err(AppError::invalid(FULL));
     }
     let id = PageId::random().map_err(|_err| AppError::unsupported("no randomness available"))?;
-    let payload = Zeroizing::new(
-        serde_json::to_vec(&Payload {
-            text: text.to_owned(),
-            at: now.millis(),
-            extra: json!({}),
-        })
-        .map_err(|_err| AppError::Malformed)?,
-    );
+    let payload = Payload {
+        text: text.to_owned(),
+        at: now.millis(),
+        extra: json!({}),
+    };
+    let payload = Zeroizing::new(serde_json::to_vec(&payload).map_err(|_err| AppError::Malformed)?);
     let sealed = key.seal(&id, payload.as_slice())?;
     files::write_new(&paths.inbox(), &id, &sealed)?;
     log::info!("a capture was sealed while the vault is locked");

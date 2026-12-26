@@ -62,11 +62,12 @@ fn a_rekey_made_elsewhere_files_the_waiting_captures_with_the_new_passphrase() {
 
 #[test]
 fn a_rekey_made_elsewhere_files_the_waiting_captures_with_the_old_passphrase_first() {
-    let (_cloud, phone) = followed_with_waiting();
+    let (cloud, phone) = followed_with_waiting();
     unlock(&phone, PASSPHRASE).unwrap();
     assert_eq!(titles(&phone).len(), 2, "filed by the old passphrase");
     phone.ask(&LockVault).unwrap();
     relock(&phone, NEW).unwrap();
+    sync(&phone, &cloud);
     assert_eq!(titles(&phone).len(), 2, "no duplicates after the new one");
     assert_eq!(sealed_anywhere(&phone), 0, "none left in any slot");
 }

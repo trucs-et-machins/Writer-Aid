@@ -45,7 +45,7 @@ pub(crate) fn receive(
         }
     }
     file_held(&mut inner, &manager.paths, now);
-    let sealed = sealed::count_waiting(&manager.paths);
+    let sealed = sealed::report(&manager.paths, &inner).waiting;
     let shared = &mut inner.shared;
     let report = SharedReport {
         filed: core::mem::take(&mut shared.filed),

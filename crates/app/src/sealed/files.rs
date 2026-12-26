@@ -131,3 +131,17 @@ pub(crate) fn read_capture(path: &Path) -> io::Result<Vec<u8>> {
 pub(crate) fn write_new(dir: &Path, id: &PageId, sealed: &[u8]) -> io::Result<()> {
     fsx::write_new(&dir.join(name_of(id)), sealed)
 }
+
+/// Moves the capture file `path`, which does not open, into `dir` unchanged; it never
+/// replaces one there.
+///
+/// # Errors
+/// `AlreadyExists` or any I/O error.
+pub(crate) fn set_aside(path: &Path, dir: &Path, id: &PageId) -> io::Result<()> {
+    fs::create_dir_all(dir)?;
+    let to = dir.join(name_of(id));
+    if to.symlink_metadata().is_ok() {
+        return Err(io::Error::from(io::ErrorKind::AlreadyExists));
+    }
+    fs::rename(path, to)
+}

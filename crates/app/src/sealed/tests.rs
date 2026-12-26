@@ -144,8 +144,8 @@ fn a_damaged_capture_stays_and_counts_as_unreadable() {
     let report = device.ask(&GetSealedInbox).unwrap();
     assert_eq!(
         (report.waiting, report.unreadable),
-        (1, 1),
-        "kept and counted"
+        (0, 1),
+        "kept, and counted once"
     );
     assert!(file.is_file(), "never deleted");
     assert!(

@@ -22,6 +22,13 @@ pub(super) const TEXT: &str =
 /// A word of [`TEXT`] that no file may hold.
 pub(super) const CANARY: &str = "Zqxsealcanary";
 
+/// The captures every new synthetic vault starts with.
+const DEMO: [&str; 3] = [
+    "Maren hums when she lies. use it.",
+    "a glass that remembers rain it hasn't seen yet",
+    "fog as a form of memory loss?",
+];
+
 /// The sealed-inbox folder, by its vault path under the local folder.
 pub(super) fn inbox_dir(device: &Device) -> PathBuf {
     device.manager.paths.local().join("inbox")
@@ -68,9 +75,11 @@ pub(super) fn waiting(device: &Device) -> SealedInbox {
     device.ask(&GetSealedInbox).unwrap()
 }
 
-/// The captures in the inbox, newest first.
+/// The captures in the inbox but the demo world's own, newest first.
 pub(super) fn captures(device: &Device) -> Vec<PageSummary> {
-    device.ask(&ListInbox).unwrap()
+    let mut found = device.ask(&ListInbox).unwrap();
+    found.retain(|capture| !DEMO.contains(&capture.title.as_str()));
+    found
 }
 
 /// The titles of the captures in the inbox, newest first.

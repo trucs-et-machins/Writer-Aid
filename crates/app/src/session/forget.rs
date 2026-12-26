@@ -167,6 +167,7 @@ fn reset(manager: &SessionManager) -> Result<(), AppError> {
     let inner = &mut *guard;
     inner.session = Session::NoVault;
     inner.shared = crate::shared::Shared::default();
+    inner.sealed_unreadable = 0;
     inner.device = device;
     inner.settings = settings;
     inner.remote = RemoteConfig::default();

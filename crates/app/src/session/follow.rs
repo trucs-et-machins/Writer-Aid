@@ -23,7 +23,7 @@ pub(crate) mod images;
 mod lost;
 pub(crate) mod pins;
 
-pub(crate) use lost::stash_lost;
+pub(crate) use lost::{losing_base, stash_lost};
 
 /// In the new slot's `local/`: the old vault whose unsent writes still have to be carried
 /// over.
