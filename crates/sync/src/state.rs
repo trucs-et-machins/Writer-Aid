@@ -79,6 +79,11 @@ impl SyncState {
         self.saved.base.get(path)
     }
 
+    /// Whether this device ever synced `path` and has not synced its removal since.
+    pub fn knows(&self, path: &str) -> bool {
+        self.base(path).is_some()
+    }
+
     /// Every path with a recorded base.
     pub(crate) fn paths(&self) -> impl Iterator<Item = &str> {
         self.saved.base.keys().map(String::as_str)

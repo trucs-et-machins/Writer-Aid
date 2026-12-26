@@ -10,7 +10,7 @@ mod carry_refused;
 mod damaged_meta;
 mod dropbox_http;
 mod dropbox_images;
-mod flow;
+pub(super) mod flow;
 mod gone_blob;
 mod image_skip;
 mod image_states;

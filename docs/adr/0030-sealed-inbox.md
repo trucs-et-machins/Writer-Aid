@@ -21,13 +21,17 @@
   - **Unlock.** Every way to open the vault files the waiting captures: for each file, open it,
     write the page **under the capture's own id**, then delete the file. A crash in between
     finds the id taken and only deletes the file: never lost, never twice. A page that exists
-    or was purged is never overwritten.
+    or was purged is never overwritten. A capture under the id of a synced page whose file is
+    missing here is forged: it stays on disk.
   - **Re-key.** Captures left in an older slot are opened with that generation's key
     (`open_previous`) and filed in the vault in use. The new slot gets its key file at the switch.
   - **A re-key that lost** ([ADR 0026](0026-second-rekey.md)): the winner does not hold its key.
     Nothing is filed in the losing generation; at its last unlock each capture is sealed again,
     same id, for the older generation both came from, and filed once the winner is followed.
     Until then the winner's passphrase is refused with the reason. A damaged file moves as it is.
+    A capture taken while the losing vault is open is sealed for that older generation too.
+  - **Removing the old folder** first moves what still waits in an older slot to the slot in
+    use the same way, and removes nothing if that fails.
   - **Failure.** A file that does not open is kept, counted and never deleted. At most 500
     captures wait: the next is refused with a clear message, never by dropping an older one.
   - **Shared text** is sealed while locked. Only if that fails does it wait in memory (ADR 0024).

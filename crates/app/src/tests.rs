@@ -67,6 +67,7 @@ mod screen;
 mod sealed;
 mod sealed_crash;
 mod sealed_damage;
+mod sealed_forged;
 mod sealed_keys;
 mod sealed_limits;
 mod sealed_rekey;

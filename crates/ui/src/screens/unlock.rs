@@ -122,24 +122,26 @@ fn follow_session(app: AppState, flow: Flow) {
 /// Leaves for where the writer was once the vault is open, except while a new vault is made:
 /// its words must be seen first, and the backend may announce the open vault before the
 /// create call returns them. Text typed on the capture step is filed first (the vault is open,
-/// so it goes to the Inbox at once); if that fails the step stays with the text and the error,
-/// until it is filed or cleared.
+/// so it goes to the Inbox at once); if that fails the capture step shows the text and the
+/// error, until it is filed or cleared.
 fn leave_when_open(app: AppState, flow: Flow) {
     let navigate = use_navigate();
     let sealing = sealed::use_sealing();
     let draft = flow.draft;
     let blank = Memo::new(move |_| draft.text.with(|text| text.trim().is_empty()));
-    Effect::new(move |_| {
+    Effect::new(move |was: Option<bool>| {
         let ready = app.unlocked() && flow.step.get().may_leave();
         let (busy, blank) = (draft.busy.get(), blank.get());
         if !ready || busy {
-            return;
+            return ready;
         }
         if !blank {
-            if !draft.failed() {
+            if was != Some(true) || !draft.failed() {
                 capture::seal(app, sealing, draft);
+            } else if flow.step.get_untracked() != Step::Capture {
+                flow.step.set(Step::Capture);
             }
-            return;
+            return true;
         }
         let target = app
             .return_to
@@ -153,6 +155,7 @@ fn leave_when_open(app: AppState, flow: Flow) {
                 ..NavigateOptions::default()
             },
         );
+        true
     });
 }
 

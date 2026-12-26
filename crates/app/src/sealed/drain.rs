@@ -3,6 +3,7 @@
 //! does not open, or does not file, stays where it is and counts as unreadable.
 
 use wa_domain::Timestamp;
+use wa_sync::SyncState;
 use wa_vault::{Vault, fsx, open_inbox};
 use wa_workspace::Workspace;
 
@@ -62,11 +63,22 @@ pub(crate) fn after_unlock(inner: &mut Inner, paths: &Paths, now: Timestamp) {
     let current = unlocked.workspace.store().shared();
     let mut counts = Counts::default();
     match files::captures(&paths.inbox()) {
-        Ok(found) => file_all(&mut unlocked.workspace, &current, &found, &mut counts),
+        Ok(found) => file_all(
+            &mut unlocked.workspace,
+            paths,
+            &current,
+            &found,
+            &mut counts,
+        ),
         Err(err) => log::warn!("the sealed inbox could not be read: {err}"),
     }
     for older in paths.older() {
-        file_older(&mut unlocked.workspace, &current, &older, &mut counts);
+        file_older(
+            &mut unlocked.workspace,
+            (paths, &older),
+            &current,
+            &mut counts,
+        );
     }
     if unlocked.workspace.store().pending() != before {
         inner.sync.last_write = Some(now);
@@ -98,8 +110,8 @@ pub(crate) fn refuse_stranded(paths: &Paths) -> Result<(), AppError> {
 /// stay if that key is not kept here.
 fn file_older(
     workspace: &mut Workspace<VaultStore>,
+    (paths, older): (&Paths, &Paths),
     current: &Vault,
-    older: &Paths,
     counts: &mut Counts,
 ) {
     let found = match files::captures(&older.inbox()) {
@@ -111,7 +123,7 @@ fn file_older(
         wa_vault::open_previous(current, &older.vault(), header.vault_id()).ok()
     });
     if let Some(vault) = opened {
-        file_all(workspace, &vault, &found, counts);
+        file_all(workspace, paths, &vault, &found, counts);
     } else {
         log::warn!("captures of an older key stay: no key kept for them here");
         counts.unreadable = counts
@@ -120,14 +132,28 @@ fn file_older(
     }
 }
 
-/// Files each capture of `found`, opened with `vault`, and counts what happened.
+/// Files each capture of `found`, opened with `vault`, and counts what happened. One under
+/// the id of a synced page whose file is missing here stays: only a forged capture has such
+/// an id, and filing it would replace that page on every device.
 fn file_all(
     workspace: &mut Workspace<VaultStore>,
+    paths: &Paths,
     vault: &Vault,
     found: &[Waiting],
     counts: &mut Counts,
 ) {
+    if found.is_empty() {
+        return;
+    }
+    let synced = SyncState::load(paths.sync_state());
     for waiting in found {
+        let page = format!("pages/{}.wa", waiting.id);
+        let known = synced.as_ref().is_ok_and(|state| state.knows(&page));
+        if known && !paths.vault().join(&page).is_file() {
+            log::warn!("a sealed capture has the id of a synced page missing here; it stays");
+            counts.unreadable = counts.unreadable.saturating_add(1);
+            continue;
+        }
         match file_one(workspace, vault, waiting) {
             Outcome::Filed => counts.filed = counts.filed.saturating_add(1),
             Outcome::Known => {},

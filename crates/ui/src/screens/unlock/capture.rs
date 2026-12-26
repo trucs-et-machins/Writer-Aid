@@ -91,10 +91,11 @@ pub fn CaptureStep(
 }
 
 /// Drops the last note once the writer types again. Only non-empty text counts, so the empty
-/// field left by a successful seal keeps its "Sealed" note.
+/// field left by a successful seal keeps its "Sealed" note, and opening the step keeps an error.
 fn clear_note_when_typing(draft: Draft) {
-    Effect::new(move |_| {
-        if draft.text.with(|text| !text.is_empty()) {
+    Effect::new(move |first: Option<()>| {
+        let typed = draft.text.with(|text| !text.is_empty());
+        if first.is_some() && typed {
             draft.note.set(None);
         }
     });
@@ -117,12 +118,14 @@ pub fn seal(app: AppState, sealing: Sealing, draft: Draft) {
     draft.busy.set(true);
     draft.note.set(None);
     spawn_local(async move {
-        match app.call(&SealCapture { text }).await {
+        match app.call(&SealCapture { text: text.clone() }).await {
             Ok(counts) => {
-                draft.text.set(String::new());
+                if draft.text.with_untracked(|now| *now == text) {
+                    draft.text.set(String::new());
+                }
                 sealing.0.set(counts);
                 if app.session_state() == Some(SessionState::Unlocked) {
-                    app.toasts.show("Added to the Inbox.");
+                    app.toasts.show(filed_line(counts.waiting));
                     app.refresh_inbox();
                 } else {
                     draft.note.set(Some(Note::Sealed));
@@ -136,6 +139,16 @@ pub fn seal(app: AppState, sealing: Sealing, draft: Draft) {
             },
         }
     });
+}
+
+/// The words for a capture taken while the vault is open. One still waits only when another
+/// device's new passphrase won over this device's own (ADR 0030).
+const fn filed_line(waiting: u32) -> &'static str {
+    if waiting == 0 {
+        "Added to the Inbox."
+    } else {
+        "Sealed. It is added to the Inbox once you unlock with the new passphrase."
+    }
 }
 
 /// The words for a capture that was not sealed. The text itself is never shown back.
@@ -155,7 +168,13 @@ fn seal_error(error: &ApiError) -> String {
 mod tests {
     use wa_api::ApiError;
 
-    use super::seal_error;
+    use super::{filed_line, seal_error};
+
+    #[test]
+    fn a_capture_that_still_waits_is_not_called_added() {
+        assert_eq!(filed_line(0), "Added to the Inbox.");
+        assert!(filed_line(1).starts_with("Sealed."));
+    }
 
     #[test]
     fn a_refused_capture_says_why_without_the_text() {

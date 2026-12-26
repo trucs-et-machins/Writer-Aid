@@ -50,7 +50,11 @@ pub(crate) fn unlock(manager: &SessionManager, call: UnlockVault) -> Result<(), 
         return Ok(());
     }
     let passphrase = SecretString::from(call.passphrase);
-    if let Some(vault) = super::follow::unlock(&manager.paths, manager.fence, &passphrase)? {
+    let followed = {
+        let _nothing_sealed_meanwhile = manager.lock();
+        super::follow::unlock(&manager.paths, manager.fence, &passphrase)?
+    };
+    if let Some(vault) = followed {
         return open(manager, Arc::new(vault), 0);
     }
     let dir = manager.paths.vault();

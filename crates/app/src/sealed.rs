@@ -4,7 +4,7 @@
 
 pub(crate) mod drain;
 pub(crate) mod files;
-mod handover;
+pub(crate) mod handover;
 #[cfg(test)]
 mod tests;
 
@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use wa_api::{ApiError, Call as _, Capture, GetSealedInbox, Request, SealCapture, SealedInbox};
 use wa_domain::{PageId, Timestamp};
+use wa_vault::InboxKey;
 use zeroize::{Zeroize as _, Zeroizing};
 
 use crate::error::AppError;
@@ -56,7 +57,8 @@ pub(crate) fn answer(manager: &SessionManager, request: Request) -> Result<Value
     reply(&request, |GetSealedInbox| Ok(status(manager)))
 }
 
-/// `inbox.seal`: files the capture at once while unlocked, seals it while locked.
+/// `inbox.seal`: files the capture at once while unlocked, seals it while locked, or while
+/// the open generation lost to another re-key.
 ///
 /// # Errors
 /// [`ApiError::NoVault`] without a vault; [`ApiError::Locked`] while locked with no usable key
@@ -68,6 +70,8 @@ pub(crate) fn seal(manager: &SessionManager, call: SealCapture) -> Result<Sealed
     let mut inner = manager.lock();
     match inner.session.state() {
         wa_api::SessionState::NoVault => return Err(ApiError::NoVault.into()),
+        wa_api::SessionState::Unlocked
+            if handover::seal_if_lost(&inner, &manager.paths, &text, now)? => {},
         wa_api::SessionState::Unlocked => {
             let body = Capture {
                 text: text.as_str().to_owned(),
@@ -129,6 +133,18 @@ pub(crate) fn waiting(paths: &Paths) -> Result<usize, AppError> {
 /// sealing or writing the file.
 pub(crate) fn seal_locked(paths: &Paths, text: &str, now: Timestamp) -> Result<(), AppError> {
     let key = files::read_key(paths).ok_or(ApiError::Locked)?;
+    seal_into(paths, paths, &key, (text, now))?;
+    log::info!("a capture was sealed while the vault is locked");
+    Ok(())
+}
+
+/// Seals `text` with `key` as a new capture file of the slot `into`, if there is room.
+fn seal_into(
+    paths: &Paths,
+    into: &Paths,
+    key: &InboxKey,
+    (text, now): (&str, Timestamp),
+) -> Result<(), AppError> {
     if waiting(paths)? >= MAX_WAITING {
         return Err(AppError::invalid(FULL));
     }
@@ -140,9 +156,7 @@ pub(crate) fn seal_locked(paths: &Paths, text: &str, now: Timestamp) -> Result<(
     };
     let payload = Zeroizing::new(serde_json::to_vec(&payload).map_err(|_err| AppError::Malformed)?);
     let sealed = key.seal(&id, payload.as_slice())?;
-    files::write_new(&paths.inbox(), &id, &sealed)?;
-    log::info!("a capture was sealed while the vault is locked");
-    Ok(())
+    Ok(files::write_new(&into.inbox(), &id, &sealed)?)
 }
 
 /// Refuses blank text and text over [`MAX_CHARS`]: nothing is cut.

@@ -78,11 +78,7 @@ pub(crate) fn captures(dir: &Path) -> io::Result<Vec<Waiting>> {
     };
     let mut found: Vec<Waiting> = entries
         .filter_map(Result::ok)
-        .filter(|entry| {
-            entry
-                .file_type()
-                .is_ok_and(|kind| !kind.is_dir() && !kind.is_symlink())
-        })
+        .filter(|entry| entry.metadata().is_ok_and(|meta| meta.is_file()))
         .filter_map(|entry| {
             let name = entry.file_name();
             let id = id_of(name.to_str()?)?;

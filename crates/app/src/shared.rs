@@ -78,7 +78,8 @@ pub(crate) fn file_held(inner: &mut Inner, paths: &Paths, now: Timestamp) {
     inner.shared.held = kept;
 }
 
-/// Files `text` as a capture while unlocked, or seals it while locked. Hands it back when
+/// Files `text` as a capture while unlocked, or seals it while locked or while the open
+/// generation lost to another re-key. Hands it back when
 /// neither works, so it stays in RAM.
 fn place(
     inner: &mut Inner,
@@ -86,6 +87,14 @@ fn place(
     text: Zeroizing<String>,
     now: Timestamp,
 ) -> Option<Zeroizing<String>> {
+    match sealed::handover::seal_if_lost(inner, paths, &text, now) {
+        Ok(true) => return None,
+        Ok(false) => {},
+        Err(_err) => {
+            log::warn!("a shared text could not be sealed; it stays in memory");
+            return Some(text);
+        },
+    }
     match &mut inner.session {
         Session::Unlocked(unlocked) => {
             let before = unlocked.workspace.store().pending();

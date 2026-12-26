@@ -14,6 +14,8 @@ use crate::sync::guard::Held;
 /// Whether this device's generation lost: the place's chain ends on another vault and never
 /// passes this one. If that winner holds the key of an older generation kept here, it is
 /// staged in its slot, to follow once its passphrase proves it, even if it lost before. Nothing in the place changes.
+/// A generation the place holds after all forgets that it lost, so what it writes from now
+/// on is set aside again if it loses again.
 ///
 /// # Errors
 /// The remote's or the disk's.
@@ -27,6 +29,7 @@ fn outrun(paths: &Paths, remote: &mut dyn wa_sync::Remote) -> Result<bool, AppEr
         return Ok(false);
     };
     if theirs.vault_id() == ours.vault_id() || moved.contains(&ours.vault_id()) {
+        fsx::remove_optional(&lost_note(&paths.at(paths.slot())))?;
         return Ok(false);
     }
     let base = paths.older().into_iter().any(|older| {

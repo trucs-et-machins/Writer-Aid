@@ -83,7 +83,7 @@ alone cannot tell: fixture `format-3-a` holds a twice re-keyed header at `v3/vau
   vault first"), stages the winner when the winner holds the key of an older generation
   kept here, and while open seals what it wrote again under that older key (`lost.json`,
   not written while the disk refuses a pin) so following brings it back as copies. A slot with that note is never
-  followed again unless the place itself ends on it. A stub there counts as kept only if its chain
+  followed again unless the place itself ends on it, which removes the note. A stub there counts as kept only if its chain
   reaches the vault in use. The header of the copy a pending re-key moves in is never
   dropped, and a resume after the switch keeps what followers wrote there.
 - **Forged header:** a forged stub or later header stops sync (anyone who can write the

@@ -2,17 +2,20 @@
 //! re-keys offline, the phone's re-key wins, and what the laptop sealed while locked must
 //! reach the winner, whatever a damaged file does.
 
+use serde_json::Value;
 use wa_api::StartRekey;
 use wa_vault::fsx;
 
 use super::super::Device;
-use super::super::join::unlock;
+use super::super::join::{save, unlock};
+use super::super::lineage::{PAGE, count};
 use super::super::remote::Cloud;
 use super::super::sealed::{captures, lock, seal, seal_next, text_of, titles, waiting, was_files};
 use super::flow::confirm;
 use super::second::{NEWER, start_again};
 use super::second_safety::{FIRST, rekeyed_once};
 use super::{NEW, relock, sync};
+use crate::paths::Slot;
 
 /// The passphrase of the laptop's own, losing re-key.
 const MINE: &str = "the laptop's own synthetic passphrase";
@@ -94,4 +97,45 @@ fn the_losing_passphrase_never_brings_the_loser_back() {
     lock(&laptop);
     assert!(unlock(&laptop, MINE).is_err(), "not the vault in use");
     assert_eq!(laptop.manager.paths.slot(), winner);
+}
+
+#[test]
+fn a_capture_taken_while_the_losing_vault_is_open_reaches_the_winner() {
+    let cloud = Cloud::default();
+    let (laptop, _phone) = loser(&cloud);
+    unlock(&laptop, MINE).unwrap();
+    let state = seal(&laptop, "Typed, then unlocked").unwrap();
+    assert_eq!(state.waiting, 1, "sealed for the winner, not filed here");
+    crate::shared::receive(&laptop.manager, vec!["Shared".to_owned()], false, 0);
+    assert_eq!(waiting(&laptop).waiting, 2);
+    relock(&laptop, NEWER).unwrap();
+    let mut found = titles(&laptop);
+    found.sort();
+    assert_eq!(found, ["Shared", "Typed, then unlocked"]);
+}
+
+#[test]
+fn what_was_written_after_winning_again_survives_losing_again() {
+    let cloud = Cloud::default();
+    let (laptop, _phone) = loser(&cloud);
+    let winner = cloud.raw()[FIRST].clone();
+    unlock(&laptop, MINE).unwrap();
+    assert!(crate::paths::lost_note(&laptop.manager.paths).is_file());
+    let mut stub: Value = serde_json::from_slice(&winner).unwrap();
+    let Slot::Later(id) = laptop.manager.paths.slot() else {
+        panic!("a later generation");
+    };
+    stub["moved"] = format!("v3/{}", crate::sync::rekeyed::generation(id)).into();
+    cloud.store_raw(FIRST, &serde_json::to_vec(&stub).unwrap());
+    sync(&laptop, &cloud);
+    let text = "Written after it won again.";
+    save(&laptop, PAGE, text);
+    sync(&laptop, &cloud);
+    cloud.store_raw(FIRST, &winner);
+    sync(&laptop, &cloud);
+    relock(&laptop, NEWER).unwrap();
+    for _round in 0..3 {
+        sync(&laptop, &cloud);
+    }
+    assert_eq!(count(&laptop, text), 1, "kept as a copy");
 }

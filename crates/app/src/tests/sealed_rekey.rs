@@ -2,13 +2,14 @@
 //! and one made on this device. Captures wait in the slot they were sealed to and are filed
 //! by the unlock that opens that slot, whichever passphrase it uses, without duplicates.
 
-use wa_api::{ConfirmNewWords, GetNewWords, LockVault, StartRekey};
+use wa_api::{ConfirmNewWords, GetNewWords, LockVault, RemoveOldVault, StartRekey};
 
 use super::join::unlock;
 use super::lineage::{pair, settle};
+use super::rekey::flow::three;
 use super::rekey::{NEW, rekey_place, relock, sync};
 use super::remote::Cloud;
-use super::sealed::{TEXT, lock, seal, titles, waiting};
+use super::sealed::{TEXT, lock, seal, titles, waiting, was_files};
 use super::{Device, PASSPHRASE, files_under};
 
 /// Re-keys `device` (the new passphrase is [`NEW`]) and confirms the words, as its owner does.
@@ -83,4 +84,39 @@ fn captures_sealed_after_a_rekey_on_this_device_are_filed_by_the_new_passphrase(
     relock(&laptop, NEW).unwrap();
     assert_eq!(titles(&laptop).len(), 1, "filed at the unlock");
     assert_eq!(sealed_anywhere(&laptop), 0, "none left in any slot");
+}
+
+#[test]
+fn removing_the_old_folder_keeps_a_capture_that_could_not_be_filed() {
+    let cloud = Cloud::default();
+    let (laptop, phone, tablet) = three(&cloud);
+    lock(&tablet);
+    lock(&phone);
+    rekey_here(&laptop);
+    seal(&phone, "Good capture").unwrap();
+    let id = was_files(&phone)[0].file_stem().unwrap().to_owned();
+    sync(&phone, &cloud);
+    let staged = crate::sync::rekeyed::staged(&phone.manager.paths).unwrap();
+    let mut page = staged.0.vault().join("pages").join(id);
+    page.set_extension("wa");
+    std::fs::create_dir_all(&page).unwrap();
+    relock(&phone, NEW).unwrap();
+    assert_eq!(
+        waiting(&phone).unreadable,
+        1,
+        "the page could not be written"
+    );
+    std::fs::remove_dir(&page).unwrap();
+    sync(&tablet, &cloud);
+    relock(&tablet, NEW).unwrap();
+    for _round in 0..3 {
+        for device in [&phone, &tablet, &laptop] {
+            sync(device, &cloud);
+        }
+    }
+    phone.ask(&RemoveOldVault).unwrap();
+    assert_eq!(was_files(&phone).len(), 1, "moved to the slot in use");
+    relock(&phone, NEW).unwrap();
+    assert_eq!(titles(&phone), ["Good capture"]);
+    assert_eq!(sealed_anywhere(&phone), 0, "filed, then deleted");
 }

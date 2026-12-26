@@ -71,3 +71,4 @@
 | WB-72 | One damaged pin or page file stops a passphrase change; a damaged picture is skipped and listed instead | A damaged file never blocks a new passphrase | M |
 | WB-73 | ✓ Undo for a removed pin: a new pin from the same draft | A slip is easy to repair | S |
 | WB-74 | A picture imported but not yet set on its map when the vault locks stays as an unused encrypted copy (`crates/ui/src/screens/map/import/flow.rs`, `discard`); clear such leftovers at the next unlock | No wasted space | S |
+| WB-75 | Sealed captures that cannot be opened: they count towards the 500 limit, after a restart the lock screen counts them as waiting until the next unlock, and the writer has no way to remove them (`crates/app/src/sealed.rs`) | The counts are always true, and a damaged file can be let go | S |

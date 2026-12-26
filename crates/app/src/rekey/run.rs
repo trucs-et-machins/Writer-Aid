@@ -197,8 +197,11 @@ fn activate(
     crate::biometric::remove(&from)?;
     let stale = serde_json::to_vec(&old.vault_id()).map_err(|_err| AppError::Malformed)?;
     fsx::write_atomic(&to.local().join(STALE), &stale)?;
-    paths.activate(&to.slot())?;
-    sealed::files::refresh_key_logged(&to, &vault);
+    {
+        let _nothing_sealed_meanwhile = manager.lock();
+        paths.activate(&to.slot())?;
+        sealed::files::refresh_key_logged(&to, &vault);
+    }
     log::info!("re-key done: this device uses the new vault");
     open(manager, Arc::new(vault), 0)?;
     emit_session(manager);
