@@ -6,6 +6,7 @@ use leptos::prelude::{AddAnyAttr, Get, IntoView, RwSignal, Set, Show, Signal, co
 use leptos::task::spawn_local;
 use wa_api::{GetRekey, RekeyStatus, RekeyStep};
 
+use super::keep_mine::KeepMine;
 use super::rekey::{Flow, RekeyDialog, Stage};
 use super::remove_old::{Refusals, RemoveDialogs, remove_old};
 use super::row::Row;
@@ -19,6 +20,7 @@ pub fn PassphraseRows() -> impl IntoView {
     let status = RwSignal::new(RekeyStatus::default());
     let flow = Flow::new(status);
     let removing = RwSignal::new(false);
+    let keeping = RwSignal::new(false);
     let refusals = Refusals::new();
     spawn_local(async move {
         if let Ok(found) = app.call(&GetRekey).await {
@@ -28,6 +30,7 @@ pub fn PassphraseRows() -> impl IntoView {
                     flow.rekey.set(found_again());
                     flow.show(stage);
                 },
+                Some(Preview::Keep) => keeping.set(true),
                 Some(Preview::Confirm) => removing.set(true),
                 Some(Preview::Refuse) => remove_old(app, status, refusals),
                 None => {},
@@ -43,6 +46,7 @@ pub fn PassphraseRows() -> impl IntoView {
         <Row title="Passphrase" detail="Change it, or re-key the vault so the old one opens nothing that syncs.">
             <Button variant=ButtonStyle::Tonal icon="lock" attr:disabled=move || step() != RekeyStep::Idle on:click=move |_| flow.show(Stage::Form)>"Change…"</Button>
         </Row>
+        <KeepMine status=status open=keeping />
         <Show when=stopped>
             <Row title="A re-key stopped" detail=Signal::derive(move || stopped_detail(step() == RekeyStep::Finishing))>
                 <Button variant=ButtonStyle::Tonal on:click=move |_| flow.show(Stage::Resume)>"Resume…"</Button>
@@ -77,6 +81,8 @@ fn stopped_detail(switched: bool) -> String {
 enum Preview {
     /// A step of the passphrase dialog.
     Stage(Stage),
+    /// "Keep only your passphrase?".
+    Keep,
     /// The first "Remove the old folder?" confirmation.
     Confirm,
     /// The removal is asked at once: the demo answers with what the address names.
@@ -94,6 +100,7 @@ fn preview() -> Option<Preview> {
         "stopped" => Some(Preview::Stage(Stage::Resume)),
         "words" | "skipped" => Some(Preview::Stage(Stage::Words)),
         "confirm" => Some(Preview::Stage(Stage::Confirm)),
+        "keepmine" => Some(Preview::Keep),
         "remove" => Some(Preview::Confirm),
         "lost" | "lost-many" | "notcopied" => Some(Preview::Refuse),
         _ => None,

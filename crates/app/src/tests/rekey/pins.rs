@@ -156,7 +156,7 @@ fn a_pin_only_in_the_place_old_folder_comes_back_before_remove_old() {
     let old_before = old_pins(&cloud);
     assert_eq!(old_before.len(), 1, "the place's old folder holds the pin");
     drop_local_pins(&phone);
-    laptop.ask(&LockOthers).unwrap();
+    laptop.ask(&LockOthers::default()).unwrap();
     phone.ask(&LockVault).unwrap();
     tablet.ask(&LockVault).unwrap();
     start(&laptop).unwrap();

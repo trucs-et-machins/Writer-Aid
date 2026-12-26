@@ -94,7 +94,10 @@ fn object(file: &Path) -> Option<Object> {
 
 /// Imports one file, then removes it; false if it is unreadable and stays.
 ///
-/// Nothing is decided against a version this app does not understand. A version that the one in the vault is built on adds nothing. A marker buries a live
+/// A record nothing here holds is stored as it is, under its own id, so links to it still work
+/// (WB-72): a missing file is no proof of a deletion. Nothing is decided against a version this
+/// app does not understand. A version that the one in the vault is built on adds nothing. A
+/// marker buries a live
 /// page, relationship or mark, which is kept as a copy unless the marker is built on it.
 fn import(
     open: &mut Unlocked,
@@ -113,6 +116,9 @@ fn import(
     };
     let (folder, name) = object.parts();
     let current = fsx::read_optional(&open.vault().dir().join(folder).join(name))?;
+    if current.is_none() && object.kind != ObjectKind::Device {
+        return arrived(open, (object, file, &sealed), lineage);
+    }
     let here = current.as_deref().unwrap_or_default();
     let (held, holds) = keep::read(open.vault(), object, here);
     if matches!(held, Version::Unknown) {
@@ -150,7 +156,7 @@ fn import_pin(
     let (folder, name) = object.parts();
     let current = fsx::read_optional(&open.vault().dir().join(folder).join(name))?;
     if current.is_none() {
-        return store_arrived(open, (object, file, sealed), lineage, record);
+        return arrived(open, (object, file, sealed), lineage);
     }
     let here = current.as_deref().unwrap_or_default();
     let (held, holds) = keep::read(open.vault(), object, here);
@@ -177,13 +183,12 @@ fn import_pin(
     Ok(true)
 }
 
-/// Stores a set-aside pin that nothing here holds, as it is, and applies it to the open
+/// Stores a set-aside record that nothing here holds, as it is, and shows it in the open
 /// workspace; the file goes once that is stored.
-fn store_arrived(
+fn arrived(
     open: &mut Unlocked,
     (object, file, sealed): (Object, &Path, &[u8]),
     lineage: Lineage,
-    record: PinRecord,
 ) -> Result<bool, AppError> {
     let Ok(Some(plain)) = peek::open_theirs(open.vault(), object, sealed) else {
         return Ok(false);
@@ -192,7 +197,7 @@ fn store_arrived(
         .store_mut()
         .keep_version(object, &plain, lineage)
         .map_err(wa_api::ApiError::from)?;
-    open.workspace.pins().apply(record);
+    open.fold(object);
     fsx::remove_optional(file)?;
     Ok(true)
 }

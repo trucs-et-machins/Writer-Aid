@@ -166,10 +166,13 @@ pub(crate) fn open(
         inner.session = Session::Unlocked(Box::new(unlocked));
         inner.activity = manager.clock.now();
         inner.background = None;
+        if inner.remote.kind == RemoteKind::None {
+            super::import_stale(inner, &manager.paths, manager.clock.now());
+        }
         sync::import_kept(inner, &manager.paths, manager.clock.now());
         sync::attach_token(manager, inner);
         if inner.remote.kind == RemoteKind::None {
-            super::picture_purge::retry(inner, manager.clock.now());
+            super::picture_purge::retry(inner, &manager.paths, manager.clock.now());
         }
         crate::sealed::drain::after_unlock(inner, &manager.paths, manager.clock.now());
         crate::shared::file_held(inner, &manager.paths, manager.clock.now());

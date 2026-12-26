@@ -1,9 +1,9 @@
 //! Following a re-key (ADR 0020): the unlock that moves this device into `v3/`, and the
 //! import of what it wrote under the old key and never sent.
 //!
-//! The old slot is never changed or removed: it stays the only copy of that work until
-//! the copies are in the new vault. `v3/local/active` is written last, so a crash before
-//! it leaves the device on the old generation, ready to follow again.
+//! The old slot is never changed or removed: it stays the only copy of that work until the
+//! copies are in the new vault. `v3/local/active` is written last, so a crash before it leaves
+//! the device on the old generation, ready to follow again.
 
 use std::path::Path;
 
@@ -12,6 +12,7 @@ use wa_domain::{Id, Timestamp, VaultId};
 use wa_vault::{Format, ObjectKind, Vault, fsx, open_object, open_previous};
 
 use super::Inner;
+use crate::attachments::queue;
 use crate::error::AppError;
 use crate::fence::Fence;
 use crate::load::Object;
@@ -25,8 +26,7 @@ pub(crate) mod pins;
 
 pub(crate) use lost::{losing_base, stash_lost};
 
-/// In the new slot's `local/`: the old vault whose unsent writes still have to be carried
-/// over.
+/// In the new slot's `local/`: the old vault whose unsent writes are still to be carried over.
 pub(crate) const STALE: &str = "stale.json";
 
 /// Unlocks the re-keyed vault this device staged, and moves the device into it. `None`
@@ -44,10 +44,11 @@ pub(crate) fn unlock(
     let Some((new_paths, staged)) = rekeyed::staged(paths) else {
         return Ok(None);
     };
-    let mut old_paths = paths.at(paths.slot());
     let Ok(new) = Vault::unlock(&new_paths.vault(), passphrase) else {
         return Ok(None);
     };
+    let leaving = paths.at(paths.slot());
+    let mut old_paths = leaving.clone();
     fence.check(new.profile())?;
     let mut before = Vault::read_header(&old_paths.vault())?;
     if rekeyed::rival(&before, &staged) {
@@ -56,15 +57,16 @@ pub(crate) fn unlock(
         before = Vault::read_header(&old_paths.vault())?;
     }
     let Ok(old) = open_previous(&new, &old_paths.vault(), before.vault_id()) else {
-        log::warn!("the staged re-key does not hold this vault's key: not followed");
+        log::warn!("the staged re-key does not hold this vault's key");
         return Ok(None);
     };
     carry_secret(&old, &new, &old_paths, &new_paths)?;
     let stale = serde_json::to_vec(&before.vault_id()).map_err(|_err| AppError::Malformed)?;
     fsx::write_atomic(&new_paths.local().join(STALE), &stale)?;
+    queue::carry(&leaving, &new_paths);
     paths.activate(&new_paths.slot())?;
     crate::sealed::files::refresh_key_logged(&new_paths, &new);
-    log::info!("followed a re-key: this device now uses its new key generation");
+    log::info!("followed a re-key");
     Ok(Some(new))
 }
 
@@ -89,12 +91,11 @@ pub(crate) fn carry_secret(
 /// In the new slot's `local/`: the pages of the stale note are carried, so only images wait.
 pub(crate) const PAGES_DONE: &str = "stale-pages.done";
 
-/// After a round that brought everything: sets aside, to import, every version the old
-/// copies here hold, then carries the images they hold that this generation does not open
-/// (ADR 0027). Images go one file at a time and never block the pages. The note stays while
-/// an image is still to bring across, and pages are not carried again once their marker is
-/// written. Pages are retried at the next round on any error; the images are tried once per
-/// unlock, so a pending image waits for the next unlock once that try has run.
+/// After a round that brought everything, or at an unlock without a sync place: sets aside, to
+/// import, every version the old copies here hold, then carries the images they hold that this
+/// generation does not open (ADR 0027), one file at a time and never blocking the pages. The
+/// note stays while an image is still to bring across; pages are not carried again once their
+/// marker is written. Pages are retried at the next round, images once per unlock.
 pub(crate) fn import_stale(inner: &mut Inner, paths: &Paths, now: Timestamp) {
     let file = paths.local().join(STALE);
     let marker = paths.local().join(PAGES_DONE);
@@ -129,9 +130,8 @@ pub(crate) fn import_stale(inner: &mut Inner, paths: &Paths, now: Timestamp) {
         return log::warn!("{} images wait for a later start", carried.pending());
     }
     for done in [&file, &marker] {
-        if let Err(err) = fsx::remove_optional(done) {
-            log::warn!("the stale import is done but a note stays: {err}");
-        }
+        fsx::remove_optional(done)
+            .unwrap_or_else(|err| log::warn!("the stale import is done but a note stays: {err}"));
     }
     log::info!("images are across: {} written", carried.written);
 }
@@ -231,7 +231,7 @@ fn carry(
 }
 
 /// The files of `folder`, none without it.
-fn listed(folder: &Path) -> Result<Vec<std::path::PathBuf>, AppError> {
+pub(crate) fn listed(folder: &Path) -> Result<Vec<std::path::PathBuf>, AppError> {
     match std::fs::read_dir(folder) {
         Ok(entries) => Ok(entries
             .filter_map(|entry| Some(entry.ok()?.path()))
@@ -242,7 +242,7 @@ fn listed(folder: &Path) -> Result<Vec<std::path::PathBuf>, AppError> {
 }
 
 /// The object a version set aside is of: `<folder>-<id>-<anything>.wa`.
-fn kept_object(file: &Path) -> Option<Object> {
+pub(crate) fn kept_object(file: &Path) -> Option<Object> {
     let mut parts = file.file_stem()?.to_str()?.splitn(3, '-');
     let (folder, id) = (parts.next()?, parts.next()?);
     Object::parse(&format!("{folder}/{id}.wa"))

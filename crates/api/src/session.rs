@@ -37,6 +37,10 @@ pub struct SessionStatus {
     /// sends [`LockVault`], which answers and syncs before locking (ADR 0020).
     #[serde(default)]
     pub lock_asked_by: Option<String>,
+    /// That device is about to change the passphrase (WB-39): the next unlock may need the new
+    /// one. False when it asked for nothing but the lock.
+    #[serde(default)]
+    pub lock_for_passphrase: bool,
     /// When another device re-keyed the vault, while this one has not followed yet: the
     /// next unlock needs the new passphrase (ADR 0020).
     #[serde(default)]

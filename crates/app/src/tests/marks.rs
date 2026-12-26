@@ -12,10 +12,10 @@ use super::lineage::{pair, settle};
 use super::remote::Cloud;
 use crate::load::{self, Object, Read};
 
-const PAGE: &str = "s_lamp";
-const TEXT: &str = "The lamp burned all night. Nobody came to the harbour.";
+pub(super) const PAGE: &str = "s_lamp";
+pub(super) const TEXT: &str = "The lamp burned all night. Nobody came to the harbour.";
 
-fn add(device: &Device, quote: &str) -> MarkId {
+pub(super) fn add(device: &Device, quote: &str) -> MarkId {
     let from = TEXT.find(quote).unwrap();
     let call = AddMark {
         page: demo_page_id(PAGE),
@@ -39,7 +39,7 @@ fn edit(device: &Device, id: MarkId, note: &str) {
 }
 
 /// The notes of the marks on the page, but for the demo's own mark there (it has none).
-fn notes(device: &Device) -> Vec<String> {
+pub(super) fn notes(device: &Device) -> Vec<String> {
     let rows: Vec<MarkRow> = device.ask(&ListMarks).unwrap();
     let ours = rows
         .into_iter()

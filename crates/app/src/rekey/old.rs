@@ -5,12 +5,13 @@ use std::collections::BTreeSet;
 
 use wa_api::{ApiError, RekeyStatus, RemoteKind};
 use wa_sync::{FORMAT_DIR, FORMAT3_DIR, Remote, Scope, SyncError, SyncState, Versioned};
-use wa_vault::{Format, HEADER_FILE, Header, Moved, Vault, fsx};
+use wa_vault::{Format, HEADER_FILE, Header, Moved, Vault};
 
-use super::images;
-use super::{journal, place, status};
+mod here;
+
+use super::{images, journal, place, status, text};
 use crate::error::AppError;
-use crate::paths::{Paths, Slot};
+use crate::paths::Paths;
 use crate::session::SessionManager;
 use crate::session::follow::{PAGES_DONE, STALE};
 use crate::sync::rekeyed::{self, generation};
@@ -55,12 +56,13 @@ pub(crate) fn after_round(manager: &SessionManager, remote: &mut dyn Remote) -> 
 
 /// `rekey.remove_old`: removes every older generation's files from the sync place (their
 /// stubs stay, so older versions still stop) and this device's older copies. `confirmed`
-/// lists the lost images the writer confirmed; `rekey.remove_old` passes none.
+/// lists what is lost and the writer confirmed (images, pins, pages, other records);
+/// `rekey.remove_old` passes none.
 ///
 /// # Errors
 /// Refused before the re-key is complete here, while what this device wrote under an old
 /// key waits to be brought over, while a device in the list has not followed, or while an
-/// image is kept aside, missing, or lost and not confirmed ([`images::check`]).
+/// record is kept aside, missing, or lost and not confirmed ([`images::check`], [`text`]).
 pub(crate) fn remove_old(
     manager: &SessionManager,
     confirmed: &[String],
@@ -90,7 +92,11 @@ pub(crate) fn remove_old(
             .take()
             .ok_or_else(|| AppError::invalid("sync must work to remove the old folder"))?;
         let checked = images::bring_across(manager, paths, &older)
-            .and_then(|()| images::check(manager, paths, &older, Some(&mut *remote), confirmed));
+            .and_then(|()| text::settle(manager, paths, &older, true))
+            .and_then(|lost| {
+                let told = (lost, confirmed);
+                images::check(manager, paths, &older, Some(&mut *remote), told)
+            });
         let removed = checked.and_then(|()| {
             let gone = images::removed(manager)?;
             remove_there(paths, &mut *remote, &older, (confirmed, &gone))
@@ -99,10 +105,11 @@ pub(crate) fn remove_old(
         removed?;
     } else {
         images::bring_across(manager, paths, &older)?;
-        images::check(manager, paths, &older, None, confirmed)?;
+        let lost = text::settle(manager, paths, &older, false)?;
+        images::check(manager, paths, &older, None, (lost, confirmed))?;
     }
     for slot in &older {
-        remove_here(slot)?;
+        here::remove(slot)?;
     }
     log::info!("the older key generations' folders were removed");
     Ok(status(manager))
@@ -216,35 +223,4 @@ fn moved_there(remote: &mut dyn Remote, current: &Header) -> Result<Vec<Scope>, 
         path = then;
     }
     Ok(found)
-}
-
-/// Removes this device's copy in the older slot `slot`; `v3/local/` itself stays, as it
-/// holds the marker of the slot in use.
-fn remove_here(slot: &Paths) -> Result<(), AppError> {
-    if let Slot::Later(_) = slot.slot() {
-        return gone(&slot.format());
-    }
-    for dir in [slot.vault(), slot.kept()] {
-        gone(&dir)?;
-    }
-    let files = [
-        slot.sync_state(),
-        wa_sync::blob_cache_path(slot.sync_state()),
-        slot.dropbox_secret(),
-        slot.biometric(),
-    ];
-    for file in files
-        .into_iter()
-        .chain([slot.local().join(STALE), slot.local().join(PAGES_DONE)])
-    {
-        fsx::remove_optional(&file)?;
-    }
-    Ok(())
-}
-
-fn gone(dir: &std::path::Path) -> Result<(), AppError> {
-    match std::fs::remove_dir_all(dir) {
-        Err(err) if err.kind() != std::io::ErrorKind::NotFound => Err(err.into()),
-        _done => Ok(()),
-    }
 }

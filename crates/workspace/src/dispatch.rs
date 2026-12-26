@@ -137,7 +137,9 @@ fn mark_calls(cx: &mut Ctx<'_>, request: &Request) -> Result<Value, ApiError> {
         SetMarkDone::NAME => run(request, |c: SetMarkDone| marks::done(cx, &c)),
         DeleteMark::NAME => run(request, |c: DeleteMark| marks::delete(cx, c.id)),
         ListDevices::NAME => run(request, |ListDevices| Ok(devices::list(cx.state))),
-        LockOthers::NAME => run(request, |LockOthers| devices::lock_others(cx)),
+        LockOthers::NAME => run(request, |call: LockOthers| {
+            devices::lock_others(cx, call.for_passphrase)
+        }),
         _ => map_calls(cx, request),
     }
 }

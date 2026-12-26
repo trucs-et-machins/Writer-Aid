@@ -93,7 +93,8 @@ pub use pins::{
 pub use progress::{GetBridge, SetBridge, SetLastOpen, WeekStats, WordTotal};
 pub use rekey::{
     CancelRekey, ChangePassphrase, ConfirmNewWords, ConfirmRemoveOldVault, GetNewWords, GetRekey,
-    LostImage, RekeyStatus, RekeyStep, RemoveOldRefusal, RemoveOldVault, ResumeRekey, StartRekey,
+    KeepOnlyMine, LeftOut, LostImage, LostKind, RekeyStatus, RekeyStep, RemoveOldRefusal,
+    RemoveOldVault, ResumeRekey, StartRekey,
 };
 pub use relations::{
     AllRelations, ListRelations, RelationDraft, RelationGroup, RelationRow, RemoveRelation,

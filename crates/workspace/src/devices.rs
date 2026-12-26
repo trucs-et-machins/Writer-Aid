@@ -7,8 +7,8 @@ use core::fmt;
 
 use wa_api::{ApiError, DeviceList, DeviceRow, LockAnswer};
 use wa_domain::{
-    DeviceState, Extra, LockAck, LockDue, LockOrder, LockRequest, VaultId, answered, lock_due,
-    next_lock_epoch,
+    DeviceState, Extra, FOR_PASSPHRASE, LockAck, LockDue, LockOrder, LockRequest, VaultId,
+    answered, lock_due, next_lock_epoch,
 };
 
 use crate::ctx::Ctx;
@@ -40,14 +40,16 @@ pub(crate) fn list(state: &State) -> DeviceList {
     }
 }
 
-/// Asks every other device to lock, above every request and answer seen.
-pub(crate) fn lock_others(cx: &mut Ctx<'_>) -> Result<DeviceList, ApiError> {
+/// Asks every other device to lock, above every request and answer seen, and says whether it is
+/// for a passphrase change.
+pub(crate) fn lock_others(cx: &mut Ctx<'_>, for_passphrase: bool) -> Result<DeviceList, ApiError> {
     let epoch = next_lock_epoch(cx.state.devices.values());
     let at = cx.now;
     cx.update_device(|device| {
         device.lock_request = Some(LockRequest {
             epoch,
             at,
+            purpose: for_passphrase.then(|| FOR_PASSPHRASE.to_owned()),
             extra: Extra::new(),
         });
     })?;
@@ -98,7 +100,7 @@ impl<S: Store> Devices<'_, S> {
     /// Fails if the store refuses the write.
     #[cfg(feature = "demo")]
     pub fn demo_asked(&mut self, now: wa_domain::Timestamp) -> Result<(), ApiError> {
-        lock_others(&mut self.workspace.cx(now))?;
+        lock_others(&mut self.workspace.cx(now), false)?;
         let asked = wa_domain::request_order(&self.workspace.state.my_device());
         let phone = self
             .workspace

@@ -13,8 +13,8 @@ use crate::pictures::PictureFact;
 use crate::pins::Pins;
 use crate::relations::Relations;
 use crate::state::State;
-use crate::store::Store;
-use crate::{dispatch, hooks, seed};
+use crate::store::{Store, StoreError};
+use crate::{dispatch, hooks, rescue, seed};
 
 /// The decrypted vault in memory: answers calls and writes every change to its [`Store`].
 ///
@@ -25,6 +25,15 @@ pub struct Workspace<S> {
 }
 
 impl<S: Store> Workspace<S> {
+    /// Saves again, from memory, the object stored as `<folder>/<id>.wa`, because its file was
+    /// damaged while the vault was open. False if the workspace holds nothing by that name.
+    ///
+    /// # Errors
+    /// Fails if the store refuses the write.
+    pub fn write_again(&mut self, folder: &str, id: [u8; 16]) -> Result<bool, StoreError> {
+        rescue::write_again(&self.state, &mut self.store, folder, id)
+    }
+
     /// Replaces what the app knows of the pictures (state and size); the bytes stay in the app.
     pub fn set_pictures(&mut self, pictures: impl IntoIterator<Item = (ImageId, PictureFact)>) {
         self.state.pictures = pictures.into_iter().collect();

@@ -14,22 +14,25 @@ mod journal;
 mod old;
 mod place;
 mod run;
+mod stage;
+mod text;
 mod words;
 
 use serde_json::Value;
 use wa_api::{
     ApiError, Call, CancelRekey, ChangePassphrase, ConfirmNewWords, ConfirmRemoveOldVault,
-    GetNewWords, GetRekey, RekeyStatus, RekeyStep, RemoveOldVault, Request, ResumeRekey,
-    StartRekey,
+    GetNewWords, GetRekey, KeepOnlyMine, RekeyStatus, RekeyStep, RemoveOldVault, Request,
+    ResumeRekey, StartRekey,
 };
 use wa_vault::Format;
 
-pub(crate) use self::change::change_passphrase;
+pub(crate) use self::change::{change_passphrase, keep_only_mine};
 pub(crate) use self::old::{after_round, remove_old};
 pub(crate) use self::place::LOST;
 pub(crate) use self::run::{cancel, resume, start};
 pub(crate) use self::words::{confirm, words};
 use crate::session::{SessionManager, reply, secret};
+use crate::sync::rekeyed;
 
 /// The first part of every call [`handle`] answers.
 pub(crate) const PREFIX: &str = "rekey.";
@@ -40,6 +43,7 @@ pub(crate) fn handle(manager: &SessionManager, request: Request) -> Result<Value
         StartRekey::NAME => secret(request, |c| start(manager, c)),
         ResumeRekey::NAME => secret(request, |c| resume(manager, c)),
         ChangePassphrase::NAME => secret(request, |c| change_passphrase(manager, c)),
+        KeepOnlyMine::NAME => secret(request, |c| keep_only_mine(manager, c)),
         ConfirmNewWords::NAME => secret(request, |c| confirm(manager, c)),
         GetRekey::NAME => reply(&request, |GetRekey| Ok(status(manager))),
         GetNewWords::NAME => words(manager),
@@ -92,6 +96,12 @@ pub(crate) fn status(manager: &SessionManager) -> RekeyStatus {
         old_folder: !paths.older().is_empty(),
         skipped_images: journal.as_ref().map_or(0, |journal| {
             u32::try_from(journal.skipped.len()).unwrap_or(u32::MAX)
+        }),
+        left_out: journal
+            .as_ref()
+            .map_or_default(|journal| stage::counts(&journal.left_out)),
+        passphrases: rekeyed::local_header(paths).map_or(0, |header| {
+            u32::try_from(header.passphrases()).unwrap_or(u32::MAX)
         }),
     }
 }

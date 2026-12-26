@@ -80,6 +80,7 @@ fn status(demo: &Demo) -> SessionStatus {
         device_name: "Browser demo".to_owned(),
         sync: has_remote.then(|| demo.sync.clone()),
         lock_asked_by: None,
+        lock_for_passphrase: false,
         rekeyed: rekeyed_preview(),
     }
 }

@@ -46,6 +46,7 @@ pub(crate) fn shared_listing(
 
 /// Refuses with a typed reason while an image is not safe to lose; otherwise leaves every
 /// file as it is. `remote` is the sync place, taken for the re-key; `None` without one.
+/// `text` is what else is lost ([`super::text`]), to confirm in the same list.
 ///
 /// # Errors
 /// [`ApiError::RemoveOld`] with the reason; I/O errors; an older folder that cannot be read.
@@ -54,18 +55,18 @@ pub(crate) fn check(
     paths: &Paths,
     older: &[Paths],
     remote: Option<&mut dyn Remote>,
-    confirmed: &[String],
+    (mut lost, confirmed): (Vec<LostImage>, &[String]),
 ) -> Result<(), AppError> {
     let mut known = survey(manager, paths, older)?;
     known.extend(pin_check::survey(manager, paths, older)?);
     if known.is_empty() {
-        return Ok(());
+        return confirm(paths, lost, confirmed);
     }
     let shared = match remote {
         Some(remote) => Some(shared_listing(remote, paths)?),
         None => None,
     };
-    let (mut waiting, mut lost) = (0_u32, Vec::new());
+    let mut waiting = 0_u32;
     for item in known {
         let there = shared.as_deref().map(|listed| listed_here(listed, &item));
         match verdict((item.here, there), item.old_copy) {
@@ -108,7 +109,7 @@ fn confirm(paths: &Paths, lost: Vec<LostImage>, confirmed: &[String]) -> Result<
     Err(refusal(RemoveOldRefusal::LostImages { images: pending }))
 }
 
-const fn refusal(reason: RemoveOldRefusal) -> AppError {
+pub(super) const fn refusal(reason: RemoveOldRefusal) -> AppError {
     AppError::Api(ApiError::RemoveOld(reason))
 }
 
@@ -147,19 +148,6 @@ pub(crate) fn refuse_unplaced(
         Ok(count) if count > 0 => Err(refusal(RemoveOldRefusal::NotCopied { count })),
         _ => Ok(()),
     }
-}
-
-/// The ids, as text, of the images a re-key left out; logs only their count.
-pub(crate) fn skipped_ids(raw: &[[u8; 16]]) -> Vec<String> {
-    if !raw.is_empty() {
-        log::warn!(
-            "re-key left {} image(s) out: damaged or missing here",
-            raw.len()
-        );
-    }
-    raw.iter()
-        .map(|id| Id::<()>::from_bytes(*id).to_string())
-        .collect()
 }
 
 /// The id of an image file of the place, from `attachments/<id>.wa` or `blobs/<id>.wa`.

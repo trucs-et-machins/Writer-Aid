@@ -6,7 +6,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use wa_api::{ApiError, LostImage};
+use wa_api::{ApiError, LostImage, LostKind};
 use wa_domain::{Id, PinRecord};
 use wa_vault::{ObjectKind, Vault, read_kept, read_stored, stored_ids};
 
@@ -61,7 +61,7 @@ pub(super) fn survey(
                 id: Id::<()>::from_bytes(id).to_string(),
                 bytes: 0,
                 name: None,
-                pin: true,
+                kind: LostKind::Pin,
             },
             here,
             old_copy,
