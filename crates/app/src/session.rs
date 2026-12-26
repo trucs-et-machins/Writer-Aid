@@ -13,6 +13,7 @@ pub(crate) mod picked;
 pub(crate) mod picture_purge;
 pub(crate) mod pins;
 mod reply;
+pub(crate) mod rescue;
 mod state;
 mod unlocked;
 pub(crate) mod vault;

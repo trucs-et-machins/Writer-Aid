@@ -26,7 +26,8 @@ use crate::paths::Paths;
 pub(crate) fn answer(manager: &SessionManager, request: &Request) -> Result<Value, ApiError> {
     let now = manager.clock.now();
     let mut inner = manager.lock();
-    let synced = inner.remote.kind != RemoteKind::None;
+    let at_once = inner.remote.kind == RemoteKind::None && !pages_owed(&manager.paths);
+    let ready = at_once.then(|| pictures_owed(&manager.paths));
     on_vault(&mut inner, now, |open| {
         let offered = offered(open, request)?;
         let reply = if request.name == DiscardImage::NAME {
@@ -34,7 +35,7 @@ pub(crate) fn answer(manager: &SessionManager, request: &Request) -> Result<Valu
         } else {
             open.workspace.handle(request, now)?
         };
-        release(open, now, &offered, synced);
+        release(open, now, &offered, ready);
         Ok(reply)
     })
 }
@@ -44,7 +45,7 @@ pub(crate) fn retry(inner: &mut Inner, paths: &Paths, now: Timestamp) {
     if pages_owed(paths) {
         return;
     }
-    let owed = paths.local().join(STALE).is_file();
+    let owed = pictures_owed(paths);
     // With no open vault there is nothing to purge: the queue waits in its file.
     let _closed = on_vault(inner, now, |open| {
         let waiting = open.purges.waiting();
@@ -58,7 +59,7 @@ pub(crate) fn after_round(inner: &mut Inner, paths: &Paths, now: Timestamp) {
     if pages_owed(paths) {
         return;
     }
-    let owed = paths.local().join(STALE).is_file();
+    let owed = pictures_owed(paths);
     // With no open vault there is nothing to purge: the queue waits in its file.
     let _closed = on_vault(inner, now, |open| {
         let ready = open.purges.take_armed();
@@ -71,6 +72,11 @@ pub(crate) fn after_round(inner: &mut Inner, paths: &Paths, now: Timestamp) {
 fn pages_owed(paths: &Paths) -> bool {
     let local = paths.local();
     local.join(STALE).is_file() && !local.join(PAGES_DONE).is_file()
+}
+
+/// Whether pictures of an older key generation may still come over.
+fn pictures_owed(paths: &Paths) -> bool {
+    paths.local().join(STALE).is_file()
 }
 
 /// The pictures a call may release: those of the purged pages, the picture a call replaces or
@@ -97,17 +103,18 @@ fn offered(open: &Unlocked, request: &Request) -> Result<Vec<ImageId>, ApiError>
     }
 }
 
-/// Queues the offered pictures no page names; without sync, purges everything queued at once.
-fn release(open: &mut Unlocked, now: Timestamp, offered: &[ImageId], synced: bool) {
+/// Queues the offered pictures no page names. When nothing has to be waited for, `ready` says
+/// whether pictures are still owed, and everything queued is purged at once.
+fn release(open: &mut Unlocked, now: Timestamp, offered: &[ImageId], ready: Option<bool>) {
     let unused = offered
         .iter()
         .filter(|image| open.workspace.picture_uses(**image) == 0)
         .map(|image| *image.as_bytes())
         .collect::<Vec<_>>();
     open.purges.add(unused);
-    if !synced {
+    if let Some(owed) = ready {
         let waiting = open.purges.waiting();
-        purge_ready(open, now, &waiting, false);
+        purge_ready(open, now, &waiting, owed);
     }
 }
 

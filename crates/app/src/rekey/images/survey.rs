@@ -99,6 +99,7 @@ fn unknown_image(id: [u8; 16]) -> LostImage {
         id: Id::<()>::from_bytes(id).to_string(),
         bytes: 0,
         name: None,
+        older: false,
         kind: LostKind::Picture,
     }
 }
@@ -119,6 +120,7 @@ fn image_of(old: &Vault, id: &[u8; 16]) -> Result<Option<LostImage>, AppError> {
         id: object.to_string(),
         bytes,
         name,
+        older: false,
         kind: LostKind::Picture,
     }))
 }

@@ -1,15 +1,17 @@
 //! The pages and other records `rekey.remove_old` must not lose in silence (WB-72): everything
 //! but images and pins, which [`images`](super::images) checks.
 //!
-//! What an older folder still opens and the vault in use does not is written into the vault in
-//! use first. What opens nowhere is listed for the writer to confirm, by id: a damaged file
-//! tells no title. A version set aside in an older `kept/` counts like a file of the folder.
+//! What the vault in use does not open is saved again from memory first, else brought over from
+//! the newest older folder that opens it. When a newer file of it is damaged, that is an older
+//! version: it is listed for the writer to confirm before it comes back, as is what opens
+//! nowhere, by id: a damaged file tells no title. A version set aside in an older `kept/` counts like a file of the folder.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use wa_api::{ApiError, LostImage, LostKind, RemoveOldRefusal};
 use wa_domain::Id;
+use wa_sync::{RemoteEntry, SyncState};
 use wa_vault::{ObjectKind, Vault, VaultError, open_previous, read_kept, read_stored};
 
 use super::images::refusal;
@@ -17,7 +19,7 @@ use crate::error::AppError;
 use crate::load::Object;
 use crate::paths::{Paths, free_damaged_name};
 use crate::session::follow::{kept_object, listed};
-use crate::session::{SessionManager, Unlocked};
+use crate::session::{SessionManager, Unlocked, rescue};
 
 /// The kinds checked here.
 const KINDS: [ObjectKind; 5] = [
@@ -28,49 +30,115 @@ const KINDS: [ObjectKind; 5] = [
     ObjectKind::Mark,
 ];
 
-/// Brings across what only the `older` folders open, and answers what opens nowhere.
+/// What [`settle`] found and did.
+#[derive(Default)]
+struct Found {
+    /// Records with a damaged file newer than any that opens.
+    damaged: BTreeSet<[u8; 16]>,
+    /// What the writer confirms.
+    lost: BTreeMap<[u8; 16], LostImage>,
+    /// Records written into the vault in use.
+    brought: u32,
+}
+
+/// Brings across what only the `older` folders open, newest first, and answers what the writer
+/// has to confirm: what opens nowhere, and what only comes back in an older version, which is
+/// not touched before it is in `confirmed`.
 ///
 /// # Errors
 /// [`RemoveOldRefusal::NotCopied`] when something was brought across and the place (`synced`)
 /// has yet to receive it; a file or folder the disk refuses.
 pub(super) fn settle(
     manager: &SessionManager,
-    paths: &Paths,
     older: &[Paths],
     synced: bool,
+    confirmed: &[String],
 ) -> Result<Vec<LostImage>, AppError> {
     let now = manager.clock.now();
     let mut guard = manager.lock();
     let inner = &mut *guard;
     let open = inner.session.unlocked_mut().ok_or(ApiError::Locked)?;
-    let mut lost: BTreeMap<[u8; 16], LostImage> = BTreeMap::new();
-    let mut brought = 0_u32;
+    let mut found = Found::default();
     for slot in older {
         let old = opened(open.vault(), slot)?;
         for (object, file) in files(slot)? {
-            if opens(open.vault(), object)? {
-                continue;
-            }
-            match read_old(old.as_ref(), object, &file)? {
-                Some(plain) => {
-                    restore(open, paths, object, &plain)?;
-                    lost.remove(&object.id);
-                    brought = brought.saturating_add(1);
-                },
-                None => {
-                    lost.insert(object.id, entry(object, &file));
-                },
+            if !opens(open.vault(), object)? {
+                let paths = (&manager.paths, file.as_path());
+                one(open, paths, (old.as_ref(), object), confirmed, &mut found)?;
             }
         }
     }
-    if brought > 0 {
-        log::warn!("{brought} records were brought over from an older folder");
+    if found.brought > 0 {
+        log::warn!("{} records were brought over", found.brought);
         inner.sync.last_write = Some(now);
         if synced {
-            return Err(refusal(RemoveOldRefusal::NotCopied { count: brought }));
+            let count = found.brought;
+            return Err(refusal(RemoveOldRefusal::NotCopied { count }));
         }
     }
-    Ok(lost.into_values().collect())
+    Ok(found.lost.into_values().collect())
+}
+
+/// Settles one record the vault in use does not open: from memory, which is newer than any
+/// older folder, else from `file` of the older vault.
+fn one(
+    open: &mut Unlocked,
+    (paths, file): (&Paths, &Path),
+    (old, object): (Option<&Vault>, Object),
+    confirmed: &[String],
+    found: &mut Found,
+) -> Result<(), AppError> {
+    if rescue::again(open, &[object]) > 0 {
+        found.brought += 1;
+        return Ok(());
+    }
+    if open
+        .vault()
+        .holds_file(object.kind, &Id::<()>::from_bytes(object.id))
+    {
+        found.damaged.insert(object.id);
+    }
+    let Some(plain) = read_old(old, object, file)? else {
+        found.damaged.insert(object.id);
+        found
+            .lost
+            .entry(object.id)
+            .or_insert_with(|| entry(object, file, false));
+        return Ok(());
+    };
+    if found.damaged.contains(&object.id) {
+        let listed = entry(object, file, true);
+        let agreed = confirmed.contains(&listed.id);
+        found.lost.insert(object.id, listed);
+        if !agreed {
+            return Ok(());
+        }
+    }
+    restore(open, paths, object, &plain)?;
+    found.brought += 1;
+    Ok(())
+}
+
+/// Refuses while a record that opens here, and that an older folder of the place still lists in
+/// `going`, was never agreed with the new folder of the place.
+///
+/// # Errors
+/// [`RemoveOldRefusal::NotCopied`] with the count; a sync state that does not read.
+pub(super) fn refuse_unsent(paths: &Paths, going: &[Vec<RemoteEntry>]) -> Result<(), AppError> {
+    let state = SyncState::load(paths.sync_state())?;
+    let waiting: BTreeSet<&str> = going
+        .iter()
+        .flatten()
+        .map(|entry| entry.path.as_str())
+        .filter(|path| Object::parse(path).is_some_and(|object| KINDS.contains(&object.kind)))
+        .filter(|path| paths.vault().join(path).is_file() && !state.knows(path))
+        .collect();
+    match u32::try_from(waiting.len()) {
+        Ok(0) => Ok(()),
+        count => Err(refusal(RemoveOldRefusal::NotCopied {
+            count: count.unwrap_or(u32::MAX),
+        })),
+    }
 }
 
 /// The older generation in `slot`, or `None` when the vault in use has no key for it (one that
@@ -143,16 +211,20 @@ fn restore(
     }
     open.vault().write(object.kind, &id, plain)?;
     open.workspace.store_mut().count_writes(1);
-    open.fold(object);
+    if !open.fold(object) {
+        return Err(VaultError::Damaged.into());
+    }
     Ok(())
 }
 
-/// How the refusal lists `object`, whose damaged file is `file`.
-fn entry(object: Object, file: &Path) -> LostImage {
+/// How the refusal lists `object`, whose file is `file`; `older` when an older version of it can
+/// come back.
+fn entry(object: Object, file: &Path, older: bool) -> LostImage {
     LostImage {
         id: Id::<()>::from_bytes(object.id).to_string(),
         bytes: std::fs::metadata(file).map_or(0, |meta| meta.len()),
         name: None,
+        older,
         kind: if object.kind == ObjectKind::Page {
             LostKind::Page
         } else {

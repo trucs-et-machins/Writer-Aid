@@ -18,12 +18,14 @@ fn lost_images(value: &str) -> Option<Vec<LostImage>> {
         id: id.to_owned(),
         bytes,
         name: name.map(str::to_owned),
+        older: false,
         kind: LostKind::Picture,
     };
     let pin = |id: &str| LostImage {
         id: id.to_owned(),
         bytes: 0,
         name: None,
+        older: false,
         kind: LostKind::Pin,
     };
     match value {
@@ -38,6 +40,11 @@ fn lost_images(value: &str) -> Option<Vec<LostImage>> {
             LostImage {
                 kind: LostKind::Page,
                 ..pin("lost-8")
+            },
+            LostImage {
+                kind: LostKind::Page,
+                older: true,
+                ..pin("lost-9")
             },
         ]),
         _ => None,

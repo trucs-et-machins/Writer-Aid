@@ -35,7 +35,8 @@ pub(crate) fn change_passphrase(
 ///
 /// It is a change to the same passphrase: the kept one gets a slot of its own making. Only
 /// retiring the others would let two devices that each keep their own at once retire each
-/// other's slot, and lock the writer out. The strength rule is not asked again.
+/// other's slot, and lock the writer out. The strength rule is not asked again. It syncs first,
+/// so a passphrase another device retired meanwhile is refused, not kept.
 ///
 /// # Errors
 /// As [`change_passphrase`].
@@ -44,6 +45,9 @@ pub(crate) fn keep_only_mine(
     call: KeepOnlyMine,
 ) -> Result<RekeyStatus, AppError> {
     let current = SecretString::from(call.current);
+    if manager.lock().remote.kind != RemoteKind::None {
+        sync::sync_now(manager);
+    }
     if status(manager).passphrases == 1 {
         Vault::unlock(&manager.paths.vault(), &current)?;
         return Ok(status(manager));

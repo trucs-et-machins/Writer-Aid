@@ -16,10 +16,10 @@ use super::super::remote::Cloud;
 use super::flow::{confirm, lock_others, start, three};
 use super::{NEW, sync};
 
-const TEXT: &str = "A synthetic page that must not go missing.";
+pub(super) const TEXT: &str = "A synthetic page that must not go missing.";
 
 /// The vault path of the page the tests damage.
-fn page_file() -> String {
+pub(super) fn page_file() -> String {
     format!("pages/{}.wa", demo_page_id(PAGE))
 }
 
@@ -31,7 +31,7 @@ fn damage_locked(device: &Device) {
 }
 
 /// A device alone, with the page saved; the demo's own devices, which never follow, are gone.
-fn alone() -> Device {
+pub(super) fn alone() -> Device {
     let (device, _words) = Device::created();
     device.ask(&wa_api::LockVault).unwrap();
     fs::remove_dir_all(device.vault_dir().join("devices")).unwrap();
@@ -124,19 +124,6 @@ fn a_page_only_another_device_still_holds_comes_back_as_itself() {
         );
     }
     assert!(!laptop.ask(&RemoveOldVault).unwrap().old_folder, "not lost");
-}
-
-#[test]
-fn removal_brings_back_a_page_only_the_old_folder_still_opens() {
-    let device = alone();
-    start(&device).unwrap();
-    confirm(&device);
-    let new = device.vault_dir().join(page_file());
-    fsx::write_atomic(&new, b"damaged").unwrap();
-    assert!(!device.ask(&RemoveOldVault).unwrap().old_folder);
-    device.ask(&wa_api::LockVault).unwrap();
-    unlock(&device, NEW).unwrap();
-    assert_eq!(body(&device, PAGE), TEXT, "read from the older folder");
 }
 
 #[test]

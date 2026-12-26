@@ -77,10 +77,12 @@ pub(crate) fn remove_old(
             "what this device wrote under the old key is not brought over yet: sync first",
         ));
     }
-    refuse_behind(manager)?;
+    let remote_set = manager.lock().remote.kind != RemoteKind::None;
+    if remote_set {
+        refuse_behind(manager)?;
+    }
     keep_captures(manager)?;
     let older = paths.older();
-    let remote_set = manager.lock().remote.kind != RemoteKind::None;
     if remote_set {
         let status = crate::sync::round(manager, &rounds);
         if status.phase != wa_api::SyncPhase::Idle {
@@ -92,7 +94,7 @@ pub(crate) fn remove_old(
             .take()
             .ok_or_else(|| AppError::invalid("sync must work to remove the old folder"))?;
         let checked = images::bring_across(manager, paths, &older)
-            .and_then(|()| text::settle(manager, paths, &older, true))
+            .and_then(|()| text::settle(manager, &older, true, confirmed))
             .and_then(|lost| {
                 let told = (lost, confirmed);
                 images::check(manager, paths, &older, Some(&mut *remote), told)
@@ -105,7 +107,7 @@ pub(crate) fn remove_old(
         removed?;
     } else {
         images::bring_across(manager, paths, &older)?;
-        let lost = text::settle(manager, paths, &older, false)?;
+        let lost = text::settle(manager, &older, false, confirmed)?;
         images::check(manager, paths, &older, None, (lost, confirmed))?;
     }
     for slot in &older {
@@ -122,7 +124,8 @@ fn keep_captures(manager: &SessionManager) -> Result<(), AppError> {
     crate::sealed::handover::to_current(open.vault(), &manager.paths)
 }
 
-/// Refuses while a device in the list has not followed the re-key.
+/// Refuses while a device in the list has not followed the re-key. Without a sync place none can,
+/// and only this device's own copy goes.
 fn refuse_behind(manager: &SessionManager) -> Result<(), AppError> {
     let mut inner = manager.lock();
     let open = inner.session.unlocked_mut().ok_or(ApiError::Locked)?;
@@ -169,6 +172,7 @@ fn remove_there(
         listings.push(Versioned::scoped(&mut *remote, scope.clone()).list()?);
     }
     images::refuse_unplaced(paths, remote, &listings, confirmed, gone)?;
+    text::refuse_unsent(paths, &listings)?;
     for (scope, listed) in moved.into_iter().zip(listings) {
         let mut old = Versioned::scoped(&mut *remote, scope);
         for entry in listed {

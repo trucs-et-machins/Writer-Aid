@@ -166,6 +166,9 @@ pub struct LostImage {
     pub bytes: u64,
     /// Its name, only when the metadata can be read.
     pub name: Option<String>,
+    /// Its newest version is lost, but an older one comes back once this is confirmed.
+    #[serde(default)]
+    pub older: bool,
     /// What it is.
     #[serde(default)]
     pub kind: LostKind,

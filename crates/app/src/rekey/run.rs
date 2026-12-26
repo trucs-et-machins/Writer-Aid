@@ -17,7 +17,7 @@ use crate::paths::Slot;
 use crate::sealed;
 use crate::session::follow::{STALE, carry_secret};
 use crate::session::vault::{open, strong};
-use crate::session::{SessionManager, emit_session};
+use crate::session::{SessionManager, emit_session, rescue};
 use crate::sync::{self, rekeyed};
 
 /// `rekey.start`: checks the current passphrase, sends what waits, stages the new vault and
@@ -40,8 +40,11 @@ pub(crate) fn start(manager: &SessionManager, call: StartRekey) -> Result<RekeyS
         return Err(AppError::invalid(place::LOST));
     }
     let old = Arc::new(Vault::unlock(&paths.vault(), &current)?);
+    if let Some(open) = manager.lock().session.unlocked_mut() {
+        rescue::all(open)?;
+    }
     send_first(manager, &rounds)?;
-    let journal = stage::make(manager, &old, &new, &rounds)?;
+    let journal = stage::make(manager, &old, &new)?;
     journal::save(paths, &journal)?;
     log::info!("re-key staged: {} files to send", journal.total);
     finish(manager, &old, &new)
@@ -206,16 +209,14 @@ fn take_remote(
     }
 }
 
-/// Sends every write that waits, so the stage holds them all. A round can itself leave a write
-/// (a picture purged once everything arrived), so a second one sends that. An image the place
-/// refuses does not stop the re-key: the stage holds it too, and a later sync sends it.
+/// Sends every write that waits and takes in the others', so the stage holds them all. A round
+/// can itself leave a write (a picture purged once everything arrived), so a second one sends
+/// that. A file that is damaged or refused in the place does not stop the re-key: the stage
+/// holds this device's copy, and goes to a folder of its own.
 ///
 /// # Errors
-/// Refused while a write could not be sent.
-pub(super) fn send_first(
-    manager: &SessionManager,
-    rounds: &MutexGuard<'_, ()>,
-) -> Result<(), AppError> {
+/// Refused while the round fails, or left files for later.
+fn send_first(manager: &SessionManager, rounds: &MutexGuard<'_, ()>) -> Result<(), AppError> {
     if manager.lock().remote.kind == RemoteKind::None {
         return Ok(());
     }
@@ -224,7 +225,8 @@ pub(super) fn send_first(
     if status.phase == wa_api::SyncPhase::Idle && waiting() > 0 {
         status = sync::round(manager, rounds);
     }
-    if status.phase != wa_api::SyncPhase::Idle || waiting() > 0 {
+    let waits = waiting() > 0 && status.failed_files.is_empty();
+    if status.phase != wa_api::SyncPhase::Idle || waits || manager.lock().sync.delayed {
         return Err(AppError::invalid(
             "your last changes could not be sent yet. Connect, let sync finish, then start again",
         ));

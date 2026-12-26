@@ -30,14 +30,15 @@ impl Object {
     /// The object a vault path names, if it names one.
     pub(crate) fn parse(path: &str) -> Option<Self> {
         let (folder, file) = path.split_once('/')?;
-        let kind = ObjectKind::SYNCED
-            .into_iter()
-            .find(|kind| kind.folder() == Some(folder))?;
         let id = Id::<()>::parse(file.strip_suffix(".wa")?).ok()?;
-        Some(Self {
-            kind,
-            id: *id.as_bytes(),
-        })
+        Self::of(folder, *id.as_bytes())
+    }
+
+    /// The object `id` of the vault folder `folder`.
+    pub(crate) fn of(folder: &str, id: [u8; 16]) -> Option<Self> {
+        let mut kinds = ObjectKind::SYNCED.into_iter();
+        let found = kinds.find(|kind| kind.folder() == Some(folder));
+        found.map(|kind| Self { kind, id })
     }
 
     /// The folder and id, as a map key.
@@ -93,8 +94,7 @@ pub(crate) fn read<T: DeserializeOwned + Serialize>(
     }
 }
 
-/// Everything the vault holds, the lineage of each version, and how many files could not
-/// be read.
+/// Everything the vault holds, the lineage of each version, and the files not read.
 pub(crate) struct All {
     /// The records.
     pub(crate) loaded: Loaded,
