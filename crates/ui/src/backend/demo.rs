@@ -13,6 +13,7 @@
 //! Any non-empty passphrase unlocks. Nothing leaves the tab.
 
 pub mod device;
+pub mod export;
 pub mod fingerprint;
 pub mod picture;
 pub mod rekey;
@@ -71,6 +72,9 @@ pub fn send(request: &Request) -> LocalFuture<Result<Value, ApiError>> {
             .handle(request, now)
     })))
 }
+
+/// Said before the words of a written export: the demo writes no files.
+pub const EXPORT_NOTE: &str = "Demo: no files were written. In the app: ";
 
 /// The browser demo has no native folder picker.
 pub const fn has_folder_picker() -> bool {

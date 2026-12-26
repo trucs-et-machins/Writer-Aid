@@ -6,10 +6,11 @@ use leptos::prelude::{
     view,
 };
 use leptos::task::spawn_local;
-use wa_api::ExportToFolder;
+use wa_api::{ApiError, BackupCheck};
+use wa_domain::ExportScope;
 
 use super::gate::{Export, Write};
-use super::words::export_words;
+use super::words::{check_warning, written_words};
 use crate::components::{Button, ButtonStyle, Dialog};
 use crate::state::{AppState, use_app};
 
@@ -22,6 +23,48 @@ pub struct Waiting {
     pub open: RwSignal<bool>,
 }
 
+impl Waiting {
+    /// Takes the check's reply for the export of `scope` into `path`: the write to send now, or
+    /// `None` once the question is open. A failed check writes and asks nothing.
+    ///
+    /// # Errors
+    /// The check's own error.
+    pub fn answered(
+        self,
+        path: String,
+        scope: ExportScope,
+        check: Result<BackupCheck, ApiError>,
+    ) -> Result<Option<Write>, ApiError> {
+        let check = check?;
+        let write = Write {
+            path,
+            scope,
+            pins: check.pins,
+        };
+        let released = self
+            .export
+            .try_update(|gate| gate.checked(write, check_warning(check)))
+            .flatten();
+        if released.is_none() {
+            self.open.set(true);
+        }
+        Ok(released)
+    }
+
+    /// "Export anyway": closes the question; the waiting write, only the first time.
+    pub fn yes(self) -> Option<Write> {
+        let write = self.export.try_update(Export::confirm).flatten();
+        self.open.set(false);
+        write
+    }
+
+    /// Cancel: closes the question and drops the write.
+    pub fn no(self) {
+        self.export.update(Export::cancel);
+        self.open.set(false);
+    }
+}
+
 /// The question that holds an export until the writer answers.
 #[component]
 pub fn WaitingExport(
@@ -31,16 +74,11 @@ pub fn WaitingExport(
     let app = use_app();
     let Waiting { export, open } = waiting;
     let yes = move |_| {
-        let write = export.try_update(Export::confirm).flatten();
-        open.set(false);
-        if let Some(write) = write {
+        if let Some(write) = waiting.yes() {
             write_files(app, write);
         }
     };
-    let cancel = move |_| {
-        export.update(Export::cancel);
-        open.set(false);
-    };
+    let cancel = move |_| waiting.no();
     view! {
         <Dialog open=open headline="Export without them?" icon="lock_open">
             <p class="wa-dialog__body">
@@ -57,15 +95,14 @@ pub fn WaitingExport(
 /// Writes the export the gate released; tells the writer how it went.
 pub fn write_files(app: AppState, write: Write) {
     spawn_local(async move {
-        match app
-            .call(&ExportToFolder {
-                path: write.path,
-                scope: write.scope,
-            })
-            .await
-        {
-            Ok(files) => app.toasts.show(export_words(files, write.pins)),
+        let pins = write.pins;
+        match app.call(&write.call()).await {
+            Ok(files) => app.toasts.show(written_words(files, pins)),
             Err(error) => app.toasts.error(&error),
         }
     });
 }
+
+#[cfg(test)]
+#[path = "waiting_tests.rs"]
+mod tests;
