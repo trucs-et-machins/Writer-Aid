@@ -15,7 +15,7 @@ use self::tauri as host;
 
 use core::pin::Pin;
 
-pub use host::{has_folder_picker, pick_folder, preview, preview_app_key};
+pub use host::{EXPORT_NOTE, has_folder_picker, pick_folder, preview, preview_app_key};
 use wa_api::{ApiError, Call, Request};
 
 /// A boxed future for the browser's single thread.

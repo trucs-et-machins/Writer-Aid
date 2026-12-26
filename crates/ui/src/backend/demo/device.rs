@@ -1,12 +1,11 @@
-//! Demo answers to the calls the app shell owns: settings, sync and folder export.
+//! Demo answers to the calls the app shell owns: settings, sync and the file calls.
 
 use serde_json::Value;
 use wa_api::{
     ApiError, Call, ConnectFolder, DisconnectRemote, DropboxBegin, DropboxFinish, DropboxPending,
-    DropboxStart, ExportCheck, ExportToFolder, GetSettings, ImportFromFolder, OldBuilds,
-    OpenDropboxConsole, OpenLink, RemoteKind, Request, SaveManuscript, SessionState, SetSettings,
-    SyncNow, SyncPhase, SyncProblem, SyncStatus, UnreadableVersions, decode_args, encode_reply,
-    is_app_key,
+    DropboxStart, ExportToFolder, GetSettings, ImportFromFolder, OldBuilds, OpenDropboxConsole,
+    OpenLink, RemoteKind, Request, SaveManuscript, SessionState, SetSettings, SyncNow, SyncPhase,
+    SyncProblem, SyncStatus, UnreadableVersions, decode_args, encode_reply, is_app_key,
 };
 use wa_domain::Timestamp;
 
@@ -103,10 +102,8 @@ pub fn answer(
             demo.sync = idle(RemoteKind::None, None);
             encode_reply::<DisconnectRemote>(&demo.sync)
         },
-        ExportToFolder::NAME
-        | ExportCheck::NAME
-        | ImportFromFolder::NAME
-        | SaveManuscript::NAME => Err(ApiError::Unsupported(
+        ExportToFolder::NAME => super::export::to_folder(demo, request, now),
+        ImportFromFolder::NAME | SaveManuscript::NAME => Err(ApiError::Unsupported(
             "the browser demo cannot read or write files".to_owned(),
         )),
         _ => return None,

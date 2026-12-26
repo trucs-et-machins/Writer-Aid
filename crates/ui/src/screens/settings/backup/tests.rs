@@ -1,7 +1,9 @@
+use leptos::prelude::{GetUntracked, RwSignal};
 use wa_api::{BackupCheck, ImportReport};
 use wa_domain::SkippedFile;
 
-use super::words::{check_warning, export_words, summary};
+use super::words::{check_warning, export_words, summary, written_words};
+use super::{Ask, submit};
 
 #[test]
 fn the_export_warning_names_only_the_pictures_left_out() {
@@ -162,4 +164,47 @@ fn the_summary_says_how_many_pins_came_and_why_others_did_not() {
         "Imported 2 pages and 0 snapshots. 12 pins were not imported: this version cannot add \
          pins yet, so keep the backup folder.",
     );
+}
+
+#[test]
+fn a_blank_folder_sends_nothing_and_leaves_the_dialog_open() {
+    let open = RwSignal::new(true);
+    for path in ["", "   "] {
+        let sent = submit(open, Some(Ask::Export(None)), path.to_owned());
+        assert_eq!(sent, None, "{path:?}");
+    }
+    assert!(open.get_untracked());
+}
+
+#[test]
+fn a_folder_closes_the_dialog_and_is_sent_once() {
+    let open = RwSignal::new(true);
+    let click = || submit(open, Some(Ask::Export(None)), "~/backup".to_owned());
+    assert_eq!(click(), Some((Ask::Export(None), "~/backup".to_owned())));
+    assert!(!open.get_untracked());
+    assert_eq!(click(), None, "a second click sends nothing");
+}
+
+#[test]
+fn a_closed_or_cancelled_dialog_sends_nothing() {
+    let open = RwSignal::new(false);
+    let sent = submit(open, Some(Ask::Import(None)), "~/backup".to_owned());
+    assert_eq!(sent, None);
+    assert_eq!(
+        submit(RwSignal::new(true), None, "~/backup".to_owned()),
+        None
+    );
+}
+
+#[test]
+fn only_the_demo_says_that_no_files_were_written() {
+    let words = written_words(4, 0);
+    if cfg!(feature = "demo") {
+        assert_eq!(
+            words,
+            "Demo: no files were written. In the app: Exported 4 files, not encrypted."
+        );
+    } else {
+        assert_eq!(words, export_words(4, 0), "the app's words are unchanged");
+    }
 }
