@@ -25,7 +25,7 @@ flowchart LR
 | Architecture | [links and ranks](architecture/links-and-ranks.md) | Links between pages, the order rule |
 | Architecture | [sync](architecture/sync.md) | Engine, remotes, conflicts |
 | Security | [threat-model](security/threat-model.md) | What we defend, what we do not |
-| Decisions | [adr/](adr/) | ADRs 0001 to 0029 |
+| Decisions | [adr/](adr/) | ADRs 0001 to 0030 |
 | Research | [stack](research/2026-11-stack.md), [tooling](research/2026-11-tooling.md), [sync-crypto](research/2026-11-sync-crypto.md), [feature-debate](research/2026-11-feature-debate.md) | Evidence behind the ADRs |
 | Guides | [install](guides/install.md) | Install, first start, the warnings: for friends |
 | Guides | [build your own AppImage](guides/build-appimage.md) | Linux without an RPM or DEB: one command |
@@ -71,6 +71,7 @@ flowchart LR
 | [0027](adr/0027-encrypted-images.md) | Encrypted images: two record kinds, no format change |
 | [0028](adr/0028-image-crates.md) | Image crates for untrusted pictures |
 | [0029](adr/0029-maps-and-pins.md) | Maps are pages, pins are records of their own |
+| [0030](adr/0030-sealed-inbox.md) | The sealed inbox: captures sealed to the vault's public key |
 
 ## Doc rules
 

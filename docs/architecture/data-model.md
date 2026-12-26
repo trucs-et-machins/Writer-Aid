@@ -109,6 +109,7 @@ different reasons ([ADR 0004](../adr/0004-one-file-per-page.md)).
 | One per image, in `attachments/` (kind 7) | Image metadata (name, size, sha256), or its marker once deleted; synced | The device that imports the image ([attachments](attachments.md)) |
 | One per image blob, in `blobs/` (kind 8) | The image's bytes, written once and never replaced; synced | The device that imports it ([attachments](attachments.md), [ADR 0027](../adr/0027-encrypted-images.md)) |
 | One per pin, in `pins/` (kind 9) | `PinRecord`: a page placed on a map (`x`, `y` from 0 to 10 000), or its marker once removed or purged; synced | Whoever places, moves or removes it; a move made at the same time on another device is kept as a copy flagged `conflict` ([ADR 0029](../adr/0029-maps-and-pins.md)) |
+| `local/inbox/<id>.was`, device-local, never synced | One capture sealed while locked, waiting for the next unlock. Then it becomes an ordinary `capture` page under the same id and the file is deleted ([ADR 0030](../adr/0030-sealed-inbox.md)) | The device that sealed it, once; that device deletes it when filed |
 | `vault.json` | Vault id, profile, keyslots (no secrets in clear) | Any device changing the passphrase; if two change it at once, sync merges the keyslots and both passphrases work |
 
 Tree order lives on the child (`parent` + `rank`), never in a list on the parent. Two devices editing the *same* page is the usual clash; sync keeps a conflict copy.
