@@ -154,10 +154,6 @@ criteria = "safe-to-deploy"
 version = "1.5.1"
 criteria = "safe-to-deploy"
 
-[[exemptions.base64]]
-version = "0.23.1"
-criteria = "safe-to-deploy"
-
 [[exemptions.base64ct]]
 version = "1.8.3"
 criteria = "safe-to-deploy"
@@ -508,10 +504,6 @@ criteria = "safe-to-deploy"
 
 [[exemptions.erased-serde]]
 version = "0.4.11"
-criteria = "safe-to-deploy"
-
-[[exemptions.errno]]
-version = "0.3.15"
 criteria = "safe-to-deploy"
 
 [[exemptions.event-listener]]
@@ -1245,10 +1237,6 @@ criteria = "safe-to-deploy"
 [[exemptions.r-efi]]
 version = "6.0.0"
 criteria = "safe-to-deploy"
-
-[[exemptions.rand_xorshift]]
-version = "0.5.0"
-criteria = "safe-to-run"
 
 [[exemptions.rayon]]
 version = "1.12.0"
