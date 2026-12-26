@@ -6,6 +6,7 @@ use std::path::PathBuf;
 
 use wa_api::{ApiError, FileCapture, FileMode, GetPage, PurgePage, TrashPage};
 use wa_domain::PageId;
+use wa_vault::fsx;
 use wa_workspace::demo_page_id;
 
 use super::join::{unlock, write};
@@ -33,7 +34,7 @@ fn crash_then_relock(change: impl FnOnce(&Device, PageId)) -> (Device, PageId) {
     assert!(!file.exists(), "filed and its file deleted");
     change(&device, id);
     fs::create_dir_all(file.parent().unwrap()).unwrap();
-    fs::write(&file, &bytes).unwrap();
+    fsx::write_atomic(&file, &bytes).unwrap();
     lock(&device);
     unlock(&device, PASSPHRASE).unwrap();
     (device, id)
@@ -53,7 +54,7 @@ fn an_edited_capture_does_not_come_back_and_the_edit_is_kept() {
     let (device, id) = crash_then_relock(|device, id| write(device, id, "Edited by hand."));
     assert_eq!(titles(&device).len(), 1, "one capture, not two");
     assert_eq!(text_of(&device, id), "Edited by hand.", "the edit is kept");
-    assert!(was_files(&device).is_empty());
+    assert!(was_files(&device).is_empty(), "no sealed file left");
 }
 
 #[test]
@@ -62,7 +63,7 @@ fn a_trashed_capture_does_not_come_back() {
         device.ask(&TrashPage { id }).unwrap();
     });
     assert!(captures(&device).is_empty(), "still in the trash");
-    assert!(was_files(&device).is_empty());
+    assert!(was_files(&device).is_empty(), "no sealed file left");
 }
 
 #[test]
@@ -86,7 +87,7 @@ fn a_filed_capture_does_not_come_back_and_the_target_keeps_its_text_once() {
         1,
         "the text is in the page once"
     );
-    assert!(was_files(&device).is_empty());
+    assert!(was_files(&device).is_empty(), "no sealed file left");
 }
 
 #[test]
@@ -95,8 +96,8 @@ fn a_purged_capture_does_not_come_back() {
         device.ask(&TrashPage { id }).unwrap();
         device.ask(&PurgePage { id }).unwrap();
     });
-    assert!(captures(&device).is_empty());
+    assert!(captures(&device).is_empty(), "not in the inbox");
     let gone = device.ask(&GetPage { id });
     assert_eq!(gone.err(), Some(ApiError::NotFound), "purged for good");
-    assert!(was_files(&device).is_empty());
+    assert!(was_files(&device).is_empty(), "no sealed file left");
 }

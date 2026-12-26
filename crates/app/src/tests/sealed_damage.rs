@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use wa_api::SealedInbox;
 use wa_domain::PageId;
-use wa_vault::INBOX_SEALED_MAX;
+use wa_vault::{INBOX_SEALED_MAX, fsx};
 
 use super::join::unlock;
 use super::sealed::{inbox_dir, lock, seal, seal_next, titles, waiting, was_files};
@@ -61,7 +61,7 @@ fn unlock_with_damage(kind: Damage) {
     seal_next(&device, "Good after").unwrap();
     let (path, content) = damage(&device, &victim, &bytes, kind);
     fs::remove_file(&victim).unwrap();
-    fs::write(&path, &content).unwrap();
+    fsx::write_atomic(&path, &content).unwrap();
     unlock(&device, PASSPHRASE).unwrap();
     assert_eq!(
         titles(&device),
@@ -69,7 +69,11 @@ fn unlock_with_damage(kind: Damage) {
         "others filed"
     );
     assert_eq!(waiting(&device).unreadable, 1, "counted as unreadable");
-    assert_eq!(was_files(&device), [path.clone()], "kept, nothing deleted");
+    assert_eq!(
+        was_files(&device),
+        std::slice::from_ref(&path),
+        "kept, nothing deleted"
+    );
     assert_eq!(fs::read(&path).unwrap(), content, "unchanged");
 }
 
@@ -115,7 +119,7 @@ fn junk_names_in_the_inbox_folder_are_ignored() {
     let mut written = Vec::new();
     for name in junk {
         let path = dir.join(name);
-        fs::write(&path, b"not a capture").unwrap();
+        fsx::write_atomic(&path, b"not a capture").unwrap();
         written.push(path);
     }
     unlock(&device, PASSPHRASE).unwrap();

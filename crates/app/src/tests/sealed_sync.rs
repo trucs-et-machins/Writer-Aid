@@ -1,7 +1,7 @@
 //! The sealed inbox and the sync place (ADR 0030): a filed capture syncs like any page, sealed
 //! files and the key file never do, and forget counts the waiting captures and leaves no file.
 
-use std::fs;
+use std::path::Path;
 
 use tempfile::TempDir;
 use wa_api::{CheckForget, ConnectFolder, ForgetVault, SessionState};
@@ -29,7 +29,8 @@ fn a_filed_capture_reaches_the_other_device_and_no_sealed_file_syncs() {
     assert_eq!(text_of(&laptop, id), TEXT);
     for (path, bytes) in cloud.raw() {
         assert!(!path.contains("inbox"), "{path} is not synced");
-        assert!(!path.ends_with(".was"), "{path} is not synced");
+        let sealed = Path::new(&path).extension().is_some_and(|ext| ext == "was");
+        assert!(!sealed, "{path} is not synced");
         assert!(
             !contains(&bytes, CANARY.as_bytes()),
             "{path} holds the text"
@@ -70,10 +71,8 @@ fn forget_counts_the_waiting_captures_and_leaves_no_sealed_file() {
         })
         .unwrap();
     assert_eq!(gone.state, SessionState::NoVault);
-    let left: Vec<_> = files_under(device.dir.path())
+    let left = files_under(device.dir.path())
         .into_iter()
-        .filter(|(file, _)| file.to_string_lossy().ends_with(".was"))
-        .collect();
-    assert!(left.is_empty(), "no sealed file survives the forget");
-    fs::remove_dir_all(remote.path()).ok();
+        .any(|(file, _bytes)| file.extension().is_some_and(|ext| ext == "was"));
+    assert!(!left, "no sealed file survives the forget");
 }

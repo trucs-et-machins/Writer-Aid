@@ -3,7 +3,8 @@
 
 use std::fs;
 
-use wa_api::{ChangePassphrase, RecoverVault};
+use wa_api::{ApiError, ChangePassphrase, RecoverVault};
+use wa_vault::fsx;
 
 use super::join::unlock;
 use super::lineage::{pair, settle};
@@ -41,7 +42,7 @@ fn key_damaged(damage: impl FnOnce(&[u8]) -> Vec<u8>) {
     lock(&device);
     seal(&device, "Kept").unwrap();
     let key = fs::read(key_file(&device)).unwrap();
-    fs::write(key_file(&device), damage(&key)).unwrap();
+    fsx::write_atomic(&key_file(&device), &damage(&key)).unwrap();
     unlock(&device, PASSPHRASE).unwrap();
     assert_eq!(
         fs::read(key_file(&device)).unwrap(),
@@ -62,25 +63,45 @@ fn a_garbage_key_file_is_restored_at_the_next_unlock() {
     key_damaged(|key| vec![0xA5; key.len()]);
 }
 
-#[test]
-fn a_key_file_of_another_vault_is_replaced_and_its_captures_are_kept() {
+/// A locked device with one capture of its own, its key file's bytes and another vault's.
+fn with_foreign_key() -> (Device, Vec<u8>, Vec<u8>) {
     let (device, _words) = Device::created();
     lock(&device);
     seal(&device, "Own capture").unwrap();
     let own = fs::read(key_file(&device)).unwrap();
     let (other, _other_words) = Device::created();
     let foreign = fs::read(key_file(&other)).unwrap();
-    fs::write(key_file(&device), &foreign).unwrap();
-    seal_next(&device, "Sealed to the foreign key").unwrap();
-    unlock(&device, PASSPHRASE).unwrap();
-    assert_eq!(
-        fs::read(key_file(&device)).unwrap(),
-        own,
-        "the right key again"
-    );
-    assert_eq!(titles(&device), ["Own capture"], "only what opens is filed");
-    assert_eq!(was_files(&device).len(), 1, "the foreign capture is kept");
-    assert_eq!(waiting(&device).unreadable, 1);
+    (device, own, foreign)
+}
+
+/// Unlocks: the right key file is back, and only the device's own capture is filed.
+fn own_key_returns(device: &Device, own: &[u8]) {
+    unlock(device, PASSPHRASE).unwrap();
+    let key = fs::read(key_file(device)).unwrap();
+    assert_eq!(key, own, "the right key again");
+    assert_eq!(titles(device), ["Own capture"], "only what opens is filed");
+}
+
+#[test]
+fn a_key_file_of_another_vault_never_seals() {
+    let (device, own, foreign) = with_foreign_key();
+    fsx::write_atomic(&key_file(&device), &foreign).unwrap();
+    assert!(!waiting(&device).ready, "another vault's key is no key");
+    assert_eq!(seal_next(&device, "Refused"), Err(ApiError::Locked));
+    own_key_returns(&device, &own);
+    assert!(was_files(&device).is_empty(), "nothing was sealed to it");
+}
+
+#[test]
+fn captures_sealed_to_a_replaced_key_are_kept_and_counted() {
+    let (device, own, foreign) = with_foreign_key();
+    let split = own.len() - 32;
+    let forged = [&own[..split], &foreign[split..]].concat();
+    fsx::write_atomic(&key_file(&device), &forged).unwrap();
+    seal_next(&device, "Sealed to a replaced key").unwrap();
+    own_key_returns(&device, &own);
+    assert_eq!(was_files(&device).len(), 1, "the other capture is kept");
+    assert_eq!(waiting(&device).unreadable, 1, "and counted");
 }
 
 #[test]
@@ -96,7 +117,7 @@ fn recovery_with_the_24_words_files_the_waiting_captures() {
         })
         .unwrap();
     assert_eq!(titles(&device).len(), 1, "filed by the recovery");
-    assert!(was_files(&device).is_empty());
+    assert!(was_files(&device).is_empty(), "no sealed file left");
     assert_eq!(
         fs::read(key_file(&device)).unwrap(),
         key,
@@ -125,5 +146,5 @@ fn waiting_captures_survive_a_passphrase_change_made_on_another_device() {
     sync(&laptop, &cloud);
     relock(&phone, NEW).unwrap();
     assert_eq!(titles(&phone), ["Waiting while the passphrase changes"]);
-    assert!(was_files(&phone).is_empty());
+    assert!(was_files(&phone).is_empty(), "no sealed file left");
 }
