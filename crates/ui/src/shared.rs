@@ -2,7 +2,7 @@
 //!
 //! Asks the app with `share.take` at start, each time the page becomes visible again and
 //! after each unlock: filed captures get a snackbar, held text a note on the lock screen,
-//! sealed text (ADR 0030) refreshes the counts in [`crate::state::AppState::sealed`], and the
+//! sealed text (ADR 0030) refreshes the counts in [`crate::state::sealed`], and the
 //! shortcut opens `/capture` (on the lock screen's capture step when sealing is ready, else
 //! after the unlock, through `return_to`).
 
