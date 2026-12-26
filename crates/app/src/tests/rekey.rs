@@ -58,7 +58,6 @@ use crate::tests::PASSPHRASE;
 
 /// The passphrase the re-key sets.
 pub(super) const NEW: &str = "synthetic passphrase after the re-key";
-
 pub(super) const UNSENT: &str = "A synthetic line the phone wrote and never sent.";
 
 /// What switches a place to a re-key copied there: `v3/vault.json`, then the `v2/` stub.

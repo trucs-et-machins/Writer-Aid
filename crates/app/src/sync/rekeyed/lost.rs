@@ -8,7 +8,7 @@ use wa_vault::{Format, HEADER_FILE, Header, Vault, fsx};
 use super::chain::walk;
 use super::local_header;
 use crate::error::AppError;
-use crate::paths::{Paths, Slot};
+use crate::paths::{Paths, Slot, lost_note};
 use crate::sync::guard::Held;
 
 /// Whether this device's generation lost: the place's chain ends on another vault and never
@@ -36,7 +36,7 @@ fn outrun(paths: &Paths, remote: &mut dyn wa_sync::Remote) -> Result<bool, AppEr
     let moving = crate::rekey::pending(paths) == Some(theirs.vault_id());
     if nested && base && !moving && theirs.profile() == ours.profile() {
         let slot = paths.at(Slot::Later(theirs.vault_id()));
-        fsx::remove_optional(&slot.lost())?;
+        fsx::remove_optional(&lost_note(&slot))?;
         let staged = slot.vault().join(HEADER_FILE);
         if fsx::read_optional(&staged)?.as_deref() != Some(bytes.as_slice()) {
             fsx::write_atomic(&staged, &bytes)?;

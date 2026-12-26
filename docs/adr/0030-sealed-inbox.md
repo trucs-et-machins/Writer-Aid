@@ -24,6 +24,10 @@
     or was purged is never overwritten.
   - **Re-key.** Captures left in an older slot are opened with that generation's key
     (`open_previous`) and filed in the vault in use. The new slot gets its key file at the switch.
+  - **A re-key that lost** ([ADR 0026](0026-second-rekey.md)): the winner does not hold its key.
+    Nothing is filed in the losing generation; at its last unlock each capture is sealed again,
+    same id, for the older generation both came from, and filed once the winner is followed.
+    Until then the winner's passphrase is refused with the reason. A damaged file moves as it is.
   - **Failure.** A file that does not open is kept, counted and never deleted. At most 500
     captures wait: the next is refused with a clear message, never by dropping an older one.
   - **Shared text** is sealed while locked. Only if that fails does it wait in memory (ADR 0024).

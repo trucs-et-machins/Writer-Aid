@@ -18,12 +18,10 @@ pub(crate) enum Slot {
     Later(VaultId),
 }
 
-impl Paths {
-    /// The note in this slot that its generation lost to another re-key: the older
-    /// generation its writes were sealed under (ADR 0026).
-    pub(crate) fn lost(&self) -> PathBuf {
-        self.local().join("lost.json")
-    }
+/// The note in a slot that its generation lost to another re-key: the older generation its
+/// writes were sealed under (ADR 0026).
+pub(crate) fn lost_note(paths: &Paths) -> PathBuf {
+    paths.local().join("lost.json")
 }
 
 /// [`Paths::older`] of `paths`.
@@ -66,7 +64,7 @@ pub(super) fn next(paths: &Paths) -> Option<(Paths, Header)> {
     later_slots(&paths.root().join(wa_sync::FORMAT3_DIR))
         .into_iter()
         .map(|slot| paths.at(slot))
-        .filter(|slot| !slot.lost().is_file())
+        .filter(|slot| !lost_note(slot).is_file())
         .find_map(|slot| {
             let theirs = header(&slot)?;
             (theirs.format() == Format::V3 && after(&theirs)).then_some((slot, theirs))

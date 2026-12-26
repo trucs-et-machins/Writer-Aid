@@ -55,7 +55,7 @@ impl Call for GetSealedInbox {
 pub struct SealedInbox {
     /// Whether a capture can be sealed now: this device was unlocked once since the update.
     pub ready: bool,
-    /// Captures waiting for an unlock, encrypted on this device.
+    /// Captures waiting for an unlock, encrypted on this device; without the unreadable ones.
     pub waiting: u32,
     /// Sealed captures the last unlock could not open; they are kept, never deleted.
     pub unreadable: u32,

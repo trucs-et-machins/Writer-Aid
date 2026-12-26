@@ -7,7 +7,7 @@ use wa_vault::{Vault, fsx, open_previous};
 
 use super::carry_copy;
 use crate::error::AppError;
-use crate::paths::Paths;
+use crate::paths::{Paths, lost_note};
 use crate::sync::rekeyed;
 
 /// Why a device cannot follow a rival re-key yet.
@@ -15,14 +15,14 @@ pub(super) const UNSAVED: &str = "another device's re-key won over the one made 
      once with the passphrase this device used, so what it wrote is kept, then with the new one";
 
 /// While the vault in use is open and a rival re-key is staged: sets aside every version
-/// written in this generation for it, once. A disk that refuses a pin leaves the [`Paths::lost`] note
+/// written in this generation for it, once. A disk that refuses a pin leaves the [`lost_note`]
 /// unwritten, so this runs again: the losing folder is not read once the device followed.
 ///
 /// # Errors
 /// The disk's, or an older key that does not open.
 pub(crate) fn stash_lost(paths: &Paths, vault: &Vault) -> Result<(), AppError> {
     let active = paths.at(paths.slot());
-    let note = active.lost();
+    let note = lost_note(&active);
     if note.is_file() {
         return Ok(());
     }
@@ -64,7 +64,7 @@ pub(crate) fn losing_base(paths: &Paths) -> Result<Option<Paths>, AppError> {
 /// # Errors
 /// [`UNSAVED`] before it ran.
 pub(super) fn stashed(paths: &Paths, active: &Paths) -> Result<Paths, AppError> {
-    let bytes = fsx::read_optional(&active.lost())?;
+    let bytes = fsx::read_optional(&lost_note(active))?;
     let bytes = bytes.ok_or_else(|| AppError::invalid(UNSAVED))?;
     let id = serde_json::from_slice(&bytes).map_err(|_err| AppError::Malformed)?;
     paths.holding(id).ok_or(AppError::Malformed)

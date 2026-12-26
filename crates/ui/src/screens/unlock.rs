@@ -22,7 +22,7 @@ use std::rc::Rc;
 
 use leptos::prelude::{
     ClassAttribute, Effect, ElementChild, Get, GetUntracked, IntoAny, IntoView, Memo, Set,
-    SetValue, Show, Track, With, WithUntracked, component, on_cleanup, use_context, view,
+    SetValue, Show, Track, With, component, on_cleanup, use_context, view,
 };
 use leptos_router::NavigateOptions;
 use leptos_router::hooks::use_navigate;
@@ -122,37 +122,37 @@ fn follow_session(app: AppState, flow: Flow) {
 /// Leaves for where the writer was once the vault is open, except while a new vault is made:
 /// its words must be seen first, and the backend may announce the open vault before the
 /// create call returns them. Text typed on the capture step is filed first (the vault is open,
-/// so it goes to the Inbox at once); if that fails the step stays with the text and the error.
+/// so it goes to the Inbox at once); if that fails the step stays with the text and the error,
+/// until it is filed or cleared.
 fn leave_when_open(app: AppState, flow: Flow) {
     let navigate = use_navigate();
     let sealing = sealed::use_sealing();
+    let draft = flow.draft;
+    let blank = Memo::new(move |_| draft.text.with(|text| text.trim().is_empty()));
     Effect::new(move |_| {
-        if app.unlocked() && flow.step.get().may_leave() {
-            let navigate = navigate.clone();
-            let leave = move || {
-                let target = app
-                    .return_to
-                    .get_untracked()
-                    .unwrap_or_else(|| "/".to_owned());
-                app.return_to.set(None);
-                navigate(
-                    &target,
-                    NavigateOptions {
-                        replace: true,
-                        ..NavigateOptions::default()
-                    },
-                );
-            };
-            if flow
-                .draft
-                .text
-                .with_untracked(|text| text.trim().is_empty())
-            {
-                leave();
-            } else if !flow.draft.busy.get_untracked() {
-                capture::seal(app, sealing, flow.draft, leave);
-            }
+        let ready = app.unlocked() && flow.step.get().may_leave();
+        let (busy, blank) = (draft.busy.get(), blank.get());
+        if !ready || busy {
+            return;
         }
+        if !blank {
+            if !draft.failed() {
+                capture::seal(app, sealing, draft);
+            }
+            return;
+        }
+        let target = app
+            .return_to
+            .get_untracked()
+            .unwrap_or_else(|| "/".to_owned());
+        app.return_to.set(None);
+        navigate(
+            &target,
+            NavigateOptions {
+                replace: true,
+                ..NavigateOptions::default()
+            },
+        );
     });
 }
 

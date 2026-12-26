@@ -5,7 +5,7 @@ use std::{fs, io};
 
 use wa_domain::{Id, VaultId};
 
-pub(crate) use self::slot::Slot;
+pub(crate) use self::slot::{Slot, lost_note};
 use wa_sync::{FORMAT_DIR, FORMAT3_DIR};
 use wa_vault::{Format, ObjectKind, fsx};
 

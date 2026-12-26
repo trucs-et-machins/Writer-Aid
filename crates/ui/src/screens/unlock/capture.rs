@@ -4,7 +4,8 @@
 use leptos::ev::SubmitEvent;
 use leptos::prelude::{
     AddAnyAttr, AriaAttributes, ClassAttribute, Effect, ElementChild, Get, GetUntracked,
-    GlobalAttributes, IntoView, OnAttribute, RwSignal, Set, Show, Signal, With, component, view,
+    GlobalAttributes, IntoView, OnAttribute, RwSignal, Set, Show, Signal, With, WithUntracked,
+    component, view,
 };
 use leptos::task::spawn_local;
 use wa_api::{ApiError, SealCapture, SessionState};
@@ -25,6 +26,14 @@ pub struct Draft {
     pub busy: RwSignal<bool>,
     /// The result of the last attempt, if it is still worth showing.
     pub note: RwSignal<Option<Note>>,
+}
+
+impl Draft {
+    /// Whether the last attempt failed and the text has not changed since (untracked).
+    pub fn failed(self) -> bool {
+        self.note
+            .with_untracked(|note| matches!(note, Some(Note::Failed(_))))
+    }
 }
 
 /// What the writer reads after a seal attempt.
@@ -48,7 +57,7 @@ pub fn CaptureStep(
     clear_note_when_typing(draft);
     let submit = move |event: SubmitEvent| {
         event.prevent_default();
-        seal(app, sealing, draft, || ());
+        seal(app, sealing, draft);
     };
     let failed = move || match draft.note.get() {
         Some(Note::Failed(text)) => Some(text),
@@ -91,9 +100,9 @@ fn clear_note_when_typing(draft: Draft) {
     });
 }
 
-/// Seals the typed text, or files it when the vault is open, then runs `then` (not on failure).
+/// Seals the typed text, or files it when the vault is open.
 /// Nothing is sent for blank text; the text stays on any failure.
-pub fn seal(app: AppState, sealing: Sealing, draft: Draft, then: impl FnOnce() + 'static) {
+pub fn seal(app: AppState, sealing: Sealing, draft: Draft) {
     if draft.busy.get_untracked() {
         return;
     }
@@ -119,7 +128,6 @@ pub fn seal(app: AppState, sealing: Sealing, draft: Draft, then: impl FnOnce() +
                     draft.note.set(Some(Note::Sealed));
                 }
                 draft.busy.set(false);
-                then();
             },
             Err(error) => {
                 draft.note.set(Some(Note::Failed(seal_error(&error))));
