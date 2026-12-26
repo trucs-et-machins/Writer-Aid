@@ -16,7 +16,8 @@ skipped and counted. Now every kind is:
 - **Before the copy:** the last round takes a whole version from the place when there is one. A
   file damaged or refused in the place does not stop the re-key: this device's copy is staged,
   and goes to a new folder. A remote file that is no vault file at all gives way to a whole one
-  of this device; its bytes are set aside. The re-key starts only after a round that ended well.
+  this device has not sent, or is asked to send again before an old folder goes; its bytes are
+  set aside. The re-key starts only after a round that ended well.
 - **Left out:** what is still damaged or missing is not copied. The journal keeps its path
   (`left_out`; images: `skipped`), never a title, and the last step says how many pages,
   pictures, pins and other details stayed behind. A **disk error** still stops the re-key.
@@ -31,7 +32,7 @@ skipped and counted. Now every kind is:
   carried over before, so what comes back now can be an **older version**: it is listed, and
   nothing is touched before the writer confirms it. What opens nowhere is confirmed too, in the
   same list as pictures and pins. With a sync place the removal waits until the place holds
-  each of these files as this device has it.
+  each file that opens here as this device has it, and sends again one damaged there since.
 - **Without a sync place**, what the old folder still owed is imported at the unlock of the new
   generation, as there is no round to wait for, and the removal does not wait for devices that
   can never follow: only this device's own copy goes. Before, that folder could never go.
@@ -69,6 +70,9 @@ A request less than 10 minutes old is not sent again, so its reason stays.
 
 ## Consequences
 
+- A newer version that only the place holds and this app cannot take (a newer app wrote it, or
+  the round ran out of time) stays in the old folder without being counted. The device that wrote
+  it brings it when it follows, and the old folder waits for every listed device.
 - A re-key can end with pages left behind. That is said at once and again before the old folder
   goes; until then the damaged file stays where it was.
 - Reading every file of the older folders before removing them takes seconds on a large vault, as

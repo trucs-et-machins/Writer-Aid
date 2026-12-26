@@ -111,27 +111,40 @@ fn one(
 }
 
 /// Refuses while a record that opens here, and that an older folder of the place still lists in
-/// `going`, is not agreed as it is now with the new folder of the place.
+/// `going`, is not in the new folder of the place as it is here: not agreed yet, or damaged
+/// there since ([`SyncInfo::failed_files`](crate::sync::SyncInfo)). A damaged one is marked to be
+/// sent again, so the next round replaces it; a device writes its own state often enough.
 ///
 /// # Errors
-/// [`RemoveOldRefusal::NotCopied`] with the count; a sync state that does not read.
-pub(super) fn refuse_unsent(paths: &Paths, going: &[Vec<RemoteEntry>]) -> Result<(), AppError> {
-    let state = SyncState::load(paths.sync_state())?;
-    let unsent = |path: &str| {
-        let ours = fsx::read_optional(&paths.vault().join(path));
-        matches!(ours, Ok(Some(bytes)) if !state.agrees(path, &bytes))
-    };
-    let waiting: BTreeSet<&str> = going
-        .iter()
-        .flatten()
-        .map(|entry| entry.path.as_str())
-        .filter(|path| Object::parse(path).is_some_and(|object| KINDS.contains(&object.kind)))
-        .filter(|path| unsent(path))
-        .collect();
-    if waiting.is_empty() {
+/// [`RemoveOldRefusal::NotCopied`] with the count; a sync state or file that does not read.
+pub(super) fn refuse_unsent(
+    manager: &SessionManager,
+    going: &[Vec<RemoteEntry>],
+) -> Result<(), AppError> {
+    let mut state = SyncState::load(manager.paths.sync_state())?;
+    let mut guard = manager.lock();
+    let failed = guard.sync.failed_files.clone();
+    let open = guard.session.unlocked_mut().ok_or(ApiError::Locked)?;
+    let listed: BTreeSet<&str> = going.iter().flatten().map(|it| it.path.as_str()).collect();
+    let mut count = 0;
+    for path in listed {
+        let Some(object) = Object::parse(path).filter(|it| KINDS.contains(&it.kind)) else {
+            continue;
+        };
+        if !opens(open.vault(), object)? {
+            continue;
+        }
+        if object.kind != ObjectKind::Device && failed.iter().any(|it| it == path) {
+            state.send_again(path)?;
+        }
+        let ours = fsx::read_optional(&manager.paths.vault().join(path));
+        if matches!(ours, Ok(Some(bytes)) if !state.agrees(path, &bytes)) {
+            count += 1;
+        }
+    }
+    if count == 0 {
         return Ok(());
     }
-    let count = u32::try_from(waiting.len()).unwrap_or(u32::MAX);
     Err(refusal(RemoveOldRefusal::NotCopied { count }))
 }
 

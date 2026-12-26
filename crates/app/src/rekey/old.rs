@@ -101,7 +101,7 @@ pub(crate) fn remove_old(
             });
         let removed = checked.and_then(|()| {
             let gone = images::removed(manager)?;
-            remove_there(paths, &mut *remote, &older, (confirmed, &gone))
+            remove_there(manager, &mut *remote, &older, (confirmed, &gone))
         });
         manager.lock().live = Some(remote);
         removed?;
@@ -143,11 +143,12 @@ fn refuse_behind(manager: &SessionManager) -> Result<(), AppError> {
 /// Deletes every file of the older generations' folders of the place but their headers,
 /// once each one's stub there leads to the vault in use: older versions must still stop.
 fn remove_there(
-    paths: &Paths,
+    manager: &SessionManager,
     remote: &mut dyn Remote,
     older: &[Paths],
     (confirmed, gone): (&[String], &BTreeSet<String>),
 ) -> Result<(), AppError> {
+    let paths = &manager.paths;
     let current = rekeyed::local_header(paths)?;
     let now = paths.slot();
     for slot in older {
@@ -172,7 +173,7 @@ fn remove_there(
         listings.push(Versioned::scoped(&mut *remote, scope.clone()).list()?);
     }
     images::refuse_unplaced(paths, remote, &listings, confirmed, gone)?;
-    text::refuse_unsent(paths, &listings)?;
+    text::refuse_unsent(manager, &listings)?;
     for (scope, listed) in moved.into_iter().zip(listings) {
         let mut old = Versioned::scoped(&mut *remote, scope);
         for entry in listed {
