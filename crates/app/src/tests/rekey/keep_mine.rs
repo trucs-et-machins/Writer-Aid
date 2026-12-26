@@ -91,3 +91,15 @@ fn a_lone_passphrase_is_left_as_it_is() {
         "one alone: nothing to do"
     );
 }
+
+/// Kept on the laptop and synced, then on the phone, which had not synced: the phone's
+/// passphrase was retired, so it is refused and the laptop's stays the only one.
+#[test]
+fn a_passphrase_another_device_retired_meanwhile_is_refused() {
+    let cloud = Cloud::default();
+    let (laptop, phone) = two_passphrases(&cloud);
+    assert_eq!(keep(&laptop, LAPTOP).unwrap().passphrases, 1);
+    phone.manager.lock().live = Some(Box::new(cloud));
+    assert!(matches!(keep(&phone, PHONE), Err(ApiError::BadSecret)));
+    assert_eq!(keep(&phone, LAPTOP).unwrap().passphrases, 1);
+}

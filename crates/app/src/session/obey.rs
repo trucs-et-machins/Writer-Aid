@@ -48,7 +48,8 @@ impl Floor {
     }
 }
 
-/// Before a sync round, so the write leaves with it: keeps this device visible to the
+/// Before a sync round, so the write leaves with it: writes again what was damaged on disk
+/// since this session wrote it, keeps this device visible to the
 /// others (`note_seen`), and answers a request made before this session opened without
 /// locking, saying so: the device was locked then, or the writer unlocked it since.
 pub(crate) fn before_round(inner: &mut Inner, now: Timestamp) {
@@ -56,6 +57,7 @@ pub(crate) fn before_round(inner: &mut Inner, now: Timestamp) {
     let Some(open) = inner.session.unlocked_mut() else {
         return;
     };
+    super::rescue::written(open);
     let mut wrote = open
         .workspace
         .devices()

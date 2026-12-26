@@ -41,12 +41,12 @@ pub fn lost_headline(lost: &[LostImage]) -> String {
     format!("Some {what} cannot be brought over")
 }
 
-/// The rows the lost dialog lists: the pages together, each picture on its own, then the pins
-/// and the other details together.
+/// The rows the lost dialog lists: the pages together, each picture on its own, then the pins,
+/// the other details, and what only comes back in an older version.
 pub fn lost_lines(lost: &[LostImage]) -> Vec<Line> {
-    let many = |kind: LostKind, one: &str, more: &str| {
-        let count = lost.iter().filter(|it| it.kind == kind).count();
-        let title = match count {
+    let many = |kind: LostKind, older: bool, one: &str, more: &str| {
+        let alike = |it: &&LostImage| it.kind == kind && it.older == older;
+        let title = match lost.iter().filter(alike).count() {
             0 => None,
             1 => Some(one.to_owned()),
             count => Some(format!("{count} {more}")),
@@ -60,20 +60,36 @@ pub fn lost_lines(lost: &[LostImage]) -> Vec<Line> {
             title: picture_title(image.name.as_deref()),
             size: size_text(image.bytes),
         });
-    many(
-        LostKind::Page,
+    let (page, other) = (LostKind::Page, LostKind::Other);
+    let read = many(
+        page,
+        false,
         "A page that cannot be read",
         "pages that cannot be read",
-    )
-    .into_iter()
-    .chain(pictures)
-    .chain(many(LostKind::Pin, "A pin", "pins"))
-    .chain(many(
-        LostKind::Other,
-        "An older version, mark or other detail",
-        "older versions, marks or other details",
-    ))
-    .collect()
+    );
+    let rest = [
+        many(LostKind::Pin, false, "A pin", "pins"),
+        many(
+            other,
+            false,
+            "An older version, mark or other detail",
+            "older versions, marks or other details",
+        ),
+        many(
+            page,
+            true,
+            "The latest text of a page: an older one comes back",
+            "pages' latest text: older ones come back",
+        ),
+        many(
+            other,
+            true,
+            "The latest state of a mark or other detail: an older one comes back",
+            "marks' or other details' latest state: older ones come back",
+        ),
+    ];
+    let rest = rest.into_iter().flatten();
+    read.into_iter().chain(pictures).chain(rest).collect()
 }
 
 /// A picture's name, or the words for a picture whose name cannot be read.
@@ -119,6 +135,7 @@ mod tests {
             id: "p".to_owned(),
             bytes,
             name: name.map(str::to_owned),
+            older: false,
             kind: LostKind::Picture,
         }
     }
@@ -172,6 +189,24 @@ mod tests {
                 "A pin",
                 "An older version, mark or other detail"
             ]
+        );
+    }
+
+    #[test]
+    fn a_page_that_comes_back_in_an_older_version_says_so() {
+        let page = LostImage {
+            older: true,
+            ..of(LostKind::Page)
+        };
+        let lines = lost_lines(&[page.clone(), of(LostKind::Page)]);
+        assert_eq!(lines[0].title, "A page that cannot be read");
+        assert_eq!(
+            lines[1].title,
+            "The latest text of a page: an older one comes back"
+        );
+        assert_eq!(
+            lost_lines(&[page.clone(), page])[0].title,
+            "2 pages' latest text: older ones come back"
         );
     }
 

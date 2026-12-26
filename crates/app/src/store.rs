@@ -68,6 +68,13 @@ impl VaultStore {
         self.heads.remove(&object.key());
     }
 
+    /// The objects this store wrote last, with nothing from elsewhere since.
+    pub(crate) fn written(&self) -> Vec<Object> {
+        let ours = self.heads.iter().filter(|(_key, head)| head.ours);
+        ours.filter_map(|((folder, id), _head)| Object::of(folder, *id))
+            .collect()
+    }
+
     /// The unlocked vault.
     pub(crate) fn vault(&self) -> &Vault {
         &self.vault

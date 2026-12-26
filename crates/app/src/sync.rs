@@ -85,6 +85,9 @@ pub(crate) struct SyncInfo {
     pub(crate) last_write: Option<Timestamp>,
     /// Unsynced writes while no store counts them (locked).
     pub(crate) pending_locked: u32,
+    /// The last finished round left files for later that it could have handled: not those a
+    /// side refused or holds damaged.
+    pub(crate) delayed: bool,
     /// The last round saw a vault of another format in the place.
     pub(crate) other_versions: bool,
     /// Vault paths the last finished round could not read or write.
@@ -100,6 +103,7 @@ impl Default for SyncInfo {
             last_round: None,
             last_write: None,
             pending_locked: 0,
+            delayed: false,
             other_versions: false,
             failed_files: Vec::new(),
         }
