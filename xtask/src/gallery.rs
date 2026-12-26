@@ -114,8 +114,8 @@ fn readme(screens: &[Screen], phones: &BTreeSet<String>) -> String {
         "(`cargo xtask gallery`) from the demo build, never drawn or edited by hand. The names,\n",
         "scenes and notes shown are the synthetic demo vault, not anyone's writing.\n\n",
         "Run `cargo xtask gallery` when the UI changes; `cargo xtask gallery --check` lists the\n",
-        "pictures older than their screen's code. For every screen in every state, run\n",
-        "`cargo xtask shots` (listed in [shots.toml](../../crates/ui/shots.toml)).\n",
+        "pictures whose screen's code changed since they were taken. For every screen in every\n",
+        "state, run `cargo xtask shots` (listed in [shots.toml](../../crates/ui/shots.toml)).\n",
     ))];
     let mut area = "";
     for screen in screens {
@@ -161,6 +161,7 @@ fn generate() -> Result<(), Failure> {
     }
     let listed = wanted.iter().map(|name| format!("{name}.webp")).collect();
     remove_unlisted(&listed)?;
+    gallery_check::record(&screens)?;
     write_atomic(
         &root().join(DIR).join("README.md"),
         readme(&screens, &phones).as_bytes(),

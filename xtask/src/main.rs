@@ -21,6 +21,11 @@ mod failure;
 mod fixtures;
 mod gallery;
 mod gallery_check;
+#[cfg(test)]
+mod gallery_check_tests;
+mod gallery_hash;
+#[cfg(test)]
+mod gallery_hash_tests;
 mod gate;
 mod gates;
 mod help;

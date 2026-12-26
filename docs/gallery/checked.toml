@@ -1,0 +1,23 @@
+# Written by `cargo xtask gallery` from the screens' sources: a git object
+# hash (SHA-1) of their content when each picture was taken. `--check` compares it with the
+# working tree. Do not edit by hand.
+
+[hashes]
+"binder-light-desktop" = "dbcbca26f8436f4867114f368fe55291c5a764a2f388c281096246e146db8cb5"
+"desk-light-desktop" = "835c725e4a919fc4c903aad5a53dab5e537315e7cd6fbdcc3e1b3b306af14836"
+"graph-light-desktop" = "5a402d6b3db0a25765aca96e48dcac35e9c4e92172a234c088d43b2e096619ee"
+"inbox-dark-phone" = "12cced187424cc27394bcdc63b4c043df41d3f527de886c6e565bce896bc85a0"
+"interview-light-phone" = "8d824b57e446c76dbbe6cf3ff1c9aa94534dd3e9a62cc1c4817b9dcd7370357b"
+"ledger-light-desktop" = "a280fbfd6e6a2661624cbc7873140cc982ea9d8af30d6e65f254547c52a573d2"
+"lens-dark-desktop" = "b6e26b17ba358a28e16edb352aa40276a90285f9b54966a4a39cc0af044859ac"
+"map-light-desktop" = "7aabd16fcb3f80fbf799a741fc6a757b0f968639023c4604de3caa5c0e2e20db"
+"markdialog-dark-phone" = "96d55bec469a513cee60f534f8d92ff1ea367c5d994075a8332f6de8b788d32a"
+"marks-light-desktop" = "a9dbca092f1953bcd726ada10288ec5b1908f7f74ce2b4efb9580fead0ed8f4b"
+"page-light-desktop" = "b6e26b17ba358a28e16edb352aa40276a90285f9b54966a4a39cc0af044859ac"
+"read-light-desktop" = "96d55bec469a513cee60f534f8d92ff1ea367c5d994075a8332f6de8b788d32a"
+"search-query-light-phone" = "7e628ab86a0b326704df3533f90b5d4b5581eb45b8b7d2a74be197667bad0296"
+"settings-dark-desktop" = "907786ab9c3a3f5f8e3355720f0276e7d1331fae919e237bf96fcc014131bd8d"
+"sheet-dark-desktop" = "2305028e39b3bfeca12b9ee68f0a6109b94c4de2376afd2be12ca198cb35093a"
+"sprint-running-dark-phone" = "f4cd25f4cb1e012054508b6685867bf62fd63fcf4923b89a7fef09f468855b98"
+"timeline-visual-light-desktop" = "6905c482aacf88a9204391f5afa7b6f4a891ce3b47caf4c22448ae3bd15583d9"
+"wiki-light-desktop" = "c101111a62a95b5b434e3e22607d3056c35bae03ab17bbd4a7ed578df87a9f73"
