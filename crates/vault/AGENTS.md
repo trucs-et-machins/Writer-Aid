@@ -30,8 +30,10 @@ to it. The byte format is the contract: [vault format](../../docs/architecture/v
 | `survey.rs` | `has_objects`, `has_foreign_objects`, `named_vault`: told without a key |
 | `hex.rs` | lowercase hex for `vault.json` |
 | `fsx.rs` | atomic writes, `write_new` (never replaces; locks the folder, no hard link: Android forbids them; Windows cannot lock a folder, so there a hard link from a temp file of its own decides), `write_existing` (never creates folders), `write_private` (0600/0700 on Unix; Windows relies on the per-user profile folder), renames retried on Windows while another program holds the file; `fsx/name.rs` `plain_name` (also no `:`, device names, trailing dots on Windows); **public API used by `wa-sync`: keep it stable** |
-| `vectors.rs` | fixed test vectors, listed in `docs/architecture/vault-test-vectors.md` |
-| `fuzzing.rs` | entry points for `fuzz/`, compiled only with `--cfg fuzzing` |
+| `inbox.rs` | sealed inbox ([ADR 0030](../../docs/adr/0030-sealed-inbox.md)): `InboxKey` (public, sealing only), `open_inbox`; `WAS1` captures, X25519 + HKDF + XChaCha20-Poly1305 |
+| `inbox/tests.rs` | inbox tests by subject in `inbox/tests/`: round trips and limits, tampering, low-order keys, generations, the fixed vector, proptest |
+| `vectors.rs` | fixed test vectors, listed in `docs/architecture/vault-test-vectors.md` (the sealed capture vector is in `inbox/tests/vector.rs`) |
+| `fuzzing.rs` | entry points for `fuzz/` (`open_envelope`, `parse_header`, `open_inbox`), compiled only with `--cfg fuzzing` |
 
 ## API in one breath
 
@@ -40,6 +42,7 @@ to it. The byte format is the contract: [vault format](../../docs/architecture/v
 `reread_header` (after sync replaced `vault.json`), `profile`, `vault_id`, `dir`, `write/read::<K>(kind, &Id<K>, …)` (there is no delete, see ADR 0012),
 `list(kind) -> Vec<[u8; 16]>`, free fn `open_object(&Vault, kind, &Id<K>, sealed)`, `seal/open` for device-local secrets,
 free fns `device_slot(&Vault)`, `header_stamp(dir)`, `unlock_with_device(dir, &DeviceSecret, sealed)` (fingerprint unlock),
+`InboxKey::of(&vault)`, `to_bytes`, `from_bytes`, `seal(&id, payload)` (no vault needed), free fn `open_inbox(&vault, &id, sealed)` (also on a vault from `open_previous`), `INBOX_CONTENT_MAX`, `INBOX_SEALED_MAX`, `INBOX_KEY_LEN`,
 `rekey(&old, new_dir, pass, kdf)`, `open_previous(&current, dir, old_id)`, `moved_stub(&old)`, `moved_stub_onward(&header, next)`, `seal_object`,
 `Header::parse_in(bytes, format)`, `Header::follows`; `read_header` and `unlock` read both formats: callers check `format()`.
 Decrypted bytes come back as `Zeroizing<Vec<u8>>`. Dropping a `Vault` is locking it.
@@ -59,6 +62,15 @@ Decrypted bytes come back as `Zeroizing<Vec<u8>>`. Dropping a `Vault` is locking
 - **Any change to what is stored:** first read [ADR 0014](../../docs/adr/0014-vault-format-2.md)
   and [the guide](../../docs/guides/change-the-vault-format.md). Golden fixtures are only added
   (pinned in code; `cargo xtask fixtures` checks them against the commit that added them).
+- Inbox: the inbox secret is an HKDF subkey of the vault key (format label, vault id, profile). A
+  passphrase change or recovery keeps it; a re-key replaces it. `InboxKey` holds only the public
+  half, so `seal` needs no vault, and no code path may write the secret to disk.
+- Inbox bytes: the first 69 bytes (magic, profile, vault id, capture id, ephemeral key) are
+  the AAD and the HKDF `info`. Changing any of them, or the padding rule, breaks every waiting
+  capture: a change needs a new magic (`WAS2`), and `WAS1` must still open.
+- Inbox refusals: a shared secret of zero (a low-order key, either side) is `Damaged`. Keep
+  `was_contributory()` before any key use. A length above `INBOX_SEALED_MAX` is refused before
+  it is read.
 - Tests use synthetic vaults in temp dirs only. Never point this crate at real data.
 
 ## Commands
@@ -67,7 +79,8 @@ Decrypted bytes come back as `Zeroizing<Vec<u8>>`. Dropping a `Vault` is locking
 |---|---|
 | Tests | `cargo test -p wa-vault --locked` |
 | Fuzz build | `cargo +nightly fuzz build` (in `crates/vault`) |
-| Fuzz run | `cargo +nightly fuzz run open_envelope -- -max_total_time=60` (or `parse_header`) |
+| Fuzz run | `cargo +nightly fuzz run open_envelope -- -max_total_time=60` (or `parse_header`, `open_inbox`) |
+| Check the fuzz crate without nightly | `RUSTFLAGS="--cfg fuzzing" cargo check --locked --bins` (in `crates/vault/fuzz`) |
 
 `fuzz/` is its own workspace with its own `Cargo.lock`; it depends on `libfuzzer-sys` only.
 
