@@ -85,8 +85,7 @@ pub(crate) struct SyncInfo {
     pub(crate) last_write: Option<Timestamp>,
     /// Unsynced writes while no store counts them (locked).
     pub(crate) pending_locked: u32,
-    /// The last finished round left files for later that it could have handled: not those a
-    /// side refused or holds damaged.
+    /// The last finished round left files for later, beside those refused or damaged.
     pub(crate) delayed: bool,
     /// The last round saw a vault of another format in the place.
     pub(crate) other_versions: bool,
@@ -218,10 +217,8 @@ pub(crate) fn open_remote_with<H: Http + Send + 'static>(
     match config.kind {
         RemoteKind::None => Err(AppError::invalid("no remote is configured")),
         RemoteKind::Folder => {
-            let folder = config
-                .folder
-                .clone()
-                .ok_or_else(|| AppError::invalid("the sync folder is not set"))?;
+            let unset = || AppError::invalid("the sync folder is not set");
+            let folder = config.folder.clone().ok_or_else(unset)?;
             Ok(Box::new(FolderRemote::new(folder)))
         },
         RemoteKind::Dropbox => {
