@@ -42,7 +42,7 @@ conflict files of such a file, and a version whose copy cannot be checked, wait.
 **Crash safety:** the base is saved after every step. Copies are fsynced before
 replacements, and their presence is checked afresh each round.
 
-Image blobs ([ADR 0027](../adr/0027-encrypted-images.md)) go last in a round. One the remote refuses waits, named in `failed`, while the rest go on; the rules are in the [sync crate guide](../../crates/sync/AGENTS.md).
+Image blobs ([ADR 0027](../adr/0027-encrypted-images.md)) go last in a round. One the remote refuses waits, named in `failed`, while the rest go on. Those of ours still to be uploaded are in `unsent_blobs`; the app shows them as pending (`images_waiting`, counted from file names before the first round). The rules are in the [sync crate guide](../../crates/sync/AGENTS.md).
 
 ## Decision table (`engine/plan.rs`)
 

@@ -108,7 +108,7 @@ impl SessionManager {
         let clock = Clock::default();
         let remote = files::read_or_default(&paths.remote(), "remote settings");
         let inner = Inner {
-            sync: sync::starting_info(&session, &remote),
+            sync: sync::starting_info(&session, &remote, &paths),
             session,
             device,
             settings: crate::settings::load(&paths.settings()),

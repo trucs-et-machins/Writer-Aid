@@ -12,6 +12,7 @@ mod peek;
 pub(crate) mod rekeyed;
 mod round;
 mod sink;
+mod starting;
 mod token;
 
 use std::path::PathBuf;
@@ -29,10 +30,11 @@ pub(crate) use self::calls::{connect_folder, disconnect, unreadable_versions};
 pub(crate) use self::dropbox::finish_with;
 pub(crate) use self::dropbox::{dropbox_begin, dropbox_finish, dropbox_pending, expire_login};
 pub(crate) use self::outcome::{failed_phase, problem_of};
-pub(crate) use self::round::{round, sync_now, tick_sync};
+pub(crate) use self::round::{round, sync_now, tick_sync, writes_waiting};
+pub(crate) use self::starting::starting_info;
 pub(crate) use self::{import::import_kept, join::forget_join, join::refuse_create};
 use crate::error::AppError;
-use crate::session::{Event, Inner, Session, SessionManager, Unlocked, is_open_conflict};
+use crate::session::{Event, Inner, SessionManager, Unlocked, is_open_conflict};
 
 /// Why a Dropbox remote without a token cannot sync.
 const RECONNECT: &str = "Dropbox needs to be connected again";
@@ -85,6 +87,9 @@ pub(crate) struct SyncInfo {
     pub(crate) last_write: Option<Timestamp>,
     /// Unsynced writes while no store counts them (locked).
     pub(crate) pending_locked: u32,
+    /// Images still to be uploaded that no counted write stands for: the place refused them,
+    /// or they waited already when the app started. Kept until the next successful round.
+    pub(crate) images_waiting: u32,
     /// The last round saw a vault of another format in the place.
     pub(crate) other_versions: bool,
     /// Vault paths the last finished round could not read or write.
@@ -100,20 +105,11 @@ impl Default for SyncInfo {
             last_round: None,
             last_write: None,
             pending_locked: 0,
+            images_waiting: 0,
             other_versions: false,
             failed_files: Vec::new(),
         }
     }
-}
-
-/// The bookkeeping at startup. Without a vault no sealed token can ever be opened, so a
-/// Dropbox join cut short says at once that it must be linked again.
-pub(crate) fn starting_info(session: &Session, remote: &RemoteConfig) -> SyncInfo {
-    let mut info = SyncInfo::default();
-    if matches!(session, Session::NoVault) && remote.kind == RemoteKind::Dropbox {
-        info.phase = SyncPhase::Error(RECONNECT.to_owned());
-    }
-    info
 }
 
 /// The sync status, or `None` without a remote.
@@ -122,13 +118,11 @@ pub(crate) fn sync_status_of(manager: &SessionManager, inner: &mut Inner) -> Opt
         return None;
     }
     let now = manager.clock.now();
-    let (pending, conflicts) = match &mut inner.session {
-        Session::Unlocked(unlocked) => (
-            unlocked.workspace.store().pending(),
-            open_conflicts(unlocked, now),
-        ),
-        Session::Locked | Session::NoVault => (inner.sync.pending_locked, 0),
-    };
+    let pending = writes_waiting(inner).saturating_add(inner.sync.images_waiting);
+    let conflicts = inner
+        .session
+        .unlocked_mut()
+        .map_or(0, |open| open_conflicts(open, now));
     Some(SyncStatus {
         remote: inner.remote.kind,
         phase: inner.sync.phase.clone(),

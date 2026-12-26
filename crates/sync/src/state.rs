@@ -103,6 +103,15 @@ impl SyncState {
         Ok(changed.count() + scan.failed.len())
     }
 
+    /// How many image blobs in the working copy at `root` were never agreed with the remote,
+    /// by their names alone: no blob is read, so a changed one is not counted.
+    pub fn unsent_blobs(&self, root: &Path) -> usize {
+        local::blob_paths(root)
+            .iter()
+            .filter(|path| !self.knows(path))
+            .count()
+    }
+
     /// How many of the remote's `listed` files changed since this base: written there by
     /// another device after this one last synced. `vault.json` does not count.
     pub fn changed_there(&self, listed: &[crate::remote::RemoteEntry]) -> usize {

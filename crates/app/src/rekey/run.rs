@@ -222,13 +222,15 @@ fn take_remote(
     }
 }
 
-/// Sends every write that waits, so the stage holds them all.
+/// Sends every write that waits, so the stage holds them all. An image the place refuses does
+/// not stop the re-key: the stage holds it too, and a later sync sends it.
 fn send_first(manager: &SessionManager, rounds: &MutexGuard<'_, ()>) -> Result<(), AppError> {
     if manager.lock().remote.kind == RemoteKind::None {
         return Ok(());
     }
     let status = sync::round(manager, rounds);
-    if status.phase != wa_api::SyncPhase::Idle || status.pending > 0 {
+    let waiting = sync::writes_waiting(&mut manager.lock());
+    if status.phase != wa_api::SyncPhase::Idle || waiting > 0 {
         return Err(AppError::invalid(
             "your last changes could not be sent yet. Connect, let sync finish, then start again",
         ));
