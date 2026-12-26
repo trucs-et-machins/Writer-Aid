@@ -230,7 +230,8 @@ pub(crate) fn open(
     unpad(&plain)
 }
 
-fn unpad(plain: &[u8]) -> Result<Zeroizing<Vec<u8>>, VaultError> {
+/// The payload of a padded plaintext, if its length and zero fill are right.
+pub(crate) fn unpad(plain: &[u8]) -> Result<Zeroizing<Vec<u8>>, VaultError> {
     let (length, rest) = plain
         .split_first_chunk::<LENGTH_PREFIX>()
         .ok_or(VaultError::Damaged)?;

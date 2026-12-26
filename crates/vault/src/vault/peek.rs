@@ -7,6 +7,13 @@ use super::Vault;
 use crate::envelope::{self, ObjectKind};
 use crate::error::VaultError;
 
+/// The secret half of the key of `vault`'s sealed inbox (ADR 0030).
+pub(crate) fn inbox_secret(vault: &Vault) -> Result<Zeroizing<[u8; 32]>, VaultError> {
+    let header = &vault.header;
+    let (format, id, profile) = (header.format(), header.vault_id(), header.profile());
+    vault.master.inbox_secret(format, &id, profile)
+}
+
 /// Decrypts `sealed` as the object `id` of `kind` in `vault`, without touching any file.
 ///
 /// # Errors
@@ -40,6 +47,21 @@ pub fn seal_object<K>(
         return Err(VaultError::NotStored);
     }
     envelope::seal(&vault.objects, &vault.address(kind, id.as_bytes()), data)
+}
+
+/// A synthetic unlocked vault with no files, for the fuzz targets only.
+#[cfg(fuzzing)]
+pub(crate) fn synthetic_unlocked() -> Option<Vault> {
+    use crate::header::{Header, Profile};
+    use crate::keys::MasterKey;
+    let master = MasterKey::from_bytes(&[9; 32]);
+    let header = Header::fresh(
+        wa_domain::VaultId::from_bytes([3; 16]),
+        Profile::Synthetic,
+        &master,
+    )
+    .ok()?;
+    Vault::assemble(std::path::Path::new(""), header, master).ok()
 }
 
 #[cfg(test)]

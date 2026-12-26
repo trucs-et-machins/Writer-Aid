@@ -52,12 +52,13 @@ deny = [
 [bans.build]
 executables = "deny"
 include-dependencies = true
+# curve25519-dalek 5 (via x25519-dalek, ADR 0030): its build script only sets cfg flags for the backend.
 allow-build-scripts = [
     "rayon-core",
     "crossbeam-epoch",
     "crossbeam-deque",
     "ahash", "anyhow", "async-io", "atk-sys", "borsh", "cairo-sys-rs", "camino", "cookie",
-    "crc32fast", "crossbeam-utils", "erased-serde", "field-offset", "gdk-pixbuf-sys", "gdk-sys",
+    "crc32fast", "crossbeam-utils", "curve25519-dalek", "erased-serde", "field-offset", "gdk-pixbuf-sys", "gdk-sys",
     "gdkx11-sys", "generic-array", "getrandom", "gio", "gio-sys", "glib-sys", "gobject-sys",
     "gtk", "gtk-sys", "httparse", "icu_normalizer_data", "icu_properties_data", "indexmap",
     "javascriptcore-rs-sys", "jni-sys", "leptos", "leptos_macro", "leptos_router", "libc",

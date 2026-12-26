@@ -28,6 +28,7 @@ sequenceDiagram
 | `find.rs` | `search.titles`, `search.text`, `loose_ends.list` | workspace |
 | `mentions.rs` | `page.appearances` (manuscript pages naming a page, binder order, at most `SPOTS` spots each, counts complete), `mentions.link` (plain mentions → links through `page.save_text`; `at: None` = all; `NotFound` when that spot moved), `names.harvest` (at most `LIMIT`) | workspace |
 | `inbox.rs` | `inbox.capture/list/file` | workspace |
+| `inbox.rs` (sealed) | `inbox.seal` → `SealedInbox` (a capture while locked: sealed to `local/inbox/<id>.was`, filed at the unlock; `Locked` without a key file, `NoVault`, `Invalid` for blank or over 100 000 characters or 500 waiting); `inbox.sealed` → `SealedInbox { ready, waiting, unreadable }` (counts only, any state); [ADR 0030](../../docs/adr/0030-sealed-inbox.md) | app (shell) |
 | `history.rs` | `snapshot.take/list/restore`, `draft.freeze` | workspace |
 | `marks.rs` | `read.pages`, `mark.add/edit/done/delete/page/list`: byte ranges of the body; marks never change it; a setup needs a label, a payoff its setup (`pays_off`); `mark.list` holds reading kinds only | workspace |
 | `ledger.rs` | `ledger.list`: open setups, paid ones with their payoffs, orphan payoffs ([ADR 0025](../../docs/adr/0025-setup-payoff-ledger.md)) | workspace |

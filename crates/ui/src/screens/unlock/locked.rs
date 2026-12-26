@@ -14,6 +14,7 @@ use super::flow::{Flow, Step};
 use crate::components::{Button, ButtonStyle, FieldKind, TextField};
 use crate::platform::focus;
 use crate::screens::settings::forget::ForgetDialog;
+use crate::state::sealed::{self, waiting_line};
 use crate::state::{AppState, use_app};
 
 /// The unlock form.
@@ -58,11 +59,13 @@ pub fn Locked(
             {move || note.get().map(|text| view! { <p class="wa-unlock__text">{text}</p> })}
             <RekeyedNote />
             <HeldNote />
+            <WaitingNote />
             <div class="wa-unlock__actions">
                 <FingerprintButton finger=finger note=note />
                 <Button submit=true icon="lock_open" attr:disabled=move || busy.get()>
                     {move || if busy.get() { "Unlocking…" } else { "Unlock" }}
                 </Button>
+                <CaptureButton step=step />
                 <Button variant=ButtonStyle::Text on:click=move |_| step.set(Step::Recover)>
                     "Use recovery words"
                 </Button>
@@ -160,6 +163,32 @@ fn HeldNote() -> impl IntoView {
                 </p>
             }
         })
+    }
+}
+
+/// "Capture an idea": secondary to Unlock, shown only when a capture can be sealed (ADR 0030).
+#[component]
+fn CaptureButton(
+    /// The screen's step.
+    step: RwSignal<Step>,
+) -> impl IntoView {
+    let sealing = sealed::use_sealing();
+    view! {
+        <Show when=move || sealed::ready(sealing)>
+            <Button variant=ButtonStyle::Outlined icon="edit_note" on:click=move |_| step.set(Step::Capture)>
+                "Capture an idea"
+            </Button>
+        </Show>
+    }
+}
+
+/// How many sealed captures wait for the unlock (ADR 0030); none, no line.
+#[component]
+fn WaitingNote() -> impl IntoView {
+    let sealing = sealed::use_sealing();
+    move || {
+        waiting_line(sealed::waiting(sealing))
+            .map(|text| view! { <p class="wa-unlock__text" role="status">{text}</p> })
     }
 }
 

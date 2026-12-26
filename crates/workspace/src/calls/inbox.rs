@@ -25,6 +25,27 @@ pub(crate) fn capture(cx: &mut Ctx<'_>, text: String) -> Result<PageId, ApiError
     Ok(id)
 }
 
+/// Files a capture sealed while the vault was locked, under the id and time it was sealed
+/// with (ADR 0030). `false` if a page, live or purged, already has that id: it was filed
+/// before, and nothing is written.
+pub(crate) fn file_sealed(cx: &mut Ctx<'_>, id: PageId, text: String) -> Result<bool, ApiError> {
+    if cx.state.pages.contains_key(&id) || cx.state.tombstones.contains_key(&id) {
+        return Ok(false);
+    }
+    let title = capture_title(&text).ok_or_else(|| invalid("a capture needs some text"))?;
+    let call = CreatePage {
+        kind: kind_key(builtin::CAPTURE)?,
+        title,
+        parent: None,
+        after: None,
+    };
+    let mut page = new_page(cx.state, &call, cx.now)?;
+    page.id = id;
+    page.body = text;
+    cx.put_page(page)?;
+    Ok(true)
+}
+
 /// Captures not in the trash, newest first.
 pub(crate) fn list(state: &State) -> Vec<PageSummary> {
     let mut found: Vec<&Page> = state

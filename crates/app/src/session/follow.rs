@@ -23,7 +23,7 @@ pub(crate) mod images;
 mod lost;
 pub(crate) mod pins;
 
-pub(crate) use lost::stash_lost;
+pub(crate) use lost::{losing_base, stash_lost};
 
 /// In the new slot's `local/`: the old vault whose unsent writes still have to be carried
 /// over.
@@ -51,6 +51,7 @@ pub(crate) fn unlock(
     fence.check(new.profile())?;
     let mut before = Vault::read_header(&old_paths.vault())?;
     if rekeyed::rival(&before, &staged) {
+        crate::sealed::drain::refuse_stranded(paths)?;
         old_paths = lost::stashed(paths, &old_paths)?;
         before = Vault::read_header(&old_paths.vault())?;
     }
@@ -62,6 +63,7 @@ pub(crate) fn unlock(
     let stale = serde_json::to_vec(&before.vault_id()).map_err(|_err| AppError::Malformed)?;
     fsx::write_atomic(&new_paths.local().join(STALE), &stale)?;
     paths.activate(&new_paths.slot())?;
+    crate::sealed::files::refresh_key_logged(&new_paths, &new);
     log::info!("followed a re-key: this device now uses its new key generation");
     Ok(Some(new))
 }

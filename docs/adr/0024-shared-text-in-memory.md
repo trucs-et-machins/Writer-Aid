@@ -1,6 +1,7 @@
 # ADR 0024: Shared text waits in memory, never on disk
 
 - **Status:** accepted (2026-12-12), for backlog item WB-03.
+- **Amended by:** [ADR 0030](0030-sealed-inbox.md): while locked, shared text is sealed to the vault's public key when possible; it waits in memory only if that fails.
 - **Context:** Quotes and links found in other apps should reach the Inbox from Android's
   share sheet, and a launcher shortcut should open a new capture. The vault is often locked
   when something is shared (it locks a minute after the app leaves the screen, at once with

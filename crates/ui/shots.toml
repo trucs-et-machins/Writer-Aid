@@ -14,7 +14,8 @@
 # `?markdown=everywhere|plain` shows Markdown symbols on every line, or plain text.
 # `?lens` opens the page with the edit lens on; `/page/demo:fr_essai` is a short French note.
 # `?fingerprint` offers fingerprint unlock (Android), `?fingerprint=on` with it turned on;
-# `?shared` holds two shared texts while locked.
+# `?shared` holds two shared texts while locked; `?sealed[=unreadable]` two captures sealed while
+# locked (`/capture?locked&sealed` opens the lock screen's capture step, as the shortcut does).
 # `/settings?rekey=form|lock|copying|stopped|words|confirm` opens Change passphrase at a step
 # (`lock` with `&asked`: the phone answered); `?rekey=done` lists a device not re-keyed yet
 # (`&section=devices`) and offers to remove the old folder (`&section=security`);
@@ -1388,6 +1389,54 @@ name = "shared-held-light-phone"
 route = "/unlock?locked&shared"
 theme = "light"
 viewport = "phone"
+
+[[shot]]
+name = "unlock-sealed-light-phone"
+route = "/unlock?locked&sealed"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "unlock-capture-light-phone"
+route = "/capture?locked&sealed"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "unlock-sealed-light-desktop"
+route = "/unlock?locked&sealed"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "unlock-capture-light-desktop"
+route = "/capture?locked&sealed"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "unlock-sealed-dark-phone"
+route = "/unlock?locked&sealed"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "unlock-capture-dark-phone"
+route = "/capture?locked&sealed"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "unlock-sealed-dark-desktop"
+route = "/unlock?locked&sealed"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "unlock-capture-dark-desktop"
+route = "/capture?locked&sealed"
+theme = "dark"
+viewport = "desktop"
 
 [[shot]]
 name = "fingerprint-unlock-dark-phone"

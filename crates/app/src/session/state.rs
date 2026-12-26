@@ -81,6 +81,13 @@ pub(crate) fn set_settings(manager: &SessionManager, settings: Settings) -> Resu
     Ok(())
 }
 
+/// Records activity for a call, except the UI's own refresh after a sync round.
+pub(crate) fn touch_call(manager: &SessionManager, request: &Request) {
+    if request.name != wa_api::RefreshPage::NAME {
+        touch(manager);
+    }
+}
+
 /// Records activity now.
 pub(crate) fn touch(manager: &SessionManager) {
     let now = manager.clock.now();

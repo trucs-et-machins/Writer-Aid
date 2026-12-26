@@ -17,6 +17,7 @@ mod import;
 mod load;
 mod paths;
 mod rekey;
+mod sealed;
 mod session;
 mod settings;
 mod shared;

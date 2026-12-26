@@ -1,6 +1,6 @@
 //! The slots of the data folder, one per key generation this device held (ADR 0020).
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use wa_domain::VaultId;
 use wa_vault::{Format, HEADER_FILE, Header, Vault};
@@ -16,6 +16,12 @@ pub(crate) enum Slot {
     V3,
     /// `v3/<vault id>/`: a later one.
     Later(VaultId),
+}
+
+/// The note in a slot that its generation lost to another re-key: the older generation its
+/// writes were sealed under (ADR 0026).
+pub(crate) fn lost_note(paths: &Paths) -> PathBuf {
+    paths.local().join("lost.json")
 }
 
 /// [`Paths::older`] of `paths`.
@@ -46,7 +52,7 @@ pub(super) fn holding(paths: &Paths, id: VaultId) -> Option<Paths> {
         .find(|slot| header(slot).is_some_and(|h| h.vault_id() == id))
 }
 
-/// [`Paths::next`] of `paths`.
+/// [`Paths::next`] of `paths`. A slot marked as lost was left for the winner already.
 pub(super) fn next(paths: &Paths) -> Option<(Paths, Header)> {
     let ours = Vault::read_header(&paths.vault()).ok()?;
     let ancestors: Vec<Header> = older(paths).iter().filter_map(header).collect();
@@ -58,6 +64,7 @@ pub(super) fn next(paths: &Paths) -> Option<(Paths, Header)> {
     later_slots(&paths.root().join(wa_sync::FORMAT3_DIR))
         .into_iter()
         .map(|slot| paths.at(slot))
+        .filter(|slot| !lost_note(slot).is_file())
         .find_map(|slot| {
             let theirs = header(&slot)?;
             (theirs.format() == Format::V3 && after(&theirs)).then_some((slot, theirs))

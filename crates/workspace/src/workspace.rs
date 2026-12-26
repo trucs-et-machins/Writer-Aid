@@ -114,6 +114,21 @@ impl<S: Store> Workspace<S> {
         dispatch::handle(&mut self.cx(now), request)
     }
 
+    /// Files a capture sealed while the vault was locked, as the page `id`, created at
+    /// `sealed_at` (ADR 0030). Answers false and writes nothing if `id` was used before, so
+    /// filing it again adds nothing.
+    ///
+    /// # Errors
+    /// [`ApiError::Invalid`] for blank text; fails if the store refuses the write.
+    pub fn file_sealed(
+        &mut self,
+        id: PageId,
+        text: String,
+        sealed_at: Timestamp,
+    ) -> Result<bool, ApiError> {
+        crate::calls::inbox::file_sealed(&mut self.cx(sealed_at), id, text)
+    }
+
     /// Keeps a version that lost a conflict as the page `id`, right after the original.
     ///
     /// It gets the title "… (conflict copy)" and the tag `conflict`. Answers false and

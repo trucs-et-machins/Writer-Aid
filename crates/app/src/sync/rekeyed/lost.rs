@@ -8,12 +8,14 @@ use wa_vault::{Format, HEADER_FILE, Header, Vault, fsx};
 use super::chain::walk;
 use super::local_header;
 use crate::error::AppError;
-use crate::paths::{Paths, Slot};
+use crate::paths::{Paths, Slot, lost_note};
 use crate::sync::guard::Held;
 
 /// Whether this device's generation lost: the place's chain ends on another vault and never
 /// passes this one. If that winner holds the key of an older generation kept here, it is
-/// staged in its slot, to follow once its passphrase proves it. Nothing in the place changes.
+/// staged in its slot, to follow once its passphrase proves it, even if it lost before. Nothing in the place changes.
+/// A generation the place holds after all forgets that it lost, so what it writes from now
+/// on is set aside again if it loses again.
 ///
 /// # Errors
 /// The remote's or the disk's.
@@ -27,6 +29,7 @@ fn outrun(paths: &Paths, remote: &mut dyn wa_sync::Remote) -> Result<bool, AppEr
         return Ok(false);
     };
     if theirs.vault_id() == ours.vault_id() || moved.contains(&ours.vault_id()) {
+        fsx::remove_optional(&lost_note(&paths.at(paths.slot())))?;
         return Ok(false);
     }
     let base = paths.older().into_iter().any(|older| {
@@ -35,10 +38,9 @@ fn outrun(paths: &Paths, remote: &mut dyn wa_sync::Remote) -> Result<bool, AppEr
     });
     let moving = crate::rekey::pending(paths) == Some(theirs.vault_id());
     if nested && base && !moving && theirs.profile() == ours.profile() {
-        let staged = paths
-            .at(Slot::Later(theirs.vault_id()))
-            .vault()
-            .join(HEADER_FILE);
+        let slot = paths.at(Slot::Later(theirs.vault_id()));
+        fsx::remove_optional(&lost_note(&slot))?;
+        let staged = slot.vault().join(HEADER_FILE);
         if fsx::read_optional(&staged)?.as_deref() != Some(bytes.as_slice()) {
             fsx::write_atomic(&staged, &bytes)?;
         }

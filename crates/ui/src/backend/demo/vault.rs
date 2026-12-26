@@ -111,6 +111,7 @@ fn unlock(demo: &mut Demo, request: &Request) -> Result<Value, ApiError> {
         return Err(ApiError::BadSecret);
     }
     demo.session = SessionState::Unlocked;
+    super::sealed::file_waiting(demo, crate::clock::now());
     encode_reply::<UnlockVault>(&())
 }
 
@@ -121,5 +122,6 @@ fn recover(demo: &mut Demo, request: &Request) -> Result<Value, ApiError> {
         return Err(ApiError::BadSecret);
     }
     demo.session = SessionState::Unlocked;
+    super::sealed::file_waiting(demo, crate::clock::now());
     encode_reply::<RecoverVault>(&())
 }

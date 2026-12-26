@@ -4,6 +4,7 @@ use leptos::prelude::{Get, GetUntracked, RwSignal, Set};
 use wa_api::{RemoteKind, SessionState};
 
 use super::back::{Around, Back, back};
+use super::capture::Draft;
 use crate::state::attempt::Attempt;
 use crate::state::{AppState, Linking};
 
@@ -21,13 +22,24 @@ pub enum Step {
     Join,
     /// Recovering with the 24 words.
     Recover,
+    /// Sealing an idea while locked (ADR 0030).
+    Capture,
 }
 
 impl Step {
     /// Whether an open vault sends the writer on: not while making a new one.
     pub const fn may_leave(self) -> bool {
-        matches!(self, Self::Start | Self::Join | Self::Recover)
+        matches!(
+            self,
+            Self::Start | Self::Join | Self::Recover | Self::Capture
+        )
     }
+}
+
+/// Whether the screen opens straight on the capture step: the shortcut asked for a capture,
+/// the vault is locked and sealing is ready, and the screen is on the passphrase.
+pub const fn opens_capture(step: Step, asked_and_sealing: bool) -> bool {
+    matches!(step, Step::Start) && asked_and_sealing
 }
 
 /// What the screen shows.
@@ -47,6 +59,8 @@ pub enum Part {
     Locked,
     /// The recovery form.
     Recover,
+    /// The capture, sealed while locked.
+    Capture,
     /// Nothing: the session is unknown, or the vault just opened.
     Nothing,
 }
@@ -58,6 +72,7 @@ pub const fn part(step: Step, state: Option<SessionState>, joining: bool) -> Par
         (Step::Create, _) => Part::Create,
         (Step::Words, _) => Part::Words,
         (Step::Recover, _) => Part::Recover,
+        (Step::Capture, _) => Part::Capture,
         (Step::Start | Step::Join, Some(SessionState::NoVault)) if joining => Part::Finish,
         (Step::Join, Some(SessionState::NoVault)) => Part::Join,
         (Step::Start, Some(SessionState::NoVault)) => Part::Welcome,
@@ -80,6 +95,8 @@ pub struct Flow {
     pub create: Attempt,
     /// A recover call is running.
     pub recovering: RwSignal<bool>,
+    /// The capture step's text and its seal call.
+    pub draft: Draft,
 }
 
 impl Flow {
@@ -93,7 +110,8 @@ impl Flow {
                 .map_or(RemoteKind::None, |status| status.remote),
             busy: self.create.busy.get_untracked()
                 || self.recovering.get_untracked()
-                || linking.attempt.busy.get_untracked(),
+                || linking.attempt.busy.get_untracked()
+                || self.draft.busy.get_untracked(),
             entering: linking.entering.get_untracked(),
         };
         match back(self.step.get_untracked(), around) {
@@ -113,7 +131,7 @@ impl Flow {
 
     /// Whether Back must wait for a running create or recover call (tracked).
     pub fn is_busy(self) -> bool {
-        self.create.busy.get() || self.recovering.get()
+        self.create.busy.get() || self.recovering.get() || self.draft.busy.get()
     }
 }
 
@@ -121,7 +139,7 @@ impl Flow {
 mod tests {
     use wa_api::SessionState;
 
-    use super::{Part, Step, part};
+    use super::{Part, Step, opens_capture, part};
 
     #[test]
     fn session_news_never_replaces_a_new_vault() {
@@ -143,5 +161,30 @@ mod tests {
         }
         let join = part(Step::Join, Some(SessionState::NoVault), true);
         assert_eq!(join, Part::Finish, "connected, still joining");
+    }
+
+    #[test]
+    fn the_capture_step_shows_while_locked() {
+        for state in [SessionState::Locked, SessionState::Unlocked] {
+            assert_eq!(part(Step::Capture, Some(state), false), Part::Capture);
+        }
+        assert_eq!(
+            part(Step::Start, Some(SessionState::Locked), false),
+            Part::Locked
+        );
+        assert!(
+            Step::Capture.may_leave(),
+            "an open vault sends the writer on"
+        );
+    }
+
+    #[test]
+    fn the_shortcut_opens_the_capture_step_only_when_it_can_seal() {
+        assert!(opens_capture(Step::Start, true));
+        assert!(
+            !opens_capture(Step::Start, false),
+            "no key file, unlocked, or not asked"
+        );
+        assert!(!opens_capture(Step::Create, true), "a new vault");
     }
 }

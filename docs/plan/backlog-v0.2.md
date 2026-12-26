@@ -3,7 +3,7 @@
 | ID | Item | Value | Effort |
 |---|---|---|---|
 | WB-01 | ✓ Biometric unlock (Android Keystore key behind BiometricPrompt; [ADR 0023](../adr/0023-fingerprint-unlock.md)) | Unlock in one touch; then shorter auto-lock |  |
-| WB-02 | Sealed inbox: captures encrypted to the vault's public key | Capture while locked; a thief gets write-only access | L |
+| WB-02 | ✓ Sealed inbox: captures encrypted to the vault's public key ([ADR 0030](../adr/0030-sealed-inbox.md)) | Capture while locked; a thief gets write-only access |  |
 | WB-03 | ✓ Share-to-app (Android share sheet) + launcher shortcut; [ADR 0024](../adr/0024-shared-text-in-memory.md) | Collect quotes and links from any app into the inbox |  |
 | WB-04 | Darlings jar: cuts > 40 words kept in device-owned monthly logs, 90-day prune | Cut boldly | M |
 | WB-05 | Paragraph three-way merge for conflicts | Fewer conflict copies | L |
@@ -71,3 +71,4 @@
 | WB-72 | One damaged pin or page file stops a passphrase change; a damaged picture is skipped and listed instead | A damaged file never blocks a new passphrase | M |
 | WB-73 | ✓ Undo for a removed pin: a new pin from the same draft | A slip is easy to repair | S |
 | WB-74 | A picture imported but not yet set on its map when the vault locks stays as an unused encrypted copy (`crates/ui/src/screens/map/import/flow.rs`, `discard`); clear such leftovers at the next unlock | No wasted space | S |
+| WB-75 | Sealed captures that cannot be opened: they count towards the 500 limit, after a restart the lock screen counts them as waiting until the next unlock, and the writer has no way to remove them (`crates/app/src/sealed.rs`) | The counts are always true, and a damaged file can be let go | S |

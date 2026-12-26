@@ -23,9 +23,9 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use serde_json::Value;
 use wa_api::{
     ApiError, Call, CheckForget, ConnectFolder, CreateVault, DiscardImage, DisconnectRemote,
-    DropImage, DropboxBegin, DropboxFinish, DropboxPending, ForgetVault, GetImage, GetSession,
-    GetSettings, ImportImage, LockVault, MapSetImage, OldBuilds, PinSave, RecoverVault,
-    RefreshPage, Request, SessionStatus, SetSettings, SyncNow, SyncStatus, UnlockVault,
+    DropImage, DropboxBegin, DropboxFinish, DropboxPending, ForgetVault, GetImage, GetSealedInbox,
+    GetSession, GetSettings, ImportImage, LockVault, MapSetImage, OldBuilds, PinSave, RecoverVault,
+    Request, SealCapture, SessionStatus, SetSettings, SyncNow, SyncStatus, UnlockVault,
     UnreadableVersions,
 };
 use wa_vault::Vault;
@@ -35,7 +35,7 @@ pub(crate) use self::inner::{Inner, Login, Session};
 pub(crate) use self::obey::{Obey, before_round, notice};
 pub(crate) use self::reply::{reply, secret};
 pub(crate) use self::state::{check_idle, emit_session, outside_path};
-pub(crate) use self::unlocked::{Unlocked, is_open_conflict};
+pub(crate) use self::unlocked::{Unlocked, is_open_conflict, on_vault};
 pub(crate) use self::vault::{lock_inner, open_vault};
 use crate::attachments::calls as image_calls;
 use crate::clock::Clock;
@@ -44,6 +44,7 @@ use crate::fence::Fence;
 use crate::files::{self, DeviceInfo};
 use crate::paths::Paths;
 use crate::rekey;
+use crate::sealed;
 use crate::story_maps;
 use crate::sync;
 
@@ -122,6 +123,7 @@ impl SessionManager {
             obey: None,
             owed: None,
             shared: crate::shared::Shared::default(),
+            sealed_unreadable: 0,
             rekey: rekey::Progress::default(),
         };
         Ok(Self {
@@ -139,11 +141,10 @@ impl SessionManager {
     /// Answers one UI call; secret-carrying requests are wiped. Every call counts as
     /// activity, except the refresh the UI sends on its own after a sync round.
     pub(crate) fn handle(&self, request: Request) -> Result<Value, ApiError> {
-        if request.name != RefreshPage::NAME {
-            state::touch(self);
-        }
+        state::touch_call(self, &request);
         let request = match request.name.as_str() {
             CreateVault::NAME => return secret(request, |c| vault::create(self, c)),
+            SealCapture::NAME | GetSealedInbox::NAME => return sealed::answer(self, request),
             UnlockVault::NAME => return secret(request, |c| vault::unlock(self, c)),
             RecoverVault::NAME => return secret(request, |c| vault::recover(self, c)),
             name if name.starts_with(rekey::PREFIX) => return rekey::handle(self, request),

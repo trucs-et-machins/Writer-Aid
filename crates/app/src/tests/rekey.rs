@@ -10,7 +10,7 @@ mod carry_refused;
 mod damaged_meta;
 mod dropbox_http;
 mod dropbox_images;
-mod flow;
+pub(super) mod flow;
 mod gone_blob;
 mod image_skip;
 mod image_states;
@@ -34,6 +34,7 @@ mod place_guard;
 mod purged_kept;
 mod race_images;
 mod safety;
+mod sealed_lost;
 mod second;
 mod second_safety;
 mod second_split;
@@ -57,7 +58,6 @@ use crate::tests::PASSPHRASE;
 
 /// The passphrase the re-key sets.
 pub(super) const NEW: &str = "synthetic passphrase after the re-key";
-
 pub(super) const UNSENT: &str = "A synthetic line the phone wrote and never sent.";
 
 /// What switches a place to a re-key copied there: `v3/vault.json`, then the `v2/` stub.

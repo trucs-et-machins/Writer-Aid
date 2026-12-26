@@ -14,6 +14,7 @@ use super::journal::{self, Journal};
 use super::{Progress, place, status};
 use crate::error::AppError;
 use crate::paths::Slot;
+use crate::sealed;
 use crate::session::follow::{STALE, carry_secret};
 use crate::session::vault::{open, strong};
 use crate::session::{SessionManager, emit_session};
@@ -196,7 +197,11 @@ fn activate(
     crate::biometric::remove(&from)?;
     let stale = serde_json::to_vec(&old.vault_id()).map_err(|_err| AppError::Malformed)?;
     fsx::write_atomic(&to.local().join(STALE), &stale)?;
-    paths.activate(&to.slot())?;
+    {
+        let _nothing_sealed_meanwhile = manager.lock();
+        paths.activate(&to.slot())?;
+        sealed::files::refresh_key_logged(&to, &vault);
+    }
     log::info!("re-key done: this device uses the new vault");
     open(manager, Arc::new(vault), 0)?;
     emit_session(manager);

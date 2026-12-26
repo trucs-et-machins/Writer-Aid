@@ -1,11 +1,12 @@
 //! Entry points for the `cargo fuzz` targets in `crates/vault/fuzz`; built only with `--cfg fuzzing`.
 
-use wa_domain::VaultId;
+use wa_domain::{PageId, VaultId};
 
 use crate::envelope::{self, Address, ObjectKind};
 use crate::header::{Header, Profile};
 use crate::keys::MasterKey;
 use crate::padding::MAX_PAYLOAD;
+use crate::{INBOX_CONTENT_MAX, InboxKey, Vault};
 
 const KINDS: [ObjectKind; 8] = [
     ObjectKind::Page,
@@ -65,5 +66,42 @@ pub fn parse_header(data: &[u8]) -> bool {
             .ok()
             .and_then(|json| Header::parse(&json).ok())
             == Some(header)
+    })
+}
+
+thread_local! {
+    static INBOX_VAULT: Option<Vault> = crate::vault::peek::synthetic_unlocked();
+}
+
+/// Opens `data` as a sealed capture, then seals it, opens it back and flips one bit.
+///
+/// Returns `false` when an invariant breaks: arbitrary bytes open, a round trip changes the
+/// payload, or a flipped bit goes unnoticed.
+pub fn open_inbox(data: &[u8]) -> bool {
+    INBOX_VAULT.with(|slot| {
+        let Some(vault) = slot.as_ref() else {
+            return false;
+        };
+        let Ok(key) = InboxKey::of(vault) else {
+            return false;
+        };
+        let id = PageId::from_bytes([2; 16]);
+        if crate::open_inbox(vault, &id, data).is_ok() {
+            return false;
+        }
+        let Ok(mut sealed) = key.seal(&id, data) else {
+            return data.len() > INBOX_CONTENT_MAX;
+        };
+        if !crate::open_inbox(vault, &id, &sealed).is_ok_and(|plain| plain.as_slice() == data) {
+            return false;
+        }
+        let seed = data.iter().fold(data.len(), |acc, byte| {
+            acc.wrapping_mul(31) ^ usize::from(*byte)
+        });
+        let position = seed % (sealed.len() * 8);
+        if let Some(byte) = sealed.get_mut(position / 8) {
+            *byte ^= 1 << (position % 8);
+        }
+        crate::open_inbox(vault, &id, &sealed).is_err()
     })
 }

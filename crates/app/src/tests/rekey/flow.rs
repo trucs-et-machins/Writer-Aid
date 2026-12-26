@@ -19,7 +19,7 @@ use crate::tests::PASSPHRASE;
 
 /// Laptop, phone and tablet on one place, all open, each listed; the demo world's own
 /// devices are left out, as they never follow.
-pub(super) fn three(cloud: &Cloud) -> (Device, Device, Device) {
+pub(in crate::tests) fn three(cloud: &Cloud) -> (Device, Device, Device) {
     let (laptop, _words) = Device::created();
     laptop.ask(&LockVault).unwrap();
     std::fs::remove_dir_all(laptop.vault_dir().join("devices")).unwrap();
