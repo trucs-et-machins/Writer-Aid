@@ -39,6 +39,20 @@ def find_header(root, report):
     return data, stubs
 
 
+def check_stubs(header, stubs, older, report):
+    """Each stub and `predecessor` name a generation whose key the header keeps."""
+    entries = {entry["vault_id"]: entry for entry in older}
+    for stub in stubs:
+        entry = entries.get(stub["vault_id"], {})
+        f3.require(entry.get("key_check") == stub["key_check"], "stub names a kept key")
+        report.done("stub matches a previous key")
+    if "predecessor" in header:
+        before = header["predecessor"]
+        entry = entries.get(before["vault_id"], {})
+        f3.require(entry.get("key_check") == before["key_check"], "predecessor")
+        report.done("predecessor matches a previous key")
+
+
 def open_slots(header, passphrases, words_key, report):
     """Every passphrase opens one slot, the words are the same key."""
     vault_id, profile = f3.id_bytes(header["vault_id"]), f3.PROFILES[header["profile"]]

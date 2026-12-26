@@ -4,7 +4,7 @@ One folder, synced as is; all but `vault.json` is encrypted. It is always the fo
 `v2/`: of a sync place, and `v2/vault/` in the app's data folder (`v2/local/` next to it never
 syncs), so builds of other formats never see it. Before any change, read
 [the guide](../guides/change-the-vault-format.md) and [ADR 0014](../adr/0014-vault-format-2.md).
-Code: [`crates/vault`](../../crates/vault/AGENTS.md); vectors: `crates/vault/src/vectors.rs`, reproduced independently (Python, OpenSSL).
+Code: [`crates/vault`](../../crates/vault/AGENTS.md); vectors: `crates/vault/src/vectors.rs`, computed again by `crates/vault/vectors/` (Python).
 Format 3 ([ADR 0020](../adr/0020-passphrase-change-and-rekey.md), [0026](../adr/0026-second-rekey.md)): `v3` labels, `WAV3`, this layout in `v3/vault.json` and `v3/<vault id>/` (later generations: `v3/<id>/vault.json`); a re-keyed header becomes the `moved` stub (`"v3"` or `"v3/<id>"`).
 
 ## Folder
@@ -142,4 +142,5 @@ the objects; tombstones and wrapped previous keys are then lost.
 
 ## Test vectors
 
-Moved to [vault test vectors](vault-test-vectors.md), with the vectors of kinds 7 and 8.
+Moved to [vault test vectors](vault-test-vectors.md) (kinds 7 and 8 too) and
+[format 3](vault-test-vectors-v3.md).

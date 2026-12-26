@@ -3,6 +3,7 @@
 import format3 as f3
 import headers
 import objects
+import previous
 
 NAMES = ("format-3-a", "format-3-b", "format-2-moved")
 
@@ -16,6 +17,9 @@ def check(golden, name, word_list, report):
     report.done("24 words")
     headers.open_slots(header, expected["test_only_passphrases"], key, report)
     headers.check_retired(header, key, report)
+    older = previous.unwrap_all(header, key, report)
+    headers.check_stubs(header, stubs, older, report)
+    objects.check_older(root, older, report)
     vault_id, profile = f3.id_bytes(header["vault_id"]), f3.PROFILES[header["profile"]]
     folder = root / "v3" / header["vault_id"]
     payloads = objects.open_folder(folder, key, vault_id, profile, 3, report)

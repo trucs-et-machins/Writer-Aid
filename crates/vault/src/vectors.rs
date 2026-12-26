@@ -1,5 +1,7 @@
 //! Fixed test vectors; the same values are listed in `docs/architecture/vault-test-vectors.md`.
 
+mod v3;
+
 use secrecy::SecretString;
 use sha2::{Digest as _, Sha256};
 use wa_domain::VaultId;

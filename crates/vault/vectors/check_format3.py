@@ -8,12 +8,15 @@ import time
 
 sys.dont_write_bytecode = True
 
+import fixed  # noqa: E402
 import fixtures  # noqa: E402
 import selftest  # noqa: E402
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
 GOLDEN = REPO / "crates/app/fixtures/golden"
 WORD_LIST = REPO / "crates/vault/src/recovery/english.txt"
+DOCUMENTS = tuple(REPO / "docs/architecture" / name
+                  for name in ("vault-test-vectors.md", "vault-test-vectors-v3.md"))
 
 
 class Report:
@@ -27,16 +30,24 @@ class Report:
         self.counts[item] += number
 
 
+def show(title, report):
+    """Prints what one part checked."""
+    print(f"\n{title}")
+    for item, number in report.counts.items():
+        print(f"  {number:4}  {item}")
+
+
 def main():
-    """Self-test, then each fixture."""
+    """Self-test, the documented values, then each fixture."""
     start = time.monotonic()
     print(f"primitives: {selftest.run()} published vectors pass")
+    report = Report()
+    fixed.check(DOCUMENTS, report)
+    show("fixed vectors", report)
     for name in fixtures.NAMES:
         report = Report()
         fixtures.check(GOLDEN, name, WORD_LIST, report)
-        print(f"\n{name}")
-        for item, number in report.counts.items():
-            print(f"  {number:4}  {item}")
+        show(name, report)
     print(f"\nall checks passed in {time.monotonic() - start:.1f} s")
 
 

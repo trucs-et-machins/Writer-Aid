@@ -36,6 +36,24 @@ def compare_records(payloads, records, report):
         report.done("record equals expected.json")
 
 
+def check_older(root, older, report):
+    """Opens the folders of the older generations this fixture still holds."""
+    for entry in older:
+        version, ident = entry["format"], entry["vault_id"]
+        folder = root / "v2" if version == 2 else root / "v3" / ident
+        if not any(folder.glob("*/*.wa")):
+            continue
+        vault_id, key = f3.id_bytes(ident), entry["key"]
+        payloads = open_folder(folder, key, vault_id, entry["profile"], version, report)
+        for name, payload in payloads.items():
+            record = json.loads(payload)
+            stem = name.split("/")[1].removesuffix(".wa")
+            for field in ("id", "device"):
+                if field in record:
+                    f3.require(record[field] == stem, f"{name}: {field} is not the name")
+        refuse_changes(folder, key, vault_id, entry["profile"], version, report)
+
+
 def refuse_changes(folder, key, vault_id, profile, version, report):
     """A changed byte in any part, or a wrong name or kind, is refused."""
     objects = f3.objects_key(key, vault_id, profile, version)

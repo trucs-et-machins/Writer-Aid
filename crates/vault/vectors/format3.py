@@ -64,9 +64,9 @@ def objects_key(key, vault_id, profile, version=3):
     return subkey(key, vault_id, "objects", profile, version)
 
 
-def keyslot_aad(vault_id, profile):
+def keyslot_aad(vault_id, profile, version=3):
     """What a passphrase slot authenticates."""
-    return b"writer-aid/v3/keyslot" + vault_id + bytes([profile])
+    return f"writer-aid/v{version}/keyslot".encode() + vault_id + bytes([profile])
 
 
 def passphrase_key(passphrase, kdf):
