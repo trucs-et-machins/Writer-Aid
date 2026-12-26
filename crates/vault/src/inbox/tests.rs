@@ -1,4 +1,13 @@
-//! Sealing with the public key alone, opening with the vault.
+//! Sealing with the public key alone, opening with the vault. Split by subject.
+
+mod generations;
+mod low_order;
+mod props;
+mod roundtrip;
+mod tamper;
+mod vector;
+
+use std::path::Path;
 
 use secrecy::SecretString;
 use wa_domain::PageId;
@@ -6,36 +15,29 @@ use wa_domain::PageId;
 use super::{InboxKey, open_inbox};
 use crate::{KdfParams, Profile, Vault, VaultError};
 
-fn vault(dir: &std::path::Path) -> Vault {
-    let pass = SecretString::from("synthetic test passphrase only");
-    Vault::create(dir, &pass, Profile::Synthetic, KdfParams::fast_insecure())
+const PASS: &str = "synthetic test passphrase only";
+
+fn pass() -> SecretString {
+    SecretString::from(PASS)
+}
+
+/// A synthetic vault in `dir`, cheap to create.
+fn vault(dir: &Path) -> Vault {
+    Vault::create(dir, &pass(), Profile::Synthetic, KdfParams::fast_insecure())
         .unwrap()
         .0
 }
 
-#[test]
-fn a_capture_sealed_with_the_stored_key_opens_in_its_vault_only() {
-    let (here, there) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
-    let (ours, other) = (vault(here.path()), vault(there.path()));
-    let stored = InboxKey::of(&ours).unwrap().to_bytes();
-    assert_eq!(stored.len(), super::INBOX_KEY_LEN, "fixed length");
-    let key = InboxKey::from_bytes(&stored).unwrap();
-    let id = PageId::from_bytes([7; 16]);
-    let sealed = key.seal(&id, b"an idea").unwrap();
-    assert_eq!(
-        open_inbox(&ours, &id, &sealed).unwrap().as_slice(),
-        b"an idea"
-    );
-    assert!(
-        matches!(open_inbox(&other, &id, &sealed), Err(VaultError::Damaged)),
-        "another vault"
-    );
-    let renamed = PageId::from_bytes([8; 16]);
-    assert!(
-        matches!(
-            open_inbox(&ours, &renamed, &sealed),
-            Err(VaultError::Damaged)
-        ),
-        "another id"
-    );
+fn page(byte: u8) -> PageId {
+    PageId::from_bytes([byte; 16])
+}
+
+/// Seals `text` as capture `byte` with the vault's public key.
+fn sealed_text(key: &InboxKey, byte: u8, text: &[u8]) -> Vec<u8> {
+    key.seal(&page(byte), text).unwrap()
+}
+
+/// Whether `sealed` opens in `vault` as capture `byte`, or why not.
+fn opens(vault: &Vault, byte: u8, sealed: &[u8]) -> Result<Vec<u8>, VaultError> {
+    open_inbox(vault, &page(byte), sealed).map(|plain| plain.to_vec())
 }

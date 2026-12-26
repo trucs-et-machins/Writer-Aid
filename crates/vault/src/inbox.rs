@@ -156,7 +156,7 @@ pub fn open_inbox<K>(
     envelope::unpad(&plain)
 }
 
-fn binding(vault: &Vault) -> [u8; 17] {
+const fn binding(vault: &Vault) -> [u8; 17] {
     let mut out = [vault.profile().byte(); 17];
     if let Some((_, id)) = out.split_first_mut() {
         id.copy_from_slice(vault.vault_id().as_bytes());
@@ -164,12 +164,15 @@ fn binding(vault: &Vault) -> [u8; 17] {
     out
 }
 
+/// The cipher key and nonce of one capture.
+type MessageKey = (Zeroizing<[u8; KEY_LEN]>, [u8; NONCE_LEN]);
+
 /// The one-time key and nonce of a capture; refuses a public key that adds no secret.
 fn message_key(
     shared: &SharedSecret,
     header: &[u8],
     recipient: &[u8; KEY_LEN],
-) -> Result<(Zeroizing<[u8; KEY_LEN]>, [u8; NONCE_LEN]), VaultError> {
+) -> Result<MessageKey, VaultError> {
     if !shared.was_contributory() {
         return Err(VaultError::Damaged);
     }
