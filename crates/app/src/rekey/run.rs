@@ -209,13 +209,14 @@ fn take_remote(
     }
 }
 
-/// Sends every write that waits and takes in the others', so the stage holds them all. A round
-/// can itself leave a write (a picture purged once everything arrived), so a second one sends
-/// that. A file that is damaged or refused in the place does not stop the re-key: the stage
-/// holds this device's copy, and goes to a folder of its own.
+/// Sends what waits and takes in what the others sent. A round can itself leave a write (a
+/// picture purged once everything arrived), so a second one sends that. A file left for later,
+/// damaged, refused or of a newer app does not stop the re-key: the stage is a whole copy of
+/// this device's folder and goes to a folder of its own, and what only another device holds
+/// comes over when that one follows.
 ///
 /// # Errors
-/// Refused while the round fails, or left files for later.
+/// Refused while a round fails, as without the place.
 fn send_first(manager: &SessionManager, rounds: &MutexGuard<'_, ()>) -> Result<(), AppError> {
     if manager.lock().remote.kind == RemoteKind::None {
         return Ok(());
@@ -225,8 +226,7 @@ fn send_first(manager: &SessionManager, rounds: &MutexGuard<'_, ()>) -> Result<(
     if status.phase == wa_api::SyncPhase::Idle && waiting() > 0 {
         status = sync::round(manager, rounds);
     }
-    let waits = waiting() > 0 && status.failed_files.is_empty();
-    if status.phase != wa_api::SyncPhase::Idle || waits || manager.lock().sync.delayed {
+    if status.phase != wa_api::SyncPhase::Idle {
         return Err(AppError::invalid(
             "your last changes could not be sent yet. Connect, let sync finish, then start again",
         ));

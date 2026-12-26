@@ -127,6 +127,23 @@ impl Lineage {
         })
     }
 
+    /// Puts this version's own stamp on `record` again, when it still says exactly the same: a
+    /// file written again is the same version, not a new one. False otherwise.
+    ///
+    /// # Errors
+    /// [`SyncError::Protocol`] if the stamp cannot be encoded.
+    pub fn restore(&self, record: &mut Value) -> Result<bool, SyncError> {
+        if self.dots.is_empty() || content(record) != self.content {
+            return Ok(false);
+        }
+        let stamp = Stamp::json(&self.content, &self.dots, &self.extra)?;
+        let fields = record.as_object_mut();
+        Ok(fields.is_some_and(|fields| {
+            fields.insert(KEY.to_owned(), stamp);
+            true
+        }))
+    }
+
     /// Keys of the stamp this version does not know.
     pub const fn extra(&self) -> &Map<String, Value> {
         &self.extra

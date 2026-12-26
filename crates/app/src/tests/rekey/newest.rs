@@ -79,5 +79,6 @@ fn an_unsent_edit_survives_its_damaged_file() {
     sync(&laptop, &cloud);
     save(&laptop, PAGE, LATER);
     fsx::write_atomic(&laptop.vault_dir().join(page_file()), b"damaged").unwrap();
+    start(&laptop).unwrap();
     assert_eq!(body(&laptop, PAGE), LATER);
 }

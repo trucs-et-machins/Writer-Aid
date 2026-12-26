@@ -30,15 +30,11 @@ pub(super) fn conclude(
             mark_synced(inner, synced);
             let left = pending_at_start.saturating_sub(synced);
             inner.sync.images_waiting = images_beyond(report, left);
-            let refused = |path: &String| report.failed.contains(path);
-            inner.sync.delayed = !report.skipped.iter().all(refused);
             if report.header_changed {
                 changed = refresh_header(manager, inner);
             }
             changed |= notice(inner, manager.clock.now());
-            if report.failed.iter().all(|path| wa_sync::is_blob(path)) {
-                import_stale(inner, &manager.paths, manager.clock.now());
-            }
+            import_stale(inner, &manager.paths, manager.clock.now());
             log_report(report);
         },
         Err(err) => {
