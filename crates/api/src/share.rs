@@ -19,6 +19,10 @@ pub struct SharedReport {
     pub filed: u32,
     /// Texts waiting for an unlock, in memory only: lost if the app is closed first.
     pub held: u32,
+    /// Texts sealed on this device, waiting for an unlock; they survive closing the app
+    /// (ADR 0030). Missing before 0.7: none.
+    #[serde(default)]
+    pub sealed: u32,
     /// Oldest texts dropped because too many waited (more than 50). Missing before 0.5: none.
     #[serde(default)]
     pub dropped: u32,

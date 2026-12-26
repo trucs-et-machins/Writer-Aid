@@ -7,6 +7,13 @@ use super::Vault;
 use crate::envelope::{self, ObjectKind};
 use crate::error::VaultError;
 
+/// The secret half of the key of `vault`'s sealed inbox (ADR 0030).
+pub(crate) fn inbox_secret(vault: &Vault) -> Result<Zeroizing<[u8; 32]>, VaultError> {
+    let header = &vault.header;
+    let (format, id, profile) = (header.format(), header.vault_id(), header.profile());
+    vault.master.inbox_secret(format, &id, profile)
+}
+
 /// Decrypts `sealed` as the object `id` of `kind` in `vault`, without touching any file.
 ///
 /// # Errors

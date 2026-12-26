@@ -27,6 +27,40 @@ impl Call for ListInbox {
     type Reply = Vec<PageSummary>;
 }
 
+/// Saves a capture without the vault's keys, sealed until the next unlock (ADR 0030).
+///
+/// While the vault is open it is filed in the inbox at once. Answered by the app shell.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SealCapture {
+    /// The captured text; its first line becomes the title.
+    pub text: String,
+}
+
+impl Call for SealCapture {
+    const NAME: &'static str = "inbox.seal";
+    type Reply = SealedInbox;
+}
+
+/// Asks what the sealed inbox holds. Works while locked; answered by the app shell.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GetSealedInbox;
+
+impl Call for GetSealedInbox {
+    const NAME: &'static str = "inbox.sealed";
+    type Reply = SealedInbox;
+}
+
+/// The sealed inbox of this device, in counts only.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SealedInbox {
+    /// Whether a capture can be sealed now: this device was unlocked once since the update.
+    pub ready: bool,
+    /// Captures waiting for an unlock, encrypted on this device.
+    pub waiting: u32,
+    /// Sealed captures the last unlock could not open; they are kept, never deleted.
+    pub unreadable: u32,
+}
+
 /// Where a filed capture goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

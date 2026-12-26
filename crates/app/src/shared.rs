@@ -44,6 +44,7 @@ pub(crate) fn receive(
     let report = SharedReport {
         filed: core::mem::take(&mut shared.filed),
         held: u32::try_from(shared.held.len()).unwrap_or(u32::MAX),
+        sealed: 0,
         dropped: core::mem::take(&mut shared.dropped),
         open_capture,
     };
