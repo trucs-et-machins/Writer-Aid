@@ -9,8 +9,12 @@ use wa_vault::fsx::{plain_name, remove_optional, write_existing, write_new};
 use crate::encode::content_hash;
 use crate::error::{RemoteError, SyncError};
 use crate::layout;
+use crate::local::blob_cache::{BlobCache, now_ns};
 use crate::remote::{Expect, Remote, RemoteEntry};
 use crate::versioned::{FORMAT_DIR, FORMAT3_DIR};
+
+/// How long a listing may reuse the hash of a blob: a day.
+const BLOB_HASH_AGE_NS: i64 = 24 * 3_600 * 1_000_000_000;
 
 /// A [`Remote`] in a local folder. Revisions are SHA-256 content hashes.
 ///
@@ -22,15 +26,42 @@ use crate::versioned::{FORMAT_DIR, FORMAT3_DIR};
 /// Checks of `Expect` cannot be atomic against an outside tool.
 /// The root must exist and is never created: without it every call is
 /// [`SyncError::Vanished`], since it may be an unplugged drive.
+///
+/// A listing reuses the hash of an image blob whose file is unchanged since an earlier one
+/// (see `local::blob_cache`; never on Windows), for at most a day. The hashes live in this
+/// value only, and `get`, `put` and `delete` never use them.
 #[derive(Debug, Clone)]
 pub struct FolderRemote {
     root: PathBuf,
+    /// The blobs the last listing saw, by place path.
+    blobs: BlobCache,
 }
 
 impl FolderRemote {
     /// Uses the existing folder `root` as the vault folder.
     pub fn new(root: impl Into<PathBuf>) -> Self {
-        Self { root: root.into() }
+        Self {
+            root: root.into(),
+            blobs: BlobCache::default(),
+        }
+    }
+
+    /// Lists the place when the clock says `now`; also how many blob files were read.
+    fn list_at(&mut self, now: Option<i64>) -> Result<(Vec<RemoteEntry>, usize), SyncError> {
+        self.present()?;
+        self.blobs.forget_older(now, BLOB_HASH_AGE_NS);
+        let mut found = Found::new(&self.blobs, now);
+        let prefix = format!("{FORMAT_DIR}/");
+        let folder = self.root.join(FORMAT_DIR);
+        collect(&folder, &prefix, &mut found)?;
+        for dir in layout::DIRS {
+            collect(&folder.join(dir), &format!("{prefix}{dir}/"), &mut found)?;
+        }
+        generations(&self.root.join(FORMAT3_DIR), &mut found)?;
+        other_formats(&self.root, &mut found.entries)?;
+        let (entries, reads) = (found.entries, found.blob_reads);
+        self.blobs = BlobCache::of(found.blobs);
+        Ok((entries, reads))
     }
 
     /// Fails when the root folder is missing, or when the format folder is a link.
@@ -99,21 +130,11 @@ fn make_parent(root: &Path, file: &Path) -> Result<(), SyncError> {
     Ok(())
 }
 
-use listing::{collect, generations, other_formats};
+use listing::{Found, collect, generations, other_formats};
 
 impl Remote for FolderRemote {
     fn list(&mut self) -> Result<Vec<RemoteEntry>, RemoteError> {
-        self.present()?;
-        let mut entries = Vec::new();
-        let prefix = format!("{FORMAT_DIR}/");
-        let folder = self.root.join(FORMAT_DIR);
-        collect(&folder, &prefix, &mut entries)?;
-        for dir in layout::DIRS {
-            collect(&folder.join(dir), &format!("{prefix}{dir}/"), &mut entries)?;
-        }
-        generations(&self.root.join(FORMAT3_DIR), &mut entries)?;
-        other_formats(&self.root, &mut entries)?;
-        Ok(entries)
+        self.list_at(now_ns()).map(|(entries, _reads)| entries)
     }
 
     fn get(&mut self, path: &str) -> Result<(Vec<u8>, String), RemoteError> {
@@ -157,6 +178,9 @@ impl Remote for FolderRemote {
     }
 }
 
+#[cfg(test)]
+#[cfg(unix)]
+mod blob_hash_tests;
 #[cfg(test)]
 mod blob_tests;
 #[cfg(test)]

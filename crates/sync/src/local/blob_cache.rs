@@ -51,6 +51,8 @@ pub(crate) struct BlobCache {
 #[derive(Debug)]
 pub(crate) struct Hashed {
     pub(crate) hash: String,
+    /// How many bytes the hashed file has.
+    pub(crate) len: u64,
     /// Kept for the next round; `None` when the file changed while it was read.
     pub(crate) stamp: Option<Stamp>,
     pub(crate) read: bool,
@@ -63,6 +65,14 @@ impl BlobCache {
             version: VERSION,
             blobs,
         }
+    }
+
+    /// Forgets every hash taken `age_ns` or longer before `now`, or all without a clock: the
+    /// blobs are then read again, which finds damage that changed no stamp.
+    pub(crate) fn forget_older(&mut self, now: Option<i64>, age_ns: i64) {
+        self.blobs.retain(|_, stamp| {
+            now.is_some_and(|now| now.saturating_sub(stamp.hashed_at_ns) < age_ns)
+        });
     }
 
     /// Loads the cache saved at `file`. A missing, damaged or unknown file is an empty cache:
@@ -103,13 +113,22 @@ pub(crate) fn hash(
     path: &str,
     cache: &BlobCache,
 ) -> Result<Option<Hashed>, SyncError> {
+    hash_at(file, path, cache, now_ns())
+}
+
+/// [`hash()`] when the clock says `now`.
+pub(crate) fn hash_at(
+    file: &Path,
+    path: &str,
+    cache: &BlobCache,
+    now: Option<i64>,
+) -> Result<Option<Hashed>, SyncError> {
     let before = match fs::metadata(file) {
         Ok(meta) => meta,
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(err) => return Err(SyncError::io(file, err)),
     };
     crate::layout::refuse_long_blob(file, path)?;
-    let now = now_ns();
     let cached = cache
         .get(path)
         .zip(now)
@@ -117,6 +136,7 @@ pub(crate) fn hash(
     if let Some((stamp, _)) = cached {
         return Ok(Some(Hashed {
             hash: stamp.hash.clone(),
+            len: before.len(),
             stamp: Some(stamp.clone()),
             read: false,
         }));
@@ -128,6 +148,7 @@ pub(crate) fn hash(
     let stamp = stamp_after(file, &before, now, &hash);
     Ok(Some(Hashed {
         hash,
+        len: u64::try_from(bytes.len()).unwrap_or(u64::MAX),
         stamp,
         read: true,
     }))
@@ -205,6 +226,6 @@ fn nanos(secs: i64, nsec: i64) -> Option<i64> {
 }
 
 /// The current time in nanoseconds since the Unix epoch; `None` before it.
-fn now_ns() -> Option<i64> {
+pub(crate) fn now_ns() -> Option<i64> {
     nanos_of(SystemTime::now())
 }
