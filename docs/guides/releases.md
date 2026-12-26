@@ -126,12 +126,13 @@ refused for the first image or pin while it is below this value.
 `cargo xtask bump` checks the constant against the release before it writes anything, using
 `PICTURES_ON` in `crates/app/src/story_maps.rs` (true once the build can add images):
 
-| Release being cut | Result |
+| Versions | Result |
 |---|---|
-| At or above the constant | Nothing to check: the images release has happened, the constant never changes again |
-| Below the constant, `PICTURES_ON` false | Allowed |
-| Below the constant, `PICTURES_ON` true | Refused: this build could add images, but the gate would call it too old |
-| Below it, the release above it (e.g. the constant `0.7.0`, `0.7.1` released) | Refused unless the release is exactly the constant: set the constant to the release's version in the same pull request |
+| The last release is at or above the constant | Nothing to check: the images release has happened, and the constant never changes again |
+| The new version is the constant | Allowed: this is the images release |
+| The new version is above it, the last release below it | Refused: raise the constant to the new version in the same pull request |
+| The new version is below it, `PICTURES_ON` true | Refused: this build could add images, but the gate would call it too old |
+| The new version is below it, `PICTURES_ON` false | Allowed |
 
 So the first release that adds images is the one whose version is the constant, and the
 constant is raised to it in that release's pull request. The bump message says which file to

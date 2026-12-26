@@ -60,6 +60,8 @@ jobs:
       - run: cargo xtask budget
       - run: cargo xtask sizes
       - run: cargo xtask fixtures
+      - name: Vault format checked by the second implementation
+        run: python3 -B crates/vault/vectors/check_format3.py
       - run: zizmor --offline --persona pedantic .github/
       - run: actionlint
       - name: Pinned actions match their tags

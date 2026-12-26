@@ -36,7 +36,7 @@
 | WB-37 | ✓ Second re-key: re-key a vault that is already format 3, still format 3: a later generation's header in `v3/<id>/vault.json`, the switch a stub over the old one; devices keep one slot per generation; 0.5.x stops with "update the app" and writes nothing ([ADR 0026](../adr/0026-second-rekey.md)) | Rotate the key again years later |  |
 | WB-38 | After a 24-word recovery, **Keep only mine**: retire every other passphrase in one step | Shut out a lost passphrase right after a recovery | S |
 | WB-39 | A lock request says why (passphrase change, or just locking) | Other devices know what is coming | S |
-| WB-40 | Format 3 test vectors checked by a second, independent implementation | Catch a crypto slip one implementation cannot see | S |
+| WB-40 | ✓ Format 3 test vectors checked by a second, independent implementation (`crates/vault/vectors/`, in CI). Written from the documents; only the wrap of older keys had to be learned from the Rust ([format 3 vectors](../architecture/vault-test-vectors-v3.md)) | Catch a crypto slip one implementation cannot see | S |
 | WB-41 | ✓ Small visual fixes: a Fix mark and a misspelling on one word both draw a wavy line; the "Iris" link pill wraps oddly at a line break (desktop); a blue focus box on the phone Details sheet's drag handle | Polish | S |
 | WB-42 | ✓ Two hats: a Draft \| Edit switch in the page bar (phones: one button) and Ctrl+Shift+H; Draft hides the edit lens, spelling, reading marks and cards, Edit restores the writer's own toggles (a layer, never a change); Settings › Writing › Start in, per device | Write without distractions, revise with every aid |  |
 | WB-43 | ✓ Edit the personal dictionary in the app: list, search and remove words; a removal is a dated line, so another device's older copy does not bring the word back ([ADR 0022](../adr/0022-offline-spelling.md)) | Fix a word added by mistake |  |
@@ -55,11 +55,11 @@
 | WB-55 | ✓ After a passphrase change the app names how many pictures it could not bring along | Nothing is left behind unnoticed | S |
 | WB-56 | The folder remote re-reads and hashes every image blob each round; Windows always reads them | Less work per sync round | M |
 | WB-57 | ✓ An imported image counts as pending only until it is in its place (the import counts one write; a sync round takes it off) | The import shows the right count | S |
-| WB-58 | Part done (PR 102): the one-time "import anyway" choice is remembered per vault on this device. Open: the release check (`cargo xtask bump`) could check the first build that has images; the first release that can add images needs its version and `FIRST_IMAGE_BUILD` (`crates/app/src/attachments/gate.rs`, `0.7.0` for now) raised together | Clear rule for older apps | S |
+| WB-58 | ✓ The one-time "import anyway" choice is remembered per vault on this device (PR 102); `cargo xtask bump` refuses a release that disagrees with `FIRST_IMAGE_BUILD` (`crates/app/src/attachments/gate.rs`, `0.7.0` for now): the first release with images must be exactly that version | Clear rule for older apps | S |
 | WB-59 | ✓ Listing a device that only imports images: the import writes the device file, as a text save does | Every device appears in the list | S |
 | WB-60 | Cleaning a very large picture shows progress (a 48 MP phone photo may take 15–25 s, an estimate); threads could help | No frozen-looking import | M |
 | WB-61 | ✓ Each picture refusal has its own text in the import dialog; an unsupported kind is not called damaged | Clear reasons | S |
-| WB-62 | `cargo xtask gallery --check` compares commit times, so a picture that is identical when regenerated stays listed; compare content (or the last checked source commit) instead | The check flags only real changes | S |
+| WB-62 | ✓ `cargo xtask gallery --check` compares the content of the sources (`docs/gallery/checked.toml`), not dates: a picture taken again that comes out identical is up to date | The check flags only real changes | S |
 | WB-64 | ✓ An open map reads its pins again after a sync round | The map shows what sync brought | S |
 | WB-65 | ✓ A conflict copy whose map was purged goes with its map: there is no map left to show it on ([ADR 0029](../adr/0029-maps-and-pins.md)) | No conflict that nobody can settle | S |
 | WB-66 | ✓ Every page of kind `map` is a story map; the app creates no template for it, and Maps is a built-in wiki group ([ADR 0029](../adr/0029-maps-and-pins.md)) | No clash with a kind of the writer's own | S |
