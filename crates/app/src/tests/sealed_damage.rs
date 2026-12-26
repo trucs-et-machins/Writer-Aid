@@ -9,7 +9,7 @@ use wa_domain::PageId;
 use wa_vault::INBOX_SEALED_MAX;
 
 use super::join::unlock;
-use super::sealed::{inbox_dir, lock, seal, titles, waiting, was_files};
+use super::sealed::{inbox_dir, lock, seal, seal_next, titles, waiting, was_files};
 use super::{Device, PASSPHRASE};
 
 /// How a sealed file is damaged before the unlock.
@@ -50,15 +50,15 @@ fn damage(device: &Device, victim: &Path, bytes: &[u8], kind: Damage) -> (PathBu
 fn unlock_with_damage(kind: Damage) {
     let (device, _words) = Device::created();
     lock(&device);
-    seal(&device, "Good before").unwrap();
+    seal_next(&device, "Good before").unwrap();
     let before = was_files(&device);
-    seal(&device, "Victim text\nsecond line").unwrap();
+    seal_next(&device, "Victim text\nsecond line").unwrap();
     let victim = was_files(&device)
         .into_iter()
         .find(|file| !before.contains(file))
         .unwrap();
     let bytes = fs::read(&victim).unwrap();
-    seal(&device, "Good after").unwrap();
+    seal_next(&device, "Good after").unwrap();
     let (path, content) = damage(&device, &victim, &bytes, kind);
     fs::remove_file(&victim).unwrap();
     fs::write(&path, &content).unwrap();

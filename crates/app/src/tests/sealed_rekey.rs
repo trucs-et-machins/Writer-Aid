@@ -8,8 +8,8 @@ use super::join::unlock;
 use super::lineage::{pair, settle};
 use super::rekey::{NEW, rekey_place, relock, sync};
 use super::remote::Cloud;
-use super::sealed::{TEXT, lock, seal, titles, waiting, was_files};
-use super::{Device, PASSPHRASE};
+use super::sealed::{TEXT, lock, seal, titles, waiting};
+use super::{Device, PASSPHRASE, files_under};
 
 /// Re-keys `device` (the new passphrase is [`NEW`]) and confirms the words, as its owner does.
 pub(super) fn rekey_here(device: &Device) {
@@ -28,6 +28,14 @@ pub(super) fn rekey_here(device: &Device) {
         .unwrap();
 }
 
+/// Every sealed file anywhere under the device's folder, in the slot in use or an older one.
+fn sealed_anywhere(device: &Device) -> usize {
+    files_under(device.dir.path())
+        .iter()
+        .filter(|(path, _bytes)| path.extension().is_some_and(|ext| ext == "was"))
+        .count()
+}
+
 /// A laptop and a phone, synced; the laptop re-keyed the place and the phone followed it,
 /// then the phone is locked with two captures waiting in its old slot.
 fn followed_with_waiting() -> (Cloud, Device) {
@@ -39,6 +47,7 @@ fn followed_with_waiting() -> (Cloud, Device) {
     lock(&phone);
     seal(&phone, TEXT).unwrap();
     seal(&phone, "Second waiting").unwrap();
+    assert_eq!(sealed_anywhere(&phone), 2, "both wait on disk");
     (cloud, phone)
 }
 
@@ -47,7 +56,7 @@ fn a_rekey_made_elsewhere_files_the_waiting_captures_with_the_new_passphrase() {
     let (_cloud, phone) = followed_with_waiting();
     relock(&phone, NEW).unwrap();
     assert_eq!(titles(&phone).len(), 2, "both filed");
-    assert!(was_files(&phone).is_empty(), "no sealed file left");
+    assert_eq!(sealed_anywhere(&phone), 0, "none left in any slot");
     assert_eq!(waiting(&phone).waiting, 0);
 }
 
@@ -59,7 +68,7 @@ fn a_rekey_made_elsewhere_files_the_waiting_captures_with_the_old_passphrase_fir
     phone.ask(&LockVault).unwrap();
     relock(&phone, NEW).unwrap();
     assert_eq!(titles(&phone).len(), 2, "no duplicates after the new one");
-    assert!(was_files(&phone).is_empty());
+    assert_eq!(sealed_anywhere(&phone), 0, "none left in any slot");
 }
 
 #[test]
@@ -72,5 +81,5 @@ fn captures_sealed_after_a_rekey_on_this_device_are_filed_by_the_new_passphrase(
     seal(&laptop, TEXT).unwrap();
     relock(&laptop, NEW).unwrap();
     assert_eq!(titles(&laptop).len(), 1, "filed at the unlock");
-    assert!(was_files(&laptop).is_empty());
+    assert_eq!(sealed_anywhere(&laptop), 0, "none left in any slot");
 }
