@@ -186,6 +186,16 @@ impl Paths {
     pub(crate) fn kept(&self) -> PathBuf {
         self.local().join("conflicts")
     }
+
+    /// Captures sealed while locked, waiting for an unlock (ADR 0030).
+    pub(crate) fn inbox(&self) -> PathBuf {
+        self.local().join("inbox")
+    }
+
+    /// The public key captures are sealed to, written at each unlock (ADR 0030).
+    pub(crate) fn inbox_key(&self) -> PathBuf {
+        self.local().join("inbox-key")
+    }
 }
 
 mod slot;
