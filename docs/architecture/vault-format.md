@@ -28,6 +28,13 @@ slots ([ADR 0023](../adr/0023-fingerprint-unlock.md)): nonce 24 ‖ vault key �
 `writer-aid/v2/device-slot` ‖ SHA-256(`writer-aid/v2/header-stamp` ‖ vault id ‖ profile ‖ key_check ‖ keyslots JSON). A stamp's
 unknown keys are kept, like those of every record (`lineage` next to `of` and `dots`).
 
+## Device-local sealed captures
+
+Not part of the folder above, and never synced. `local/inbox-key` (next to the vault) holds the
+public key, written at every unlock; `local/inbox/<capture id>.was` holds one capture sealed while
+the vault was locked. Each unlock files every one as a page under its own id, then deletes the
+file. Bytes and keys: [ADR 0030](../adr/0030-sealed-inbox.md).
+
 ## Keys
 
 ```mermaid

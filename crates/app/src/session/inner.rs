@@ -47,6 +47,8 @@ pub(crate) struct Inner {
     pub(crate) shared: crate::shared::Shared,
     /// How far a re-key running now got (ADR 0020).
     pub(crate) rekey: crate::rekey::Progress,
+    /// Sealed captures the last unlock kept on disk (ADR 0030).
+    pub(crate) sealed_unreadable: u32,
 }
 
 /// A Dropbox sign-in between `sync.dropbox_begin` and `sync.dropbox_finish`.

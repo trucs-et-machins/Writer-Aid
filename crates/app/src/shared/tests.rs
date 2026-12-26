@@ -1,5 +1,7 @@
 //! Shared text: filed while unlocked, held in RAM only while locked, filed at the unlock.
 
+use std::fs;
+
 use wa_api::{ListInbox, LockVault, UnlockVault};
 
 use super::{MAX_CHARS, MAX_HELD, receive};
@@ -26,12 +28,50 @@ fn shared_text_lands_in_the_inbox_while_unlocked() {
     assert!(again.open_capture, "the shortcut is passed on");
 }
 
+fn locked_without_key(device: &Device) {
+    device.ask(&LockVault).unwrap();
+    fs::remove_file(device.manager.paths.inbox_key()).unwrap();
+}
+
 #[test]
-fn shared_text_waits_in_memory_while_locked() {
+fn shared_text_is_sealed_while_locked() {
     let (device, _words) = Device::created();
     device.ask(&LockVault).unwrap();
     let report = receive(&device.manager, vec![CANARY.to_owned()], false, 0);
-    assert_eq!((report.filed, report.held), (0, 1), "held");
+    assert_eq!(
+        (report.filed, report.held, report.sealed),
+        (0, 0, 1),
+        "sealed"
+    );
+    for (path, bytes) in files_under(device.dir.path()) {
+        let found = bytes
+            .windows(CANARY.len())
+            .any(|window| window == CANARY.as_bytes());
+        assert!(!found, "plain text on disk: {}", path.display());
+    }
+    let unlock = UnlockVault {
+        passphrase: PASSPHRASE.to_owned(),
+    };
+    device.ask(&unlock).unwrap();
+    let after = receive(&device.manager, Vec::new(), false, 0);
+    assert_eq!(
+        (after.filed, after.held, after.sealed),
+        (1, 0, 0),
+        "filed at the unlock"
+    );
+    assert!(inbox_has(&device, CANARY), "a capture");
+}
+
+#[test]
+fn shared_text_waits_in_memory_without_a_key() {
+    let (device, _words) = Device::created();
+    locked_without_key(&device);
+    let report = receive(&device.manager, vec![CANARY.to_owned()], false, 0);
+    assert_eq!(
+        (report.filed, report.held, report.sealed),
+        (0, 1, 0),
+        "held"
+    );
     for (path, bytes) in files_under(device.dir.path()) {
         let found = bytes
             .windows(CANARY.len())
@@ -50,7 +90,7 @@ fn shared_text_waits_in_memory_while_locked() {
 #[test]
 fn blank_text_is_dropped_and_long_text_cut() {
     let (device, _words) = Device::created();
-    device.ask(&LockVault).unwrap();
+    locked_without_key(&device);
     let long = "x".repeat(MAX_CHARS + 10);
     let report = receive(&device.manager, vec!["  \n ".to_owned(), long], false, 0);
     assert_eq!(report.held, 1, "blank dropped");

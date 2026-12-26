@@ -12,12 +12,13 @@ use chacha20poly1305::Tag;
 use chacha20poly1305::aead::AeadInOut as _;
 use hkdf::Hkdf;
 use sha2::Sha256;
-use wa_domain::Id;
+use wa_domain::{Id, VaultId};
 use x25519_dalek::{PublicKey, SharedSecret, StaticSecret};
 use zeroize::Zeroizing;
 
 use crate::envelope;
 use crate::error::VaultError;
+use crate::header::{Header, Profile};
 use crate::keys::{self, KEY_LEN};
 use crate::padding::{self, LENGTH_PREFIX, MIN_PADDED};
 use crate::vault::Vault;
@@ -58,6 +59,11 @@ impl InboxKey {
             vault: binding(vault),
             public: PublicKey::from(&secret).to_bytes(),
         })
+    }
+
+    /// Whether this key was made for the vault `header` describes: same profile and vault id.
+    pub fn is_for(&self, header: &Header) -> bool {
+        self.vault == binding_of(header.profile(), header.vault_id())
     }
 
     /// The bytes to keep in a device-local file.
@@ -156,20 +162,28 @@ pub fn open_inbox<K>(
     envelope::unpad(&plain)
 }
 
-fn binding(vault: &Vault) -> [u8; 17] {
-    let mut out = [vault.profile().byte(); 17];
+const fn binding(vault: &Vault) -> [u8; 17] {
+    binding_of(vault.profile(), vault.vault_id())
+}
+
+/// The profile byte and vault id a key and a capture are bound to.
+const fn binding_of(profile: Profile, vault_id: VaultId) -> [u8; 17] {
+    let mut out = [profile.byte(); 17];
     if let Some((_, id)) = out.split_first_mut() {
-        id.copy_from_slice(vault.vault_id().as_bytes());
+        id.copy_from_slice(vault_id.as_bytes());
     }
     out
 }
+
+/// The cipher key and nonce of one capture.
+type MessageKey = (Zeroizing<[u8; KEY_LEN]>, [u8; NONCE_LEN]);
 
 /// The one-time key and nonce of a capture; refuses a public key that adds no secret.
 fn message_key(
     shared: &SharedSecret,
     header: &[u8],
     recipient: &[u8; KEY_LEN],
-) -> Result<(Zeroizing<[u8; KEY_LEN]>, [u8; NONCE_LEN]), VaultError> {
+) -> Result<MessageKey, VaultError> {
     if !shared.was_contributory() {
         return Err(VaultError::Damaged);
     }

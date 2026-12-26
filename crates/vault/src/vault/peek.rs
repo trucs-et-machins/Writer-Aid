@@ -49,6 +49,21 @@ pub fn seal_object<K>(
     envelope::seal(&vault.objects, &vault.address(kind, id.as_bytes()), data)
 }
 
+/// A synthetic unlocked vault with no files, for the fuzz targets only.
+#[cfg(fuzzing)]
+pub(crate) fn synthetic_unlocked() -> Option<Vault> {
+    use crate::header::{Header, Profile};
+    use crate::keys::MasterKey;
+    let master = MasterKey::from_bytes(&[9; 32]);
+    let header = Header::fresh(
+        wa_domain::VaultId::from_bytes([3; 16]),
+        Profile::Synthetic,
+        &master,
+    )
+    .ok()?;
+    Vault::assemble(std::path::Path::new(""), header, master).ok()
+}
+
 #[cfg(test)]
 mod tests {
     use proptest::prelude::{ProptestConfig, proptest};

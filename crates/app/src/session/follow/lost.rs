@@ -10,33 +10,23 @@ use crate::error::AppError;
 use crate::paths::Paths;
 use crate::sync::rekeyed;
 
-/// In the losing slot's `local/`: the older generation its writes were sealed under.
-pub(super) const LOST: &str = "lost.json";
-
 /// Why a device cannot follow a rival re-key yet.
 pub(super) const UNSAVED: &str = "another device's re-key won over the one made here. Unlock \
      once with the passphrase this device used, so what it wrote is kept, then with the new one";
 
 /// While the vault in use is open and a rival re-key is staged: sets aside every version
-/// written in this generation for it, once. A disk that refuses a pin leaves the [`LOST`] note
+/// written in this generation for it, once. A disk that refuses a pin leaves the [`Paths::lost`] note
 /// unwritten, so this runs again: the losing folder is not read once the device followed.
 ///
 /// # Errors
 /// The disk's, or an older key that does not open.
 pub(crate) fn stash_lost(paths: &Paths, vault: &Vault) -> Result<(), AppError> {
     let active = paths.at(paths.slot());
-    let note = active.local().join(LOST);
+    let note = active.lost();
     if note.is_file() {
         return Ok(());
     }
-    let Some((_slot, winner)) = rekeyed::staged(paths) else {
-        return Ok(());
-    };
-    let ours = Vault::read_header(&active.vault())?;
-    if !rekeyed::rival(&ours, &winner) {
-        return Ok(());
-    }
-    let Some(base) = base(paths, &winner) else {
+    let Some(base) = losing_base(paths)? else {
         return Ok(());
     };
     let id = Vault::read_header(&base.vault())?.vault_id();
@@ -53,12 +43,28 @@ pub(crate) fn stash_lost(paths: &Paths, vault: &Vault) -> Result<(), AppError> {
     Ok(())
 }
 
+/// While a re-key that won over the one in use is staged: the older slot whose key the
+/// winner holds, where what this generation wrote is set aside.
+///
+/// # Errors
+/// The header in use cannot be read.
+pub(crate) fn losing_base(paths: &Paths) -> Result<Option<Paths>, AppError> {
+    let Some((_slot, winner)) = rekeyed::staged(paths) else {
+        return Ok(None);
+    };
+    let ours = Vault::read_header(&paths.at(paths.slot()).vault())?;
+    if !rekeyed::rival(&ours, &winner) {
+        return Ok(None);
+    }
+    Ok(base(paths, &winner))
+}
+
 /// The slot that [`stash_lost`] filled for the losing slot `active`.
 ///
 /// # Errors
 /// [`UNSAVED`] before it ran.
 pub(super) fn stashed(paths: &Paths, active: &Paths) -> Result<Paths, AppError> {
-    let bytes = fsx::read_optional(&active.local().join(LOST))?;
+    let bytes = fsx::read_optional(&active.lost())?;
     let bytes = bytes.ok_or_else(|| AppError::invalid(UNSAVED))?;
     let id = serde_json::from_slice(&bytes).map_err(|_err| AppError::Malformed)?;
     paths.holding(id).ok_or(AppError::Malformed)
