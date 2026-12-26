@@ -109,7 +109,10 @@ fn ask_and_listen(app: AppState, flow: Flow) {
                 .asked
                 .is_some_and(|at| clock::now().millis().saturating_sub(at.millis()) < RECENT_MS);
             flow.devices.set(list);
-            if !recent && let Ok(asked) = app.call(&LockOthers).await {
+            let request = LockOthers {
+                for_passphrase: true,
+            };
+            if !recent && let Ok(asked) = app.call(&request).await {
                 flow.devices.set(asked);
             }
         }

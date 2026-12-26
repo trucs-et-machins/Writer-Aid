@@ -127,7 +127,7 @@ fn LockDialog(open: RwSignal<bool>, list: RwSignal<DeviceList>) -> impl IntoView
     let send = move |_| {
         open.set(false);
         spawn_local(async move {
-            match app.call(&LockOthers).await {
+            match app.call(&LockOthers::default()).await {
                 Ok(found) => {
                     list.set(found);
                     app.toasts.show("Asked the other devices to lock");

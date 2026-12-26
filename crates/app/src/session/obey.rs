@@ -23,6 +23,8 @@ pub(crate) struct Obey {
     pub(crate) since: Timestamp,
     /// The asking device's name, for the UI.
     pub(crate) by: String,
+    /// The asking device is about to change the passphrase (WB-39).
+    pub(crate) for_passphrase: bool,
     /// Which request.
     pub(crate) order: LockOrder,
 }
@@ -105,6 +107,7 @@ pub(crate) fn notice(inner: &mut Inner, now: Timestamp) -> bool {
     inner.obey = Some(Obey {
         since: now,
         by,
+        for_passphrase: due.for_passphrase,
         order: due.order,
     });
     log::info!("another device asked this one to lock");

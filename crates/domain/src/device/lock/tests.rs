@@ -1,4 +1,7 @@
-use super::{LockAck, LockOrder, LockRequest, MAX_EPOCH_JUMP, answered, lock_due, next_lock_epoch};
+use super::{
+    FOR_PASSPHRASE, LockAck, LockOrder, LockRequest, MAX_EPOCH_JUMP, answered, lock_due,
+    next_lock_epoch,
+};
 use crate::device::DeviceState;
 use crate::ids::DeviceId;
 use crate::page::Extra;
@@ -17,6 +20,7 @@ fn asking(byte: u8, epoch: u64) -> DeviceState {
     state.lock_request = Some(LockRequest {
         epoch,
         at: Timestamp::from_millis(i64::try_from(epoch).unwrap_or(1) * 10),
+        purpose: None,
         extra: Extra::new(),
     });
     state
@@ -30,6 +34,24 @@ fn answer(state: &mut DeviceState, epoch: u64, by: u8) {
         stayed_open: false,
         extra: Extra::new(),
     });
+}
+
+/// Builds up to 0.6.1 know no `purpose`: it is a key they keep, and a word this one does not
+/// know is only no reason.
+#[test]
+fn a_purpose_is_optional_and_an_unknown_one_is_kept() {
+    let old: LockRequest = serde_json::from_str(r#"{"epoch":1,"at":5}"#).unwrap();
+    assert_eq!(old.purpose, None);
+    assert!(!serde_json::to_string(&old).unwrap().contains("purpose"));
+    for (word, expected) in [(FOR_PASSPHRASE, true), ("a later reason", false)] {
+        let mut laptop = asking(1, 1);
+        laptop.lock_request.as_mut().unwrap().purpose = Some(word.to_owned());
+        let json = serde_json::to_string(&laptop).unwrap();
+        let back: DeviceState = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, laptop, "written back whole");
+        let due = lock_due([&back, &device(2)], id(2)).unwrap();
+        assert_eq!(due.for_passphrase, expected, "{word}");
+    }
 }
 
 #[test]

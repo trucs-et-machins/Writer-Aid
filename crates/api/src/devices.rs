@@ -41,7 +41,11 @@ impl Call for ListDevices {
 ///
 /// Cooperative: a device that is offline or runs 0.4.1 or older never hears it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct LockOthers;
+pub struct LockOthers {
+    /// The passphrase is about to change: the other devices say so before they lock.
+    #[serde(default)]
+    pub for_passphrase: bool,
+}
 
 impl Call for LockOthers {
     const NAME: &'static str = "devices.lock_others";

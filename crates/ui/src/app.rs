@@ -143,10 +143,11 @@ fn SessionGuard() -> impl IntoView {
             let open = status
                 .as_ref()
                 .filter(|s| s.state == SessionState::Unlocked)?;
-            open.lock_asked_by.clone()
+            let by = open.lock_asked_by.clone()?;
+            Some((by, open.lock_for_passphrase))
         });
-        if let Some(by) = asked {
-            app.toasts.show(lock_asked_text(&by));
+        if let Some((by, for_passphrase)) = asked {
+            app.toasts.show(lock_asked_text(&by, for_passphrase));
             app.lock_now();
         }
     });
@@ -185,11 +186,33 @@ fn SessionGuard() -> impl IntoView {
 const REKEYED: &str = "This vault was re-keyed on another device. Sync waits: lock, then \
      unlock with the new passphrase. What you write here comes along";
 
-/// What the writer reads when another device asked this one to lock.
-fn lock_asked_text(by: &str) -> String {
-    if by.trim().is_empty() {
-        "Another device asked this one to lock: your text was saved".to_owned()
+/// What the writer reads when another device asked this one to lock, and why it did.
+fn lock_asked_text(by: &str, for_passphrase: bool) -> String {
+    let by = Some(by.trim()).filter(|name| !name.is_empty());
+    let by = by.unwrap_or("Another device");
+    if for_passphrase {
+        format!(
+            "{by} asked this device to lock because the passphrase is being changed. Your text \
+             was saved. Next time you may need the new passphrase"
+        )
     } else {
         format!("{by} asked this device to lock: your text was saved")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::lock_asked_text;
+
+    #[test]
+    fn a_lock_request_says_who_asked_and_why() {
+        assert_eq!(
+            lock_asked_text("Laptop", false),
+            "Laptop asked this device to lock: your text was saved"
+        );
+        let why = lock_asked_text(" ", true);
+        assert!(why.starts_with("Another device asked"), "{why}");
+        assert!(why.contains("the passphrase is being changed"), "{why}");
+        assert!(why.ends_with("the new passphrase"), "{why}");
     }
 }
