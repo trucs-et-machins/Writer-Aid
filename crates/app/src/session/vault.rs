@@ -50,7 +50,11 @@ pub(crate) fn unlock(manager: &SessionManager, call: UnlockVault) -> Result<(), 
         return Ok(());
     }
     let passphrase = SecretString::from(call.passphrase);
-    if let Some(vault) = super::follow::unlock(&manager.paths, manager.fence, &passphrase)? {
+    let followed = {
+        let _nothing_sealed_meanwhile = manager.lock();
+        super::follow::unlock(&manager.paths, manager.fence, &passphrase)?
+    };
+    if let Some(vault) = followed {
         return open(manager, Arc::new(vault), 0);
     }
     let dir = manager.paths.vault();
@@ -167,7 +171,8 @@ pub(crate) fn open(
         if inner.remote.kind == RemoteKind::None {
             super::picture_purge::retry(inner, manager.clock.now());
         }
-        crate::shared::file_held(inner, manager.clock.now());
+        crate::sealed::drain::after_unlock(inner, &manager.paths, manager.clock.now());
+        crate::shared::file_held(inner, &manager.paths, manager.clock.now());
     }
     log::info!("vault unlocked");
     emit_session(manager);

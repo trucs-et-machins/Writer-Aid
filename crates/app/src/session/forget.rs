@@ -89,7 +89,8 @@ fn unsynced(manager: &SessionManager, remote: RemoteKind) -> Result<u32, AppErro
     }
     .unsent(&paths.vault())?;
     let kept = count_files(&paths.kept())?;
-    Ok(u32::try_from(files.saturating_add(kept)).unwrap_or(u32::MAX))
+    let sealed = crate::sealed::waiting(paths)?;
+    Ok(u32::try_from(files.saturating_add(kept).saturating_add(sealed)).unwrap_or(u32::MAX))
 }
 
 fn count_files(dir: &Path) -> Result<usize, AppError> {
@@ -166,6 +167,7 @@ fn reset(manager: &SessionManager) -> Result<(), AppError> {
     let inner = &mut *guard;
     inner.session = Session::NoVault;
     inner.shared = crate::shared::Shared::default();
+    inner.sealed_unreadable = 0;
     inner.device = device;
     inner.settings = settings;
     inner.remote = RemoteConfig::default();

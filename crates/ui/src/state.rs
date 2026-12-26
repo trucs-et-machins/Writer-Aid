@@ -8,6 +8,7 @@ pub mod attempt;
 pub mod dictionary;
 pub mod linking;
 pub mod overlays;
+pub mod sealed;
 pub mod sprint;
 pub mod toasts;
 pub mod window;

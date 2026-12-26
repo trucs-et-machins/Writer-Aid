@@ -1,7 +1,8 @@
 # Vault test vectors
 
-Fixed values for the byte format. The code checks them in `crates/vault/src/vectors.rs`; they are
-reproduced independently for kinds 7 and 8 (see the method below). Format: [vault format](vault-format.md).
+Fixed values for the byte format. The code checks them in `crates/vault/src/vectors.rs` and
+`crates/vault/src/inbox/tests/vector.rs`; kinds 7 and 8 and the sealed capture are
+reproduced independently (see the methods below). Format: [vault format](vault-format.md).
 
 ## Test vectors
 
@@ -42,3 +43,27 @@ The values were checked once with a separate implementation that is not in the r
 - Seal: ChaCha20-Poly1305 with the subkey, a 12-byte nonce of 4 zero bytes followed by the last 8 nonce bytes, and the associated data = the 61 header bytes.
 - Plaintext: the 4-byte little-endian payload length, the payload, then zero bytes up to 4096.
 - Output: the 61 header bytes, the ciphertext, and the 16-byte tag.
+
+## Sealed capture (ADR 0030)
+
+Vault key `00 01 … 1f`, vault id `aa` × 16, synthetic profile (byte 2), format 2, ephemeral secret
+`55` × 32, capture id `bb` × 16, payload `Call me Ishmael.` (16 bytes). Checked in
+`crates/vault/src/inbox/tests/vector.rs`.
+
+| Value | Hex or text |
+|---|---|
+| recipient public key | `7577b87488462a447f161816509c8ef7cd7600de36533e20f49cf4a9123f4c54` |
+| capture bytes 0–68 | `57415331 02` ‖ `aa` × 16 ‖ `bb` × 16 ‖ `38ab664bd86f77d7e66bdd9ae0792913a94fd8b33a1260027e4b46c1f4884c67` |
+| capture length | 4181 = 69 + 4096 + 16 |
+| tag (last 16 bytes) | `d6b65dba63fbcd45acb17076b829cbb2` |
+| SHA-256 of capture | `42ddb1eb7d03c818e299af240833de9589ce7840e285756025c469dcee2aff55` |
+
+Method (from ADR 0030 and the format document):
+
+- Inbox secret: HKDF-SHA256 with ikm = vault key, salt = vault id, info = `writer-aid/v2/inbox` ‖ `02`; the public key is its X25519 point.
+- Shared secret: X25519(ephemeral secret, recipient public key). It must not be all zero.
+- Key and nonce: HKDF-SHA256 with ikm = shared secret and no salt; info = `writer-aid/inbox/1/seal/key` (32 bytes) or `/nonce` (24 bytes), each followed by the 69 header bytes and the recipient public key.
+- Plaintext: the 4-byte little-endian length (16), the payload, zeros up to 4096.
+- Seal: XChaCha20-Poly1305 (HChaCha20 over the first 16 nonce bytes, then ChaCha20-Poly1305 with 4 zero bytes and the last 8 nonce bytes) with the 69 header bytes as associated data. Output: header ‖ ciphertext ‖ tag.
+
+The Rust output equals a separate Python implementation written from the ADR text, using the `cryptography` package for X25519, HKDF and ChaCha20-Poly1305, with HChaCha20 written out (it matches the draft's HChaCha20 test vector). Both sides give the same length, tag and SHA-256, so the whole capture matches.

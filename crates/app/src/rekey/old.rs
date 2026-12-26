@@ -76,6 +76,7 @@ pub(crate) fn remove_old(
         ));
     }
     refuse_behind(manager)?;
+    keep_captures(manager)?;
     let older = paths.older();
     let remote_set = manager.lock().remote.kind != RemoteKind::None;
     if remote_set {
@@ -105,6 +106,13 @@ pub(crate) fn remove_old(
     }
     log::info!("the older key generations' folders were removed");
     Ok(status(manager))
+}
+
+/// Moves the captures still waiting in the older slots to the slot in use (ADR 0030).
+fn keep_captures(manager: &SessionManager) -> Result<(), AppError> {
+    let mut inner = manager.lock();
+    let open = inner.session.unlocked_mut().ok_or(ApiError::Locked)?;
+    crate::sealed::handover::to_current(open.vault(), &manager.paths)
 }
 
 /// Refuses while a device in the list has not followed the re-key.

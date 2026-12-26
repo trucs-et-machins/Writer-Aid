@@ -41,7 +41,7 @@ pub const fn back(step: Step, around: Around) -> Back {
     }
     match step {
         Step::Words => Back::KeepWords,
-        Step::Create | Step::Recover => Back::To(Step::Start),
+        Step::Create | Step::Recover | Step::Capture => Back::To(Step::Start),
         Step::Start | Step::Join => match around.state {
             Some(SessionState::Locked) => Back::Exit,
             Some(SessionState::Unlocked) | None => Back::Stay,
@@ -66,12 +66,13 @@ mod tests {
     use super::super::flow::Step;
     use super::{Around, Back, back};
 
-    const EVERY: [Step; 5] = [
+    const EVERY: [Step; 6] = [
         Step::Start,
         Step::Create,
         Step::Words,
         Step::Join,
         Step::Recover,
+        Step::Capture,
     ];
     const NEW: Around = Around {
         state: Some(SessionState::NoVault),
@@ -106,7 +107,7 @@ mod tests {
 
     #[test]
     fn each_step_goes_to_the_one_before() {
-        for step in [Step::Create, Step::Join, Step::Recover] {
+        for step in [Step::Create, Step::Join, Step::Recover, Step::Capture] {
             assert_eq!(back(step, NEW), Back::To(Step::Start), "{step:?}");
         }
         let code = Around {

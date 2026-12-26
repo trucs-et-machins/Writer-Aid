@@ -8,13 +8,15 @@
 //! `?join=gone` the same during a join). `?others` shows a place that also holds a vault of
 //! another version of the app, `?failed` a file the last sync could not read.
 //! `?fingerprint[=on]` offers fingerprint unlock (off, or on); `?shared` holds shared text;
-//! `?rekey=` previews a re-key (see [`rekey`]).
+//! `?rekey=` previews a re-key (see [`rekey`]); `?sealed[=unreadable]` locks with captures
+//! sealed on the device (see [`sealed`]).
 //! Any non-empty passphrase unlocks. Nothing leaves the tab.
 
 pub mod device;
 pub mod fingerprint;
 pub mod picture;
 pub mod rekey;
+pub mod sealed;
 pub mod shared;
 pub mod vault;
 
@@ -48,6 +50,10 @@ pub struct Demo {
     fingerprint: Option<bool>,
     /// The faked re-key.
     rekey: wa_api::RekeyStatus,
+    /// Captures sealed while locked, filed at the unlock (see [`sealed`]).
+    sealed: Vec<String>,
+    /// Sealed captures the faked last unlock could not open.
+    unreadable: u32,
 }
 
 thread_local! {
@@ -131,8 +137,11 @@ impl Demo {
         {
             world.devices().demo_rekeyed();
         }
+        let (sealed, unreadable) = sealed::starting(session);
         Self {
             workspace,
+            sealed,
+            unreadable,
             sync: SyncStatus {
                 other_versions: flag("others"),
                 failed_files: if flag("failed") {
@@ -168,6 +177,9 @@ impl Demo {
             return reply;
         }
         if let Some(reply) = shared::answer(self, request) {
+            return reply;
+        }
+        if let Some(reply) = sealed::answer(self, request, now) {
             return reply;
         }
         match self.session {

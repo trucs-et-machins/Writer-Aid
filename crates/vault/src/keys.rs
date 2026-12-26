@@ -92,6 +92,16 @@ impl MasterKey {
         self.subkey(vault, &Format::V3.label("previous-keys"), profile)
     }
 
+    /// The X25519 secret of the sealed inbox (ADR 0030): its public half seals captures.
+    pub(crate) fn inbox_secret(
+        &self,
+        format: Format,
+        vault: &VaultId,
+        profile: Profile,
+    ) -> Result<Zeroizing<[u8; KEY_LEN]>, VaultError> {
+        self.subkey(vault, &format.label("inbox"), profile)
+    }
+
     /// The tag that proves a holder of this key retired the keyslot `id` (a PRF, HKDF on
     /// the vault key, as every subkey).
     pub(crate) fn retire_tag(

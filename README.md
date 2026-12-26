@@ -60,7 +60,7 @@ A personal project, built for one writer and used for real writing: version 0.3,
 through Dropbox, with a plain-text backup. Used daily on Linux and Android; Windows and macOS
 pass every test but are new, and their builds are not signed yet. Expect rough edges.
 What came first: [roadmap](docs/plan/ROADMAP.md) and [backlog](docs/plan/backlog-v0.1.md);
-ideas for later (biometric unlock, sealed inbox, WebDAV…): [next backlog](docs/plan/backlog-v0.2.md).
+ideas for later (WebDAV…): [next backlog](docs/plan/backlog-v0.2.md).
 
 Bug reports and ideas are welcome as issues. Please open an issue before a pull request:
 features outside the author's own writing needs may be declined.
