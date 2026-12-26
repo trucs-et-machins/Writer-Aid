@@ -64,7 +64,7 @@
 | WB-65 | ✓ A conflict copy whose map was purged goes with its map: there is no map left to show it on ([ADR 0029](../adr/0029-maps-and-pins.md)) | No conflict that nobody can settle | S |
 | WB-66 | ✓ Every page of kind `map` is a story map; the app creates no template for it, and Maps is a built-in wiki group ([ADR 0029](../adr/0029-maps-and-pins.md)) | No clash with a kind of the writer's own | S |
 | WB-67 | `map.get` and `image.get` disagree after a damaged picture's file disappears: `map.get` keeps saying `damaged` until the lock, while `image.get` says the picture is not here yet (`crates/app/src/attachments/records.rs:184` checks the damage mark before the file; `calls.rs:97` publishes only when a read finds damage) | One picture state in both calls | S |
-| WB-68 | The backup's export dialog can't be tried in the demo and its click handlers have no test | Export dialog covered | S |
+| WB-68 | ✓ The backup's export dialog works in the demo (it counts the real backup and writes no files), and its click handlers are tested | Export dialog covered | S |
 | WB-69 | Relations and marks carried by a re-key show only after the next unlock or sync round; pins show at once | Same behaviour for every record | S |
 | WB-70 | Two devices change the passphrase at once: on the one that loses, edits made after its versions were set aside (`lost.json` exists) are not set aside again, and a picture that could not be set aside is not retried (`crates/app/src/session/follow/lost.rs`) | Nothing written on the losing device is left behind | M |
 | WB-71 | Pictures waiting for a purge (`local/picture-purges.json`) are not carried to the new generation by a re-key, so they stay and cost space | A removed picture goes, whatever happens meanwhile | S |
