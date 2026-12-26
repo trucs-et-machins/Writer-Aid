@@ -7,11 +7,11 @@ use std::sync::{Arc, MutexGuard};
 
 use secrecy::SecretString;
 use wa_api::{RekeyStatus, RemoteKind, ResumeRekey, StartRekey};
-use wa_vault::{Format, Vault, fsx, rekey_report};
+use wa_vault::{Format, Vault, fsx};
 
-use super::images;
 use super::journal::{self, Journal};
-use super::{Progress, place, status};
+use super::{Progress, place, stage, status};
+use crate::attachments::queue;
 use crate::error::AppError;
 use crate::paths::Slot;
 use crate::sealed;
@@ -41,26 +41,9 @@ pub(crate) fn start(manager: &SessionManager, call: StartRekey) -> Result<RekeyS
     }
     let old = Arc::new(Vault::unlock(&paths.vault(), &current)?);
     send_first(manager, &rounds)?;
-    journal::drop_stage(paths)?;
-    let kdf = manager.fence.kdf()?;
-    let done = rekey_report(&old, &journal::stage(paths), &new, kdf)?;
-    let staged = done.vault;
-    let skipped = images::skipped_ids(&done.skipped);
-    let total = journal::files(&journal::stage(paths))?
-        .len()
-        .saturating_sub(1);
-    let total = u32::try_from(total).unwrap_or(u32::MAX);
-    journal::save(
-        paths,
-        &Journal {
-            vault_id: staged.vault_id(),
-            total,
-            switching: false,
-            words: false,
-            skipped,
-        },
-    )?;
-    log::info!("re-key staged: {total} files to send");
+    let journal = stage::make(manager, &old, &new, &rounds)?;
+    journal::save(paths, &journal)?;
+    log::info!("re-key staged: {} files to send", journal.total);
     finish(manager, &old, &new)
 }
 
@@ -199,6 +182,7 @@ fn activate(
     fsx::write_atomic(&to.local().join(STALE), &stale)?;
     {
         let _nothing_sealed_meanwhile = manager.lock();
+        queue::carry(&from, &to);
         paths.activate(&to.slot())?;
         sealed::files::refresh_key_logged(&to, &vault);
     }
@@ -222,12 +206,22 @@ fn take_remote(
     }
 }
 
-/// Sends every write that waits, so the stage holds them all.
-fn send_first(manager: &SessionManager, rounds: &MutexGuard<'_, ()>) -> Result<(), AppError> {
+/// Sends every write that waits, so the stage holds them all. A round can itself leave a write
+/// (a picture purged once everything arrived), so a second one sends that.
+///
+/// # Errors
+/// Refused while a write could not be sent.
+pub(super) fn send_first(
+    manager: &SessionManager,
+    rounds: &MutexGuard<'_, ()>,
+) -> Result<(), AppError> {
     if manager.lock().remote.kind == RemoteKind::None {
         return Ok(());
     }
-    let status = sync::round(manager, rounds);
+    let mut status = sync::round(manager, rounds);
+    if status.phase == wa_api::SyncPhase::Idle && status.pending > 0 {
+        status = sync::round(manager, rounds);
+    }
     if status.phase != wa_api::SyncPhase::Idle || status.pending > 0 {
         return Err(AppError::invalid(
             "your last changes could not be sent yet. Connect, let sync finish, then start again",

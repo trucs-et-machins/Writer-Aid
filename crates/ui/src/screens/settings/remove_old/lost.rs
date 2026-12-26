@@ -1,4 +1,4 @@
-//! The dialog that lists the pictures and pins a removal would lose for good. "Keep the old
+//! The dialog that lists the pages, pictures and pins a removal would lose for good. "Keep the old
 //! folder" is the default; removing needs the checkbox first.
 
 use leptos::prelude::{
@@ -23,12 +23,7 @@ pub fn LostDialog(
     /// Runs with the ids shown, when the writer removes the old folder.
     on_remove: Callback<Vec<String>>,
 ) -> impl IntoView {
-    let headline = move || {
-        images.with(|list| {
-            let (pictures, pins) = words::counts(list);
-            words::lost_headline(pictures, pins)
-        })
-    };
+    let headline = move || images.with(|list| words::lost_headline(list));
     let rows = move || {
         images
             .with(|list| words::lost_lines(list))
@@ -52,7 +47,7 @@ pub fn LostDialog(
     view! {
         <Dialog open=open headline=headline icon="delete">
             <p class="wa-dialog__body">"Removing the old folder loses these for good. Keeping the old folder costs only space, so keep it unless you are sure you do not need them."</p>
-            <ul class="wa-remove-old__list" aria-label="Pictures and pins that would be lost">{rows}</ul>
+            <ul class="wa-remove-old__list" aria-label="What would be lost">{rows}</ul>
             <label class="wa-check">
                 <input
                     type="checkbox"

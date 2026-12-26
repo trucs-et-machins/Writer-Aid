@@ -45,7 +45,7 @@ pub(super) fn conclude(
     }
     import_kept(inner, &manager.paths, manager.clock.now());
     if outcome.as_ref().is_ok_and(brought_every_page) {
-        picture_purge::after_round(inner, manager.clock.now());
+        picture_purge::after_round(inner, &manager.paths, manager.clock.now());
     }
     let arrived =
         matches!(inner.session, Session::NoVault) && Vault::exists(&manager.paths.vault());

@@ -21,6 +21,8 @@ mod images_sync;
 #[cfg(unix)]
 mod images_unix;
 mod interrupted;
+mod keep_mine;
+mod left_out;
 mod locked_blob;
 mod orphans;
 mod passphrase;
@@ -31,8 +33,10 @@ mod pins_lost;
 mod pins_only;
 mod pins_race;
 mod place_guard;
+mod purge_queue;
 mod purged_kept;
 mod race_images;
+mod records;
 mod safety;
 mod sealed_lost;
 mod second;
@@ -48,10 +52,10 @@ use wa_api::{GetSession, SessionState, SyncNow, SyncPhase};
 use wa_sync::FORMAT3_DIR;
 use wa_vault::{Format, HEADER_FILE, KdfParams, Vault, moved_stub, rekey};
 
-use super::Device;
 use super::join::{body, save, unlock};
 use super::lineage::{PAGE, count, pair, settle};
 use super::remote::Cloud;
+use super::{Device, files_under};
 use crate::fence::Fence;
 use crate::sync::rekeyed::generation;
 use crate::tests::PASSPHRASE;
@@ -91,33 +95,20 @@ pub(super) fn rekey_place(cloud: &Cloud, device: &Device) -> Switch {
     );
     let (new, _words) = new.unwrap();
     let place = format!("{FORMAT3_DIR}/{}", generation(new.vault_id()));
-    for entry in walk(&root) {
+    for (entry, bytes) in files_under(&root) {
         let path = entry
             .strip_prefix(&root)
             .unwrap()
             .to_string_lossy()
             .replace('\\', "/");
         if path != HEADER_FILE {
-            cloud.store_raw(&format!("{place}/{path}"), &fs::read(&entry).unwrap());
+            cloud.store_raw(&format!("{place}/{path}"), &bytes);
         }
     }
     Switch {
         header: fs::read(root.join(HEADER_FILE)).unwrap(),
         stub: moved_stub(old).unwrap(),
     }
-}
-
-fn walk(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
-    let mut files = Vec::new();
-    for entry in fs::read_dir(dir).unwrap() {
-        let path = entry.unwrap().path();
-        if path.is_dir() {
-            files.extend(walk(&path));
-        } else {
-            files.push(path);
-        }
-    }
-    files
 }
 
 /// Locks `device` and unlocks it with `passphrase`.

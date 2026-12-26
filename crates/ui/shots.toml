@@ -19,6 +19,7 @@
 # `/settings?rekey=form|lock|copying|stopped|words|confirm` opens Change passphrase at a step
 # (`lock` with `&asked`: the phone answered); `?rekey=done` lists a device not re-keyed yet
 # (`&section=devices`) and offers to remove the old folder (`&section=security`);
+# `?rekey=passphrases` lists two passphrases, `?rekey=keepmine` asks which one to keep;
 # `?rekey=remove` asks to remove the old folder; `?rekey=again` opens the form of a vault
 # re-keyed before, with a second re-key ticked.
 # `/page/1pj6se48sc43j6kvzvt5g08jrt` is `wa_workspace::demo_page_id("s_arrival")`, and
@@ -1693,6 +1694,54 @@ viewport = "phone"
 [[shot]]
 name = "rekey-confirm-dark-desktop"
 route = "/settings?rekey=confirm"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "passphrases-light-phone"
+route = "/settings?rekey=passphrases&section=security"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "passphrases-light-desktop"
+route = "/settings?rekey=passphrases&section=security"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "passphrases-dark-phone"
+route = "/settings?rekey=passphrases&section=security"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "passphrases-dark-desktop"
+route = "/settings?rekey=passphrases&section=security"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "keep-mine-light-phone"
+route = "/settings?rekey=keepmine"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "keep-mine-light-desktop"
+route = "/settings?rekey=keepmine"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "keep-mine-dark-phone"
+route = "/settings?rekey=keepmine"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "keep-mine-dark-desktop"
+route = "/settings?rekey=keepmine"
 theme = "dark"
 viewport = "desktop"
 

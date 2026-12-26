@@ -3,7 +3,8 @@
 //! ([ADR 0020](../../../../docs/adr/0020-passphrase-change-and-rekey.md)).
 //!
 //! The old vault is never changed. Objects are copied payload for payload, so records of
-//! newer versions pass through unread; one that cannot be read stops the re-key.
+//! newer versions pass through unread. A damaged one is left out and named, never dropped in
+//! silence; a disk error stops the re-key.
 
 use std::path::Path;
 
@@ -23,12 +24,13 @@ use crate::recovery::RecoveryPhrase;
 /// Re-keys `old` into the empty folder `root` under `passphrase`: the new format 3 vault.
 ///
 /// Answers it with its new recovery phrase. `vault.json` is written last, so a folder
-/// without it holds an unfinished re-key, never a vault.
+/// without it holds an unfinished re-key, never a vault. It does not tell what was damaged and
+/// left out: a caller that must know uses [`rekey_report`].
 ///
 /// # Errors
 /// [`VaultError::Retired`] for an older generation, [`VaultError::RekeyPlace`] for `old`'s
 /// own folder, [`VaultError::AlreadyExists`] if `root` holds a vault or objects,
-/// [`VaultError::Damaged`] for an object that cannot be read or did not copy exactly;
+/// [`VaultError::Damaged`] for an object that did not copy exactly;
 /// [`VaultError::KdfSettings`] as for [`Vault::create`]; I/O errors.
 pub fn rekey(
     old: &Vault,
@@ -40,19 +42,22 @@ pub fn rekey(
     Ok((done.vault, done.phrase))
 }
 
-/// What a re-key made: the new vault, its recovery phrase, and the images it left behind.
+/// An object a re-key left out: its kind and raw id.
+pub type Skipped = (ObjectKind, [u8; 16]);
+
+/// What a re-key made: the new vault, its recovery phrase, and the objects it left behind.
 #[derive(Debug)]
 pub struct Rekeyed {
     /// The new vault.
     pub vault: Vault,
     /// Its recovery phrase, to show once.
     pub phrase: RecoveryPhrase,
-    /// Raw ids, sorted and without repeats, of the images that were damaged or missing in the
-    /// old folder and so were not copied. Their ids only, never their names.
-    pub skipped: Vec<[u8; 16]>,
+    /// The kinds and raw ids, sorted, of the objects that were damaged or missing in the old
+    /// folder and so were not copied. An image may be named twice, once per file.
+    pub skipped: Vec<Skipped>,
 }
 
-/// [`rekey`], also telling which images it could not copy.
+/// [`rekey`], also telling which objects it could not copy.
 ///
 /// # Errors
 /// As [`rekey`].
@@ -155,22 +160,19 @@ fn previous_keys(
     Ok(keys)
 }
 
-/// Copies every synced object into `new`, re-encrypted and compared. An image that is damaged
-/// or missing in the old folder is left out and its id returned (the image check lists it);
-/// any other failure stops the copy.
-fn copy_all(old: &Vault, new: &Vault) -> Result<Vec<[u8; 16]>, VaultError> {
+/// Copies every synced object into `new`, re-encrypted and compared. One that is damaged or
+/// missing in the old folder is left out and named; any other failure stops the copy.
+fn copy_all(old: &Vault, new: &Vault) -> Result<Vec<Skipped>, VaultError> {
     let mut skipped = Vec::new();
     for kind in ObjectKind::SYNCED {
-        let image = matches!(kind, ObjectKind::Attachment | ObjectKind::Blob);
         for raw in old.list(kind)? {
             let id = Id::<()>::from_bytes(raw);
             let data = match old.read(kind, &id) {
                 Ok(Some(found)) => found,
-                Ok(None) | Err(VaultError::Damaged) if image => {
-                    skipped.push(raw);
+                Ok(None) | Err(VaultError::Damaged) => {
+                    skipped.push((kind, raw));
                     continue;
                 },
-                Ok(None) => return Err(VaultError::Damaged),
                 Err(err) => return Err(err),
             };
             put_copy(new, kind, &id, &data)?;
@@ -180,7 +182,6 @@ fn copy_all(old: &Vault, new: &Vault) -> Result<Vec<[u8; 16]>, VaultError> {
         }
     }
     skipped.sort_unstable();
-    skipped.dedup();
     Ok(skipped)
 }
 

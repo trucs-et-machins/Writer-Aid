@@ -3,7 +3,7 @@
 
 use std::fs;
 
-use wa_api::{ApiError, LockVault, RemoveOldRefusal, RemoveOldVault};
+use wa_api::{ApiError, LockVault, LostKind, RemoveOldRefusal, RemoveOldVault};
 use wa_domain::Id;
 
 use super::super::Device;
@@ -71,6 +71,6 @@ fn a_lost_pin_is_listed_as_a_pin() {
     else {
         panic!("an unreadable set-aside pin is lost, to be confirmed");
     };
-    let listed: Vec<_> = images.iter().map(|i| (i.id.as_str(), i.pin)).collect();
-    assert_eq!(listed, [(stray.as_str(), true)]);
+    let listed: Vec<_> = images.iter().map(|i| (i.id.as_str(), i.kind)).collect();
+    assert_eq!(listed, [(stray.as_str(), LostKind::Pin)]);
 }

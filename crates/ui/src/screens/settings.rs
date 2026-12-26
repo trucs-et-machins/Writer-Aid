@@ -14,6 +14,8 @@ pub mod export;
 pub mod fingerprint;
 pub mod folder;
 pub mod forget;
+pub mod keep_mine;
+pub mod left_out;
 pub mod licenses;
 pub mod manuscript;
 pub mod manuscript_docx;

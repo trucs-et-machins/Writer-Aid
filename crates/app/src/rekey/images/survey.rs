@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use wa_api::{ApiError, LostImage};
+use wa_api::{ApiError, LostImage, LostKind};
 use wa_domain::{AttachmentRecord, Id, read_name};
 use wa_vault::{
     ObjectKind, Vault, VaultError, fsx, open_previous, read_kept, read_stored, stored_ids,
@@ -99,7 +99,7 @@ fn unknown_image(id: [u8; 16]) -> LostImage {
         id: Id::<()>::from_bytes(id).to_string(),
         bytes: 0,
         name: None,
-        pin: false,
+        kind: LostKind::Picture,
     }
 }
 
@@ -119,7 +119,7 @@ fn image_of(old: &Vault, id: &[u8; 16]) -> Result<Option<LostImage>, AppError> {
         id: object.to_string(),
         bytes,
         name,
-        pin: false,
+        kind: LostKind::Picture,
     }))
 }
 
