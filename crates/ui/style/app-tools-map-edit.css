@@ -1,0 +1,128 @@
+/* Editing pins on the map: the bar under the picture, the provisional pin and cross while
+   placing or moving, the pin form. A moved pin is drawn faded until it is saved. */
+
+.wa-map__edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-2);
+}
+
+.wa-map__add {
+  min-height: 48px;
+}
+
+.wa-map__add:disabled {
+  opacity: 0.6;
+}
+
+.wa-map__edit .wa-btn {
+  min-height: 48px;
+}
+
+.wa-map__edit-hint {
+  flex: 1 1 14rem;
+  margin: 0;
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--wa-type-body-medium);
+}
+
+.wa-map__edit-hint--hidden {
+  display: none;
+}
+
+.wa-map__pin--draft {
+  pointer-events: auto;
+  cursor: grab;
+}
+
+.wa-map__pin--draft .wa-map__mark path {
+  fill: var(--md-sys-color-tertiary);
+}
+
+.wa-map__pin--moving {
+  opacity: 0.3;
+  pointer-events: none;
+}
+
+.wa-map__cross {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--md-sys-color-on-surface), var(--md-sys-color-on-surface)) center / 3px 100% no-repeat,
+    linear-gradient(var(--md-sys-color-on-surface), var(--md-sys-color-on-surface)) center / 100% 3px no-repeat,
+    linear-gradient(var(--md-sys-color-surface), var(--md-sys-color-surface)) center / 7px 100% no-repeat,
+    linear-gradient(var(--md-sys-color-surface), var(--md-sys-color-surface)) center / 100% 7px no-repeat;
+}
+
+.wa-map__stage--placing {
+  cursor: crosshair;
+}
+
+.wa-map__stage--placing .wa-map__pin:not(.wa-map__pin--draft),
+.wa-map__stage--placing .wa-map__label {
+  opacity: 0.45;
+}
+
+.wa-map__keys-hint {
+  display: inline;
+}
+
+@media not all and (any-pointer: fine) {
+  .wa-map__keys-hint {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+.wa-pin-form__hint {
+  min-height: 1.5em;
+  margin: 0;
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--wa-type-body-medium);
+}
+
+.wa-pin-form__hint--error {
+  color: var(--md-sys-color-error);
+}
+
+.wa-pin-form__count {
+  align-self: flex-end;
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--wa-type-label-medium);
+}
+
+.wa-pin-form__count--over {
+  color: var(--md-sys-color-error);
+}
+
+.wa-pin-form .wa-picker__list {
+  position: static;
+  margin-top: var(--wa-space-1);
+  max-height: min(40vh, 18rem);
+  overflow-y: auto;
+}
+
+.wa-pin-form,
+.wa-pin-form__label {
+  min-width: 0;
+}
+
+.wa-pin-form .wa-sheet-field__input {
+  field-sizing: fixed;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.wa-pin-form__hint,
+.wa-pin-form__count {
+  overflow-wrap: anywhere;
+}

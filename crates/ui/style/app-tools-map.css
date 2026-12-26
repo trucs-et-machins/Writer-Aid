@@ -1,0 +1,197 @@
+/* The map (/map/:id): the picture on its stage with its pins over it, the pin card and the
+   pin list. Pins keep their size on screen; a label sits beside the head, and a gone or
+   conflict pin differs by shape and outline as well as by colour. */
+
+@import url("app-tools-map-panel.css");
+@import url("app-tools-map-picture.css");
+
+.wa-topbar__title-button {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.wa-pane__body.wa-map {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-2);
+  overflow: hidden;
+  padding: var(--wa-space-2) var(--wa-space-4) var(--wa-space-3);
+}
+
+.wa-map__main {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  gap: var(--wa-space-3);
+}
+
+.wa-map__frame {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 18rem;
+}
+
+.wa-map__stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--md-sys-shape-corner-large);
+  background: var(--md-sys-color-surface-container-low);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
+}
+
+.wa-map__picture {
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
+  user-select: none;
+}
+
+.wa-map__zoom {
+  position: absolute;
+  right: var(--wa-space-3);
+  bottom: var(--wa-space-3);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--wa-space-1);
+  padding: var(--wa-space-1);
+  border-radius: var(--md-sys-shape-corner-large);
+  background: var(--md-sys-color-surface-container-high);
+  box-shadow: var(--md-sys-elevation-level2);
+}
+
+.wa-map__fit {
+  min-width: 48px;
+  min-height: 48px;
+}
+
+.wa-map__pin {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  overflow: visible;
+}
+
+.wa-map__pin:focus-visible {
+  outline: 3px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+  border-radius: 50%;
+}
+
+.wa-map__mark {
+  display: block;
+  width: 48px;
+  height: 48px;
+  overflow: visible;
+}
+
+.wa-map__mark path {
+  fill: var(--md-sys-color-primary);
+  stroke: var(--md-sys-color-surface);
+  stroke-width: 2;
+}
+
+.wa-map__mark circle {
+  fill: none;
+  stroke: none;
+}
+
+.wa-map__pin--conflict .wa-map__mark circle:not(.wa-map__halo) {
+  stroke: var(--md-sys-color-tertiary);
+  stroke-width: 2;
+  stroke-dasharray: 3 3;
+}
+
+.wa-map__pin--open .wa-map__halo,
+.wa-map__pin--conflict .wa-map__halo {
+  fill: rgb(from var(--md-sys-color-surface) r g b / 45%);
+  stroke: var(--md-sys-color-surface);
+  stroke-width: 6;
+}
+
+.wa-map__pin--pair,
+.wa-map__pin--open {
+  z-index: 2;
+}
+
+.wa-map__pin--pair .wa-map__mark,
+.wa-map__pin--open .wa-map__mark {
+  transform-origin: 50% 83.3%;
+}
+
+.wa-map__pin--pair .wa-map__mark {
+  transform: scale(1.2);
+}
+
+.wa-map__pin--pair .wa-map__mark path,
+.wa-map__pin--open .wa-map__mark path {
+  fill: var(--md-sys-color-tertiary);
+}
+
+.wa-map__pin--open {
+  z-index: 3;
+}
+
+.wa-map__pin--open .wa-map__mark {
+  transform: scale(1.4);
+}
+
+.wa-map__pin--open .wa-map__mark circle:not(.wa-map__halo) {
+  stroke: var(--md-sys-color-on-surface);
+  stroke-width: 3;
+}
+
+.wa-map__pin--gone {
+  opacity: 0.7;
+}
+
+.wa-map__pin--gone .wa-map__mark path {
+  fill: var(--md-sys-color-surface-container-highest);
+  stroke: var(--md-sys-color-outline);
+  stroke-dasharray: 4 3;
+}
+
+.wa-map__label {
+  position: absolute;
+  top: 7px;
+  left: 38px;
+  padding: 2px 8px;
+  border-radius: var(--md-sys-shape-corner-small);
+  background: var(--md-sys-color-surface-container-highest);
+  color: var(--md-sys-color-on-surface);
+  font: var(--wa-type-body-medium);
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+}
+
+.wa-map__label--left {
+  left: auto;
+  right: 38px;
+}

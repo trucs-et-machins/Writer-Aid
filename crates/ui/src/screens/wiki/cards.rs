@@ -9,10 +9,11 @@ use leptos::prelude::{
     view,
 };
 use leptos::task::spawn_local;
-use wa_api::{GetPage, KindGroup, PageSummary};
-use wa_domain::{Behavior, KindKey, PageId};
+use wa_api::{GetPage, KindGroup, MapSummary, PageSummary};
+use wa_domain::{Behavior, KindKey, PageId, builtin};
 
-use super::state::{new_label, query, use_create, use_groups};
+use super::maps::{EMPTY_HINT, map_line, page_href};
+use super::state::{new_label, query, use_create, use_groups, use_maps};
 use super::text::{facts, snippet};
 use super::{SearchBox, avatar, group_icon, shown_pages};
 use crate::components::{Button, ButtonStyle, Icon, TopBar, aria_bool};
@@ -34,6 +35,7 @@ pub fn WikiScreen() -> impl IntoView {
     let app = use_app();
     let groups = use_groups(app);
     let details = RwSignal::new(BTreeMap::<PageId, Detail>::new());
+    let maps = use_maps(app);
     let create = Callback::new(use_create(app));
     Effect::new(move |_| {
         let ids: Vec<PageId> = groups.with(|groups| {
@@ -57,7 +59,7 @@ pub fn WikiScreen() -> impl IntoView {
         <div class="wa-pane__body wa-wiki-board">
             <div class="wa-wiki-board__search"><SearchBox /></div>
             {move || groups.get().map(|groups| {
-                groups.into_iter().map(|group| view! { <Board group=group details=details create=create /> }).collect_view()
+                groups.into_iter().map(|group| view! { <Board group=group details=details create=create maps=maps /> }).collect_view()
             })}
         </div>
     }
@@ -93,6 +95,7 @@ fn Board(
     group: KindGroup,
     details: RwSignal<BTreeMap<PageId, Detail>>,
     create: Callback<KindKey>,
+    maps: RwSignal<Vec<MapSummary>>,
 ) -> impl IntoView {
     let app = use_app();
     let template = group.behavior == Behavior::Template;
@@ -103,6 +106,7 @@ fn Board(
         group.kind.clone(),
         group.pages.len(),
     );
+    let is_maps = kind.as_str() == builtin::MAP;
     let cards = move || {
         let needle = query();
         let pages = app
@@ -110,7 +114,17 @@ fn Board(
             .with(|titles| shown_pages(&group, titles, &needle));
         let hidden = pages.is_empty() && !needle.trim().is_empty();
         let shown = open.get() || !needle.trim().is_empty();
-        (shown && !hidden).then(|| pages.iter().map(|page| card(page, details)).collect_view())
+        let intro = (is_maps && pages.is_empty() && needle.trim().is_empty())
+            .then(|| view! { <p class="wa-wiki-maps__intro">{EMPTY_HINT}</p> });
+        let list = (shown && !hidden).then(|| {
+            maps.with(|known| {
+                pages
+                    .iter()
+                    .map(|page| card(page, details, known))
+                    .collect_view()
+            })
+        });
+        view! { {intro} {list} }
     };
     let add = (!template).then(|| {
         let name = new_label(&kind);
@@ -131,20 +145,29 @@ fn Board(
     }
 }
 
-fn card(page: &PageSummary, details: RwSignal<BTreeMap<PageId, Detail>>) -> impl IntoView + use<> {
+fn card(
+    page: &PageSummary,
+    details: RwSignal<BTreeMap<PageId, Detail>>,
+    maps: &[MapSummary],
+) -> impl IntoView + use<> {
     let id = page.id;
     let title = shown_title(&page.title);
     let face = avatar(&page.kind, &title, kind_icon(page.kind.as_str()).to_owned());
     let detail = move || details.with(|details| details.get(&id).cloned().unwrap_or_default());
+    let line = map_line(page, maps);
+    let is_map = !line.pins.is_empty();
+    let pins = line.pins.clone();
+    let hint = line.hint;
     view! {
-        <a class="wa-card wa-card--outlined wa-wiki-card" href=format!("/page/{id}")>
+        <a class="wa-card wa-card--outlined wa-wiki-card" href=page_href(&page.kind, id)>
             <span class="wa-wiki-card__head">
                 {face}
                 <span class="wa-wiki-card__names">
                     <span class="wa-wiki-card__title">{title}</span>
-                    <span class="wa-wiki-card__facts">{move || detail().facts}</span>
+                    <span class="wa-wiki-card__facts">{move || if is_map { pins.clone() } else { detail().facts }}</span>
                 </span>
             </span>
+            {hint.map(|hint| view! { <span class="wa-wiki-card__hint">{hint}</span> })}
             <span class="wa-wiki-card__text">{move || detail().snippet}</span>
         </a>
     }

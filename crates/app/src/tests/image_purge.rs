@@ -1,6 +1,6 @@
 //! Purging a picture with its map (ADR 0027, ADR 0029) in real sessions on synthetic vaults.
-//! The calls go through `picture_purge::answer`, which the off switch does not guard: no real
-//! vault gets a picture while the switch is off, so the tests reach the handlers directly.
+//! The calls go through `picture_purge::answer`, the handler behind the switch
+//! (`story_maps`), so the tests reach it directly.
 
 use wa_api::{
     ApiError, Call, CreatePage, GetImage, MapGet, MapSetImage, PictureState, PurgePage, Request,

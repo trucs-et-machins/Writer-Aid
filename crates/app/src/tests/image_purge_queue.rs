@@ -144,17 +144,13 @@ fn a_damaged_queue_file_does_not_block_the_unlock() {
 }
 
 #[test]
-fn discard_leaves_a_picture_a_map_names_and_is_refused_while_the_switch_is_off() {
+fn discard_leaves_a_picture_a_map_names() {
     let (device, _words) = Device::created();
     store(&device, 44);
     let page = map(&device, "Used");
     set(&device, page, 44);
-    inner(&device, &DiscardImage { id: image(44) }).unwrap();
+    device.ask(&DiscardImage { id: image(44) }).unwrap();
     assert!(readable(&device, 44));
-    assert!(matches!(
-        device.ask(&DiscardImage { id: image(44) }),
-        Err(ApiError::Unsupported(_))
-    ));
     let remove = MapRemoveImage {
         id: page,
         base: Some(image(44)),

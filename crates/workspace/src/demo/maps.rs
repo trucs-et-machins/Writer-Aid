@@ -5,13 +5,16 @@ use wa_api::{ApiError, PictureState};
 use wa_domain::{Extra, ImageId, MapSpec, Page, PageId, PageMeta, Pin, PinId, Timestamp, builtin};
 
 use super::fixture::FIXTURE;
-use super::{Demo, demo_page_id, stable_id};
+use super::{Demo, demo_image_id, demo_page_id, stable_id};
 use crate::pictures::PictureFact;
 use crate::state::{blank_meta, kind_key};
 
 #[derive(Deserialize)]
 struct Fixture {
     maps: Vec<Entry>,
+    /// Pictures no map shows yet: the demo swaps one in when a picture is changed.
+    #[serde(default)]
+    spare_pictures: Vec<Image>,
 }
 
 #[derive(Deserialize)]
@@ -45,6 +48,9 @@ struct PinEntry {
 pub(super) fn add(demo: &mut Demo, now: Timestamp) -> Result<(), ApiError> {
     let fixture: Fixture = serde_json::from_str(FIXTURE)
         .map_err(|_err| ApiError::Invalid("demo fixture: bad maps".to_owned()))?;
+    for image in &fixture.spare_pictures {
+        add_picture(demo, image);
+    }
     for entry in fixture.maps {
         let image = entry.image.map(|image| add_picture(demo, &image));
         let id = demo_page_id(&entry.key);
@@ -69,7 +75,7 @@ pub(super) fn add(demo: &mut Demo, now: Timestamp) -> Result<(), ApiError> {
 
 /// Lists the picture `image` as here, and answers its id.
 fn add_picture(demo: &mut Demo, image: &Image) -> ImageId {
-    let id = stable_id(&format!("image:{}", image.key));
+    let id = demo_image_id(&image.key);
     let fact = PictureFact {
         state: PictureState::Here,
         width: image.width,

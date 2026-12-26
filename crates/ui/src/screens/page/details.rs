@@ -3,6 +3,7 @@
 
 pub mod appearances;
 pub mod lens;
+pub mod maps;
 pub mod mentions;
 pub mod relations;
 pub mod snapshots;
@@ -16,6 +17,7 @@ use leptos::prelude::{
 use wa_domain::Behavior;
 
 use self::lens::SceneLens;
+use self::maps::OnMaps;
 use self::mentions::Mentions;
 use self::relations::Relationships;
 use self::snapshots::Snapshots;
@@ -47,6 +49,7 @@ pub fn Details(
                 <Words state=state list=WordList::Aliases />
             </section>
             <Relationships state=state />
+            <OnMaps state=state />
             <Mentions state=state />
             <Snapshots state=state editor=editor />
             <About state=state />

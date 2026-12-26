@@ -172,6 +172,17 @@
   letter-spacing: var(--md-sys-typescale-title-medium-tracking);
 }
 
+.wa-wiki-card__hint {
+  color: var(--md-sys-color-tertiary);
+  font: var(--wa-type-label-medium);
+}
+
+.wa-wiki-maps__intro {
+  margin: var(--wa-space-2) var(--wa-space-4);
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--wa-type-body-medium);
+}
+
 .wa-wiki-card__facts {
   overflow: hidden;
   color: var(--md-sys-color-on-surface-variant);

@@ -90,8 +90,8 @@ unlock a present blob reads as here until somebody opens it.
   refused before they are read when the record is over 8 MiB, and leave only when their length
   and SHA-256 match the record. Base64 text and the `mime` go to the UI; the session lock is not
   held while hashing and encoding.
-- **Switch:** `story_maps::PICTURES_ON` is off, so `image.import` answers `Unsupported` before
-  any write (IMPL rule: nothing in a real vault creates a picture before the last milestone-C PR).
+- **Switch:** `story_maps::PICTURES_ON` is on since milestone C. Were it off, `image.import` would
+  answer `Unsupported` before any write.
 - **Device check** (PR 11b): the first picture or pin (no live picture or pin in the vault) asks
   first. `devices.old_builds` lists the other devices below `FIRST_IMAGE_BUILD`
   (`crates/app/src/attachments/gate.rs`), and `image.import` refuses with `OldDevices` until

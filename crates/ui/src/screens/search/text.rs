@@ -17,7 +17,7 @@ use crate::state::{AppState, use_app};
 const LIMIT: u32 = 40;
 
 /// The kind filters: label and the kinds it keeps (none means all).
-const FILTERS: [(&str, &[&str]); 6] = [
+const FILTERS: [(&str, &[&str]); 7] = [
     ("All", &[]),
     (
         "Manuscript",
@@ -30,6 +30,7 @@ const FILTERS: [(&str, &[&str]); 6] = [
     ),
     ("Characters", &[builtin::CHARACTER]),
     ("Places", &[builtin::PLACE]),
+    ("Maps", &[builtin::MAP]),
     ("Lore", &[builtin::LORE]),
     ("Notes", &[builtin::NOTE]),
 ];

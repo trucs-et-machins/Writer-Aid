@@ -58,14 +58,14 @@ fn wiki_lists_bible_note_and_template_kinds() {
         .iter()
         .filter_map(|group| group["label"].as_str())
         .collect();
-    let expected = ["Characters", "Places", "Lore", "Notes", "Templates"];
-    assert_eq!(labels, expected, "bible kinds, notes, then templates");
+    let expected = ["Characters", "Places", "Lore", "Notes", "Maps", "Templates"];
+    assert_eq!(labels, expected, "bible kinds, notes, maps, then templates");
     assert_eq!(groups[0]["icon"], "person", "icon comes from the template");
     assert_eq!(
         groups[0]["behavior"], "bible",
         "behavior comes from the template"
     );
-    let templates = groups[4]["pages"].as_array().map(Vec::len);
+    let templates = groups[5]["pages"].as_array().map(Vec::len);
     assert_eq!(templates, Some(9), "every starter template");
 }
 

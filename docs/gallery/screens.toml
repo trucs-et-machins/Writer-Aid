@@ -81,6 +81,12 @@ caption = "The graph: pages as dots, links and relationships as lines, centred o
 sources = ["crates/ui/src/screens/graph.rs", "crates/ui/src/screens/graph"]
 
 [[screen]]
+shot = "map-light-desktop"
+area = "The story's world"
+caption = "A story map: your own picture, with pins for the places and people on it."
+sources = ["crates/ui/src/screens/map.rs", "crates/ui/src/screens/map"]
+
+[[screen]]
 shot = "timeline-visual-light-desktop"
 area = "The story's world"
 caption = "The visual timeline: scenes on the story's own calendar, a lane per character with births, absences and findings."

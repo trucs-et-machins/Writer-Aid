@@ -2051,3 +2051,615 @@ name = "about-dark-phone"
 route = "/settings?section=about"
 theme = "dark"
 viewport = "phone"
+
+[[shot]]
+name = "maps-wiki-light-desktop"
+route = "/wiki"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "maps-wiki-light-phone"
+route = "/wiki"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "maps-details-light-desktop"
+route = "/page/demo:maren"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "maps-details-light-phone"
+route = "/page/demo:maren?details"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "maps-page-light-desktop"
+route = "/page/demo:harbour_map"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "maps-page-light-phone"
+route = "/page/demo:harbour_map"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "maps-wiki-dark-desktop"
+route = "/wiki"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "maps-wiki-dark-phone"
+route = "/wiki"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "maps-details-dark-desktop"
+route = "/page/demo:maren"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "maps-details-dark-phone"
+route = "/page/demo:maren?details"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "maps-page-dark-desktop"
+route = "/page/demo:harbour_map"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "maps-page-dark-phone"
+route = "/page/demo:harbour_map"
+theme = "dark"
+viewport = "phone"
+
+
+# `/map/demo:harbour_map` is the demo map with a picture and four pins (`?pin=n`, 0-based, opens
+# that pin's card); `/map/demo:marsh_map` has no picture; `?picture=notyet|removed|damaged` shows those states.
+
+[[shot]]
+name = "map-light-desktop"
+route = "/map/demo:harbour_map"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "map-dark-phone"
+route = "/map/demo:harbour_map"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "map-peek-light-desktop"
+route = "/map/demo:harbour_map?pin=2"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "map-peek-dark-phone"
+route = "/map/demo:harbour_map?pin=2"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "map-nopicture-light-phone"
+route = "/map/demo:marsh_map"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "map-nopicture-dark-desktop"
+route = "/map/demo:marsh_map"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "map-damaged-light-desktop"
+route = "/map/demo:harbour_map?picture=damaged"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "map-damaged-dark-phone"
+route = "/map/demo:harbour_map?picture=damaged"
+theme = "dark"
+viewport = "phone"
+
+
+[[shot]]
+name = "lost-one-light-phone"
+route = "/settings?rekey=lost&section=security"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "lost-one-light-desktop"
+route = "/settings?rekey=lost&section=security"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "lost-one-dark-phone"
+route = "/settings?rekey=lost&section=security"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "lost-one-dark-desktop"
+route = "/settings?rekey=lost&section=security"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "lost-many-light-phone"
+route = "/settings?rekey=lost-many&section=security"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "lost-many-light-desktop"
+route = "/settings?rekey=lost-many&section=security"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "lost-many-dark-phone"
+route = "/settings?rekey=lost-many&section=security"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "lost-many-dark-desktop"
+route = "/settings?rekey=lost-many&section=security"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "lost-notcopied-light-phone"
+route = "/settings?rekey=notcopied&section=security"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "lost-notcopied-light-desktop"
+route = "/settings?rekey=notcopied&section=security"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "lost-notcopied-dark-phone"
+route = "/settings?rekey=notcopied&section=security"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "lost-notcopied-dark-desktop"
+route = "/settings?rekey=notcopied&section=security"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "lost-skipped-light-phone"
+route = "/settings?rekey=skipped&section=security"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "lost-skipped-light-desktop"
+route = "/settings?rekey=skipped&section=security"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "lost-skipped-dark-phone"
+route = "/settings?rekey=skipped&section=security"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "lost-skipped-dark-desktop"
+route = "/settings?rekey=skipped&section=security"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "older-import-light-phone"
+route = "/settings?backup=older&section=export"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "older-import-light-desktop"
+route = "/settings?backup=older&section=export"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "older-import-dark-phone"
+route = "/settings?backup=older&section=export"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "older-import-dark-desktop"
+route = "/settings?backup=older&section=export"
+theme = "dark"
+viewport = "desktop"
+
+# Pictures on maps (milestone C): `?import=ask|busy|gone|older|failed|<refusal>` opens that state of
+# the add-a-picture dialog (refusals: toobig, notapicture, svg, animated, cmyk, toolarge, transparent,
+# unreadable); the empty map is `marsh_map`, `?picture=removed` shows the removed note with its button.
+
+[[shot]]
+name = "mappic-empty-light-phone"
+route = "/map/demo:marsh_map"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "mappic-empty-light-desktop"
+route = "/map/demo:marsh_map"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "mappic-empty-dark-phone"
+route = "/map/demo:marsh_map"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "mappic-empty-dark-desktop"
+route = "/map/demo:marsh_map"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "mappic-ask-light-phone"
+route = "/map/demo:harbour_map?import=ask"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "mappic-ask-light-desktop"
+route = "/map/demo:harbour_map?import=ask"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "mappic-ask-dark-phone"
+route = "/map/demo:harbour_map?import=ask"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "mappic-ask-dark-desktop"
+route = "/map/demo:harbour_map?import=ask"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "mappic-busy-light-phone"
+route = "/map/demo:harbour_map?import=busy"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "mappic-busy-light-desktop"
+route = "/map/demo:harbour_map?import=busy"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "mappic-busy-dark-phone"
+route = "/map/demo:harbour_map?import=busy"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "mappic-busy-dark-desktop"
+route = "/map/demo:harbour_map?import=busy"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "mappic-svg-light-phone"
+route = "/map/demo:harbour_map?import=svg"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "mappic-svg-light-desktop"
+route = "/map/demo:harbour_map?import=svg"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "mappic-svg-dark-phone"
+route = "/map/demo:harbour_map?import=svg"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "mappic-svg-dark-desktop"
+route = "/map/demo:harbour_map?import=svg"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "mappic-older-light-phone"
+route = "/map/demo:harbour_map?import=older"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "mappic-older-light-desktop"
+route = "/map/demo:harbour_map?import=older"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "mappic-older-dark-phone"
+route = "/map/demo:harbour_map?import=older"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "mappic-older-dark-desktop"
+route = "/map/demo:harbour_map?import=older"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "mappic-gone-light-phone"
+route = "/map/demo:harbour_map?import=gone"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "mappic-gone-light-desktop"
+route = "/map/demo:harbour_map?import=gone"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "mappic-gone-dark-phone"
+route = "/map/demo:harbour_map?import=gone"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "mappic-gone-dark-desktop"
+route = "/map/demo:harbour_map?import=gone"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "mappic-removed-light-phone"
+route = "/map/demo:harbour_map?picture=removed"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "mappic-removed-light-desktop"
+route = "/map/demo:harbour_map?picture=removed"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "mappic-removed-dark-phone"
+route = "/map/demo:harbour_map?picture=removed"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "mappic-removed-dark-desktop"
+route = "/map/demo:harbour_map?picture=removed"
+theme = "dark"
+viewport = "desktop"
+
+
+
+# Pin editing (milestone C): placing, the pin form, moving, conflicts, older devices, no picture.
+[[shot]]
+name = "mapedit-still-light-phone"
+route = "/map/demo:harbour_map?pin=2"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "mapedit-still-light-desktop"
+route = "/map/demo:harbour_map?pin=2"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "mapedit-still-dark-phone"
+route = "/map/demo:harbour_map?pin=2"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "mapedit-still-dark-desktop"
+route = "/map/demo:harbour_map?pin=2"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "mapedit-placing-light-phone"
+route = "/map/demo:harbour_map?placing"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "mapedit-placing-light-desktop"
+route = "/map/demo:harbour_map?placing"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "mapedit-placing-dark-phone"
+route = "/map/demo:harbour_map?placing"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "mapedit-placing-dark-desktop"
+route = "/map/demo:harbour_map?placing"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "mapedit-pinform-light-phone"
+route = "/map/demo:harbour_map?pinform"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "mapedit-pinform-light-desktop"
+route = "/map/demo:harbour_map?pinform"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "mapedit-pinform-dark-phone"
+route = "/map/demo:harbour_map?pinform"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "mapedit-pinform-dark-desktop"
+route = "/map/demo:harbour_map?pinform"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "mapedit-moving-light-phone"
+route = "/map/demo:harbour_map?moving=2"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "mapedit-moving-light-desktop"
+route = "/map/demo:harbour_map?moving=2"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "mapedit-moving-dark-phone"
+route = "/map/demo:harbour_map?moving=2"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "mapedit-moving-dark-desktop"
+route = "/map/demo:harbour_map?moving=2"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "mapedit-settle-light-phone"
+route = "/map/demo:harbour_map?settle"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "mapedit-settle-light-desktop"
+route = "/map/demo:harbour_map?settle"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "mapedit-settle-dark-phone"
+route = "/map/demo:harbour_map?settle"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "mapedit-settle-dark-desktop"
+route = "/map/demo:harbour_map?settle"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "mapedit-older-light-phone"
+route = "/map/demo:harbour_map?older"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "mapedit-older-light-desktop"
+route = "/map/demo:harbour_map?older"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "mapedit-older-dark-phone"
+route = "/map/demo:harbour_map?older"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "mapedit-older-dark-desktop"
+route = "/map/demo:harbour_map?older"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "mapedit-nopicture-light-phone"
+route = "/map/demo:marsh_map"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "mapedit-nopicture-light-desktop"
+route = "/map/demo:marsh_map"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "mapedit-nopicture-dark-phone"
+route = "/map/demo:marsh_map"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "mapedit-nopicture-dark-desktop"
+route = "/map/demo:marsh_map"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "mapedit-rename-light-phone"
+route = "/map/demo:harbour_map?rename"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "mapedit-rename-dark-desktop"
+route = "/map/demo:harbour_map?rename"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "mapedit-pinform-tried-light-phone"
+route = "/map/demo:harbour_map?pinform=tried"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "mapedit-pinform-tried-dark-desktop"
+route = "/map/demo:harbour_map?pinform=tried"
+theme = "dark"
+viewport = "desktop"

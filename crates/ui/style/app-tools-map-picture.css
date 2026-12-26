@@ -1,0 +1,43 @@
+/* Adding and changing a map's picture: the empty map's accepted line, the progress bar of an
+   import that is being read (no value, so it moves), and the import dialog's wording. */
+
+.wa-map__accepts {
+  margin: 0;
+  max-width: 40ch;
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--wa-type-body-small);
+}
+
+.wa-import__bar {
+  width: 100%;
+  height: 8px;
+  margin: var(--wa-space-2) 0;
+  border: 0;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: linear-gradient(var(--md-sys-color-primary) 0 0) -40% 0 / 40% 100% no-repeat
+    var(--md-sys-color-secondary-container);
+  overflow: hidden;
+  appearance: none;
+  animation: wa-import-run 1.6s ease-in-out infinite;
+
+  &::-webkit-progress-bar {
+    background: transparent;
+  }
+
+  &::-moz-progress-bar {
+    background: transparent;
+  }
+}
+
+@keyframes wa-import-run {
+  from { background-position: -70% 0; }
+  to { background-position: 170% 0; }
+}
+
+/* Less motion: base.css stops the run; a still mark in the middle says it goes on. */
+@media (prefers-reduced-motion: reduce) {
+  .wa-import__bar {
+    background-position: 50% 0;
+    animation: none;
+  }
+}

@@ -1,0 +1,216 @@
+/* The map's panels: the pin card (side panel or bottom sheet), the note in place of a picture
+   and the plain list of pins. Imported by app-tools-map.css. */
+
+.wa-map__peek {
+  flex: none;
+  width: min(22rem, 36%);
+  overflow: auto;
+  padding: var(--wa-space-3);
+  border-radius: var(--md-sys-shape-corner-large);
+  background: var(--md-sys-color-surface-container);
+}
+
+.wa-map__peek-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--wa-space-2);
+}
+
+.wa-map__peek-head .wa-icon-btn {
+  flex: none;
+  margin-left: auto;
+}
+
+.wa-map__peek-title {
+  margin: 0 0 var(--wa-space-2);
+  font: var(--wa-type-title-medium);
+}
+
+.wa-map__peek-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-3);
+}
+
+.wa-map__facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--wa-space-1) var(--wa-space-3);
+  margin: 0;
+}
+
+.wa-map__facts dt {
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.wa-map__facts dd {
+  margin: 0;
+}
+
+.wa-map__summary,
+.wa-map__note {
+  margin: 0;
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--wa-type-body-medium);
+}
+
+.wa-map__peek-copy {
+  margin: 0;
+  color: var(--md-sys-color-on-surface);
+  font: var(--wa-type-body-medium);
+}
+
+.wa-map__peek-gone {
+  color: var(--md-sys-color-on-surface-variant);
+  font-style: italic;
+}
+
+.wa-map__peek-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-3);
+}
+
+.wa-map__peek-actions .wa-btn {
+  min-height: 48px;
+}
+
+.wa-map__peek-actions--apart {
+  padding-top: var(--wa-space-3);
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.wa-map__choice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-2);
+}
+
+.wa-map__choice-title {
+  margin: 0;
+  font: var(--wa-type-title-small);
+}
+
+.wa-map__choice-buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  gap: var(--wa-space-2);
+}
+
+.wa-map__choice-buttons .wa-btn {
+  min-height: 48px;
+  padding-inline: var(--wa-space-2);
+  justify-content: center;
+  white-space: normal;
+  text-align: center;
+}
+
+.wa-map__absent {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wa-space-2);
+  min-height: 12rem;
+  padding: var(--wa-space-4);
+  border-radius: var(--md-sys-shape-corner-large);
+  background: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-on-surface-variant);
+  text-align: center;
+  font: var(--wa-type-body-medium);
+}
+
+.wa-map__absent p {
+  margin: 0;
+  max-width: 36ch;
+}
+
+.wa-map__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-1);
+  max-height: 40vh;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.wa-map__row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  min-height: 48px;
+  padding: var(--wa-space-2) var(--wa-space-3);
+  border: 0;
+  border-radius: var(--md-sys-shape-corner-medium);
+  background: var(--md-sys-color-surface-container-low);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.wa-map__row-name {
+  font: var(--wa-type-body-large);
+}
+
+.wa-map__row-page,
+.wa-map__row-note {
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--wa-type-body-medium);
+}
+
+.wa-map__peek-title,
+.wa-map__peek-copy,
+.wa-map__summary,
+.wa-map__choice-title,
+.wa-map__row,
+.wa-map__row-name,
+.wa-map__row-page,
+.wa-map__row-note,
+.wa-map__facts dd {
+  overflow-wrap: anywhere;
+}
+
+.wa-toasts .wa-snackbar__text {
+  overflow-wrap: anywhere;
+}
+
+.wa-sheet:has(> .wa-sheet__close) {
+  position: relative;
+}
+
+.wa-sheet__close {
+  position: absolute;
+  inset-block-start: var(--wa-space-1);
+  inset-inline-end: var(--wa-space-1);
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--md-sys-color-on-surface-variant);
+  cursor: pointer;
+}
+
+.wa-map__choice-buttons .wa-btn {
+  overflow-wrap: anywhere;
+}
+
+/* A phone on its side: the actions come into view without the summary. */
+@media (max-height: 500px) {
+  .wa-map__peek .wa-map__summary {
+    display: none;
+  }
+
+  .wa-map__peek .wa-map__peek-body {
+    gap: var(--wa-space-2);
+  }
+}

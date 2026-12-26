@@ -25,6 +25,11 @@ pub fn demo_page_id(key: &str) -> PageId {
     stable_id(key)
 }
 
+/// Stable id of a demo picture from its fixture key, such as `harbour_picture`.
+pub fn demo_image_id(key: &str) -> ImageId {
+    stable_id(&format!("image:{key}"))
+}
+
 /// 128-bit FNV-1a of the prefixed key: the same key always gives the same id.
 fn stable_id<K>(key: &str) -> Id<K> {
     let mut hash = FNV_OFFSET;

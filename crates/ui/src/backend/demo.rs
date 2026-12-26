@@ -175,10 +175,12 @@ impl Demo {
             SessionState::Locked => return Err(ApiError::Locked),
             SessionState::NoVault => return Err(ApiError::NoVault),
         }
-        self.workspace
+        let reply = self
+            .workspace
             .as_mut()
             .ok_or_else(|| ApiError::Storage("the demo world could not be built".to_owned()))?
-            .handle(request, now)
+            .handle(request, now);
+        picture::shape(request, reply)
     }
 }
 

@@ -52,7 +52,7 @@
       `rekey.remove_old_confirmed` (`crates/api/src/rekey.rs`) removes the old folder once it is
       confirmed (`crates/app/src/rekey.rs`). The confirmation is stored in this device's
       `local/lost-images.json` (ids only, written atomically; `crates/app/src/rekey/images.rs`),
-      never in the vault. The screen that asks the writer is milestone C (WB-63). An older
+      never in the vault. The writer confirms in Settings (`crates/ui/src/screens/settings/`, WB-63). An older
       folder whose images cannot be opened keeps the hard refusal: nothing there is removed.
 - **Consequences:**
   - Before kinds 7 and 8 joined `ObjectKind::SYNCED` and the sync folder list, proof that the
@@ -123,7 +123,7 @@ Pins follow a re-key by the same rule: see [ADR 0029](0029-maps-and-pins.md), se
   copy kept. Older generations and `kept/` keep their bytes until removed. Rules: [attachments](../architecture/attachments.md#purge-milestone-b-pr-16).
 - **Update (milestone B, PR 11a, import and read):** `image.import`, `image.get` and `image.drop` are in
   `crates/app/src/attachments/` (`calls.rs`, `import.rs`, `read.rs`), behind the switch
-  `story_maps::PICTURES_ON`, which is off, so no real vault can create a picture yet. The import
+  `story_maps::PICTURES_ON`, which is on since milestone C. The import
   counts one pending write per file (blob and record). `sha2` moved from dev-dependencies to dependencies of `wa-app` (already
   in the lock and in `wa-vault`; no new crate). Base64 is a 40-line encoder, not a new crate.
 - **Update (milestone B, PR 11b, device check):** the first picture or pin of a vault asks first.

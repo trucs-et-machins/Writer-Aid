@@ -10,7 +10,7 @@ use leptos::prelude::{
     event_target_value, view,
 };
 use wa_api::PageView;
-use wa_domain::Behavior;
+use wa_domain::{Behavior, builtin};
 use wasm_bindgen::JsValue;
 
 use super::editor::EditorRef;
@@ -19,7 +19,8 @@ use super::saver::{self, SaveState};
 use super::session::PageState;
 use super::sprint::SprintChip;
 use super::text::{behavior, kind_name, next_status, shown_title, status_class, words};
-use crate::components::{IconButton, status_name};
+use crate::components::{Icon, IconButton, status_name};
+use crate::screens::wiki::maps::map_href;
 use crate::state::use_app;
 
 /// The bar above the page.
@@ -55,6 +56,7 @@ pub fn PageBar(
                 <Show when=move || manuscript.get()>
                     <StatusChip state=state />
                 </Show>
+                <OpenMap state=state />
                 <span class="wa-page-bar__progress"><Progress state=state /></span>
                 <HatSwitch />
                 <IconButton
@@ -155,6 +157,27 @@ fn Title(state: PageState, editor: EditorRef) -> impl IntoView {
             on:blur=move |_| state.flush(app, editor)
             on:keydown=keys
         />
+    }
+}
+
+/// "Open map" on a map's page: its map screen, where the pins are placed and seen.
+#[component]
+fn OpenMap(state: PageState) -> impl IntoView {
+    let is_map = Memo::new(move |_| {
+        state.view.with(|view| {
+            view.as_ref()
+                .is_some_and(|view| view.page.meta.kind.as_str() == builtin::MAP)
+        })
+    });
+    view! {
+        <Show when=move || is_map.get()>
+            {move || state.id.get().map(|id| view! {
+                <a class="wa-btn wa-btn--tonal wa-page-bar__map" href=map_href(id) aria-label="Open map" title="Open map">
+                    <Icon name="map" />
+                    <span class="wa-page-bar__map-label" aria-hidden="true">"Open map"</span>
+                </a>
+            })}
+        </Show>
     }
 }
 

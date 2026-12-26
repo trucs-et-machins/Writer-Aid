@@ -79,7 +79,7 @@ is not imported ([ADR 0025](../adr/0025-setup-payoff-ledger.md)).
 
 **Maps and pins (0.7).** Pictures are not in the backup, so keep your image files. Pins sit in
 `writer-aid-pins.json`; with pins it is **format 2**, refused before 0.7, else format 1, byte for byte. Import
-takes 1 000 a map, needs page and map, and while pins are switched off adds none: keep the backup folder.
+takes 1 000 a map and needs page and map.
 
 **Editing a backup by hand:** edit title, tags, aliases, synopsis, status and body freely
 (a byte order mark, CRLF lines and one-line lists like `tags: [a, "b, c"]` are fine). Sheet

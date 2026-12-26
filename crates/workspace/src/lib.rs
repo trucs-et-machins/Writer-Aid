@@ -32,7 +32,7 @@ mod workspace;
 mod tests;
 
 #[cfg(feature = "demo")]
-pub use demo::demo_page_id;
+pub use demo::{demo_image_id, demo_page_id};
 pub use devices::Devices;
 pub use hooks::{is_copy_of, is_mark_copy_of};
 pub use loaded::Loaded;

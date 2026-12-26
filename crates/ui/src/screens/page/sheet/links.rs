@@ -158,27 +158,30 @@ pub fn Picker(
     pick: Callback<PageId>,
     /// Shown while true; Escape or leaving it sets it to false.
     open: RwSignal<bool>,
+    /// Stays open when left, so a form around it does not move under a press.
+    #[prop(optional)]
+    stay: bool,
 ) -> impl IntoView {
     let app = use_app();
     let query = RwSignal::new(String::new());
-    let root = NodeRef::<html::Div>::new();
     let input = NodeRef::<html::Input>::new();
     input.on_load(|el| {
         let _focused: Result<(), JsValue> = el.focus();
     });
     let hits = Memo::new(move |_| {
-        let needle = query.get();
-        let skipped = skip.get();
         app.titles
-            .with(|titles| suggestions(titles, &needle, kind.as_ref(), &skipped))
+            .with(|titles| suggestions(titles, &query.get(), kind.as_ref(), &skip.get()))
     });
-    let keys = move |event: KeyboardEvent| keys(&event, hits, pick, open);
     let leave = move |event: FocusEvent| {
-        let target = event.related_target();
-        let inside = root.get_untracked().is_some_and(|root| {
-            root.contains(target.as_ref().and_then(|target| target.dyn_ref::<Node>()))
-        });
-        if !inside {
+        let target = event
+            .related_target()
+            .and_then(|t| t.dyn_into::<Node>().ok());
+        let root = event
+            .current_target()
+            .and_then(|r| r.dyn_into::<Node>().ok());
+        if !stay
+            && !matches!((root, target), (Some(root), Some(target)) if root.contains(Some(&target)))
+        {
             open.set(false);
         }
     };
@@ -192,7 +195,7 @@ pub fn Picker(
     let mut placeholder = noun;
     placeholder.insert_str(0, "Find a ");
     view! {
-        <div class="wa-picker" node_ref=root on:focusout=leave on:keydown=keys>
+        <div class="wa-picker" on:focusout=leave on:keydown=move |event: KeyboardEvent| keys(&event, hits, pick, open)>
             <input
                 class="wa-picker__input"
                 node_ref=input

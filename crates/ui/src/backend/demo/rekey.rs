@@ -2,18 +2,24 @@
 //!
 //! `?rekey=copying` starts with a re-key sending its files, `?rekey=stopped` with one cut
 //! short, `?rekey=words` and `?rekey=confirm` with the new words waiting, `?rekey=done`
-//! after a re-key the old tablet has not followed (`?rekey=remove`: removing the old folder). `?rekey=form` keeps a format 2 vault;
-//! `?rekey=again` is a vault re-keyed before, about to be re-keyed again.
+//! after a re-key the old tablet has not followed (`?rekey=remove`: removing the old folder).
+//! `?rekey=form` keeps a format 2 vault; `?rekey=again` is a vault re-keyed before, about to be
+//! re-keyed again. `?rekey=lost|lost-many` refuse the removal with images lost for good (the
+//! confirm with exactly those ids removes it), `?rekey=notcopied` with two still copying;
+//! `?rekey=skipped` ends a re-key with two pictures left out.
 
 use serde_json::Value;
 use wa_api::{
-    ApiError, Call, CancelRekey, ChangePassphrase, ConfirmNewWords, GetNewWords, GetRekey,
-    RekeyStatus, RekeyStep, RemoveOldVault, Request, ResumeRekey, SessionState, StartRekey,
-    decode_args, encode_reply,
+    ApiError, Call, CancelRekey, ChangePassphrase, ConfirmNewWords, ConfirmRemoveOldVault,
+    GetNewWords, GetRekey, RekeyStatus, RekeyStep, RemoveOldVault, Request, ResumeRekey,
+    SessionState, StartRekey, decode_args, encode_reply,
 };
 
 use super::Demo;
 use super::vault::WORDS;
+use lost::{asked, refusal};
+
+mod lost;
 
 /// The files a demo re-key sends.
 const TOTAL: u32 = 412;
@@ -36,7 +42,11 @@ pub fn starting() -> RekeyStatus {
             ..copying
         },
         "words" | "confirm" => finished(),
-        "done" | "remove" | "again" => RekeyStatus {
+        "skipped" => RekeyStatus {
+            skipped_images: 2,
+            ..finished()
+        },
+        "done" | "remove" | "again" | "lost" | "lost-many" | "notcopied" => RekeyStatus {
             rekeyed: true,
             old_folder: true,
             ..RekeyStatus::default()
@@ -83,7 +93,8 @@ pub fn answer(demo: &mut Demo, request: &Request) -> Option<Result<Value, ApiErr
         },
         GetNewWords::NAME => words(demo).and_then(|w| encode_reply::<GetNewWords>(&w)),
         ConfirmNewWords::NAME => confirm(demo, request),
-        RemoveOldVault::NAME => remove_old(demo),
+        RemoveOldVault::NAME => remove_old(demo, None),
+        ConfirmRemoveOldVault::NAME => decode_confirm(demo, request),
         _ => Err(ApiError::UnknownCall(request.name.clone())),
     };
     Some(reply)
@@ -155,19 +166,28 @@ fn confirm(demo: &mut Demo, request: &Request) -> Result<Value, ApiError> {
     encode_reply::<ConfirmNewWords>(&demo.rekey)
 }
 
-fn remove_old(demo: &mut Demo) -> Result<Value, ApiError> {
+fn decode_confirm(demo: &mut Demo, request: &Request) -> Result<Value, ApiError> {
+    let call = decode_args::<ConfirmRemoveOldVault>(request)?;
+    remove_old(demo, Some(&call.acknowledge))
+}
+
+fn remove_old(demo: &mut Demo, confirmed: Option<&[String]>) -> Result<Value, ApiError> {
     let behind = demo.workspace.as_mut().and_then(|world| {
         let list = world.devices().list();
         list.devices
             .into_iter()
             .find(|row| row.followed == Some(false))
     });
-    if let Some(row) = behind {
+    let refusing = matches!(asked().as_str(), "lost" | "lost-many" | "notcopied");
+    if let Some(row) = behind.filter(|_row| !refusing) {
         return Err(ApiError::Invalid(format!(
             "{} has not unlocked with the new passphrase yet: its late writes could still be in \
              the old folder",
             row.name
         )));
+    }
+    if let Some(refused) = refusal(confirmed) {
+        return Err(ApiError::RemoveOld(refused));
     }
     demo.rekey.old_folder = false;
     encode_reply::<RemoveOldVault>(&demo.rekey)

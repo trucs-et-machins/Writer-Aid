@@ -5,6 +5,7 @@ use wa_domain::ExportScope;
 use wa_vault::fsx;
 
 use super::{Device, contains, files_under};
+use crate::session::import_folder::import_checked;
 
 fn import(device: &Device, path: &str) -> Result<ImportReport, ApiError> {
     device.ask(&ImportFromFolder {
@@ -119,13 +120,12 @@ fn a_backup_with_pins_imports_its_pages_and_leaves_the_pins_out_while_off() {
 
     let second = Device::created().0;
     let before = second.ask(&AllTitles).unwrap().len();
-    let report = second
-        .ask(&ImportFromFolder {
-            path,
-            parent: None,
-            anyway: false,
-        })
-        .unwrap();
+    let call = ImportFromFolder {
+        path,
+        parent: None,
+        anyway: false,
+    };
+    let report = import_checked(&second.manager, &call, false).unwrap();
     assert_eq!(
         (report.pins, report.pins_left_out),
         (0, 1),

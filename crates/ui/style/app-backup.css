@@ -60,3 +60,27 @@ ul.wa-backup__skipped {
 .wa-manuscript__note {
   font: var(--wa-type-body-small);
 }
+
+/* The older-devices question (screens/older_devices.rs): the device list scrolls on a phone. */
+.wa-dialog:has(.wa-older__devices) {
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+}
+
+ul.wa-older__devices {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  max-height: min(40dvh, 16rem);
+  overflow-y: auto;
+  list-style: none;
+}
+
+ul.wa-older__devices > li {
+  display: flex;
+  align-items: center;
+  min-height: var(--wa-size-target);
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  font: var(--wa-type-body-large);
+  letter-spacing: var(--md-sys-typescale-body-large-tracking);
+}
