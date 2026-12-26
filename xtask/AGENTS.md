@@ -25,7 +25,7 @@ Gates fail with a non-zero exit; tool-missing errors point to `cargo xtask setup
 | `android build\|install\|run\|shot NAME` | Debug APK (UI by Trunk with the `ui-debug` profile, merged in with `tauri --config`; the release commands never read it), adb install, emulator `wa_phone`, screenshot |
 | `android release --ks PATH [--alias NAME]` | Signed aarch64 release APK at `target/android/writer-aid.apk`; apksigner asks for the password, the keystore must be outside the repo; unverified output is deleted on every failure |
 | `android install-release` | `adb install -r` of exactly that APK; never uninstalls (`install` only picks debug APKs) |
-| `bump X.Y.Z` | Clean tree only; version above the current one; sets `Cargo.toml`, `Cargo.lock`, `tauri.conf.json`; moves `## Unreleased` entries under `## X.Y.Z — date`; on a new branch `release/vX.Y.Z`, commits `chore(release): vX.Y.Z`; merging that PR tags and releases (`tag-release.yml`) |
+| `bump X.Y.Z` | Clean tree only; version above the current one; the image gate (`bump_images.rs`: `FIRST_IMAGE_BUILD` in `crates/app/src/attachments/gate.rs` against `PICTURES_ON` in `crates/app/src/story_maps.rs`, see the releases guide) agrees with the release; sets `Cargo.toml`, `Cargo.lock`, `tauri.conf.json`; moves `## Unreleased` entries under `## X.Y.Z — date`; on a new branch `release/vX.Y.Z`, commits `chore(release): vX.Y.Z`; merging that PR tags and releases (`tag-release.yml`) |
 | `setup` | Set `core.hooksPath`, check tool versions from `quality/tools.toml` |
 | `tokens` | Design tokens (owned by the design agent) |
 

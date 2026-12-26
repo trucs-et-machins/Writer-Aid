@@ -8,6 +8,9 @@ mod budget;
 mod budget_rust;
 mod budget_toml;
 mod bump;
+mod bump_images;
+#[cfg(test)]
+mod bump_images_tests;
 #[cfg(test)]
 mod bump_tests;
 mod ci;
