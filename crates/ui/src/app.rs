@@ -1,7 +1,8 @@
 //! The root: state, theme and platform glue, the router, the session guard, the snackbar.
 
 use leptos::prelude::{
-    Effect, Get, GetUntracked, IntoView, RwSignal, Set, With, component, provide_context, view,
+    Effect, Get, GetUntracked, IntoView, Memo, RwSignal, Set, With, component, provide_context,
+    view,
 };
 use leptos_router::components::{ParentRoute, Route, Router, Routes};
 use leptos_router::hooks::{use_location, use_navigate};
@@ -37,6 +38,7 @@ use crate::screens::wiki::WikiScreen;
 use crate::screens::wiki::names::{self, NameHarvest};
 use crate::screens::wiki::table::WikiTableScreen;
 use crate::shared::SharedText;
+use crate::state::sealed::{self, unreadable_line};
 use crate::state::{AppState, BackHook, Linking, Sprints, use_app, use_dictionary};
 use crate::{platform, start, theme};
 
@@ -55,7 +57,7 @@ pub fn App() -> impl IntoView {
     app.load_settings();
     let sprint = Sprints::default();
     provide_context(sprint);
-    crate::shared::provide_held();
+    provide_shared_state(app);
     sprint.preview(app);
     view! {
         <Router>
@@ -95,17 +97,37 @@ pub fn App() -> impl IntoView {
     }
 }
 
+/// Provides the in-memory held count and the sealed counts, and keeps the counts in step with
+/// the session state (ADR 0030, 0024).
+fn provide_shared_state(app: AppState) {
+    crate::shared::provide_held();
+    sealed::provide();
+    let sealing = sealed::use_sealing();
+    let state = Memo::new(move |_| app.session.with(|s| s.as_ref().map(|s| s.state)));
+    Effect::new(move |_| {
+        if state.get().is_some() {
+            sealed::refresh(app, sealing);
+        }
+    });
+}
+
 /// Sends the writer to `/unlock` whenever the vault is not open, remembering where they were;
 /// once it opens again, sends the saves that waited for it.
 #[component]
 fn SessionGuard() -> impl IntoView {
     let app = use_app();
+    let sealing = sealed::use_sealing();
     let navigate = use_navigate();
     let location = use_location();
     Effect::new(move |was: Option<bool>| {
         let unlocked = app.unlocked();
         if unlocked && was == Some(false) {
             saver::retry(app);
+            sealed::refresh_then(app, sealing, move |counts| {
+                if let Some(line) = unreadable_line(counts.unreadable) {
+                    app.toasts.show(line);
+                }
+            });
         }
         if !unlocked {
             names::forget();

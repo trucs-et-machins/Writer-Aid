@@ -6,6 +6,7 @@
 //! with a new passphrase. Once the vault is open it returns to where the writer was.
 
 pub mod back;
+pub mod capture;
 pub mod create;
 pub mod finish;
 pub mod flow;
@@ -20,17 +21,18 @@ pub mod words;
 use std::rc::Rc;
 
 use leptos::prelude::{
-    ClassAttribute, Effect, ElementChild, Get, GetUntracked, IntoAny, IntoView, Memo, RwSignal,
-    Set, SetValue, Show, Track, With, component, on_cleanup, use_context, view,
+    ClassAttribute, Effect, ElementChild, Get, GetUntracked, IntoAny, IntoView, Memo, Set,
+    SetValue, Show, Track, With, WithUntracked, component, on_cleanup, use_context, view,
 };
 use leptos_router::NavigateOptions;
 use leptos_router::hooks::use_navigate;
 use wa_api::{RemoteKind, SessionState};
 
-use self::flow::{Flow, Part, Step, part};
+use self::flow::{Flow, Part, Step, opens_capture, part};
 use crate::backend;
 use crate::components::Icon;
 use crate::platform::focus;
+use crate::state::sealed;
 use crate::state::{AppState, BackHook, use_app, use_linking};
 
 /// The unlock screen.
@@ -41,8 +43,7 @@ pub fn Unlock() -> impl IntoView {
     let flow = Flow::default();
     let step = flow.step;
     show_preview(flow);
-    leave_when_open(app, step);
-    greet_arrival(app, flow);
+    follow_session(app, flow);
     if let Some(BackHook(on_back)) = use_context::<BackHook>() {
         on_back.set_value(Some(Rc::new(move || flow.go_back(app, linking))));
         on_cleanup(move || on_back.set_value(None));
@@ -77,6 +78,7 @@ pub fn Unlock() -> impl IntoView {
                     Part::Finish => view! { <finish::FinishJoin flow=flow /> }.into_any(),
                     Part::Locked => view! { <locked::Locked flow=flow /> }.into_any(),
                     Part::Recover => view! { <recover::Recover flow=flow /> }.into_any(),
+                    Part::Capture => view! { <capture::CaptureStep flow=flow /> }.into_any(),
                     Part::Nothing => ().into_any(),
                 }}
                 <Show when=synthetic>
@@ -110,25 +112,63 @@ fn Brand() -> impl IntoView {
     }
 }
 
+/// The effects that follow the session: leaving once open, arrivals, and the shortcut.
+fn follow_session(app: AppState, flow: Flow) {
+    leave_when_open(app, flow);
+    greet_arrival(app, flow);
+    open_capture_when_ready(app, flow);
+}
+
 /// Leaves for where the writer was once the vault is open, except while a new vault is made:
 /// its words must be seen first, and the backend may announce the open vault before the
-/// create call returns them.
-fn leave_when_open(app: AppState, step: RwSignal<Step>) {
+/// create call returns them. Text typed on the capture step is filed first (the vault is open,
+/// so it goes to the Inbox at once); if that fails the step stays with the text and the error.
+fn leave_when_open(app: AppState, flow: Flow) {
     let navigate = use_navigate();
+    let sealing = sealed::use_sealing();
     Effect::new(move |_| {
-        if app.unlocked() && step.get().may_leave() {
-            let target = app
-                .return_to
-                .get_untracked()
-                .unwrap_or_else(|| "/".to_owned());
+        if app.unlocked() && flow.step.get().may_leave() {
+            let navigate = navigate.clone();
+            let leave = move || {
+                let target = app
+                    .return_to
+                    .get_untracked()
+                    .unwrap_or_else(|| "/".to_owned());
+                app.return_to.set(None);
+                navigate(
+                    &target,
+                    NavigateOptions {
+                        replace: true,
+                        ..NavigateOptions::default()
+                    },
+                );
+            };
+            if flow
+                .draft
+                .text
+                .with_untracked(|text| text.trim().is_empty())
+            {
+                leave();
+            } else if !flow.draft.busy.get_untracked() {
+                capture::seal(app, sealing, flow.draft, leave);
+            }
+        }
+    });
+}
+
+/// The "New capture" shortcut on a locked device that can seal: opens the capture step here,
+/// and clears the way back to `/capture`, so a later unlock does not land on an empty screen.
+fn open_capture_when_ready(app: AppState, flow: Flow) {
+    let sealing = sealed::use_sealing();
+    Effect::new(move |_| {
+        let locked = app
+            .session
+            .with(|s| s.as_ref().is_some_and(|s| s.state == SessionState::Locked));
+        let asked = app.return_to.with(|to| to.as_deref() == Some("/capture"));
+        let sealing_now = locked && sealed::ready(sealing) && asked;
+        if opens_capture(flow.step.get_untracked(), sealing_now) {
             app.return_to.set(None);
-            navigate(
-                &target,
-                NavigateOptions {
-                    replace: true,
-                    ..NavigateOptions::default()
-                },
-            );
+            flow.step.set(Step::Capture);
         }
     });
 }

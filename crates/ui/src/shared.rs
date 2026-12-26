@@ -2,7 +2,9 @@
 //!
 //! Asks the app with `share.take` at start, each time the page becomes visible again and
 //! after each unlock: filed captures get a snackbar, held text a note on the lock screen,
-//! and the shortcut opens `/capture` (after the unlock, through `return_to`).
+//! sealed text (ADR 0030) refreshes the counts in [`crate::state::AppState::sealed`], and the
+//! shortcut opens `/capture` (on the lock screen's capture step when sealing is ready, else
+//! after the unlock, through `return_to`).
 
 use leptos::ev;
 use leptos::prelude::{
@@ -15,6 +17,7 @@ use leptos_router::hooks::use_navigate;
 use wa_api::{SharedReport, TakeShared};
 use web_sys::VisibilityState;
 
+use crate::state::sealed::{self, Sealing};
 use crate::state::{AppState, use_app};
 
 /// How many shared texts wait in memory for an unlock; from context (see [`provide_held`]).
@@ -36,11 +39,12 @@ pub fn use_held() -> Held {
 pub fn SharedText() -> impl IntoView {
     let app = use_app();
     let held = use_held();
+    let sealing = sealed::use_sealing();
     let navigate = use_navigate();
     let open_capture = move || {
         navigate("/capture", NavigateOptions::default());
     };
-    let take = move || take(app, held, open_capture.clone());
+    let take = move || take(app, held, sealing, open_capture.clone());
     Effect::new({
         let take = take.clone();
         move |was: Option<bool>| {
@@ -59,12 +63,15 @@ pub fn SharedText() -> impl IntoView {
 }
 
 /// Sends `share.take` and tells the writer what happened.
-fn take(app: AppState, held: Held, open_capture: impl Fn() + 'static) {
+fn take(app: AppState, held: Held, sealing: Sealing, open_capture: impl Fn() + 'static) {
     spawn_local(async move {
         let Ok(report) = app.call(&TakeShared).await else {
             return;
         };
         held.0.set(report.held);
+        if report.sealed > 0 {
+            sealed::refresh(app, sealing);
+        }
         tell(app, report);
         if report.open_capture {
             open_capture();
