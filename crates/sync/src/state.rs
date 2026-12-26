@@ -91,6 +91,15 @@ impl SyncState {
             .is_some_and(|base| base.hash == content_hash(bytes))
     }
 
+    /// Forgets what was agreed for `path`, so the next round sends this device's version over a
+    /// damaged one, as it does for an edited file.
+    ///
+    /// # Errors
+    /// [`SyncError::State`] or [`SyncError::Io`] when the state cannot be saved.
+    pub fn send_again(&mut self, path: &str) -> Result<(), SyncError> {
+        self.clear_base(path)
+    }
+
     /// Every path with a recorded base.
     pub(crate) fn paths(&self) -> impl Iterator<Item = &str> {
         self.saved.base.keys().map(String::as_str)

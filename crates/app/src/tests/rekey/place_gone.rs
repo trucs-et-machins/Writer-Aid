@@ -113,3 +113,51 @@ fn after_a_reconnect_a_damaged_place_file_does_not_refuse_the_removal() {
     sync(&laptop, &cloud);
     laptop.ask(&RemoveOldVault).unwrap();
 }
+
+/// Three devices that all use the re-keyed vault and hold [`TEXT`]; the first is done with it.
+fn followed(cloud: &Cloud) -> [Device; 3] {
+    let (laptop, phone, tablet) = three(cloud);
+    save(&laptop, PAGE, TEXT);
+    start(&laptop).unwrap();
+    confirm(&laptop);
+    for d in [&phone, &tablet] {
+        follow(d, cloud, NEW);
+    }
+    sync(&laptop, cloud);
+    sync(&laptop, cloud);
+    [laptop, phone, tablet]
+}
+
+#[test]
+fn a_file_damaged_in_the_place_long_after_is_replaced_before_the_old_copy_goes() {
+    let cloud = Cloud::default();
+    let [laptop, phone, _tablet] = followed(&cloud);
+    cloud.store_raw(&place(&laptop), b"damaged");
+    for d in [&laptop, &phone] {
+        assert_eq!(sync(d, &cloud).failed_files, [page_file()]);
+    }
+    let first = laptop.ask(&RemoveOldVault).unwrap_err();
+    let one = RemoveOldRefusal::NotCopied { count: 1 };
+    assert_eq!(first, ApiError::RemoveOld(one));
+    laptop.ask(&RemoveOldVault).unwrap();
+    assert_ne!(cloud.raw()[&place(&laptop)], b"damaged".to_vec());
+    assert_eq!(body(&laptop, PAGE), TEXT);
+    assert_eq!(sync(&phone, &cloud).failed_files, [""; 0]);
+    assert_eq!(body(&phone, PAGE), TEXT);
+}
+
+#[test]
+fn a_confirmed_loss_does_not_refuse_the_removal_for_ever() {
+    let cloud = Cloud::default();
+    let [laptop, _phone, _tablet] = followed(&cloud);
+    laptop.ask(&LockVault).unwrap();
+    let old = laptop.manager.paths.older()[0].vault().join(page_file());
+    for file in [laptop.vault_dir().join(page_file()), old] {
+        fsx::write_atomic(&file, b"damaged").unwrap();
+    }
+    cloud.store_raw(&place(&laptop), b"damaged there");
+    unlock(&laptop, NEW).unwrap();
+    laptop.manager.lock().live = Some(Box::new(cloud));
+    let acknowledge = ids(laptop.ask(&RemoveOldVault).unwrap_err());
+    laptop.ask(&ConfirmRemoveOldVault { acknowledge }).unwrap();
+}
