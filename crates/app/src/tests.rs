@@ -48,6 +48,7 @@ mod no_global;
 mod own_key;
 mod picture_damage;
 mod picture_facts;
+mod picture_file_gone;
 mod pin_arrivals;
 mod pin_arrivals_order;
 mod pin_conflicts;

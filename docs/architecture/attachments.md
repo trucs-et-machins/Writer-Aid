@@ -35,8 +35,10 @@ read. Unlock reads only `attachments/`: a blob is never opened there.
 
 `picture_state` (domain) gives the state of a picture from its record and the blob's file check:
 a gone marker is removed; a live record with its blob file is here, without one not yet here; a
-blob that an earlier open found unreadable is damaged. Unlock never opens a blob, so right after
-unlock a present blob reads as here until somebody opens it.
+blob that an earlier open found unreadable is damaged while its file is there. Unlock never opens
+a blob, so right after unlock a present blob reads as here until somebody opens it. `map.get`
+checks the file name again, and `image.get` hands on what it found, so both say the same; a file
+that is gone takes the damage mark with it, and one that comes back is judged afresh.
 
 ## Size caps
 

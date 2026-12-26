@@ -2,13 +2,16 @@
 //! The picked picture is cleaned with no session lock held; the write happens only if the same
 //! vault is still open.
 
-use wa_api::{ApiError, GetImage, ImageData, ImportImage, ImportedImage, OldDevice};
+use wa_api::{
+    ApiError, Call as _, GetImage, ImageData, ImportImage, ImportedImage, MapGet, OldDevice,
+    Request, decode_args,
+};
 use wa_domain::{Id, Timestamp};
-use wa_vault::Zeroizing;
+use wa_vault::{ObjectKind, Zeroizing};
 
 use super::{base64, first, import, read};
 use crate::error::AppError;
-use crate::session::{Session, SessionManager, picked};
+use crate::session::{Session, SessionManager, Unlocked, picked};
 
 /// `image.import`: takes the picked picture, cleans it, then writes it into the open vault.
 ///
@@ -104,9 +107,7 @@ pub(crate) fn get(manager: &SessionManager, call: &GetImage) -> Result<ImageData
         Err(ApiError::PictureDamaged) => Some(true),
         Err(_) => None,
     };
-    if let Some(damaged) = damaged {
-        note_damage(manager, mark, id, damaged);
-    }
+    note_read(manager, mark, id, damaged);
     let (plain, mime) = checked?;
     Ok(ImageData {
         mime,
@@ -114,8 +115,10 @@ pub(crate) fn get(manager: &SessionManager, call: &GetImage) -> Result<ImageData
     })
 }
 
-/// Keeps what a read found about picture `id`, if the vault open at `mark` is still open.
-fn note_damage(manager: &SessionManager, mark: u64, id: [u8; 16], damaged: bool) {
+/// Keeps what a read found about picture `id`, if the vault open at `mark` is still open:
+/// whether its bytes are damaged, or `None` when there was nothing to read. `map.get` then
+/// shows the same state.
+fn note_read(manager: &SessionManager, mark: u64, id: [u8; 16], damaged: Option<bool>) {
     let mut inner = manager.lock();
     if inner.locks != mark {
         return;
@@ -123,14 +126,35 @@ fn note_damage(manager: &SessionManager, mark: u64, id: [u8; 16], damaged: bool)
     let Some(open) = inner.session.unlocked_mut() else {
         return;
     };
-    if damaged {
-        open.images.mark_damaged(id);
-    } else if open.images.is_damaged(&id) {
+    match damaged {
+        Some(true) => open.images.mark_damaged(id),
+        Some(false) => open.images.clear_damaged(id),
+        None => {},
+    }
+    recheck(open, id);
+}
+
+/// Hands the workspace the state of picture `id` as its files are now. A blob file that is
+/// gone takes its damage mark with it, so one that comes back is judged afresh. No blob is
+/// opened.
+fn recheck(open: &mut Unlocked, id: [u8; 16]) {
+    let blob = Id::<()>::from_bytes(id);
+    if !open.vault().holds_file(ObjectKind::Blob, &blob) {
         open.images.clear_damaged(id);
-    } else {
-        return;
     }
     open.publish_picture(id);
+}
+
+/// Before `request` is answered: rechecks the picture of the map a `map.get` asks for, so it
+/// shows the state `image.get` would find.
+pub(crate) fn before(open: &mut Unlocked, request: &Request) {
+    if request.name != MapGet::NAME {
+        return;
+    }
+    let map = decode_args::<MapGet>(request).ok();
+    if let Some(image) = map.and_then(|call| open.workspace.map_picture(call.id)) {
+        recheck(open, *image.as_bytes());
+    }
 }
 
 /// `devices.old_builds`: the other devices that would refuse the first picture now. Empty
