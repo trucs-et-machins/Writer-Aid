@@ -1,11 +1,12 @@
 //! Output rules: the format each source gets, the alpha rule and the 8 MiB rules.
 
-use super::super::clean::ingest;
 use super::super::decode::decode;
 use super::super::output::{OutputFormat, choose_jpeg};
+use super::super::progress::Progress;
 use super::super::{Channels, Refusal};
 use super::build::{png_with, webp_lossless};
 use super::clean_build::{Extras, jpeg_with_extras};
+use super::ingest;
 use jpeg_encoder::{ColorType as JpegColor, Encoder as JpegEncoder, SamplingFactor};
 use png::{BitDepth, ColorType as PngColor};
 use zeroize::Zeroizing;
@@ -170,7 +171,8 @@ fn a_jpeg_over_a_small_limit_shrinks_until_it_fits_and_reports_the_new_size() {
     const LIMIT: usize = 30_000;
     let data = noise(300 * 300 * 3, 11);
     let picture = Picture::new(300, 300, Channels::Rgb, data);
-    let (shrunk, bytes) = fit_jpeg(picture, None, LIMIT).expect("never refused");
+    let (shrunk, bytes) =
+        fit_jpeg(picture, None, LIMIT, &Progress::new(&|_| {})).expect("never refused");
     assert!(bytes.len() <= LIMIT, "{} bytes", bytes.len());
     assert!(shrunk.width() < 300, "the longest side went down");
     let read = decode(&bytes).expect("the JPEG reads back");

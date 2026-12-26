@@ -16,7 +16,6 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 - Versions before 0.7.0 cannot show pictures or pins; the app asks before the first one if another device is older.
 - Before old files are removed after a passphrase change, Settings lists any pictures and pins that would be lost and asks you to confirm. It also says how many pictures a passphrase change had to leave out.
 - Settings → About → Open-source licenses now also lists the code borrowed into the app, the installer parts and the Rust standard library. The About page credits the Independent JPEG Group.
-
 - **Keep only mine.** After a recovery with your 24 words, or two passphrase changes at once, more than one passphrase can open your vault. Settings → Security now says so, and retires every other one in one step.
 - When a device asks the others to lock because the passphrase is changing, they say so before they lock. Update every device to see the reason; older versions still lock.
 
@@ -32,6 +31,7 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 
 ### Changed
 
+- Adding a very large picture is faster on devices with several cores, and the dialog shows how far it is.
 - Syncing with a folder no longer reads every unchanged picture again each time (Linux and macOS).
 - No more ready-made AppImage: it contains system libraries whose licences ask us to publish their source too. On a Linux without an RPM or DEB, [build your own](https://github.com/trucs-et-machins/Writer-Aid/blob/main/docs/guides/build-appimage.md) with one command.
 - Releases include the source of WiX, the tool that makes the Windows `.msi`, as its licence asks. Nobody needs it to install the app.

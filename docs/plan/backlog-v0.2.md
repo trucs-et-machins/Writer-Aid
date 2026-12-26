@@ -57,7 +57,7 @@
 | WB-57 | ✓ An imported image counts as pending only until it is in its place (one write per file: bytes, record and this device's state file; a sync round takes them off, tested) | The import shows the right count | S |
 | WB-58 | Part done (PR 102): the one-time "import anyway" choice is remembered per vault on this device. Open: the release check (`cargo xtask bump`) could check the first build that has images; the first release that can add images needs its version and `FIRST_IMAGE_BUILD` (`crates/app/src/attachments/gate.rs`, `0.7.0` for now) raised together | Clear rule for older apps | S |
 | WB-59 | ✓ Listing a device that only imports images: the import writes the device file, as a text save does | Every device appears in the list | S |
-| WB-60 | Cleaning a very large picture shows progress (a 48 MP phone photo may take 15–25 s, an estimate); threads could help | No frozen-looking import | M |
+| WB-60 | ✓ Cleaning a very large picture shows how far it is, and is shared by up to four threads (a 48 MP picture: about half the time on four cores of a desktop; no phone measured, [pictures](../architecture/pictures.md)) | No frozen-looking import | M |
 | WB-61 | ✓ Each picture refusal has its own text in the import dialog; an unsupported kind is not called damaged | Clear reasons | S |
 | WB-62 | `cargo xtask gallery --check` compares commit times, so a picture that is identical when regenerated stays listed; compare content (or the last checked source commit) instead | The check flags only real changes | S |
 | WB-64 | ✓ An open map reads its pins again after a sync round | The map shows what sync brought | S |

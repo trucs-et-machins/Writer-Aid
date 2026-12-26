@@ -1,6 +1,5 @@
 //! Colour profiles: kept when RGB and at most 1 MiB, dropped otherwise, and never a failure.
 
-use super::super::clean::ingest;
 use super::super::decode::Format;
 use super::super::metadata::read;
 use super::build::png_info;
@@ -8,6 +7,7 @@ use super::clean_build::{
     Extras, gray_or_rgb_profile, jpeg_markers, jpeg_with_extras, png_kinds, png_with_chunks_at,
     rgb_profile, webp_extended,
 };
+use super::ingest;
 use jpeg_encoder::ColorType as JpegColor;
 use png::{BitDepth, ColorType as PngColor, Info};
 use std::borrow::Cow;

@@ -1,10 +1,10 @@
 //! Hidden data: GPS-like text, names, comments, XMP and text chunks never reach the output bytes.
 
-use super::super::clean::ingest;
 use super::super::decode::decode;
 use super::clean_build::{
     Extras, jpeg_markers, jpeg_with_extras, png_kinds, png_with_chunks_at, tiff, webp_extended,
 };
+use super::ingest;
 use jpeg_encoder::ColorType as JpegColor;
 
 const SECRET: &[u8] = b"SECRET";

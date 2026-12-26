@@ -1,10 +1,10 @@
 //! Shrinking: the size rule, flat colours, ramps, transparent edges and the overflow-free maths.
 
 use super::super::Channels;
-use super::super::clean::ingest;
 use super::super::decode::decode;
 use super::super::shrink::target_dims;
 use super::build::png_with;
+use super::ingest;
 use png::{BitDepth, ColorType as PngColor};
 
 #[test]
@@ -142,7 +142,7 @@ fn a_coloured_transparent_edge_mixes_by_alpha_not_by_colour() {
             });
         }
     }
-    let shrunk = fit(Picture::new(2 * HALF, 2, Channels::Rgba, data)).expect("shrinks");
+    let shrunk = fit(Picture::new(2 * HALF, 2, Channels::Rgba, data), &|_, _| {}).expect("shrinks");
     assert_eq!(shrunk.width(), HALF);
     let got = shrunk.pixels().get(4 * 2047..4 * 2048).expect("pixel 2047");
 
