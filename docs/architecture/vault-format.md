@@ -140,6 +140,10 @@ the objects; tombstones and wrapped previous keys are then lost.
   `retired`: tombstones `{id: SHA-256(nonce ‖ wrapped)[..16], tag}`, tag from the vault key. A
   change retires every other slot; sync joins headers with the key (forged tags retire nothing).
 
+Format 3 details (learned from the Rust or its fixture bytes): labels `writer-aid/v3/{objects,check,keyslot}`; ids are lower-case Crockford base32, big-endian;
+a sealed secret's payload is its raw bytes; a stub's and `predecessor`'s `vault_id` and `key_check` are the replaced vault's. Retired tags and
+`previous_keys` (`{format, vault_id, key_check, nonce, wrapped_key}`): [format 3 vectors](vault-test-vectors-v3.md#retired-slot).
+
 ## Test vectors
 
 Moved to [vault test vectors](vault-test-vectors.md) (kinds 7 and 8 too) and
