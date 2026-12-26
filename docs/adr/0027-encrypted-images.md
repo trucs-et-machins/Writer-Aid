@@ -73,7 +73,7 @@
 - **Tests (first PR):** a blob cannot open as another kind or another id; the cap at the
   exact limit and one byte over, on write and on read; write-once refuses a second write
   and a replacing write; the blob is never in the synced set; the vectors for kinds 7 and 8
-  were checked once with a separate implementation (not in the repository). Golden fixtures and the existing vectors are
+  are checked by a second implementation (`crates/vault/vectors/`). Golden fixtures and the existing vectors are
   unchanged.
 - **Update (2026-12-22, PR 87 review):** catch-up runs from the stale import after a round, never
   from the unlock: blobs first, then metadata, each file on its own; a damaged new copy is set

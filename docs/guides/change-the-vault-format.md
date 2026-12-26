@@ -108,7 +108,7 @@ Do not start this alone or in a hurry. It needs its own ADR.
 1. Raise `FORMAT` (`header.rs`), `MAGIC` (`envelope.rs`), all `v2` labels (`keys.rs`,
    `keyslot.rs`) and `FORMAT_DIR` (`crates/sync/src/versioned.rs`: `v3`) together. The
    new format gets its own folder in every place and on every device; never reuse one.
-   Update the vectors, and check them with a second program.
+   Update the vectors, and check them with a second program (`crates/vault/vectors/`).
 2. Keep reading every earlier format that can hold real writing, starting with format 2.
    Its fixtures have to keep passing. Only format 1 was dropped.
 3. Write the migration by these rules, and test it from **every** fixture:

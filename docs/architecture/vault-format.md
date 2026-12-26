@@ -4,7 +4,7 @@ One folder, synced as is; all but `vault.json` is encrypted. It is always the fo
 `v2/`: of a sync place, and `v2/vault/` in the app's data folder (`v2/local/` next to it never
 syncs), so builds of other formats never see it. Before any change, read
 [the guide](../guides/change-the-vault-format.md) and [ADR 0014](../adr/0014-vault-format-2.md).
-Code: [`crates/vault`](../../crates/vault/AGENTS.md); vectors: `crates/vault/src/vectors.rs`, reproduced independently (Python, OpenSSL).
+Code: [`crates/vault`](../../crates/vault/AGENTS.md); vectors: `crates/vault/src/vectors.rs`, computed again by `crates/vault/vectors/` (Python).
 Format 3 ([ADR 0020](../adr/0020-passphrase-change-and-rekey.md), [0026](../adr/0026-second-rekey.md)): `v3` labels, `WAV3`, this layout in `v3/vault.json` and `v3/<vault id>/` (later generations: `v3/<id>/vault.json`); a re-keyed header becomes the `moved` stub (`"v3"` or `"v3/<id>"`).
 
 ## Folder
@@ -140,6 +140,11 @@ the objects; tombstones and wrapped previous keys are then lost.
   `retired`: tombstones `{id: SHA-256(nonce ‖ wrapped)[..16], tag}`, tag from the vault key. A
   change retires every other slot; sync joins headers with the key (forged tags retire nothing).
 
+Format 3 details (learned from the Rust or its fixture bytes): labels `writer-aid/v3/{objects,check,keyslot}`; ids are lower-case Crockford base32, big-endian;
+a sealed secret's payload is its raw bytes; a stub's and `predecessor`'s `vault_id` and `key_check` are the replaced vault's. Retired tags and
+`previous_keys` (`{format, vault_id, key_check, nonce, wrapped_key}`): [format 3 vectors](vault-test-vectors-v3.md#retired-slot).
+
 ## Test vectors
 
-Moved to [vault test vectors](vault-test-vectors.md), with the vectors of kinds 7 and 8.
+Moved to [vault test vectors](vault-test-vectors.md) (kinds 7 and 8 too) and
+[format 3](vault-test-vectors-v3.md).
