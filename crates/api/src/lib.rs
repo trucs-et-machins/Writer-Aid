@@ -62,7 +62,7 @@ pub use graph::{GetGraph, Graph, GraphEdge, GraphKind, GraphNode};
 pub use history::{FreezeDraft, ListSnapshots, RestoreSnapshot, SnapshotInfo, TakeSnapshot};
 pub use image::{
     DiscardImage, DropImage, GetImage, ImageData, ImageId, ImagePick, ImportImage, ImportedImage,
-    PickImage, PictureRefusal,
+    PickImage, PictureProgress, PictureRefusal,
 };
 pub use import::{ImportFiles, ImportFromFolder, ImportReport};
 pub use inbox::{

@@ -26,18 +26,18 @@ pub(crate) struct Prepared {
 }
 
 /// Cleans the picked bytes, which stay wiped-on-drop throughout. A refusal is the picture's
-/// own fixed word.
+/// own fixed word. `report` hears the percent done.
 ///
 /// # Errors
 /// [`ApiError::Picture`] when the picture is refused, including one that is still over the
 /// stored limit after cleaning.
-pub(crate) fn prepare(raw: Zeroizing<Vec<u8>>) -> Result<Prepared, ApiError> {
+pub(crate) fn prepare(raw: Zeroizing<Vec<u8>>, report: &dyn Fn(u8)) -> Result<Prepared, ApiError> {
     let CleanImage {
         bytes,
         format,
         width,
         height,
-    } = ingest(raw).map_err(|refusal| ApiError::Picture(wire(refusal)))?;
+    } = ingest(raw, report).map_err(|refusal| ApiError::Picture(wire(refusal)))?;
     let stored = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
     if stored > STORED_MAX {
         return Err(ApiError::Picture(PictureRefusal::TransparentTooBig));

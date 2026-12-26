@@ -9,6 +9,7 @@ use zeroize::Zeroizing;
 
 use super::decode::Format;
 use super::limits::{JPEG_FALLBACKS, JPEG_QUALITY, MAX_OUTPUT_BYTES};
+use super::progress::Progress;
 use super::shrink;
 use super::{Channels, Picture, Refusal};
 
@@ -34,7 +35,8 @@ pub(super) struct Written {
     pub(super) height: u32,
 }
 
-/// Writes `picture` (already oriented) in the format the rules pick for `source`.
+/// Writes `picture` (already oriented) in the format the rules pick for `source`. Each try that
+/// is too large brings `progress` closer to its end.
 ///
 /// # Errors
 ///
@@ -44,6 +46,7 @@ pub(super) fn write(
     picture: Picture,
     profile: Option<&[u8]>,
     source: Format,
+    progress: &Progress<'_>,
 ) -> Result<Written, Refusal> {
     let picture = alpha::drop_opaque(picture);
     if source != Format::Jpeg {
@@ -60,8 +63,9 @@ pub(super) fn write(
         if picture.channels() == Channels::Rgba {
             return Err(Refusal::TransparentTooLarge);
         }
+        progress.closer();
     }
-    let (picture, bytes) = fit_jpeg(picture, profile, MAX_OUTPUT_BYTES)?;
+    let (picture, bytes) = fit_jpeg(picture, profile, MAX_OUTPUT_BYTES, progress)?;
     Ok(Written {
         format: OutputFormat::Jpeg,
         bytes,
@@ -83,6 +87,7 @@ pub(super) fn fit_jpeg(
     picture: Picture,
     profile: Option<&[u8]>,
     limit: usize,
+    progress: &Progress<'_>,
 ) -> Result<(Picture, Zeroizing<Vec<u8>>), Refusal> {
     let last = JPEG_FALLBACKS
         .iter()
@@ -90,7 +95,13 @@ pub(super) fn fit_jpeg(
         .copied()
         .unwrap_or(JPEG_QUALITY);
     let mut current = picture;
-    let mut bytes = choose_jpeg(|quality| jpeg::encode(&current, profile, quality))?;
+    let mut bytes = choose_jpeg(|quality| {
+        let bytes = jpeg::encode(&current, profile, quality)?;
+        if bytes.len() > limit {
+            progress.closer();
+        }
+        Ok(bytes)
+    })?;
     while bytes.len() > limit {
         let longest = current.width().max(current.height());
         let side = u32::try_from(u64::from(longest) * 3 / 4)
@@ -99,8 +110,9 @@ pub(super) fn fit_jpeg(
         if side >= longest {
             break;
         }
-        current = shrink::fit_within(current, side)?;
+        current = shrink::fit_within(current, side, &|_done, _total| {})?;
         bytes = jpeg::encode(&current, profile, last)?;
+        progress.closer();
     }
     Ok((current, bytes))
 }

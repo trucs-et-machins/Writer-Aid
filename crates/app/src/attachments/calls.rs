@@ -6,6 +6,7 @@ use wa_api::{ApiError, GetImage, ImageData, ImportImage, ImportedImage, OldDevic
 use wa_domain::{Id, Timestamp};
 use wa_vault::Zeroizing;
 
+use super::progress::{QUIET, Teller};
 use super::{base64, first, import, read};
 use crate::error::AppError;
 use crate::session::{Session, SessionManager, picked};
@@ -27,15 +28,17 @@ pub(crate) fn import(
     import_with(manager, call, import::prepare)
 }
 
-/// [`import()`] with the cleaning step given: the session lock is free while `clean` runs.
+/// [`import()`] with the cleaning step given: the session lock is free while `clean` runs, and
+/// what `clean` reports goes to the UI ([`Teller`]).
 pub(crate) fn import_with(
     manager: &SessionManager,
     call: &ImportImage,
-    clean: impl FnOnce(Zeroizing<Vec<u8>>) -> Result<import::Prepared, ApiError>,
+    clean: impl FnOnce(Zeroizing<Vec<u8>>, &dyn Fn(u8)) -> Result<import::Prepared, ApiError>,
 ) -> Result<ImportedImage, AppError> {
     first::admit(manager, call.anyway)?;
     let (mark, raw) = picked::take(manager, &call.token)?;
-    let prepared = clean(raw)?;
+    let teller = Teller::begin(manager, mark, &call.token, QUIET);
+    let prepared = clean(raw, &|percent| teller.tell(percent))?;
     let id = Id::<()>::random()
         .map_err(|_err| AppError::Api(ApiError::Storage("no randomness available".to_owned())))?;
     store_at(manager, mark, &prepared, (id, manager.clock.now()))

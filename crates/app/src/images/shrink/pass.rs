@@ -1,20 +1,25 @@
 //! One resampling pass along one axis. The first pass premultiplies; the second un-premultiplies.
 
-use super::super::{Channels, Refusal};
+use zeroize::Zeroizing;
+
+use super::super::{Channels, Picture, Refusal};
+use super::crew::Crew;
 use super::kernel::Tap;
 
-/// Horizontal pass over `rows` rows of `src_w` pixels: straight samples in, premultiplied out.
+/// Horizontal pass over the rows of `picture`: straight samples in, premultiplied out. The
+/// output is wiped on drop, also after an error.
 pub(super) fn horizontal(
-    src: &[u8],
-    src_w: usize,
-    rows: usize,
-    channels: Channels,
+    picture: &Picture,
     taps: &[Tap],
-) -> Result<Vec<u8>, Refusal> {
-    let samples = channels.samples();
-    let mut out = Vec::with_capacity(sized(taps.len(), rows, samples)?);
-    for row in 0..rows {
-        for tap in taps {
+    crew: Crew,
+    told: &dyn Fn(usize),
+) -> Result<Zeroizing<Vec<u8>>, Refusal> {
+    let samples = picture.channels().samples();
+    let (src_w, rows) = picture.dims();
+    let src = picture.pixels();
+    let mut out = Zeroizing::new(vec![0; sized(taps.len(), rows, samples)?]);
+    let work = |row: usize, line: &mut [u8]| {
+        for (tap, filled) in taps.iter().zip(line.chunks_exact_mut(samples)) {
             let mut acc = [0.0_f64; 4];
             for (offset, &weight) in tap.weights.iter().enumerate() {
                 let at = pixel_at(row, src_w, tap.first + offset, samples)?;
@@ -23,24 +28,32 @@ pub(super) fn horizontal(
                     *slot = weight.mul_add(value, *slot);
                 }
             }
-            out.extend(acc.iter().take(samples).map(|&value| to_byte(value)));
+            for (slot, &value) in filled.iter_mut().zip(&acc) {
+                *slot = to_byte(value);
+            }
         }
-    }
+        Ok(())
+    };
+    crew.fill(&mut out, taps.len() * samples, &work, told)?;
     Ok(out)
 }
 
-/// Vertical pass over `taps.len()` output rows of `width` pixels: premultiplied in, straight out.
+/// Vertical pass, one output row of `width` pixels per tap: premultiplied in, straight out. The
+/// output is wiped on drop, also after an error.
 pub(super) fn vertical(
-    src: &[u8],
-    width: usize,
-    rows: usize,
-    channels: Channels,
+    middle: &Picture,
     taps: &[Tap],
-) -> Result<Vec<u8>, Refusal> {
+    crew: Crew,
+    told: &dyn Fn(usize),
+) -> Result<Zeroizing<Vec<u8>>, Refusal> {
+    let channels = middle.channels();
     let samples = channels.samples();
-    let mut out = Vec::with_capacity(sized(width, rows, samples)?);
-    for tap in taps.iter().take(rows) {
-        for column in 0..width {
+    let (width, _) = middle.dims();
+    let src = middle.pixels();
+    let mut out = Zeroizing::new(vec![0; sized(width, taps.len(), samples)?]);
+    let work = |row: usize, line: &mut [u8]| {
+        let tap = taps.get(row).ok_or(Refusal::Unreadable)?;
+        for (column, filled) in line.chunks_exact_mut(samples).enumerate() {
             let mut acc = [0.0_f64; 4];
             for (offset, &weight) in tap.weights.iter().enumerate() {
                 let at = pixel_at(tap.first + offset, width, column, samples)?;
@@ -49,9 +62,11 @@ pub(super) fn vertical(
                     *slot = weight.mul_add(f64::from(value), *slot);
                 }
             }
-            unpremultiplied(&acc, channels, &mut out);
+            unpremultiplied(&acc, channels, filled);
         }
-    }
+        Ok(())
+    };
+    crew.fill(&mut out, width * samples, &work, told)?;
     Ok(out)
 }
 
@@ -87,22 +102,19 @@ fn premultiplied(pixel: &[u8]) -> [f64; 4] {
     }
 }
 
-/// Appends straight samples from premultiplied sums (fourth value alpha), rounded to bytes.
-fn unpremultiplied(acc: &[f64; 4], channels: Channels, out: &mut Vec<u8>) {
-    match channels {
-        Channels::Rgb => out.extend(acc.iter().take(3).map(|&value| to_byte(value))),
-        Channels::Rgba => {
-            let alpha = acc[3];
-            for &colour in acc.iter().take(3) {
-                let straight = if alpha > 0.0 {
-                    colour * 255.0 / alpha
-                } else {
-                    0.0
-                };
-                out.push(to_byte(straight));
-            }
-            out.push(to_byte(alpha));
-        },
+/// Fills one pixel with straight samples from premultiplied sums (fourth value alpha).
+fn unpremultiplied(acc: &[f64; 4], channels: Channels, pixel: &mut [u8]) {
+    let [.., alpha] = *acc;
+    let straight = |value: f64| match channels {
+        Channels::Rgb => value,
+        Channels::Rgba if alpha > 0.0 => value * 255.0 / alpha,
+        Channels::Rgba => 0.0,
+    };
+    for (slot, &value) in pixel.iter_mut().zip(acc).take(3) {
+        *slot = to_byte(straight(value));
+    }
+    if let Some(slot) = pixel.get_mut(3) {
+        *slot = to_byte(alpha);
     }
 }
 
@@ -113,6 +125,6 @@ fn unpremultiplied(acc: &[f64; 4], channels: Channels, out: &mut Vec<u8>) {
     clippy::cast_sign_loss,
     reason = "the value is rounded and clamped to 0..=255 before the cast"
 )]
-const fn to_byte(value: f64) -> u8 {
+pub(super) const fn to_byte(value: f64) -> u8 {
     value.round().clamp(0.0, 255.0) as u8
 }

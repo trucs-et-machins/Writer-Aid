@@ -11,6 +11,7 @@ mod orient;
 mod output;
 mod picture;
 mod png;
+mod progress;
 mod refusal;
 mod shrink;
 #[cfg(test)]

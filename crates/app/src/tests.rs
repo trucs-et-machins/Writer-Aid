@@ -21,6 +21,7 @@ mod image_import;
 mod image_import_states;
 mod image_permission;
 mod image_pick;
+mod image_progress;
 mod image_purge;
 mod image_purge_deferred;
 mod image_purge_edges;
