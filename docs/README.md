@@ -27,7 +27,7 @@ flowchart LR
 | Architecture | [sync](architecture/sync.md) | Engine, remotes, conflicts |
 | Architecture | [Dropbox remote](architecture/dropbox.md) | Requests, listings, rate limits, what the fake server imitates |
 | Security | [threat-model](security/threat-model.md) | What we defend, what we do not |
-| Decisions | [adr/](adr/) | ADRs 0001 to 0033 |
+| Decisions | [adr/](adr/) | ADRs 0001 to 0035 |
 | Research | [stack](research/2026-11-stack.md), [tooling](research/2026-11-tooling.md), [sync-crypto](research/2026-11-sync-crypto.md), [feature-debate](research/2026-11-feature-debate.md) | Evidence behind the ADRs |
 | Guides | [install](guides/install.md) | Install, first start, the warnings: for friends |
 | Guides | [build your own AppImage](guides/build-appimage.md) | Linux without an RPM or DEB: one command |
@@ -77,6 +77,7 @@ flowchart LR
 | [0031](adr/0031-damaged-files-and-kept-passphrase.md) | Damaged files never stop a re-key; one kept passphrase; why a lock is asked |
 | [0032](adr/0032-unchanged-pictures-on-windows.md) | Telling an unchanged picture on Windows |
 | [0033](adr/0033-split-and-merge-scenes.md) | Splitting and merging scenes |
+| [0035](adr/0035-combining-two-versions.md) | Settling two versions of a page (proposed) |
 
 ## Doc rules
 
