@@ -26,7 +26,7 @@ flowchart LR
 | Architecture | [links and ranks](architecture/links-and-ranks.md) | Links between pages, the order rule |
 | Architecture | [sync](architecture/sync.md) | Engine, remotes, conflicts |
 | Security | [threat-model](security/threat-model.md) | What we defend, what we do not |
-| Decisions | [adr/](adr/) | ADRs 0001 to 0030 |
+| Decisions | [adr/](adr/) | ADRs 0001 to 0031 |
 | Research | [stack](research/2026-11-stack.md), [tooling](research/2026-11-tooling.md), [sync-crypto](research/2026-11-sync-crypto.md), [feature-debate](research/2026-11-feature-debate.md) | Evidence behind the ADRs |
 | Guides | [install](guides/install.md) | Install, first start, the warnings: for friends |
 | Guides | [build your own AppImage](guides/build-appimage.md) | Linux without an RPM or DEB: one command |
@@ -73,6 +73,7 @@ flowchart LR
 | [0028](adr/0028-image-crates.md) | Image crates for untrusted pictures |
 | [0029](adr/0029-maps-and-pins.md) | Maps are pages, pins are records of their own |
 | [0030](adr/0030-sealed-inbox.md) | The sealed inbox: captures sealed to the vault's public key |
+| [0031](adr/0031-damaged-files-and-kept-passphrase.md) | Damaged files never stop a re-key; one kept passphrase; why a lock is asked |
 
 ## Doc rules
 

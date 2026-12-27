@@ -122,12 +122,14 @@ pub(super) fn fill(vault: &Arc<Vault>) {
 }
 
 /// Two devices: one asked the other to lock, which answered; each with its build and
-/// when it was last seen, and keys this version does not know (from `format-2-f`).
+/// when it was last seen, and keys this version does not know (from `format-2-f`); the request
+/// says why (`purpose`, from `format-2-j`).
 fn devices(store: &mut VaultStore) {
     let asking = json!({"device": id(14), "name": "Test device", "days": {"20783": 12},
         "bridge": {"text": "Next.", "written": 7, "page": id(1), "later": 7},
         "last_open": {"page": id(1), "cursor": 3, "at": 8, "later": 8}, "build": "0.5.0",
-        "seen": 9, "lock_request": {"epoch": 2, "at": 9, "later": 9}, "later": 9});
+        "seen": 9, "lock_request": {"epoch": 2, "at": 9, "purpose": "passphrase", "later": 9},
+        "later": 9});
     let answering = json!({"device": id(23), "name": "Second test device", "build": "0.5.0",
         "seen": 10, "lock_request": {"epoch": 1, "at": 5},
         "lock_ack": {"epoch": 2, "by": id(14), "at": 10, "later": 10}});

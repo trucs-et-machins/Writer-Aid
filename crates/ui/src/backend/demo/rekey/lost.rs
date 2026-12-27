@@ -2,7 +2,7 @@
 //! images lost for good, `?rekey=notcopied` with two still copying. The confirm with exactly
 //! the ids shown removes the old folder.
 
-use wa_api::{LostImage, RemoveOldRefusal};
+use wa_api::{LostImage, LostKind, RemoveOldRefusal};
 
 /// The address's `rekey=` value, empty when none.
 pub(super) fn asked() -> String {
@@ -18,13 +18,15 @@ fn lost_images(value: &str) -> Option<Vec<LostImage>> {
         id: id.to_owned(),
         bytes,
         name: name.map(str::to_owned),
-        pin: false,
+        older: false,
+        kind: LostKind::Picture,
     };
     let pin = |id: &str| LostImage {
         id: id.to_owned(),
         bytes: 0,
         name: None,
-        pin: true,
+        older: false,
+        kind: LostKind::Pin,
     };
     match value {
         "lost" => Some(vec![picture("lost-1", 245_760, Some("Harbour sketch.png"))]),
@@ -35,6 +37,15 @@ fn lost_images(value: &str) -> Option<Vec<LostImage>> {
             pin("lost-5"),
             pin("lost-6"),
             pin("lost-7"),
+            LostImage {
+                kind: LostKind::Page,
+                ..pin("lost-8")
+            },
+            LostImage {
+                kind: LostKind::Page,
+                older: true,
+                ..pin("lost-9")
+            },
         ]),
         _ => None,
     }

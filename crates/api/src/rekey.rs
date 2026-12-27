@@ -20,6 +20,19 @@ impl Call for ChangePassphrase {
     type Reply = ();
 }
 
+/// Retires every passphrase of a re-keyed (format 3) vault but `current`, on every device once
+/// synced (WB-38). The passphrase and the 24 words stay the same; fingerprint unlock turns off.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KeepOnlyMine {
+    /// The passphrase to keep, which must open the vault now.
+    pub current: String,
+}
+
+impl Call for KeepOnlyMine {
+    const NAME: &'static str = "rekey.keep_only_mine";
+    type Reply = RekeyStatus;
+}
+
 /// Re-keys the vault under a new passphrase: a new key and new recovery words. Runs until
 /// the new vault is in use, then answers; [`GetRekey`] meanwhile shows the progress.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -120,26 +133,57 @@ pub enum RemoveOldRefusal {
         /// How many images are not copied.
         count: u32,
     },
-    /// Images or pins lost everywhere or unreadable. Confirm with [`ConfirmRemoveOldVault`].
+    /// Pages, images, pins or other records lost everywhere or unreadable. Confirm with
+    /// [`ConfirmRemoveOldVault`].
     LostImages {
-        /// The images, by id, size and (if its metadata can be read) name.
+        /// What is lost, by kind, id, size and (for an image with readable metadata) name.
         images: Vec<LostImage>,
     },
 }
 
-/// An image or pin that is lost everywhere or cannot be read.
+/// What a lost record is.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LostKind {
+    /// A picture.
+    #[default]
+    Picture,
+    /// A map pin; it has no bytes or name.
+    Pin,
+    /// A page; its title cannot be read.
+    Page,
+    /// Anything else kept with the pages: an older version, a mark, a relationship or a
+    /// device's own notes.
+    Other,
+}
+
+/// Something that is lost everywhere or cannot be read.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LostImage {
-    /// The image's id, as a file name without `.wa`.
+    /// Its id, as a file name without `.wa`.
     pub id: String,
     /// The size of its stored bytes, in bytes (0 if none are here).
     pub bytes: u64,
     /// Its name, only when the metadata can be read.
     pub name: Option<String>,
-    /// Whether this is a pin and not a picture (a pin has no bytes or name). Absent in replies
-    /// of older builds.
+    /// Its newest version is lost, but an older one comes back once this is confirmed.
     #[serde(default)]
-    pub pin: bool,
+    pub older: bool,
+    /// What it is.
+    #[serde(default)]
+    pub kind: LostKind,
+}
+
+/// How many records beside images a re-key left out, because their files are damaged or
+/// missing here.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LeftOut {
+    /// Pages.
+    pub pages: u32,
+    /// Map pins.
+    pub pins: u32,
+    /// Older versions, marks, relationships and devices' own notes.
+    pub other: u32,
 }
 
 /// A re-key, as the UI shows it.
@@ -161,6 +205,13 @@ pub struct RekeyStatus {
     /// kept in the re-key's state). Absent in replies of older builds.
     #[serde(default)]
     pub skipped_images: u32,
+    /// The other records it left out, for the same reasons.
+    #[serde(default)]
+    pub left_out: LeftOut,
+    /// How many passphrases open the vault: more than one after a recovery that rebuilt the
+    /// header, or changes on two devices at once.
+    #[serde(default)]
+    pub passphrases: u32,
 }
 
 /// The steps of a re-key.

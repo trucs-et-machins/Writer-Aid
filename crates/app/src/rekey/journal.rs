@@ -29,6 +29,9 @@ pub(super) struct Journal {
     /// Ids (never names) of the images the re-key left out: damaged or missing when copied.
     #[serde(default)]
     pub(super) skipped: Vec<String>,
+    /// Vault paths of the pages, pins and other records it left out, for the same reasons.
+    #[serde(default)]
+    pub(super) left_out: Vec<String>,
 }
 
 fn file(paths: &Paths) -> PathBuf {

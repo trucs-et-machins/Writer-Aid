@@ -214,10 +214,8 @@ pub(crate) fn open_remote_with<H: Http + Send + 'static>(
     match config.kind {
         RemoteKind::None => Err(AppError::invalid("no remote is configured")),
         RemoteKind::Folder => {
-            let folder = config
-                .folder
-                .clone()
-                .ok_or_else(|| AppError::invalid("the sync folder is not set"))?;
+            let unset = || AppError::invalid("the sync folder is not set");
+            let folder = config.folder.clone().ok_or_else(unset)?;
             Ok(Box::new(FolderRemote::new(folder)))
         },
         RemoteKind::Dropbox => {

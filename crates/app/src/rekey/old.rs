@@ -5,12 +5,13 @@ use std::collections::BTreeSet;
 
 use wa_api::{ApiError, RekeyStatus, RemoteKind};
 use wa_sync::{FORMAT_DIR, FORMAT3_DIR, Remote, Scope, SyncError, SyncState, Versioned};
-use wa_vault::{Format, HEADER_FILE, Header, Moved, Vault, fsx};
+use wa_vault::{Format, HEADER_FILE, Header, Moved, Vault};
 
-use super::images;
-use super::{journal, place, status};
+mod here;
+
+use super::{images, journal, place, status, text};
 use crate::error::AppError;
-use crate::paths::{Paths, Slot};
+use crate::paths::Paths;
 use crate::session::SessionManager;
 use crate::session::follow::{PAGES_DONE, STALE};
 use crate::sync::rekeyed::{self, generation};
@@ -55,12 +56,13 @@ pub(crate) fn after_round(manager: &SessionManager, remote: &mut dyn Remote) -> 
 
 /// `rekey.remove_old`: removes every older generation's files from the sync place (their
 /// stubs stay, so older versions still stop) and this device's older copies. `confirmed`
-/// lists the lost images the writer confirmed; `rekey.remove_old` passes none.
+/// lists what is lost and the writer confirmed (images, pins, pages, other records);
+/// `rekey.remove_old` passes none.
 ///
 /// # Errors
 /// Refused before the re-key is complete here, while what this device wrote under an old
 /// key waits to be brought over, while a device in the list has not followed, or while an
-/// image is kept aside, missing, or lost and not confirmed ([`images::check`]).
+/// record is kept aside, missing, or lost and not confirmed ([`images::check`], [`text`]).
 pub(crate) fn remove_old(
     manager: &SessionManager,
     confirmed: &[String],
@@ -75,10 +77,12 @@ pub(crate) fn remove_old(
             "what this device wrote under the old key is not brought over yet: sync first",
         ));
     }
-    refuse_behind(manager)?;
+    let remote_set = manager.lock().remote.kind != RemoteKind::None;
+    if remote_set {
+        refuse_behind(manager)?;
+    }
     keep_captures(manager)?;
     let older = paths.older();
-    let remote_set = manager.lock().remote.kind != RemoteKind::None;
     if remote_set {
         let status = crate::sync::round(manager, &rounds);
         if status.phase != wa_api::SyncPhase::Idle {
@@ -90,19 +94,24 @@ pub(crate) fn remove_old(
             .take()
             .ok_or_else(|| AppError::invalid("sync must work to remove the old folder"))?;
         let checked = images::bring_across(manager, paths, &older)
-            .and_then(|()| images::check(manager, paths, &older, Some(&mut *remote), confirmed));
+            .and_then(|()| text::settle(manager, &older, true, confirmed))
+            .and_then(|lost| {
+                let told = (lost, confirmed);
+                images::check(manager, paths, &older, Some(&mut *remote), told)
+            });
         let removed = checked.and_then(|()| {
             let gone = images::removed(manager)?;
-            remove_there(paths, &mut *remote, &older, (confirmed, &gone))
+            remove_there(manager, &mut *remote, &older, (confirmed, &gone))
         });
         manager.lock().live = Some(remote);
         removed?;
     } else {
         images::bring_across(manager, paths, &older)?;
-        images::check(manager, paths, &older, None, confirmed)?;
+        let lost = text::settle(manager, &older, false, confirmed)?;
+        images::check(manager, paths, &older, None, (lost, confirmed))?;
     }
     for slot in &older {
-        remove_here(slot)?;
+        here::remove(slot)?;
     }
     log::info!("the older key generations' folders were removed");
     Ok(status(manager))
@@ -115,7 +124,8 @@ fn keep_captures(manager: &SessionManager) -> Result<(), AppError> {
     crate::sealed::handover::to_current(open.vault(), &manager.paths)
 }
 
-/// Refuses while a device in the list has not followed the re-key.
+/// Refuses while a device in the list has not followed the re-key. Without a sync place none can,
+/// and only this device's own copy goes.
 fn refuse_behind(manager: &SessionManager) -> Result<(), AppError> {
     let mut inner = manager.lock();
     let open = inner.session.unlocked_mut().ok_or(ApiError::Locked)?;
@@ -133,11 +143,12 @@ fn refuse_behind(manager: &SessionManager) -> Result<(), AppError> {
 /// Deletes every file of the older generations' folders of the place but their headers,
 /// once each one's stub there leads to the vault in use: older versions must still stop.
 fn remove_there(
-    paths: &Paths,
+    manager: &SessionManager,
     remote: &mut dyn Remote,
     older: &[Paths],
     (confirmed, gone): (&[String], &BTreeSet<String>),
 ) -> Result<(), AppError> {
+    let paths = &manager.paths;
     let current = rekeyed::local_header(paths)?;
     let now = paths.slot();
     for slot in older {
@@ -162,6 +173,7 @@ fn remove_there(
         listings.push(Versioned::scoped(&mut *remote, scope.clone()).list()?);
     }
     images::refuse_unplaced(paths, remote, &listings, confirmed, gone)?;
+    text::refuse_unsent(manager, &listings)?;
     for (scope, listed) in moved.into_iter().zip(listings) {
         let mut old = Versioned::scoped(&mut *remote, scope);
         for entry in listed {
@@ -216,35 +228,4 @@ fn moved_there(remote: &mut dyn Remote, current: &Header) -> Result<Vec<Scope>, 
         path = then;
     }
     Ok(found)
-}
-
-/// Removes this device's copy in the older slot `slot`; `v3/local/` itself stays, as it
-/// holds the marker of the slot in use.
-fn remove_here(slot: &Paths) -> Result<(), AppError> {
-    if let Slot::Later(_) = slot.slot() {
-        return gone(&slot.format());
-    }
-    for dir in [slot.vault(), slot.kept()] {
-        gone(&dir)?;
-    }
-    let files = [
-        slot.sync_state(),
-        wa_sync::blob_cache_path(slot.sync_state()),
-        slot.dropbox_secret(),
-        slot.biometric(),
-    ];
-    for file in files
-        .into_iter()
-        .chain([slot.local().join(STALE), slot.local().join(PAGES_DONE)])
-    {
-        fsx::remove_optional(&file)?;
-    }
-    Ok(())
-}
-
-fn gone(dir: &std::path::Path) -> Result<(), AppError> {
-    match std::fs::remove_dir_all(dir) {
-        Err(err) if err.kind() != std::io::ErrorKind::NotFound => Err(err.into()),
-        _done => Ok(()),
-    }
 }

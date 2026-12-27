@@ -1,6 +1,6 @@
 # ADR 0020: A real passphrase change: retired slots, locking other devices, re-key
 - **Status:** accepted (2026-12-12), WB-20: A (slot removal) **and** B (full re-key), with
-  "lock other devices". Built in three PRs (below), all done (2026-12-13). Later re-keys: ADR 0026.
+  "lock other devices". Built (2026-12-13). Later re-keys: ADR 0026; damaged files, one kept passphrase: [0031](0031-damaged-files-and-kept-passphrase.md).
 ## Today (v0.4.1)
 - No "change passphrase" screen exists. `change_passphrase` and `recover` write one new
   slot; the vault key never changes. Sync replaces a header changed on one side; changed on
@@ -32,8 +32,8 @@ key), and a tag = HKDF of the vault key on `v3 retired` ‖ id; grows only), `pr
   empty result is refused, never written. **Rollback guard:** the engine never installs a
   header lacking ids it knows; it sends the join back (fixes cases 3 and 4). Locked, a
   round only adds slots and tombstones to the local header and leaves the join for later.
-- Later, maybe: after a recovery that rebuilt the header, "2 passphrases open this vault"
-  with **Keep only mine**.
+- After a recovery that rebuilt the header: "2 passphrases open this vault", with
+  **Keep only mine** (ADR 0031).
 ### 3. Devices and "Lock other devices" (built; additive in format 2)
 `DeviceState` (`devices/<id>.wa`, one writer per file) gains `build`, `seen`,
 `lock_request {epoch, at}`, `lock_ack {epoch, by, at, stayed_open}` and `extra`; part 3
@@ -67,7 +67,7 @@ generation's header in `v3/<id>/`, the switch a stub over the old one's header).
 - **Go without a device** (warned): "Phone has not answered. What it wrote since its last
   sync comes back as copies once it unlocks with the new passphrase. Nothing is lost."
 - **Stage** (data folder `v3/local/rekey/`, never synced): envelope level, so records of
-  newer versions pass through unread; a damaged one **stops** the re-key. Ids and lineage
+  newer versions pass through unread; a damaged one is left out and named (ADR 0031). Ids and lineage
   stamps are kept. Every new envelope is opened and compared before going on.
 - **Resumable:** a journal (`v3/local/rekey.json`: new vault id, file count, whether the
   switch is done; no key) holds the step. After a crash or a lost connection, Settings shows
@@ -144,7 +144,7 @@ or a crash resumed or cancelled, A on two devices at once, rollback, recovery); 
    stub, `v3/` sync, following and joining, unsent work as copies, `format-2-moved`, `format-3-a`.
    No UI starts a re-key yet: this release lets every device understand one.
 3. ✓ **Passphrase change and re-key flow:** Settings screens, journal and resume, slot join
-   (A), new words, remove the old folder, docs. Not built: lock-request `purpose`.
+   (A), new words, remove the old folder, docs. The lock request's `purpose`: ADR 0031.
 
 **Alternatives:** A alone (the key stays with whoever has an old header); re-key in `v2/`
 (two keys in one folder); new keys in a format 2 header (v0.4.1 says "damaged").

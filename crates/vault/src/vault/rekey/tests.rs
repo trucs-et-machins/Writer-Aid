@@ -146,21 +146,6 @@ fn every_older_generation_stays_readable_and_never_written() {
 }
 
 #[test]
-fn a_damaged_object_stops_the_rekey_before_vault_json() {
-    let dir = tempfile::tempdir().unwrap();
-    let old = written(dir.path());
-    let mut bytes = fs::read(file(&old, 2)).unwrap();
-    if let Some(last) = bytes.last_mut() {
-        *last ^= 1;
-    }
-    crate::fsx::write_atomic(&file(&old, 2), &bytes).unwrap();
-    let root = dir.path().join("v3");
-    let stopped = rekey(&old, &root, &pass(NEW), FAST);
-    assert!(matches!(stopped, Err(VaultError::Damaged)), "stopped");
-    assert!(!Vault::exists(&root), "no vault there");
-}
-
-#[test]
 fn a_rekey_needs_a_folder_of_its_own() {
     let dir = tempfile::tempdir().unwrap();
     let old = written(dir.path());

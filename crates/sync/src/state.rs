@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use wa_vault::fsx::{read_optional, write_atomic};
 
+use crate::encode::content_hash;
 use crate::error::SyncError;
 use crate::local;
 use crate::local::blob_cache::{self, BlobCache, Stamp};
@@ -82,6 +83,21 @@ impl SyncState {
     /// Whether this device ever synced `path` and has not synced its removal since.
     pub fn knows(&self, path: &str) -> bool {
         self.base(path).is_some()
+    }
+
+    /// Whether both sides last agreed on exactly `bytes` for `path`.
+    pub fn agrees(&self, path: &str, bytes: &[u8]) -> bool {
+        self.base(path)
+            .is_some_and(|base| base.hash == content_hash(bytes))
+    }
+
+    /// Forgets what was agreed for `path`, so the next round sends this device's version over a
+    /// damaged one, as it does for an edited file.
+    ///
+    /// # Errors
+    /// [`SyncError::State`] or [`SyncError::Io`] when the state cannot be saved.
+    pub fn send_again(&mut self, path: &str) -> Result<(), SyncError> {
+        self.clear_base(path)
     }
 
     /// Every path with a recorded base.
