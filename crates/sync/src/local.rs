@@ -15,6 +15,7 @@ use crate::layout;
 pub(crate) mod blob_cache;
 #[cfg(test)]
 mod blob_tests;
+mod fingerprint;
 
 /// What a scan of the working copy found.
 #[derive(Debug, Default)]

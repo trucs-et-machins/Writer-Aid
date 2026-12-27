@@ -21,7 +21,6 @@ fn write(root: &Path, bytes: &[u8]) {
 }
 
 /// Makes the blob look written an hour ago, so its hash may be reused.
-#[cfg(unix)]
 fn age(root: &Path) {
     use std::time::{Duration, SystemTime};
 
@@ -35,13 +34,11 @@ fn scan(root: &Path, cache: &BlobCache) -> super::Scan {
 }
 
 /// Waits until the hash margin (2 s) after the blob's last change has passed.
-#[cfg(unix)]
 fn let_margin_pass() {
     std::thread::sleep(std::time::Duration::from_millis(2100));
 }
 
 #[test]
-#[cfg(unix)]
 fn an_unchanged_blob_is_not_read_again() {
     use crate::encode::content_hash;
     use std::collections::BTreeMap;
@@ -58,7 +55,6 @@ fn an_unchanged_blob_is_not_read_again() {
 }
 
 #[test]
-#[cfg(unix)]
 fn a_blob_replaced_by_one_of_the_same_length_is_seen() {
     use crate::encode::content_hash;
 
@@ -74,7 +70,6 @@ fn a_blob_replaced_by_one_of_the_same_length_is_seen() {
 }
 
 #[test]
-#[cfg(unix)]
 fn an_mtime_set_back_alone_is_read_again() {
     let dir = tempfile::tempdir().unwrap();
     write(dir.path(), b"one");
@@ -83,12 +78,29 @@ fn an_mtime_set_back_alone_is_read_again() {
     let second = scan(dir.path(), &BlobCache::of(first.blobs));
     assert_eq!(
         second.blob_reads, 1,
-        "ctime is recent: the file is read again"
+        "the change (Windows: creation) time is recent: read again"
     );
 }
 
+/// How many reads a round `hours` from now needs for a blob hashed today.
+fn reads_after(hours: i64) -> usize {
+    let dir = tempfile::tempdir().unwrap();
+    write(dir.path(), b"one");
+    let_margin_pass();
+    let cache = BlobCache::of(scan(dir.path(), &BlobCache::default()).blobs);
+    let later = blob_cache::now_ns().map(|now| now + hours * 3_600_000_000_000);
+    let file = dir.path().join(blob());
+    let hashed = blob_cache::hash_at(&file, &blob(), &cache, later).unwrap();
+    usize::from(hashed.unwrap().read)
+}
+
 #[test]
-#[cfg(unix)]
+fn a_saved_hash_lasts_a_day_on_windows_and_longer_elsewhere() {
+    assert_eq!(reads_after(23), 0, "not read within a day");
+    assert_eq!(reads_after(25), usize::from(cfg!(windows)), "after a day");
+}
+
+#[test]
 fn a_changed_ctime_alone_is_seen() {
     let dir = tempfile::tempdir().unwrap();
     write(dir.path(), b"one");
@@ -122,7 +134,6 @@ fn a_blob_written_within_the_margin_is_read_every_round() {
 }
 
 #[test]
-#[cfg(unix)]
 fn a_hash_taken_in_the_future_is_taken_again() {
     let dir = tempfile::tempdir().unwrap();
     write(dir.path(), b"one");
