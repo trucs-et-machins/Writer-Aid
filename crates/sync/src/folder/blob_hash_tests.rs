@@ -35,7 +35,7 @@ fn rev_and_reads(remote: &mut FolderRemote) -> (Option<String>, usize) {
     (blob.map(|entry| entry.rev), reads)
 }
 
-/// Overwrites `file` in place, keeping its inode.
+/// Overwrites `file` in place, keeping its file id.
 fn overwrite(file: &Path, bytes: &[u8]) {
     let mut open = File::options().write(true).open(file).unwrap();
     open.write_all(bytes).unwrap();
@@ -64,15 +64,34 @@ fn a_same_length_rewrite_in_place_is_found() {
     assert_seen(&mut remote, b"damaged");
 }
 
+/// Overwrites `file` in place and sets its old modification time back.
+fn overwrite_unseen(file: &Path, bytes: &[u8]) {
+    let before = fs::metadata(file).unwrap().modified().unwrap();
+    overwrite(file, bytes);
+    let open = File::options().write(true).open(file).unwrap();
+    open.set_modified(before).unwrap();
+    assert_eq!(fs::metadata(file).unwrap().modified().unwrap(), before);
+}
+
 #[test]
+#[cfg(unix)]
 fn a_rewrite_with_its_mtime_set_back_is_found() {
     let (_dir, file, mut remote) = listed_place(b"picture");
-    let before = fs::metadata(&file).unwrap().modified().unwrap();
-    overwrite(&file, b"damaged");
-    let open = File::options().write(true).open(&file).unwrap();
-    open.set_modified(before).unwrap();
-    assert_eq!(fs::metadata(&file).unwrap().modified().unwrap(), before);
+    overwrite_unseen(&file, b"damaged");
     assert_seen(&mut remote, b"damaged");
+}
+
+/// The one change Windows cannot show (ADR 0032): found by the full checks.
+#[test]
+fn a_rewrite_with_its_mtime_set_back_is_found_by_a_new_remote_and_after_a_day() {
+    let (dir, file, mut remote) = listed_place(b"picture");
+    overwrite_unseen(&file, b"damaged");
+    assert_eq!(remote.get(BLOB).unwrap().0, b"damaged", "the real bytes");
+    assert_seen(&mut FolderRemote::new(dir.path()), b"damaged");
+    let tomorrow = now_ns().map(|now| now + 25 * HOUR_NS);
+    let (entries, _reads) = remote.list_at(tomorrow).unwrap();
+    let blob = entries.into_iter().find(|entry| entry.path == BLOB);
+    assert_eq!(blob.unwrap().rev, content_hash(b"damaged"), "after a day");
 }
 
 #[test]

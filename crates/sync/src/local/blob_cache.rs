@@ -1,13 +1,13 @@
 //! Hashes of image blobs, kept with the file's stamp so an unchanged blob is not read again.
 //!
-//! The stamp is the length, inode, modification time and change time (Unix), plus the time
-//! the hash was taken. A stamp is reused only when all of them still match, the hash was
-//! taken before the file's last change by more than 2 s, and the clock has not gone
-//! back. Anything else reads the blob again. Windows' std offers no file id or change time,
-//! so there every blob is read again.
+//! The stamp is the file's fingerprint (length, file id and times, see `fingerprint`), plus
+//! the time the hash was taken. A stamp is reused only when the fingerprint still matches, the
+//! hash was taken more than 2 s after the file's last change, and the clock has not gone back.
+//! Anything else reads the blob again. On Windows, which gives no change time, a hash is also
+//! dropped after a day.
 
 use std::collections::BTreeMap;
-use std::fs::{self, Metadata};
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -16,19 +16,13 @@ use wa_vault::fsx::{read_optional, write_atomic};
 
 use crate::encode::content_hash;
 use crate::error::SyncError;
+use crate::local::fingerprint::{Fingerprint, fingerprint};
 
 const VERSION: u32 = 1;
 /// Coarse modification times (FAT: 2 s) can hide a write made just after a read.
 const MARGIN_NS: i64 = 2_000_000_000;
-
-/// What identifies a file's bytes without reading them.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct Fingerprint {
-    pub(crate) len: u64,
-    pub(crate) ino: u64,
-    pub(crate) mtime_ns: i64,
-    pub(crate) ctime_ns: i64,
-}
+/// How long a hash may be reused where a change can leave no trace: a day.
+pub(crate) const DAY_NS: i64 = 24 * 3_600 * 1_000_000_000;
 
 /// A blob's hash and the stamp of the file it was taken from.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -123,20 +117,21 @@ pub(crate) fn hash_at(
     cache: &BlobCache,
     now: Option<i64>,
 ) -> Result<Option<Hashed>, SyncError> {
-    let before = match fs::metadata(file) {
+    let meta = match fs::metadata(file) {
         Ok(meta) => meta,
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(err) => return Err(SyncError::io(file, err)),
     };
     crate::layout::refuse_long_blob(file, path)?;
+    let before = fingerprint(file, &meta);
     let cached = cache
         .get(path)
         .zip(now)
-        .filter(|(stamp, now)| reusable(stamp, &before, *now));
+        .filter(|(stamp, now)| before.is_some_and(|current| reusable(stamp, &current, *now)));
     if let Some((stamp, _)) = cached {
         return Ok(Some(Hashed {
             hash: stamp.hash.clone(),
-            len: before.len(),
+            len: stamp.fingerprint.len,
             stamp: Some(stamp.clone()),
             read: false,
         }));
@@ -145,7 +140,7 @@ pub(crate) fn hash_at(
         return Ok(None);
     };
     let hash = content_hash(&bytes);
-    let stamp = stamp_after(file, &before, now, &hash);
+    let stamp = stamp_after(file, before, now, &hash);
     Ok(Some(Hashed {
         hash,
         len: u64::try_from(bytes.len()).unwrap_or(u64::MAX),
@@ -155,74 +150,37 @@ pub(crate) fn hash_at(
 }
 
 /// The stamp for bytes read between `before` and now, if the file did not change meanwhile.
-fn stamp_after(file: &Path, before: &Metadata, now: Option<i64>, hash: &str) -> Option<Stamp> {
-    let fingerprint = fingerprint(before)?;
-    let after = fingerprint_of(file)?;
+fn stamp_after(
+    file: &Path,
+    before: Option<Fingerprint>,
+    now: Option<i64>,
+    hash: &str,
+) -> Option<Stamp> {
+    let before = before?;
+    let after = fingerprint(file, &fs::metadata(file).ok()?)?;
     let hashed_at_ns = now?;
-    same(&after, &fingerprint).then(|| Stamp {
+    (after == before).then(|| Stamp {
         hash: hash.to_owned(),
-        fingerprint,
+        fingerprint: before,
         hashed_at_ns,
     })
 }
 
-fn fingerprint_of(file: &Path) -> Option<Fingerprint> {
-    let meta = fs::metadata(file).ok()?;
-    fingerprint(&meta)
-}
-
-/// Whether `stamp` still describes the file `meta` and the hash can be reused.
-fn reusable(stamp: &Stamp, meta: &Metadata, now: i64) -> bool {
-    let Some(current) = fingerprint(meta) else {
-        return false;
-    };
-    let changed = stamp.fingerprint.mtime_ns.max(stamp.fingerprint.ctime_ns);
-    cfg!(unix)
-        && same(&current, &stamp.fingerprint)
-        && stamp.hashed_at_ns <= now
+/// Whether `stamp` still describes the file `current` and the hash can be reused.
+fn reusable(stamp: &Stamp, current: &Fingerprint, now: i64) -> bool {
+    let age = now.saturating_sub(stamp.hashed_at_ns);
+    *current == stamp.fingerprint
+        && age >= 0
+        && (cfg!(unix) || age < DAY_NS)
         && stamp
             .hashed_at_ns
-            .checked_sub(changed)
+            .checked_sub(current.changed_ns())
             .is_some_and(|gap| gap > MARGIN_NS)
-}
-
-/// Whether two fingerprints agree on every field.
-const fn same(a: &Fingerprint, b: &Fingerprint) -> bool {
-    a.len == b.len && a.ino == b.ino && a.mtime_ns == b.mtime_ns && a.ctime_ns == b.ctime_ns
-}
-
-/// The unix identity of a file: length, inode, modification and change time.
-#[cfg(unix)]
-fn fingerprint(meta: &Metadata) -> Option<Fingerprint> {
-    use std::os::unix::fs::MetadataExt as _;
-    Some(Fingerprint {
-        len: meta.len(),
-        ino: meta.ino(),
-        mtime_ns: nanos(meta.mtime(), meta.mtime_nsec())?,
-        ctime_ns: nanos(meta.ctime(), meta.ctime_nsec())?,
-    })
-}
-
-/// Windows: the stable std gives no file id or change time, so [`reusable`] is always false
-/// there; the length and modification time are kept for the stamp's shape only.
-#[cfg(not(unix))]
-fn fingerprint(meta: &Metadata) -> Option<Fingerprint> {
-    Some(Fingerprint {
-        len: meta.len(),
-        ino: 0,
-        mtime_ns: nanos_of(meta.modified().ok()?)?,
-        ctime_ns: 0,
-    })
 }
 
 fn nanos_of(time: SystemTime) -> Option<i64> {
     let since = time.duration_since(UNIX_EPOCH).ok()?;
     i64::try_from(since.as_nanos()).ok()
-}
-
-#[cfg(unix)]
-fn nanos(secs: i64, nsec: i64) -> Option<i64> {
-    secs.checked_mul(1_000_000_000)?.checked_add(nsec)
 }
 
 /// The current time in nanoseconds since the Unix epoch; `None` before it.
