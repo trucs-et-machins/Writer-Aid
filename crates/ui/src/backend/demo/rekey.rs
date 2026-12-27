@@ -6,13 +6,14 @@
 //! `?rekey=form` keeps a format 2 vault; `?rekey=again` is a vault re-keyed before, about to be
 //! re-keyed again. `?rekey=lost|lost-many` refuse the removal with images lost for good (the
 //! confirm with exactly those ids removes it), `?rekey=notcopied` with two still copying;
-//! `?rekey=skipped` ends a re-key with two pictures left out.
+//! `?rekey=skipped` ends a re-key with two pictures and a page left out;
+//! `?rekey=passphrases|keepmine` is a vault two passphrases open.
 
 use serde_json::Value;
 use wa_api::{
     ApiError, Call, CancelRekey, ChangePassphrase, ConfirmNewWords, ConfirmRemoveOldVault,
-    GetNewWords, GetRekey, RekeyStatus, RekeyStep, RemoveOldVault, Request, ResumeRekey,
-    SessionState, StartRekey, decode_args, encode_reply,
+    GetNewWords, GetRekey, KeepOnlyMine, LeftOut, RekeyStatus, RekeyStep, RemoveOldVault, Request,
+    ResumeRekey, SessionState, StartRekey, decode_args, encode_reply,
 };
 
 use super::Demo;
@@ -44,11 +45,21 @@ pub fn starting() -> RekeyStatus {
         "words" | "confirm" => finished(),
         "skipped" => RekeyStatus {
             skipped_images: 2,
+            left_out: LeftOut {
+                pages: 1,
+                pins: 0,
+                other: 0,
+            },
             ..finished()
         },
         "done" | "remove" | "again" | "lost" | "lost-many" | "notcopied" => RekeyStatus {
             rekeyed: true,
             old_folder: true,
+            ..RekeyStatus::default()
+        },
+        "passphrases" | "keepmine" => RekeyStatus {
+            rekeyed: true,
+            passphrases: 2,
             ..RekeyStatus::default()
         },
         _ => RekeyStatus::default(),
@@ -71,6 +82,12 @@ const fn finished() -> RekeyStatus {
         rekeyed: true,
         old_folder: true,
         skipped_images: 0,
+        left_out: LeftOut {
+            pages: 0,
+            pins: 0,
+            other: 0,
+        },
+        passphrases: 1,
     }
 }
 
@@ -85,6 +102,7 @@ pub fn answer(demo: &mut Demo, request: &Request) -> Option<Result<Value, ApiErr
     let reply = match request.name.as_str() {
         GetRekey::NAME => encode_reply::<GetRekey>(&demo.rekey),
         ChangePassphrase::NAME => change(demo, request),
+        KeepOnlyMine::NAME => keep_only_mine(demo, request),
         StartRekey::NAME => start(demo, request),
         ResumeRekey::NAME => resume(demo, request),
         CancelRekey::NAME => {
@@ -112,6 +130,16 @@ fn change(demo: &mut Demo, request: &Request) -> Result<Value, ApiError> {
     }
     fingerprint_off(demo);
     encode_reply::<ChangePassphrase>(&())
+}
+
+fn keep_only_mine(demo: &mut Demo, request: &Request) -> Result<Value, ApiError> {
+    let call = decode_args::<KeepOnlyMine>(request)?;
+    if call.current.is_empty() {
+        return Err(ApiError::BadSecret);
+    }
+    demo.rekey.passphrases = 1;
+    fingerprint_off(demo);
+    encode_reply::<KeepOnlyMine>(&demo.rekey)
 }
 
 fn start(demo: &mut Demo, request: &Request) -> Result<Value, ApiError> {

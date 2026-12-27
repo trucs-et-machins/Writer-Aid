@@ -17,8 +17,15 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 - Before old files are removed after a passphrase change, Settings lists any pictures and pins that would be lost and asks you to confirm. It also says how many pictures a passphrase change had to leave out.
 - Settings → About → Open-source licenses now also lists the code borrowed into the app, the installer parts and the Rust standard library. The About page credits the Independent JPEG Group.
 
+- **Keep only mine.** After a recovery with your 24 words, or two passphrase changes at once, more than one passphrase can open your vault. Settings → Security now says so, and retires every other one in one step.
+- When a device asks the others to lock because the passphrase is changing, they say so before they lock. Update every device to see the reason; older versions still lock.
+
 ### Fixed
 
+- A damaged page or pin no longer stops a passphrase change. What cannot be read is left out, counted at the end, and listed again before the old folder is removed. If another device still has it whole, it comes back when that device follows.
+- Pages, relationships and marks written on a device that was behind come back as themselves after a passphrase change, not as conflict copies, when nothing else changed them.
+- A picture you removed just before a passphrase change is now really removed, and its space freed.
+- The old folder can be removed after a passphrase change on a device that does not sync.
 - Choosing a page in a sheet's page picker could stop the app's interface.
 
 ### Changed

@@ -11,6 +11,9 @@ use crate::ids::DeviceId;
 use crate::page::Extra;
 use crate::time::Timestamp;
 
+/// The purpose of a request made because the passphrase is about to change.
+pub const FOR_PASSPHRASE: &str = "passphrase";
+
 /// A device's request that every other open device save its work and lock.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LockRequest {
@@ -18,6 +21,10 @@ pub struct LockRequest {
     pub epoch: u64,
     /// When it was made, by the asking device's clock.
     pub at: Timestamp,
+    /// Why it was made: [`FOR_PASSPHRASE`], or a word a later version adds. `None` for just
+    /// locking, and for requests of 0.6.1 and older (WB-39).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub purpose: Option<String>,
     /// Keys this version does not know; written back untouched.
     #[serde(flatten)]
     pub extra: Extra,
@@ -57,6 +64,8 @@ pub struct LockDue {
     pub order: LockOrder,
     /// When it was made, by the asking device's clock.
     pub at: Timestamp,
+    /// Whether it was made because the passphrase is about to change.
+    pub for_passphrase: bool,
 }
 
 /// `device`'s own request, ordered.
@@ -121,6 +130,7 @@ pub fn lock_due<'a>(
             Some(LockDue {
                 order,
                 at: request.at,
+                for_passphrase: request.purpose.as_deref() == Some(FOR_PASSPHRASE),
             })
         })
         .filter(|due| settled.is_none_or(|settled| due.order > settled))

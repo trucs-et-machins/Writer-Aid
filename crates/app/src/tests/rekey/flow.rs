@@ -79,7 +79,7 @@ pub(super) fn answers(device: &Device) -> Vec<(String, LockAnswer, Option<bool>)
 
 /// `laptop` asks the others to lock; they obey, and it hears every answer.
 pub(super) fn lock_others(laptop: &Device, others: &[&Device]) {
-    laptop.ask(&LockOthers).unwrap();
+    laptop.ask(&LockOthers::default()).unwrap();
     laptop.ask(&SyncNow).unwrap();
     for device in others {
         device.ask(&SyncNow).unwrap();
@@ -161,7 +161,7 @@ fn a_rekey_runs_end_to_end_and_every_device_follows() {
 fn going_without_an_offline_device_loses_nothing_and_keeps_the_old_folder() {
     let cloud = Cloud::default();
     let (laptop, phone, tablet) = three(&cloud);
-    laptop.ask(&LockOthers).unwrap();
+    laptop.ask(&LockOthers::default()).unwrap();
     laptop.ask(&SyncNow).unwrap();
     phone.ask(&SyncNow).unwrap();
     phone.ask(&LockVault).unwrap();

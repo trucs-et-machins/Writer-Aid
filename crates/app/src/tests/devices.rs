@@ -50,10 +50,24 @@ pub(super) fn two(cloud: &Cloud) -> (Device, Device) {
 }
 
 #[test]
+fn a_request_says_whether_the_passphrase_is_about_to_change() {
+    for for_passphrase in [true, false] {
+        let cloud = Cloud::default();
+        let (laptop, phone) = two(&cloud);
+        laptop.ask(&LockOthers { for_passphrase }).unwrap();
+        laptop.ask(&SyncNow).unwrap();
+        phone.ask(&SyncNow).unwrap();
+        let session = phone.ask(&GetSession).unwrap();
+        assert!(session.lock_asked_by.is_some(), "asked");
+        assert_eq!(session.lock_for_passphrase, for_passphrase);
+    }
+}
+
+#[test]
 fn a_device_asked_to_lock_answers_in_its_own_file_and_locks() {
     let cloud = Cloud::default();
     let (laptop, phone) = two(&cloud);
-    let list = laptop.ask(&LockOthers).unwrap();
+    let list = laptop.ask(&LockOthers::default()).unwrap();
     assert!(list.devices[0].this_device, "this device first");
     assert!(list.asked.is_some(), "asked");
     assert_eq!(
@@ -85,7 +99,7 @@ fn a_device_asked_to_lock_answers_in_its_own_file_and_locks() {
 fn text_saved_when_the_request_arrives_leaves_before_the_lock() {
     let cloud = Cloud::default();
     let (laptop, phone) = two(&cloud);
-    laptop.ask(&LockOthers).unwrap();
+    laptop.ask(&LockOthers::default()).unwrap();
     laptop.ask(&SyncNow).unwrap();
     phone.ask(&SyncNow).unwrap();
     assert!(asked(&phone).is_some(), "asked mid-edit");
@@ -109,7 +123,7 @@ fn text_saved_when_the_request_arrives_leaves_before_the_lock() {
 fn an_offline_device_is_waited_for_then_obeys_alone_after_the_grace() {
     let cloud = Cloud::default();
     let (laptop, phone) = two(&cloud);
-    laptop.ask(&LockOthers).unwrap();
+    laptop.ask(&LockOthers::default()).unwrap();
     laptop.ask(&SyncNow).unwrap();
     cloud.cut_after(0);
     let status = phone.ask(&SyncNow).unwrap();
@@ -138,7 +152,7 @@ fn an_offline_device_is_waited_for_then_obeys_alone_after_the_grace() {
 fn a_device_obeying_offline_locks_and_answers_at_its_next_sync() {
     let cloud = Cloud::default();
     let (laptop, phone) = two(&cloud);
-    laptop.ask(&LockOthers).unwrap();
+    laptop.ask(&LockOthers::default()).unwrap();
     laptop.ask(&SyncNow).unwrap();
     phone.ask(&SyncNow).unwrap();
     cloud.cut_after(0);
@@ -167,8 +181,8 @@ fn a_device_obeying_offline_locks_and_answers_at_its_next_sync() {
 fn of_two_requests_made_at_once_exactly_one_device_stays_open() {
     let cloud = Cloud::default();
     let (laptop, phone) = two(&cloud);
-    laptop.ask(&LockOthers).unwrap();
-    phone.ask(&LockOthers).unwrap();
+    laptop.ask(&LockOthers::default()).unwrap();
+    phone.ask(&LockOthers::default()).unwrap();
     settle(&[&laptop, &phone]);
     let (winner, loser) = if id(&laptop) > id(&phone) {
         (&laptop, &phone)
@@ -192,7 +206,7 @@ fn of_two_requests_made_at_once_exactly_one_device_stays_open() {
 fn a_request_here_at_unlock_is_answered_without_locking() {
     let cloud = Cloud::default();
     let (laptop, phone) = two(&cloud);
-    laptop.ask(&LockOthers).unwrap();
+    laptop.ask(&LockOthers::default()).unwrap();
     laptop.ask(&SyncNow).unwrap();
     phone.ask(&SyncNow).unwrap();
     assert!(asked(&phone).is_some(), "heard, then the app was closed");

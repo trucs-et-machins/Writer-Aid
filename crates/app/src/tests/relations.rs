@@ -39,13 +39,13 @@ fn listed(device: &Device, key: &str) -> Vec<RelationRow> {
 }
 
 /// Maren's relationship to Iris, as `device` shows it on Iris's page.
-fn mentor(device: &Device) -> RelationRow {
+pub(super) fn mentor(device: &Device) -> RelationRow {
     let rows = listed(device, "iris");
     let maren = demo_page_id("maren");
     rows.into_iter().find(|row| row.other == maren).unwrap()
 }
 
-fn relabel(device: &Device, row: &RelationRow, label: &str) {
+pub(super) fn relabel(device: &Device, row: &RelationRow, label: &str) {
     let mut draft = row.draft.clone();
     label.clone_into(&mut draft.label);
     let call = SaveRelation {
@@ -191,4 +191,10 @@ fn an_edit_made_while_its_page_was_purged_is_kept_visible_on_every_device() {
         );
         assert_eq!(kept.role, "teacher of", "the edit is not lost");
     }
+}
+
+/// The labels of every relationship Iris's page shows on `device`.
+pub(super) fn labels(device: &Device) -> Vec<String> {
+    let rows = listed(device, "iris");
+    rows.into_iter().map(|row| row.draft.label).collect()
 }

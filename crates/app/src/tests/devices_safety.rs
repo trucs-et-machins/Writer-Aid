@@ -18,7 +18,7 @@ fn the_answer_never_leaves_before_the_changes() {
     for cut in 0..6 {
         let cloud = Cloud::default();
         let (laptop, phone) = two(&cloud);
-        laptop.ask(&LockOthers).unwrap();
+        laptop.ask(&LockOthers::default()).unwrap();
         laptop.ask(&SyncNow).unwrap();
         phone.ask(&SyncNow).unwrap();
         assert!(asked(&phone).is_some(), "asked");
@@ -49,7 +49,7 @@ fn a_request_brought_by_the_first_round_after_unlock_binds() {
     let cloud = Cloud::default();
     let (laptop, phone) = two(&cloud);
     phone.ask(&LockVault).unwrap();
-    laptop.ask(&LockOthers).unwrap();
+    laptop.ask(&LockOthers::default()).unwrap();
     laptop.ask(&SyncNow).unwrap();
     unlock(&phone, PASSPHRASE).unwrap();
     cloud.link(&phone).unwrap();
@@ -68,7 +68,7 @@ fn clocks_that_disagree_change_nothing() {
     let cloud = Cloud::default();
     let (laptop, phone) = two(&cloud);
     laptop.manager.clock.advance(-86_400_000);
-    laptop.ask(&LockOthers).unwrap();
+    laptop.ask(&LockOthers::default()).unwrap();
     laptop.ask(&SyncNow).unwrap();
     phone.ask(&SyncNow).unwrap();
     assert!(
@@ -84,7 +84,7 @@ fn clocks_that_disagree_change_nothing() {
 fn coming_back_to_the_foreground_leaves_the_sync_to_the_timer() {
     let cloud = Cloud::default();
     let (laptop, phone) = two(&cloud);
-    laptop.ask(&LockOthers).unwrap();
+    laptop.ask(&LockOthers::default()).unwrap();
     laptop.ask(&SyncNow).unwrap();
     phone.ask(&SyncNow).unwrap();
     phone.manager.clock.advance(GRACE_MS);

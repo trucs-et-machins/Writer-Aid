@@ -23,6 +23,8 @@ pub(crate) struct Obey {
     pub(crate) since: Timestamp,
     /// The asking device's name, for the UI.
     pub(crate) by: String,
+    /// The asking device is about to change the passphrase (WB-39).
+    pub(crate) for_passphrase: bool,
     /// Which request.
     pub(crate) order: LockOrder,
 }
@@ -46,7 +48,8 @@ impl Floor {
     }
 }
 
-/// Before a sync round, so the write leaves with it: keeps this device visible to the
+/// Before a sync round, so the write leaves with it: writes again the files that
+/// are gone from disk, keeps this device visible to the
 /// others (`note_seen`), and answers a request made before this session opened without
 /// locking, saying so: the device was locked then, or the writer unlocked it since.
 pub(crate) fn before_round(inner: &mut Inner, now: Timestamp) {
@@ -54,6 +57,7 @@ pub(crate) fn before_round(inner: &mut Inner, now: Timestamp) {
     let Some(open) = inner.session.unlocked_mut() else {
         return;
     };
+    super::rescue::vanished(open);
     let mut wrote = open
         .workspace
         .devices()
@@ -105,6 +109,7 @@ pub(crate) fn notice(inner: &mut Inner, now: Timestamp) -> bool {
     inner.obey = Some(Obey {
         since: now,
         by,
+        for_passphrase: due.for_passphrase,
         order: due.order,
     });
     log::info!("another device asked this one to lock");

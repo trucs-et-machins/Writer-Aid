@@ -1,10 +1,10 @@
 //! The workspace's store: every change is stamped with its lineage (ADR 0013) and
 //! encrypted into the vault folder at once.
 
-use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use serde::Serialize;
+use serde_json::Value;
 use wa_domain::{
     DeviceState, Id, MarkRecord, Page, PageId, PageRecord, Pin, PinRecord, PinTombstone, Relation,
     RelationRecord, RelationTombstone, Snapshot, SnapshotRecord, SnapshotTombstone, Tombstone,
@@ -15,6 +15,9 @@ use wa_workspace::{Store, StoreError};
 use zeroize::Zeroizing;
 
 use crate::load::Object;
+use head::{Head, Heads, Parent};
+
+mod head;
 
 /// A [`Store`] writing each record as one encrypted, atomically replaced file.
 ///
@@ -23,24 +26,9 @@ use crate::load::Object;
 pub(crate) struct VaultStore {
     vault: Arc<Vault>,
     pending: u32,
-    heads: BTreeMap<(&'static str, [u8; 16]), Head>,
-}
-
-/// The version of an object that the workspace holds in memory.
-struct Head {
-    lineage: Lineage,
-    /// Whether this store wrote it and nothing touched it since. Only then may the next
-    /// write go on with its chain; never after a restart, a download or a failed write.
-    ours: bool,
-}
-
-/// What a write is built on.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Parent {
-    /// The version the workspace holds.
-    Held,
-    /// Nothing: its writer had not seen the version it replaces, which is kept as a copy.
-    Unseen,
+    heads: Heads,
+    /// Whether a write is the version held, saved once more because its file was damaged.
+    again: bool,
 }
 
 impl VaultStore {
@@ -49,7 +37,8 @@ impl VaultStore {
         Self {
             vault,
             pending,
-            heads: BTreeMap::new(),
+            heads: Heads::new(),
+            again: false,
         }
     }
 
@@ -66,6 +55,16 @@ impl VaultStore {
     /// any more.
     pub(crate) fn cannot_read(&mut self, object: Object) {
         self.heads.remove(&object.key());
+    }
+
+    /// The objects the workspace holds whose file is gone.
+    pub(crate) fn vanished(&self) -> Vec<Object> {
+        head::vanished(&self.heads, &self.vault)
+    }
+
+    /// From now on, writes save the version held once more (`true`), or new ones (`false`).
+    pub(crate) const fn write_again(&mut self, again: bool) {
+        self.again = again;
     }
 
     /// The unlocked vault.
@@ -119,6 +118,12 @@ impl VaultStore {
         }
         let mut record = serde_json::to_value(record)
             .map_err(|_err| StoreError::Write("the record could not be encoded".to_owned()))?;
+        if self.again
+            && let Some(head) = self.heads.get(&key)
+            && head.lineage.restore(&mut record).map_err(failed)?
+        {
+            return self.save(kind, id, &record);
+        }
         let next = self.heads.get_mut(&key).and_then(|head| {
             core::mem::replace(&mut head.ours, false)
                 .then(|| head.lineage.next())
@@ -130,18 +135,23 @@ impl VaultStore {
         let built_on = known.filter(|_| parent == Parent::Held);
         let extra = known.map_or_default(|it| it.extra().clone());
         let lineage = Lineage::stamp_with(&mut record, built_on, own, &extra).map_err(failed)?;
-        let json = Zeroizing::new(
-            serde_json::to_vec(&record)
-                .map_err(|_err| StoreError::Write("the record could not be encoded".to_owned()))?,
-        );
-        self.vault
-            .write(kind, id, json.as_slice())
-            .map_err(|err| StoreError::Write(err.to_string()))?;
+        self.save(kind, id, &record)?;
         let head = Head {
             lineage,
             ours: true,
         };
         self.heads.insert(key, head);
+        Ok(())
+    }
+
+    /// Encrypts `record` into the file of `id`, and counts the write.
+    fn save<K>(&mut self, kind: ObjectKind, id: &Id<K>, record: &Value) -> Result<(), StoreError> {
+        let json = serde_json::to_vec(record).map(Zeroizing::new);
+        let json =
+            json.map_err(|_err| StoreError::Write("the record could not be encoded".to_owned()))?;
+        self.vault
+            .write(kind, id, json.as_slice())
+            .map_err(|err| StoreError::Write(err.to_string()))?;
         self.pending = self.pending.saturating_add(1);
         Ok(())
     }

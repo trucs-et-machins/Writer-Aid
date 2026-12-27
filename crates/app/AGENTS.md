@@ -106,13 +106,13 @@ sequenceDiagram
   another re-key stops, stages the winner, sets its writes aside (`follow/lost.rs`), and is not followed again.
 - **Images follow a re-key** (`session/follow/images.rs`, ADR 0027): the stale import (after a round) carries blobs, then metadata, into the new folder, one file at a time, never failing the pages; `stale-pages.done` marks the pages done, the note stays while an image is pending; a synced blob opens as its own object before install (`sync/keep/image.rs`), and an orphan blob (no metadata) is checked by remove-old (`rekey/images/survey.rs`). A gone image's blob is not carried. A damaged blob is set aside under `kept/` (`sync/keep/image.rs`) and never overwritten.
 - **Change and re-key from here** (`rekey/`, ADR 0020, 0026): `rekey.change_passphrase` (format 3
-  only) retires every other slot, then syncs. `rekey.start` holds `rounds`, sends what waits,
-  stages in `v3/local/rekey/`, journals (`rekey.json`, no key; `skipped` names the images left out), sends with `Expect::Absent` (a refused blob is logged and left for a later sync),
+  only) retires every other slot, then syncs; `rekey.keep_only_mine` is a change to the same passphrase, never a mere retiring of the others ([ADR 0031](../../docs/adr/0031-damaged-files-and-kept-passphrase.md)). `rekey.start` holds `rounds`, sends what waits,
+  stages in `v3/local/rekey/`, (`rekey/stage.rs`: a damaged file is written again from the open session, else left out), journals (`rekey.json`, no key; `skipped` names the images left out, `left_out` the other files), sends with `Expect::Absent` (a refused blob is logged and left for a later sync),
   switches (format 2: `v3/vault.json`, then the `v2/` stub; format 3: `v3/<id>/vault.json`, then
   the stub over the old header, `Expect::Rev`), renames the stage into the new slot and writes
   `active` last; `rekey.resume` needs the new passphrase. Both turn fingerprint unlock off.
   After each format 3 round `after_round` rewrites lost stubs and counts late writes in older
-  generations; `rekey.remove_old` removes them all, refused until every listed device followed and images are safe (`rekey/images.rs`, ADR 0027).
+  generations; `rekey.remove_old` removes them all, refused until every listed device followed and images, pins (`rekey/images.rs`, ADR 0027) and everything else (`rekey/text.rs`, ADR 0031) are safe or confirmed lost. A record nothing here holds is imported under its own id (`sync/import.rs`), and the purge queue moves with the slot (`queue::carry`).
 - `vault.create` takes `creating`, then `rounds`, so it never overlaps a join; it is refused
   with a remote set or objects without `vault.json`. Joining rules: [sync](../../docs/architecture/sync.md).
 - `VaultStore` stamps each write with the version in memory as its parent, except stale saves

@@ -21,6 +21,7 @@ mod marks;
 mod pictures;
 mod pins;
 mod relations;
+mod rescue;
 mod seed;
 mod state;
 mod store;

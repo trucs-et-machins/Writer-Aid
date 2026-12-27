@@ -7,9 +7,20 @@ use std::path::PathBuf;
 use wa_domain::Id;
 
 use crate::files;
+use crate::paths::Paths;
 
 /// The file of the queue, in the slot's `local/`.
 pub(crate) const FILE: &str = "picture-purges.json";
+
+/// Adds the pictures waiting in the slot `from` to those waiting in `to`, the slot a re-key or
+/// its follower moves to (WB-71). Doing it again adds nothing. A failure is logged and never
+/// stops the move: such a picture only stays, unused.
+pub(crate) fn carry(from: &Paths, to: &Paths) {
+    let waiting = PurgeQueue::load(from.local().join(FILE)).waiting();
+    if !waiting.is_empty() {
+        PurgeQueue::load(to.local().join(FILE)).add(waiting);
+    }
+}
 
 /// Picture ids waiting for a purge.
 #[derive(Debug, Default)]

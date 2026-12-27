@@ -7,17 +7,17 @@ use std::sync::{Arc, MutexGuard};
 
 use secrecy::SecretString;
 use wa_api::{RekeyStatus, RemoteKind, ResumeRekey, StartRekey};
-use wa_vault::{Format, Vault, fsx, rekey_report};
+use wa_vault::{Format, Vault, fsx};
 
-use super::images;
 use super::journal::{self, Journal};
-use super::{Progress, place, status};
+use super::{Progress, place, stage, status};
+use crate::attachments::queue;
 use crate::error::AppError;
 use crate::paths::Slot;
 use crate::sealed;
 use crate::session::follow::{STALE, carry_secret};
 use crate::session::vault::{open, strong};
-use crate::session::{SessionManager, emit_session};
+use crate::session::{SessionManager, emit_session, rescue};
 use crate::sync::{self, rekeyed};
 
 /// `rekey.start`: checks the current passphrase, sends what waits, stages the new vault and
@@ -40,27 +40,13 @@ pub(crate) fn start(manager: &SessionManager, call: StartRekey) -> Result<RekeyS
         return Err(AppError::invalid(place::LOST));
     }
     let old = Arc::new(Vault::unlock(&paths.vault(), &current)?);
+    if let Some(open) = manager.lock().session.unlocked_mut() {
+        rescue::all(open)?;
+    }
     send_first(manager, &rounds)?;
-    journal::drop_stage(paths)?;
-    let kdf = manager.fence.kdf()?;
-    let done = rekey_report(&old, &journal::stage(paths), &new, kdf)?;
-    let staged = done.vault;
-    let skipped = images::skipped_ids(&done.skipped);
-    let total = journal::files(&journal::stage(paths))?
-        .len()
-        .saturating_sub(1);
-    let total = u32::try_from(total).unwrap_or(u32::MAX);
-    journal::save(
-        paths,
-        &Journal {
-            vault_id: staged.vault_id(),
-            total,
-            switching: false,
-            words: false,
-            skipped,
-        },
-    )?;
-    log::info!("re-key staged: {total} files to send");
+    let journal = stage::make(manager, &old, &new)?;
+    journal::save(paths, &journal)?;
+    log::info!("re-key staged: {} files to send", journal.total);
     finish(manager, &old, &new)
 }
 
@@ -199,6 +185,7 @@ fn activate(
     fsx::write_atomic(&to.local().join(STALE), &stale)?;
     {
         let _nothing_sealed_meanwhile = manager.lock();
+        queue::carry(&from, &to);
         paths.activate(&to.slot())?;
         sealed::files::refresh_key_logged(&to, &vault);
     }
@@ -222,13 +209,23 @@ fn take_remote(
     }
 }
 
-/// Sends every write that waits, so the stage holds them all.
+/// Sends what waits and takes in what the others sent. A round can itself leave a write (a
+/// picture purged once everything arrived), so a second one sends that. A file left for later,
+/// damaged, refused or of a newer app does not stop the re-key: the stage is a whole copy of
+/// this device's folder and goes to a folder of its own, and what only another device holds
+/// comes over when that one follows.
+///
+/// # Errors
+/// Refused while a round fails, as without the place.
 fn send_first(manager: &SessionManager, rounds: &MutexGuard<'_, ()>) -> Result<(), AppError> {
     if manager.lock().remote.kind == RemoteKind::None {
         return Ok(());
     }
-    let status = sync::round(manager, rounds);
-    if status.phase != wa_api::SyncPhase::Idle || status.pending > 0 {
+    let mut status = sync::round(manager, rounds);
+    if status.phase == wa_api::SyncPhase::Idle && status.pending > 0 {
+        status = sync::round(manager, rounds);
+    }
+    if status.phase != wa_api::SyncPhase::Idle {
         return Err(AppError::invalid(
             "your last changes could not be sent yet. Connect, let sync finish, then start again",
         ));
