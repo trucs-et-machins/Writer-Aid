@@ -81,8 +81,11 @@ alone cannot tell: fixture `format-3-a` holds a twice re-keyed header at `v3/vau
   syncs only `v3/<id>/`, so before every round it also follows the chain from
   `v3/vault.json`: if that never reaches its vault it stops ("another device re-keyed this
   vault first"), stages the winner when the winner holds the key of an older generation
-  kept here, and while open seals what it wrote again under that older key (`lost.json`,
-  not written while the disk refuses a pin) so following brings it back as copies. A slot with that note is never
+  kept here, and while open seals what it wrote again under that older key, so following
+  brings it back as copies. `lost.json` lists the hash of each file set aside; it is checked
+  after the unlock, before each round and at the lock, and what changed or failed since is
+  set aside again. Until it matches every file, the new passphrase is refused with a request to
+  unlock once with the old one (WB-70). A damaged file never holds that back. A slot with that note is never
   followed again unless the place itself ends on it, which removes the note. A stub there counts as kept only if its chain
   reaches the vault in use. The header of the copy a pending re-key moves in is never
   dropped, and a resume after the switch keeps what followers wrote there.

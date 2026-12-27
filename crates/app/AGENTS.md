@@ -103,7 +103,7 @@ sequenceDiagram
   never change. After a full round every old version is imported (`stale.json`, chained
   through every older slot owed). Empty devices join the vault in use. Before each format 3
   round `rekeyed::outrun` reads the chain from `v3/vault.json`: a generation that lost to
-  another re-key stops, stages the winner, sets its writes aside (`follow/lost.rs`), and is not followed again.
+  another re-key stops, stages the winner, sets its writes aside (`follow/lost.rs`: `stash_open` after the unlock, before a refused round, in `lock_inner`; `lost.json` holds the hash of each file set aside, `follow/lost/note.rs`, so later writes are seen whoever makes them), and is not followed again. The winner is followed only once every file matches (`UNSAVED` until then).
 - **Images follow a re-key** (`session/follow/images.rs`, ADR 0027): the stale import (after a round) carries blobs, then metadata, into the new folder, one file at a time, never failing the pages; `stale-pages.done` marks the pages done, the note stays while an image is pending; a synced blob opens as its own object before install (`sync/keep/image.rs`), and an orphan blob (no metadata) is checked by remove-old (`rekey/images/survey.rs`). A gone image's blob is not carried. A damaged blob is set aside under `kept/` (`sync/keep/image.rs`) and never overwritten.
 - **Change and re-key from here** (`rekey/`, ADR 0020, 0026): `rekey.change_passphrase` (format 3
   only) retires every other slot, then syncs; `rekey.keep_only_mine` is a change to the same passphrase, never a mere retiring of the others ([ADR 0031](../../docs/adr/0031-damaged-files-and-kept-passphrase.md)). `rekey.start` holds `rounds`, sends what waits,
