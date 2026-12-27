@@ -2,11 +2,12 @@
 //! closes the changelog section and commits `chore(release): vX.Y.Z`. Merging that PR tags
 //! and releases (`.github/workflows/tag-release.yml`).
 
+use crate::bump_images;
 use crate::dates::today_string;
 use crate::failure::Failure;
 use crate::util::{capture, cargo, cmd, read, root, run as run_cmd, say, write_atomic};
 
-const GATE: &str = "bump";
+pub(crate) const GATE: &str = "bump";
 const CARGO: &str = "Cargo.toml";
 const TAURI: &str = "crates/app/tauri.conf.json";
 const CHANGELOG: &str = "CHANGELOG.md";
@@ -96,6 +97,7 @@ pub(crate) fn run(args: &[String]) -> Result<(), Failure> {
     if parse_version(&current).is_none_or(|old| wanted <= old) {
         return Err(fail(&format!("{next} must be above {current}")));
     }
+    bump_images::check(&current, wanted)?;
     let tauri = set_tauri(&read(GATE, TAURI)?, &current, next)
         .ok_or_else(|| fail("tauri.conf.json does not hold the same version"))?;
     let changelog = cut_changelog(&read(GATE, CHANGELOG)?, next, &today_string())

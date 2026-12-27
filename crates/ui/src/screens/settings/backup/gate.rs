@@ -1,6 +1,7 @@
 //! The export gate: the check comes first, and when something is left out the write waits for
 //! the writer's yes. Without anything left out the write goes out at once.
 
+use wa_api::ExportToFolder;
 use wa_domain::ExportScope;
 
 /// A write that may go out now.
@@ -12,6 +13,16 @@ pub struct Write {
     pub scope: ExportScope,
     /// Pins the backup holds, said after the write.
     pub pins: u32,
+}
+
+impl Write {
+    /// The call that does this write.
+    pub fn call(self) -> ExportToFolder {
+        ExportToFolder {
+            path: self.path,
+            scope: self.scope,
+        }
+    }
 }
 
 /// The export waiting for the writer's answer, if any.

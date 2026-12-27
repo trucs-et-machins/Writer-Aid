@@ -6,8 +6,8 @@ What Writer Aid looks like, for newcomers. Every picture is taken by script
 scenes and notes shown are the synthetic demo vault, not anyone's writing.
 
 Run `cargo xtask gallery` when the UI changes; `cargo xtask gallery --check` lists the
-pictures older than their screen's code. For every screen in every state, run
-`cargo xtask shots` (listed in [shots.toml](../../crates/ui/shots.toml)).
+pictures whose screen's code changed since they were taken. For every screen in every
+state, run `cargo xtask shots` (listed in [shots.toml](../../crates/ui/shots.toml)).
 
 ## Writing
 

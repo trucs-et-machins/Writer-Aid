@@ -2,6 +2,8 @@
 
 use wa_api::{BackupCheck, ImportReport};
 
+use crate::backend::EXPORT_NOTE;
+
 /// What an export says once written: the files, and the pins it holds, which versions before
 /// 0.7 refuse.
 pub fn export_words(files: u32, pins: u32) -> String {
@@ -11,6 +13,12 @@ pub fn export_words(files: u32, pins: u32) -> String {
         1 => format!("{written} 1 pin included. Versions before 0.7 cannot import this backup."),
         n => format!("{written} {n} pins included. Versions before 0.7 cannot import this backup."),
     }
+}
+
+/// What the writer reads after a write: [`export_words`], after the build's note. The app's
+/// note is empty; the browser demo's says that no files were written.
+pub fn written_words(files: u32, pins: u32) -> String {
+    format!("{EXPORT_NOTE}{}", export_words(files, pins))
 }
 
 /// What the backup leaves out, said before the write; `None` when nothing is left out.

@@ -77,8 +77,12 @@ Passphrase and recovery-word fields use `autocomplete="off"`; keys, codes and pa
 
 - `cargo xtask demo` (port 8080) or `cargo xtask shots [--only NAME]` (list in `shots.toml`).
   Demo starts unlocked; `?locked`, `?novault`, `?join=form|empty|code|cut|gone|found|lost|paused`, `?others`, `?failed`, `?dropbox=builtin`, `?sprint=running|over`, `/settings?asked[=dialog]` (Devices: asked to lock, the phone answered), `?fingerprint[=on]` (fingerprint unlock offered, or on), `/settings?rekey=form|lock|copying|stopped|words|skipped|confirm|done|remove|again|lost|lost-many|notcopied|passphrases|keepmine` (Change passphrase at a step; `done`: re-keyed, the old tablet behind; `again`: the form of a re-keyed vault, a second re-key ticked; `skipped`: two pictures and a page left out; `passphrases`: two passphrases, `keepmine`: which to keep; `remove`: the first confirmation; `lost|lost-many`: removal refused with images lost for good, `notcopied`: refused while still copying; the removal and its confirm then really run, the confirm with the ids shown), `/wiki/table?kind=<kind>[&edit]` (a kind's table, Edit cells on), `?shared` (shared text held while locked), `?sealed[=unreadable]` (locked, two captures sealed on the device; `unreadable` keeps one unopenable after the unlock), `?lens` (edit lens on a page), `?hat=draft|edit` (that hat on a page), `?markdown=everywhere|plain` (Markdown symbols), `?tip=spell|mark|lens|link` (that editor card open; `format`/`formatmenu`: the selection toolbar, the formatting menu), `?details` (a page's details sheet), `?folded` (Details folded), `?panes=wide` (wider list and Details), `/page/<id>/interview?step=N|done` (interview at a question or its end), `/timeline/visual?from=<id>&open=<id>` (today cursor, panel), `/settings?forget[=unsynced]` or `/unlock?locked&forget[=unsynced]` (forget dialog), `/map/demo:harbour_map[?pin=n]` (the map with a picture; `n` counts pins from 0 and opens that card), `&picture=notyet|removed|damaged` on it, `/map/demo:marsh_map` (no picture); `?import=ask|busy|gone|older|failed|toobig|notapicture|svg|animated|cmyk|toolarge|transparent|unreadable` opens that state of the add-a-picture dialog (the demo walk itself works: pick, import alternates pictures, set); on the picture map `?placing`, `?pinform`, `?moving=n`, `?settle`, `?older` (demo only: the pin form, moving, a conflict pair, older devices open); `?theme=light|dark`; any passphrase unlocks;
-  sync is a fake Dropbox "synced 2 minutes ago"; `export.to_folder` and `import.from_folder` are
-  Unsupported (`export.save_docx` too); `/settings?manuscript=markdown|docx` opens the manuscript
+  sync is a fake Dropbox "synced 2 minutes ago"; `export.check` is the workspace's own and
+  `export.to_folder` (`demo/export.rs`) writes nothing: it counts the files of the real
+  `export.backup`, refuses a path that is not full or `~/…`, and the toast starts with
+  `backend::EXPORT_NOTE` ("Demo: no files were written…"; empty in the app). The vault asks
+  first (map pictures); a part without maps (binder row menu) does not. `import.from_folder` and
+  `export.save_docx` are Unsupported; `/settings?manuscript=markdown|docx` opens the manuscript
   export dialog on the first book (`settings/manuscript.rs`, `manuscript_docx.rs`; also from a book,
   part or chapter row menu; DOCX hidden on Android); `/settings?backup=export|import|older` opens the backup dialog, `older` with the older-devices question (`screens/older_devices.rs`, shared; `settings/backup.rs`, `backup/`: words, the export and import questions;
   also opened from the binder row menu; hidden on Android).
@@ -87,7 +91,10 @@ Passphrase and recovery-word fields use `autocomplete="off"`; keys, codes and pa
 - Trunk copies `style/`, `assets/`, `vendor/wa-editor.js` and `vendor/third-party-licenses.txt`
   (pre-build hook `cargo xtask editor`), builds offline and `--locked`. Settings → About links to
   `/settings/licenses` (`settings/licenses.rs`), which fetches that file. Set `TRUNK_SKIP_VERSION_CHECK=true` to stop its update check.
-- Tests: `cargo test -p wa-ui` (pure logic, demo session with `--features demo`, sprite check).
+- A screen's click decisions are plain functions or methods on its signals, tested natively
+  (`settings/backup.rs` `submit`, `backup/waiting.rs` `Waiting`); closures only call them.
+- Tests: `cargo test -p wa-ui` (pure logic, demo session with `--features demo`, sprite check;
+  run both, CI's test job runs only the first).
   Clippy: wasm with and without `demo`, and native.
 
 ## Pitfalls

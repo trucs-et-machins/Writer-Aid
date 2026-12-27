@@ -122,3 +122,18 @@ The constant `FIRST_IMAGE_BUILD` in `crates/app/src/attachments/gate.rs` is the 
 that reads `attachments/` and `blobs/` (ADR 0027). It is `0.7.0` until that release is cut.
 Change it in the same pull request as the release notes, never later: an older build is
 refused for the first image or pin while it is below this value.
+
+`cargo xtask bump` checks the constant against the release before it writes anything, using
+`PICTURES_ON` in `crates/app/src/story_maps.rs` (true once the build can add images):
+
+| Versions | Result |
+|---|---|
+| The last release is at or above the constant | Nothing to check: the images release has happened, and the constant never changes again |
+| The new version is the constant | Allowed: this is the images release |
+| The new version is above it, the last release below it | Refused: raise the constant to the new version in the same pull request |
+| The new version is below it, `PICTURES_ON` true | Refused: this build could add images, but the gate would call it too old |
+| The new version is below it, `PICTURES_ON` false | Allowed |
+
+So the first release that adds images is the one whose version is the constant, and the
+constant is raised to it in that release's pull request. The bump message says which file to
+change and to which value.

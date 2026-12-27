@@ -120,6 +120,9 @@ pub fn pick_folder(title: &str) -> LocalFuture<Option<String>> {
     Box::pin(async move { asked.await.ok().flatten() })
 }
 
+/// Said before the words of a written export: nothing to add, the files are on disk.
+pub const EXPORT_NOTE: &str = "";
+
 /// Screenshot states exist only in the demo: always `None`.
 pub const fn preview() -> Option<String> {
     None

@@ -1,78 +1,112 @@
-//! `cargo xtask gallery --check`: which gallery images are older than their screen's sources.
-//! It only reports and never fails on stale images: the gallery is refreshed by hand.
+//! `cargo xtask gallery --check`: which gallery images no longer match the sources they were taken
+//! from. It compares content hashes recorded in `docs/gallery/checked.toml`, so a picture taken
+//! again that comes out identical is up to date. It only reports and never fails on stale images.
 
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::collections::BTreeMap;
+
+use serde::Deserialize;
 
 use crate::failure::Failure;
-use crate::gallery::{BUDGET, GATE, image, megabytes, screens, total_size};
-use crate::util::{capture, cmd, root, say, warn};
+use crate::gallery::{BUDGET, GATE, Screen, image, megabytes, screens, total_size};
+use crate::gallery_hash::source_hash;
+use crate::util::{read_optional, root, say, warn, write_atomic};
 
-fn seconds(time: SystemTime) -> u64 {
-    time.duration_since(UNIX_EPOCH)
-        .map_or(0, |since| since.as_secs())
+/// The recorded hashes, from the root.
+pub(crate) const CHECKED: &str = "docs/gallery/checked.toml";
+const HEADER: &str = "# Written by `cargo xtask gallery` from the screens' sources: a git object\n\
+    # hash (SHA-1) of their content when each picture was taken. `--check` compares it with the\n\
+    # working tree. Do not edit by hand.\n";
+
+#[derive(Deserialize)]
+struct Checked {
+    #[serde(default)]
+    hashes: BTreeMap<String, String>,
 }
 
-fn committed_at(paths: &[&str]) -> Result<u64, Failure> {
-    let mut args = vec!["log", "-1", "--format=%ct", "--"];
-    args.extend_from_slice(paths);
-    let text = capture(GATE, &mut cmd("git", &args))?;
-    Ok(text.trim().parse().unwrap_or(0))
+/// A shot's picture as it is on disk, and the hash of its sources now.
+pub(crate) struct Taken {
+    /// Shot name.
+    pub(crate) shot: String,
+    /// Whether the picture file exists.
+    pub(crate) picture: bool,
+    /// The content hash of the shot's sources now.
+    pub(crate) hash: String,
 }
 
-/// The newest modification time among `paths` changed but not committed.
-fn edited_at(paths: &[&str]) -> Result<u64, Failure> {
-    let mut args = vec!["status", "--porcelain=v1", "--untracked-files=all", "--"];
-    args.extend_from_slice(paths);
-    let text = capture(GATE, &mut cmd("git", &args))?;
-    let newest = text
-        .lines()
-        .filter_map(|line| line.get(3..))
-        .map(|path| path.rsplit(" -> ").next().unwrap_or(path))
-        .map(|path| {
-            std::fs::metadata(root().join(path))
-                .and_then(|meta| meta.modified())
-                .map_or_else(|_| seconds(SystemTime::now()), seconds)
-        })
-        .max();
-    Ok(newest.unwrap_or(0))
+/// The shots to take again, in the order given: those whose picture is missing, and those whose
+/// hash is not the recorded one (a shot with no record counts as changed).
+pub(crate) fn stale_shots(taken: &[Taken], recorded: &BTreeMap<String, String>) -> Vec<String> {
+    taken
+        .iter()
+        .filter(|entry| !entry.picture || recorded.get(&entry.shot) != Some(&entry.hash))
+        .map(|entry| entry.shot.clone())
+        .collect()
 }
 
-/// When `paths` last changed: the later of their last commit and any uncommitted edit.
-pub(crate) fn changed_at(paths: &[&str]) -> Result<u64, Failure> {
-    Ok(committed_at(paths)?.max(edited_at(paths)?))
+/// The hashes in a `checked.toml` text; a text with no `[hashes]` table records nothing.
+pub(crate) fn parse_checked(text: &str) -> Result<BTreeMap<String, String>, String> {
+    toml::from_str::<Checked>(text)
+        .map(|checked| checked.hashes)
+        .map_err(|error| error.to_string())
+}
+
+/// The text of `checked.toml` for these hashes, sorted by shot name.
+pub(crate) fn checked_text(hashes: &BTreeMap<String, String>) -> String {
+    let rows: Vec<String> = hashes
+        .iter()
+        .map(|(shot, hash)| format!("\"{shot}\" = \"{hash}\"\n"))
+        .collect();
+    format!("{HEADER}\n[hashes]\n{}", rows.concat())
+}
+
+/// The recorded hashes on disk; none when the file is absent.
+fn recorded() -> Result<BTreeMap<String, String>, Failure> {
+    match read_optional(CHECKED) {
+        None => Ok(BTreeMap::new()),
+        Some(text) => {
+            parse_checked(&text).map_err(|error| Failure::new(GATE, &format!("{CHECKED}: {error}")))
+        },
+    }
+}
+
+/// Records the source hash of every listed screen, as its picture was just taken from them.
+pub(crate) fn record(screens: &[Screen]) -> Result<(), Failure> {
+    let mut hashes = BTreeMap::new();
+    for screen in screens {
+        hashes.insert(screen.shot.clone(), source_hash(&screen.sources)?);
+    }
+    write_atomic(&root().join(CHECKED), checked_text(&hashes).as_bytes())
+        .map_err(|error| Failure::new(GATE, &format!("cannot write {CHECKED}: {error}")))
 }
 
 /// Prints the stale and missing images and the size against the budget.
 pub(crate) fn report() -> Result<(), Failure> {
     let screens = screens()?;
-    let mut stale = 0_usize;
+    let recorded = recorded()?;
+    let mut taken = Vec::new();
     for screen in &screens {
-        let picture = image(&screen.shot);
-        if !root().join(&picture).is_file() {
-            warn(&format!("missing {picture}"));
-            stale = stale.saturating_add(1);
-            continue;
-        }
-        let sources: Vec<&str> = screen.sources.iter().map(String::as_str).collect();
-        let taken = changed_at(&[picture.as_str()])?;
-        let edited = changed_at(&sources)?;
-        if edited > taken {
-            warn(&format!(
-                "stale {picture}: {} changed after it was taken",
-                sources.join(", ")
-            ));
-            stale = stale.saturating_add(1);
-        }
+        taken.push(Taken {
+            shot: screen.shot.clone(),
+            picture: root().join(image(&screen.shot)).is_file(),
+            hash: source_hash(&screen.sources)?,
+        });
+    }
+    let stale = stale_shots(&taken, &recorded);
+    for shot in &stale {
+        warn(&format!(
+            "stale {}: missing, or its sources changed since it was taken",
+            image(shot)
+        ));
     }
     let total = total_size()?;
     say(&format!(
         "{} of {} images up to date, {} of {}",
-        screens.len().saturating_sub(stale),
+        screens.len().saturating_sub(stale.len()),
         screens.len(),
         megabytes(total),
         megabytes(BUDGET)
     ));
-    if stale > 0 {
+    if !stale.is_empty() {
         say("run `cargo xtask gallery` to take them again");
     }
     Ok(())

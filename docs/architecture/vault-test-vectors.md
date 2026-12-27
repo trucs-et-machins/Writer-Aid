@@ -1,8 +1,8 @@
 # Vault test vectors
 
 Fixed values for the byte format. The code checks them in `crates/vault/src/vectors.rs` and
-`crates/vault/src/inbox/tests/vector.rs`; kinds 7 and 8 and the sealed capture are
-reproduced independently (see the methods below). Format: [vault format](vault-format.md).
+`crates/vault/src/inbox/tests/vector.rs`. Format: [vault format](vault-format.md); format 3
+values: [vault test vectors, format 3](vault-test-vectors-v3.md).
 
 ## Test vectors
 
@@ -37,7 +37,8 @@ The same vault key, vault id `aa` × 16, payload `Call me Ishmael.`, and envelop
 
 Both are checked in `crates/vault/src/vectors.rs`. Opening either as a page fails.
 
-The values were checked once with a separate implementation that is not in the repository. To repeat the check:
+A [second implementation](vault-test-vectors-v3.md#the-second-implementation) computes these and
+the page values again (`python3 -B crates/vault/vectors/check_format3.py`). Its method:
 
 - Subkey: HChaCha20 over the first 16 nonce bytes (the 24-byte nonce), with the object key.
 - Seal: ChaCha20-Poly1305 with the subkey, a 12-byte nonce of 4 zero bytes followed by the last 8 nonce bytes, and the associated data = the 61 header bytes.

@@ -8,6 +8,9 @@ mod budget;
 mod budget_rust;
 mod budget_toml;
 mod bump;
+mod bump_images;
+#[cfg(test)]
+mod bump_images_tests;
 #[cfg(test)]
 mod bump_tests;
 mod ci;
@@ -21,6 +24,11 @@ mod failure;
 mod fixtures;
 mod gallery;
 mod gallery_check;
+#[cfg(test)]
+mod gallery_check_tests;
+mod gallery_hash;
+#[cfg(test)]
+mod gallery_hash_tests;
 mod gate;
 mod gates;
 mod help;

@@ -20,6 +20,7 @@ flowchart LR
 | Architecture | [data-model](architecture/data-model.md) | Pages, kinds, links, ranks, tombstones |
 | Architecture | [vault-format](architecture/vault-format.md) | Files, keyslots, encryption layout |
 | Architecture | [vault test vectors](architecture/vault-test-vectors.md) | Fixed bytes every build must reproduce |
+| Architecture | [vault test vectors, format 3](architecture/vault-test-vectors-v3.md) | Format 3 values and the second implementation |
 | Architecture | [attachments](architecture/attachments.md) | Encrypted images: kinds 7 and 8, caps, write once |
 | Architecture | [pictures](architecture/pictures.md) | Cleaning a picked picture before it is kept: orientation, shrink, profile, output, timing |
 | Architecture | [links and ranks](architecture/links-and-ranks.md) | Links between pages, the order rule |

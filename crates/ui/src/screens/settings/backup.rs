@@ -3,7 +3,7 @@
 
 use leptos::prelude::{
     AddAnyAttr, Callback, ClassAttribute, CollectView, Effect, ElementChild, Get, GetUntracked,
-    IntoView, RwSignal, Set, Signal, Update, With, WithUntracked, component, view,
+    IntoView, RwSignal, Set, Signal, With, WithUntracked, component, view,
 };
 use leptos::task::spawn_local;
 use wa_api::{ExportCheck, ImportFromFolder};
@@ -19,10 +19,9 @@ pub mod older;
 pub mod waiting;
 pub mod words;
 
-use gate::{Export, Write};
+use gate::Export;
 use older::{Held, import, import_anyway, preview};
 use waiting::{Waiting, WaitingExport, write_files};
-use words::check_warning;
 
 /// What the dialog is asked to do.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -71,14 +70,9 @@ pub fn BackupDialog(
     follow(ask, open);
     let words = move || texts(ask.get());
     let go = move |_| {
-        let (Some(request), target) = (ask.get_untracked(), path.get_untracked()) else {
-            return;
-        };
-        if target.trim().is_empty() {
-            return;
+        if let Some((request, target)) = submit(open, ask.get_untracked(), path.get_untracked()) {
+            run(app, request, target, held, waiting);
         }
-        open.set(false);
-        run(app, request, target, held, waiting);
     };
     view! {
         <Dialog open=open headline=move || words().0 icon="lock_open">
@@ -118,6 +112,17 @@ const fn texts(ask: Option<Ask>) -> (&'static str, &'static str, &'static str) {
     }
 }
 
+/// The dialog's Export or Import: closes it and says what to send. Nothing for a blank folder,
+/// and nothing once the dialog is closed, so a second click sends nothing more.
+fn submit(open: RwSignal<bool>, ask: Option<Ask>, path: String) -> Option<(Ask, String)> {
+    let request = ask?;
+    if !open.get_untracked() || path.trim().is_empty() {
+        return None;
+    }
+    open.set(false);
+    Some((request, path))
+}
+
 /// Sends the call; tells the writer how it went. An export is checked first and waits in
 /// `waiting` when something is left out.
 fn run(app: AppState, ask: Ask, path: String, held: Held, waiting: Waiting) {
@@ -125,27 +130,14 @@ fn run(app: AppState, ask: Ask, path: String, held: Held, waiting: Waiting) {
         match ask {
             Ask::Export(root) => {
                 let scope = root.map_or(ExportScope::Vault, |root| ExportScope::Subtree { root });
-                let check = match app
-                    .call(&ExportCheck {
-                        scope: scope.clone(),
-                    })
-                    .await
-                {
-                    Ok(check) => check,
-                    Err(error) => return app.toasts.error(&error),
+                let call = ExportCheck {
+                    scope: scope.clone(),
                 };
-                let write = Write {
-                    path,
-                    scope,
-                    pins: check.pins,
-                };
-                let released = waiting
-                    .export
-                    .try_update(|g| g.checked(write, check_warning(check)))
-                    .flatten();
-                match released {
-                    Some(released) => write_files(app, released),
-                    None => waiting.open.set(true),
+                let check = app.call(&call).await;
+                match waiting.answered(path, scope, check) {
+                    Ok(Some(write)) => write_files(app, write),
+                    Ok(None) => {},
+                    Err(error) => app.toasts.error(&error),
                 }
             },
             Ask::Import(parent) => {
