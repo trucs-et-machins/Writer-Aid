@@ -26,7 +26,10 @@ pub(super) fn conclude(
             inner.sync.problem = None;
             inner.sync.last_success = Some(manager.clock.now());
             inner.sync.failed_files.clone_from(&report.failed);
-            mark_synced(inner, synced_writes(report, pending_at_start));
+            let synced = synced_writes(report, pending_at_start);
+            mark_synced(inner, synced);
+            let left = pending_at_start.saturating_sub(synced);
+            inner.sync.images_waiting = images_beyond(report, left);
             if report.header_changed {
                 changed = refresh_header(manager, inner);
             }
@@ -62,14 +65,25 @@ fn brought_every_page(report: &SyncReport) -> bool {
 
 /// How many of the writes pending at the start of the round it took care of.
 ///
-/// All of them when nothing was left for later; otherwise only one per file sent, since
-/// a skipped file still holds a write (several writes to one file make one upload).
+/// All of them when nothing was left for later but images the place refused, which
+/// [`images_beyond`] counts from then on; otherwise only one per file sent, since a skipped
+/// file still holds a write (several writes to one file make one upload).
 pub(super) fn synced_writes(report: &SyncReport, pending_at_start: u32) -> u32 {
-    if report.skipped.is_empty() {
+    let refused =
+        |path: &String| report.failed.contains(path) && report.unsent_blobs.contains(path);
+    if report.skipped.iter().all(refused) {
         return pending_at_start;
     }
     let sent = report.uploaded.len();
     pending_at_start.min(u32::try_from(sent).unwrap_or(u32::MAX))
+}
+
+/// How many images still to be uploaded are not among the `left` writes that stay counted: an
+/// image left for later may still hold its own write, and none is counted twice.
+pub(super) fn images_beyond(report: &SyncReport, left: u32) -> u32 {
+    u32::try_from(report.unsent_blobs.len())
+        .unwrap_or(u32::MAX)
+        .saturating_sub(left)
 }
 
 /// Forgets `count` uploaded writes, wherever they are counted now.
@@ -103,7 +117,7 @@ fn refresh_header(manager: &SessionManager, inner: &mut Inner) -> bool {
         },
         Err(err) => {
             log::warn!("the synced vault header does not fit the open vault ({err}): locking");
-            lock_inner(inner);
+            lock_inner(inner, &manager.paths);
         },
     }
     true
@@ -148,7 +162,7 @@ pub(crate) fn failed_phase(err: &AppError) -> SyncPhase {
 mod tests {
     use wa_sync::SyncReport;
 
-    use super::synced_writes;
+    use super::{images_beyond, synced_writes};
 
     #[test]
     fn only_what_was_sent_counts_when_files_were_left_for_later() {
@@ -189,5 +203,38 @@ mod tests {
             0,
             "nothing uploaded takes nothing off"
         );
+    }
+
+    #[test]
+    fn a_refused_picture_leaves_the_writes_and_counts_once_as_an_image() {
+        let blob = "blobs/a.wa".to_owned();
+        let page = "pages/b.wa".to_owned();
+        let refused = SyncReport {
+            uploaded: vec!["attachments/a.wa".to_owned()],
+            skipped: vec![blob.clone()],
+            failed: vec![blob.clone()],
+            unsent_blobs: vec![blob.clone()],
+            ..SyncReport::default()
+        };
+        assert_eq!(synced_writes(&refused, 5), 5, "no write waits for it");
+        assert_eq!(images_beyond(&refused, 0), 1, "the image does");
+        let with_page = SyncReport {
+            skipped: vec![blob.clone(), page.clone()],
+            failed: vec![blob.clone(), page],
+            ..refused
+        };
+        assert_eq!(synced_writes(&with_page, 3), 1, "a page still waits");
+        let delayed = SyncReport {
+            skipped: vec![blob.clone()],
+            unsent_blobs: vec![blob],
+            ..SyncReport::default()
+        };
+        assert_eq!(
+            synced_writes(&delayed, 1),
+            0,
+            "not reached: its write stays"
+        );
+        assert_eq!(images_beyond(&delayed, 1), 0, "and is not counted twice");
+        assert_eq!(images_beyond(&delayed, 0), 1, "after a restart no write is");
     }
 }

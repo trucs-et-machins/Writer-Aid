@@ -6,6 +6,7 @@
 pub mod dialog;
 pub mod flow;
 pub mod preview;
+pub mod progress;
 pub mod step;
 pub mod words;
 
@@ -19,7 +20,7 @@ use wa_domain::ImageId;
 
 use self::step::Step;
 use super::state::{Loaded, MapState};
-use crate::state::AppState;
+use crate::state::{AppState, PictureHeard, use_picture_heard};
 
 pub use dialog::ImportDialog;
 
@@ -53,6 +54,8 @@ pub struct Hold {
     pub token: Option<String>,
     /// The picture imported and not set on the map yet.
     pub pending: Option<ImageId>,
+    /// The token of the pick being imported: only its progress is shown.
+    pub importing: Option<String>,
 }
 
 /// The picture the map shows, once it is read.
@@ -84,6 +87,7 @@ impl ImportFlow {
 
     /// Shows a preview step once the map is read, so its change starts from the map's picture.
     fn preview_when_read(self, step: Step) {
+        let PictureHeard(heard) = use_picture_heard();
         Effect::new(move |opened: Option<bool>| {
             if opened == Some(true) {
                 return true;
@@ -96,6 +100,10 @@ impl ImportFlow {
                 self.set_base(current_picture(self.state()));
                 if matches!(step, Step::Older(_)) {
                     self.hold_token(preview::PREVIEW_TOKEN.to_owned());
+                }
+                if let Some(progress) = preview::asked_progress() {
+                    progress::expect(self, progress.token.clone());
+                    heard.set(Some(progress));
                 }
                 self.show(step.clone());
             }
@@ -193,8 +201,10 @@ impl ImportFlow {
 
     /// Drops what the flow holds and makes every reply still on its way stale.
     pub fn cancel(self) {
-        self.hold
-            .update_value(|hold| hold.generation = hold.generation.wrapping_add(1));
+        self.hold.update_value(|hold| {
+            hold.generation = hold.generation.wrapping_add(1);
+            hold.importing = None;
+        });
         if self.take_token().is_some() {
             drop_pick(self.app());
         }

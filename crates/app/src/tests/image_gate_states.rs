@@ -21,9 +21,9 @@ fn a_device_listed_during_cleaning_does_not_lose_the_picture() {
             token,
             anyway: false,
         },
-        |raw| {
+        |raw, report| {
             old_device(&device, "Late desk", Some("0.6.1"));
-            prepare(raw)
+            prepare(raw, report)
         },
     )
     .expect("the check ran before the picture was taken");

@@ -12,6 +12,7 @@ use wa_vault::{Profile, Vault};
 
 use super::unlocked::on_vault;
 use super::{Event, Inner, Session, SessionManager, import_folder, manuscript, reply, vault};
+use crate::attachments;
 use crate::error::AppError;
 use crate::export;
 use crate::files;
@@ -116,7 +117,7 @@ fn idle(manager: &SessionManager, may_sync: bool) {
         sync::expire_login(&mut inner, now);
         let overdue = super::obey::overdue(&inner, now);
         (
-            !overdue && expired(&mut inner, now) && vault::lock_inner(&mut inner),
+            !overdue && expired(&mut inner, now) && vault::lock_inner(&mut inner, &manager.paths),
             overdue,
         )
     };
@@ -136,6 +137,7 @@ pub(crate) fn workspace_call(
 ) -> Result<Value, ApiError> {
     let now = manager.clock.now();
     on_vault(&mut manager.lock(), now, |open| {
+        attachments::calls::before(open, request);
         open.workspace.handle(request, now)
     })
 }

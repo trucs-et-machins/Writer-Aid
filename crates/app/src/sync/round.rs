@@ -112,7 +112,7 @@ fn prepare(manager: &SessionManager) -> Option<Job> {
     if let Some(open) = inner.session.unlocked_mut() {
         open.purges.arm();
     }
-    let pending = pending(inner);
+    let pending = writes_waiting(inner);
     Some(Job {
         remote,
         pending,
@@ -229,8 +229,9 @@ fn look_for_rekey(manager: &SessionManager, remote: &mut dyn Remote, others: boo
     }
 }
 
-/// Writes not uploaded yet, wherever they are counted now.
-fn pending(inner: &mut Inner) -> u32 {
+/// Writes not uploaded yet, wherever they are counted now. An image the place refused is not
+/// one of them ([`SyncInfo::images_waiting`](super::SyncInfo)).
+pub(crate) fn writes_waiting(inner: &mut Inner) -> u32 {
     match inner.session.unlocked_mut() {
         Some(open) => open.workspace.store().pending(),
         None => inner.sync.pending_locked,

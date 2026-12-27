@@ -9,7 +9,7 @@ use wa_api::{
 };
 
 use super::step::{Step, of_error};
-use super::{ImportFlow, current_picture, discard, words};
+use super::{ImportFlow, current_picture, discard, progress, words};
 use crate::screens::page::changes;
 
 /// Opens the native picker; a pick goes on to the import at once. A second press does nothing.
@@ -48,6 +48,7 @@ pub fn go_anyway(flow: ImportFlow) {
 /// Takes the pick and cleans it. `anyway` goes on past the older-devices question.
 pub fn import_picked(flow: ImportFlow, token: String, anyway: bool) {
     let mine = flow.stamp();
+    progress::expect(flow, token.clone());
     flow.show(Step::Preparing);
     spawn_local(async move {
         let reply = flow

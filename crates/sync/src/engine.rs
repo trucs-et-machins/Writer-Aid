@@ -47,6 +47,8 @@ mod race_tests;
 mod shadow_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod unsent_tests;
 
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -76,6 +78,10 @@ pub struct SyncReport {
     pub header_changed: bool,
     /// Could not be read or written on one side; left as they are, and also in `skipped`.
     pub failed: Vec<String>,
+    /// Image blobs of this device still to be uploaded when the round ended, refused (then
+    /// also in `failed`) or not reached; all are in `skipped`. Blobs that are damaged on the
+    /// remote or cannot be read here are not among them.
+    pub unsent_blobs: Vec<String>,
 }
 
 impl SyncReport {

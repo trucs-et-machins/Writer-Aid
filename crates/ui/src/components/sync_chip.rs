@@ -54,6 +54,15 @@ pub fn last_synced(status: Option<&SyncStatus>) -> Option<String> {
     Some(format!("Synced {}", clock::ago(clock::now(), then)))
 }
 
+/// The tooltip of a sync button: when the last sync finished, or what waits, if anything does.
+pub fn sync_tip(status: Option<&SyncStatus>) -> String {
+    let look = SyncLook::of(status);
+    if look.variant == "pending" {
+        return look.label;
+    }
+    last_synced(status).unwrap_or(look.label)
+}
+
 /// The chip, linking to the sync screen. `compact` shows only the icon (for the rail).
 #[component]
 pub fn SyncChip(
@@ -63,11 +72,7 @@ pub fn SyncChip(
 ) -> impl IntoView {
     let app = use_app();
     let look = Memo::new(move |_| app.sync.with(|status| SyncLook::of(status.as_ref())));
-    let tip = move || {
-        app.sync
-            .with(|status| last_synced(status.as_ref()))
-            .unwrap_or_else(|| look.get().label)
-    };
+    let tip = move || app.sync.with(|status| sync_tip(status.as_ref()));
     let class = move || {
         let size = if compact { " wa-sync--compact" } else { "" };
         format!("wa-sync wa-sync--{}{size}", look.get().variant)
@@ -84,7 +89,7 @@ pub fn SyncChip(
 mod tests {
     use wa_api::{RemoteKind, SyncPhase, SyncStatus};
 
-    use super::SyncLook;
+    use super::{SyncLook, sync_tip};
 
     fn status(phase: SyncPhase, pending: u32, conflicts: u32) -> SyncStatus {
         SyncStatus {
@@ -98,6 +103,17 @@ mod tests {
             failed_files: Vec::new(),
             app_key: None,
         }
+    }
+
+    #[test]
+    fn a_waiting_image_is_never_shown_as_synced() {
+        let mut waiting = status(SyncPhase::Idle, 1, 0);
+        waiting.failed_files = vec!["blobs/0123456789abcdefghjkmnpqrs.wa".to_owned()];
+        waiting.last_success = Some(wa_domain::Timestamp::from_millis(1));
+        let look = SyncLook::of(Some(&waiting));
+        assert_eq!((look.variant, look.icon), ("pending", "sync"));
+        assert_eq!(look.label, "1 change waiting");
+        assert_eq!(sync_tip(Some(&waiting)), "1 change waiting", "the tooltip");
     }
 
     #[test]

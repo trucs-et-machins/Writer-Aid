@@ -24,7 +24,7 @@ mod lost;
 pub(crate) mod pins;
 mod versions;
 
-pub(crate) use lost::{losing_base, stash_lost};
+pub(crate) use lost::{losing_base, stash_open};
 use versions::{carry_copy, carry_pages};
 pub(crate) use versions::{kept_object, listed};
 

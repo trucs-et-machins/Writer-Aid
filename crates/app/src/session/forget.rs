@@ -57,7 +57,7 @@ pub(crate) fn forget(
     }
     let aside = aside_name(manager.paths.root(), FORMAT_DIR)?;
     let followed = aside_name(manager.paths.root(), FORMAT3_DIR)?;
-    lock_inner(&mut manager.lock());
+    lock_inner(&mut manager.lock(), &manager.paths);
     let followed_format = manager.paths.of(Format::V3).format();
     set_both_aside((&followed_format, &followed), (&root, &aside))?;
     sweep(manager.paths.root());

@@ -220,7 +220,7 @@ fn a_new_pick_replaces_the_picture_held_before() {
 
 #[test]
 fn a_picture_that_is_not_a_picture_is_refused_with_its_reason() {
-    let refused = prepare(Zeroizing::new(b"not a picture at all".to_vec()));
+    let refused = prepare(Zeroizing::new(b"not a picture at all".to_vec()), &|_| {});
     assert!(
         matches!(refused, Err(ApiError::Picture(_))),
         "a picture refusal"

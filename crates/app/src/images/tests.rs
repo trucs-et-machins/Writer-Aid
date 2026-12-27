@@ -1,5 +1,6 @@
 use super::decode::decode;
-use super::{Channels, MAX_INPUT_BYTES, Refusal};
+use super::{Channels, CleanImage, MAX_INPUT_BYTES, Refusal};
+use zeroize::Zeroizing;
 
 mod bombs;
 mod build;
@@ -9,7 +10,9 @@ mod clean_meta;
 mod clean_orient;
 mod clean_output;
 mod clean_peak;
+mod clean_photo;
 mod clean_profile;
+mod clean_progress;
 mod clean_resize;
 mod deflate;
 mod fixtures_jpeg;
@@ -21,6 +24,11 @@ mod png_samples;
 mod webp_cases;
 use build::*;
 use fixtures_png_webp::INTERLACED_RGBA;
+
+/// Cleans a picture whose progress nobody hears.
+fn ingest(bytes: impl Into<Zeroizing<Vec<u8>>>) -> Result<CleanImage, Refusal> {
+    super::ingest(bytes, &|_percent| {})
+}
 
 #[test]
 fn accepts_small_png_jpeg_and_webp() {

@@ -169,8 +169,8 @@ fn an_image_set_aside_by_a_lost_race_is_carried_from_kept() {
     let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let (ours, id) = old_with_image(a.path());
     let older = vault_in(b.path(), "older");
-    let failed = stash(&ours, &older, &b.path().join("kept"));
-    assert_eq!(failed, 0);
+    let left = stash(&ours, &older, &b.path().join("kept"), |_name| false).unwrap();
+    assert!(left.is_empty());
     let winner_dir = tempfile::tempdir().unwrap();
     let winner = vault_in(winner_dir.path(), "winner");
     let carried = carry(

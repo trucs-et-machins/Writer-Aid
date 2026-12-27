@@ -62,19 +62,10 @@ pub(crate) fn stop_if_lost(
     if !outrun(paths, remote)? {
         return Ok(());
     }
-    stash(paths, held);
-    Err(AppError::invalid(crate::rekey::LOST))
-}
-
-/// After [`outrun`], while the vault is open: what it wrote is set aside for the winner.
-fn stash(paths: &Paths, held: &Held<'_>) {
-    let mut slot = held.borrow_mut();
-    let Some(open) = slot.as_mut().and_then(|inner| inner.session.unlocked_mut()) else {
-        return;
-    };
-    if let Err(err) = crate::session::follow::stash_lost(paths, open.vault()) {
-        log::warn!("what this generation wrote could not be set aside yet: {err}");
+    if let Some(inner) = held.borrow_mut().as_mut() {
+        crate::session::follow::stash_open(inner, paths);
     }
+    Err(AppError::invalid(crate::rekey::LOST))
 }
 
 /// Whether the staged `winner` follows another line than the vault `ours`: it holds no key

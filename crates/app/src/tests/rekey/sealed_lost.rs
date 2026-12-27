@@ -18,10 +18,17 @@ use super::{NEW, relock, sync};
 use crate::paths::Slot;
 
 /// The passphrase of the laptop's own, losing re-key.
-const MINE: &str = "the laptop's own synthetic passphrase";
+pub(super) const MINE: &str = "the laptop's own synthetic passphrase";
 
 /// A laptop whose re-key lost to the phone's, which it knows; locked.
 fn loser(cloud: &Cloud) -> (Device, Device) {
+    let (laptop, phone) = lost(cloud);
+    lock(&laptop);
+    (laptop, phone)
+}
+
+/// [`loser`], with the laptop still open on its losing generation.
+pub(super) fn lost(cloud: &Cloud) -> (Device, Device) {
     let (laptop, phone) = rekeyed_once(cloud);
     let first = cloud.raw()[FIRST].clone();
     start_again(&phone).unwrap();
@@ -37,7 +44,6 @@ fn loser(cloud: &Cloud) -> (Device, Device) {
     sync(&laptop, cloud);
     cloud.store_raw(FIRST, &winner);
     sync(&laptop, cloud);
-    lock(&laptop);
     (laptop, phone)
 }
 

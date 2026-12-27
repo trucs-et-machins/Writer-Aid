@@ -4,9 +4,10 @@
 use std::fs::{self, File};
 use std::path::Path;
 
-use super::listing::collect;
+use super::listing::{Found, collect};
 use crate::error::SyncError;
-use crate::{Expect, FolderRemote, Remote as _, RemoteEntry};
+use crate::local::blob_cache::BlobCache;
+use crate::{Expect, FolderRemote, Remote as _};
 
 const ID: &str = "0123456789abcdefghjkmnpqrs";
 
@@ -66,10 +67,12 @@ fn a_listing_names_an_oversized_blob_and_lists_the_rest() {
     let long = format!("{ID}.wa");
     oversized(&folder.join(&long));
     wa_vault::fsx::write_atomic(&folder.join("0123456789abcdefghjkmnpqrt.wa"), b"small").unwrap();
-    let mut out: Vec<RemoteEntry> = Vec::new();
+    let known = BlobCache::default();
+    let mut out = Found::new(&known, None);
     collect(&folder, "v2/blobs/", &mut out).unwrap();
     let flagged = |name: &str| {
-        out.iter()
+        out.entries
+            .iter()
             .find(|entry| entry.path == format!("v2/blobs/{name}"))
             .map(|entry| entry.unreadable)
     };

@@ -42,7 +42,7 @@ conflict files of such a file, and a version whose copy cannot be checked, wait.
 **Crash safety:** the base is saved after every step. Copies are fsynced before
 replacements, and their presence is checked afresh each round.
 
-Image blobs ([ADR 0027](../adr/0027-encrypted-images.md)) go last in a round. One the remote refuses waits, named in `failed`, while the rest go on; the rules are in the [sync crate guide](../../crates/sync/AGENTS.md).
+Image blobs ([ADR 0027](../adr/0027-encrypted-images.md)) go last in a round. One the remote refuses waits, named in `failed`, while the rest go on. Those of ours still to be uploaded are in `unsent_blobs`; the app shows them as pending (`images_waiting`, counted from file names before the first round). The rules are in the [sync crate guide](../../crates/sync/AGENTS.md).
 
 ## Decision table (`engine/plan.rs`)
 
@@ -118,7 +118,7 @@ the only remote files ever deleted, once the remote holds their content elsewher
 
 | Remote | Revision | Conditional writes | Use |
 |---|---|---|---|
-| `FolderRemote` | SHA-256 of the content | checked just before writing; a missing root is never created; lists only `v2/`, `v3/` and their layout folders (each generation's `vault.json` too); at the root it only looks for other formats' headers (never read, no link followed; one it cannot look at counts as there) | Syncthing, Dropbox-desktop folder |
+| `FolderRemote` | SHA-256 of the content; a listing re-reads an image blob only if its file changed (length, inode, times) or a day passed, on Windows always (std has no change time or file id) | checked just before writing; a missing root is never created; lists only `v2/`, `v3/` and their layout folders (each generation's `vault.json` too); at the root it only looks for other formats' headers (never read, no link followed; one it cannot look at counts as there) | Syncthing, Dropbox-desktop folder |
 | `MemoryRemote` | counter, new on every write | exact | tests here and in other crates; `Fault` injection |
 | `DropboxRemote` | Dropbox `rev` | `files/upload` `add` or `update(rev)`, `strict_conflict`; `delete_v2` `parent_rev` | Dropbox App folder over HTTPS |
 

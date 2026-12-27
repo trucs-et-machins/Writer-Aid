@@ -2419,7 +2419,7 @@ route = "/settings?backup=older&section=export"
 theme = "dark"
 viewport = "desktop"
 
-# Pictures on maps (milestone C): `?import=ask|busy|gone|older|failed|<refusal>` opens that state of
+# Pictures on maps (milestone C): `?import=ask|busy|progress|gone|older|failed|<refusal>` opens that state of
 # the add-a-picture dialog (refusals: toobig, notapicture, svg, animated, cmyk, toolarge, transparent,
 # unreadable); the empty map is `marsh_map`, `?picture=removed` shows the removed note with its button.
 
@@ -2492,6 +2492,30 @@ viewport = "phone"
 [[shot]]
 name = "mappic-busy-dark-desktop"
 route = "/map/demo:harbour_map?import=busy"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "mappic-progress-light-phone"
+route = "/map/demo:harbour_map?import=progress"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "mappic-progress-light-desktop"
+route = "/map/demo:harbour_map?import=progress"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "mappic-progress-dark-phone"
+route = "/map/demo:harbour_map?import=progress"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "mappic-progress-dark-desktop"
+route = "/map/demo:harbour_map?import=progress"
 theme = "dark"
 viewport = "desktop"
 

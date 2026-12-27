@@ -1,6 +1,7 @@
 //! Listing a folder place: this format's files, every key generation in `v3/`, and the
 //! headers of other formats, looked for and never read.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -8,16 +9,75 @@ use std::path::Path;
 use crate::encode::content_hash;
 use crate::error::SyncError;
 use crate::layout;
+use crate::local::blob_cache::{self, BlobCache, Stamp};
 use crate::remote::RemoteEntry;
 use crate::versioned::{FORMAT3_DIR, other_folder};
 
+/// What one listing found, and the blob hashes it may reuse.
+#[derive(Debug)]
+pub(super) struct Found<'a> {
+    /// Every file listed so far.
+    pub(super) entries: Vec<RemoteEntry>,
+    /// The stamps of every blob seen; they replace `known`, so a file that is gone is dropped.
+    pub(super) blobs: BTreeMap<String, Stamp>,
+    /// How many blob files were read.
+    pub(super) blob_reads: usize,
+    known: &'a BlobCache,
+    now: Option<i64>,
+}
+
+impl<'a> Found<'a> {
+    /// Nothing yet; blobs are hashed through `known` when the clock says `now`.
+    pub(super) const fn new(known: &'a BlobCache, now: Option<i64>) -> Self {
+        Self {
+            entries: Vec::new(),
+            blobs: BTreeMap::new(),
+            blob_reads: 0,
+            known,
+            now,
+        }
+    }
+
+    /// Lists the file at `path`: one that cannot be read as unreadable, a missing one not.
+    fn take(&mut self, file: &Path, path: String) {
+        let hashed = if layout::is_blob(&path) {
+            self.blob(file, &path)
+        } else {
+            layout::read_checked(file, &path).map(|read| {
+                read.map(|bytes| {
+                    let size = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+                    (content_hash(&bytes), size)
+                })
+            })
+        };
+        match hashed {
+            Ok(Some((rev, size))) => self.entries.push(RemoteEntry {
+                path,
+                rev,
+                size,
+                unreadable: false,
+            }),
+            Ok(None) => {},
+            Err(_) => self.entries.push(RemoteEntry::unreadable(path)),
+        }
+    }
+
+    /// The hash and size of a blob, read only when its file may have changed.
+    fn blob(&mut self, file: &Path, path: &str) -> Result<Option<(String, u64)>, SyncError> {
+        let Some(hashed) = blob_cache::hash_at(file, path, self.known, self.now)? else {
+            return Ok(None);
+        };
+        self.blob_reads += usize::from(hashed.read);
+        if let Some(stamp) = hashed.stamp {
+            self.blobs.insert(path.to_owned(), stamp);
+        }
+        Ok(Some((hashed.hash, hashed.len)))
+    }
+}
+
 /// Lists the files of `folder`. One that cannot be read is listed as unreadable; a symbolic
 /// link, or a `folder` that is one, is skipped.
-pub(super) fn collect(
-    folder: &Path,
-    prefix: &str,
-    out: &mut Vec<RemoteEntry>,
-) -> Result<(), SyncError> {
+pub(super) fn collect(folder: &Path, prefix: &str, out: &mut Found<'_>) -> Result<(), SyncError> {
     if crate::local::is_link(folder) {
         return Ok(());
     }
@@ -37,26 +97,13 @@ pub(super) fn collect(
             continue;
         }
         let path = format!("{prefix}{name}");
-        let read = is_dir
-            .map_err(|err| SyncError::io(&entry.path(), err))
-            .and_then(|_| layout::read_checked(&entry.path(), &path));
-        listed(read, path, out);
+        if is_dir.is_err() {
+            out.entries.push(RemoteEntry::unreadable(path));
+        } else {
+            out.take(&entry.path(), path);
+        }
     }
     Ok(())
-}
-
-/// Lists the file at `path` read as `read`: one that cannot be read as unreadable.
-fn listed(read: Result<Option<Vec<u8>>, SyncError>, path: String, out: &mut Vec<RemoteEntry>) {
-    match read {
-        Ok(Some(bytes)) => out.push(RemoteEntry {
-            path,
-            rev: content_hash(&bytes),
-            size: u64::try_from(bytes.len()).unwrap_or(u64::MAX),
-            unreadable: false,
-        }),
-        Ok(None) => {},
-        Err(_) => out.push(RemoteEntry::unreadable(path)),
-    }
 }
 
 /// Whether `file` may be a file, without following a link to one. Only a missing file
@@ -73,7 +120,7 @@ fn plain_file(file: &Path) -> bool {
 
 /// Format 3: `v3/vault.json`, and of every key generation in `v3/` its `vault.json` and
 /// layout folders.
-pub(super) fn generations(folder: &Path, out: &mut Vec<RemoteEntry>) -> Result<(), SyncError> {
+pub(super) fn generations(folder: &Path, out: &mut Found<'_>) -> Result<(), SyncError> {
     let prefix = format!("{FORMAT3_DIR}/");
     collect(folder, &prefix, out)?;
     let entries = match fs::read_dir(folder) {
@@ -93,7 +140,7 @@ pub(super) fn generations(folder: &Path, out: &mut Vec<RemoteEntry>) -> Result<(
         let header = entry.path().join(layout::HEADER);
         if plain_file(&header) {
             let path = format!("{prefix}{name}/{}", layout::HEADER);
-            listed(layout::read_checked(&header, &path), path, out);
+            out.take(&header, path);
         }
         for dir in layout::DIRS {
             let inside = entry.path().join(dir);
