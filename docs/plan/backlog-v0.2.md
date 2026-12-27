@@ -17,7 +17,7 @@
 | WB-13 | ✓ French typography: « », non-breaking spaces before ; : ! ? | Writing in French some days |  |
 | WB-14 | ✓ Purging a page also deletes its snapshots (needs a `Store` delete for snapshots) | No leftovers after a purge |  |
 | WB-20 | ✓ Settings › Security › Change passphrase, with a re-key and new words; device list and **Lock other devices**; every device follows a re-key ([ADR 0020](../adr/0020-passphrase-change-and-rekey.md)). Real passphrase change: the old passphrase stops working on every device after sync. Today, after a 24-word recovery, the old one may still open the vault | Shut out someone who knows the old passphrase |  |
-| WB-21 | Dropbox fake server fidelity: case-insensitive paths, empty folder answering 200, cursor reset, paging duplicates, `Retry-After` | Tests catch what the real server does | M |
+| WB-21 | ✓ Dropbox fake server fidelity: case-insensitive paths, empty folder answering 200, cursor reset, paging duplicates, `Retry-After` ([what it imitates](../architecture/dropbox.md)) | Tests catch what the real server does | M |
 | WB-22 | ✓ `get_metadata` errors such as `restricted_content` can hide another format's header; treat them as unreadable, not absent | Never miss a newer format |  |
 | WB-23 | ✓ Fixture gate: one `git log --raw -z` for all of history and one `git hash-object` per fixture (1.42 s to 0.21 s at 60 commits) | Fast CI as history grows |  |
 | WB-24 | ✓ Plain-text backup: export (vault, part, pages) with full metadata and snapshots, import as new pages, export format 1 with golden fixtures ([ADR 0015](../adr/0015-plaintext-backup-format.md)). Android: needs folder access (SAF) | An escape hatch if the vault cannot be opened |  |

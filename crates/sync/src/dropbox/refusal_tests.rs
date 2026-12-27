@@ -22,9 +22,7 @@ const OTHER_HEADER: &str = "/v4/vault.json";
 /// metadata of `v4/vault.json` with the error `refusal` (none: it is simply looked at).
 fn other_format_noticed(stored: &str, refusal: Option<&str>) -> bool {
     let fake = Fake::new();
-    fake.server()
-        .files
-        .insert(stored.to_owned(), (b"x".to_vec(), "r0".to_owned()));
+    fake.server().store(stored, b"x", "r0");
     if let Some(summary) = refusal {
         fake.server()
             .refusals

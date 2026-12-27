@@ -37,7 +37,7 @@ flowchart LR
 | `versioned.rs` | `Versioned`, `FORMAT_DIR`: the place seen through this format's folder `v2/`; `other_folder`/`other_header`: the one rule for other formats |
 | `folder.rs`, `folder/listing.rs`, `memory.rs` | Folder remote (SHA-256 revisions; listing `v2/`, `v3/` with each generation's `vault.json`, other formats' headers); in-memory remote with `Fault` injection |
 | `http.rs` | `Http` trait, `HttpResponse`, `UreqHttp` (HTTPS only, timeouts, no gzip) |
-| `dropbox.rs`, `dropbox/` | Dropbox remote, API shapes, PKCE sign-in, wiped and redacted tokens; `fake/` server for tests |
+| `dropbox.rs`, `dropbox/` | [Dropbox remote](../../docs/architecture/dropbox.md), API shapes, PKCE sign-in, wiped and redacted tokens; `listed.rs` follows a listing that changes while it is read; `pace.rs` keeps to `Retry-After`; `fake/` server for tests |
 | `testkit.rs` | Test-only: recording sink, replica helper, the shared remote contract |
 
 ## Invariants
@@ -89,7 +89,10 @@ flowchart LR
 - `SyncState` is saved with `write_atomic` after every completed step.
 - Errors carry paths and short reasons only, never bodies or tokens. Tokens are wiped on drop
   and print as `<redacted>`; `HttpResponse` debug shows sizes, not bodies.
-- Tests never touch the network or a real Dropbox: `dropbox/fake.rs` answers in-process.
+- `Remote::list` names each path once. A listing cut short (a reset cursor) is an error or
+  begins again, never a shorter listing.
+- Tests never touch the network or a real Dropbox: `dropbox/fake.rs` answers in-process. What
+  it imitates, and on what evidence: [the Dropbox remote](../../docs/architecture/dropbox.md).
 
 ## Tests
 

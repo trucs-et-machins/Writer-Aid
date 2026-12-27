@@ -25,6 +25,7 @@ flowchart LR
 | Architecture | [pictures](architecture/pictures.md) | Cleaning a picked picture before it is kept: orientation, shrink, profile, output, timing |
 | Architecture | [links and ranks](architecture/links-and-ranks.md) | Links between pages, the order rule |
 | Architecture | [sync](architecture/sync.md) | Engine, remotes, conflicts |
+| Architecture | [Dropbox remote](architecture/dropbox.md) | Requests, listings, rate limits, what the fake server imitates |
 | Security | [threat-model](security/threat-model.md) | What we defend, what we do not |
 | Decisions | [adr/](adr/) | ADRs 0001 to 0032 |
 | Research | [stack](research/2026-11-stack.md), [tooling](research/2026-11-tooling.md), [sync-crypto](research/2026-11-sync-crypto.md), [feature-debate](research/2026-11-feature-debate.md) | Evidence behind the ADRs |

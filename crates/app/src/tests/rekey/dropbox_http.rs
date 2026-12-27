@@ -1,6 +1,6 @@
-//! A Dropbox App folder behind the public `wa_sync::Http`: an in-memory map of files, with
-//! the endpoints the place uses. Listings come in pages of `page` entries, so the
-//! continuation is exercised. Paths and JSON shapes follow the public Dropbox API.
+//! A Dropbox App folder behind the public `wa_sync::Http`, in memory. Listings come in pages
+//! of `page` entries, and each later page repeats the last entry of the one before. A folder
+//! that lost its files still lists, as empty. Paths and JSON shapes follow the public Dropbox API.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -26,6 +26,8 @@ struct State {
     page: usize,
     /// Files by Dropbox path (`/v3/…`, lowercase): bytes and revision.
     files: BTreeMap<String, (Vec<u8>, String)>,
+    /// Every folder that ever held a file.
+    folders: BTreeSet<String>,
     /// Listings still being paged: cursor, then the entries and the next index.
     cursors: BTreeMap<String, (Vec<Value>, usize)>,
     revs: u64,
@@ -43,11 +45,7 @@ impl FakeDropbox {
 
     /// Stores a file at a place path, as the place keeps it (`v3/vault.json`).
     pub(super) fn store(&self, path: &str, bytes: &[u8]) {
-        let mut state = self.lock();
-        let rev = state.next_rev();
-        state
-            .files
-            .insert(format!("/{path}"), (bytes.to_vec(), rev));
+        self.lock().write(format!("/{path}").to_lowercase(), bytes);
     }
 
     /// How many listing pages were asked for after the first one.
@@ -86,9 +84,17 @@ impl Http for FakeDropbox {
 }
 
 impl State {
-    fn next_rev(&mut self) -> String {
+    /// Writes a file and the folders above it; answers its revision.
+    fn write(&mut self, path: String, bytes: &[u8]) -> String {
         self.revs = self.revs.saturating_add(1);
-        format!("rev{}", self.revs)
+        let rev = format!("rev{}", self.revs);
+        let mut folder = path.as_str();
+        while let Some((above, _)) = folder.rsplit_once('/') {
+            self.folders.insert(above.to_owned());
+            folder = above;
+        }
+        self.files.insert(path, (bytes.to_vec(), rev.clone()));
+        rev
     }
 
     fn list(&mut self, body: &Value) -> HttpResponse {
@@ -104,9 +110,6 @@ impl State {
 
     fn next(&mut self, body: &Value) -> HttpResponse {
         let cursor = body["cursor"].as_str().unwrap_or_default().to_owned();
-        if !self.cursors.contains_key(&cursor) {
-            return not_found();
-        }
         self.continued = self.continued.saturating_add(1);
         self.page_of(&cursor)
     }
@@ -115,10 +118,10 @@ impl State {
     fn page_of(&mut self, cursor: &str) -> HttpResponse {
         let page = self.page.max(1);
         let Some((entries, at)) = self.cursors.get_mut(cursor) else {
-            return not_found();
+            return refused("reset/");
         };
         let end = at.saturating_add(page).min(entries.len());
-        let shown: Vec<Value> = entries[*at..end].to_vec();
+        let shown: Vec<Value> = entries[at.saturating_sub(1)..end].to_vec();
         *at = end;
         let has_more = end < entries.len();
         reply(
@@ -134,12 +137,8 @@ impl State {
         } else {
             format!("{path}/")
         };
-        let members: Vec<&String> = self
-            .files
-            .keys()
-            .filter(|key| key.starts_with(&prefix))
-            .collect();
-        if members.is_empty() && !path.is_empty() {
+        let members = self.files.keys().filter(|key| key.starts_with(&prefix));
+        if !path.is_empty() && !self.folders.contains(path) {
             return None;
         }
         let mut folders = BTreeSet::new();
@@ -199,8 +198,7 @@ impl State {
         if !allowed {
             return conflict();
         }
-        let rev = self.next_rev();
-        self.files.insert(path, (bytes.to_vec(), rev.clone()));
+        let rev = self.write(path, bytes);
         reply(200, &json!({"rev": rev}))
     }
 
@@ -239,10 +237,14 @@ fn reply(status: u16, body: &Value) -> HttpResponse {
     }
 }
 
+fn refused(why: &str) -> HttpResponse {
+    reply(409, &json!({"error_summary": why}))
+}
+
 fn not_found() -> HttpResponse {
-    reply(409, &json!({"error_summary": "path/not_found/"}))
+    refused("path/not_found/")
 }
 
 fn conflict() -> HttpResponse {
-    reply(409, &json!({"error_summary": "path/conflict/file/"}))
+    refused("path/conflict/file/")
 }

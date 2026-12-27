@@ -39,7 +39,8 @@ pub enum Expect {
 
 /// A storage backend holding one vault. Paths are vault-relative and `/`-separated.
 pub trait Remote {
-    /// Lists every file of the vault, including files the engine does not sync.
+    /// Lists every file of the vault, each path once, including files the engine does not
+    /// sync.
     ///
     /// # Errors
     /// `Offline`, `Auth`, `Protocol` or `Io`.

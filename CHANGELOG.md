@@ -30,6 +30,7 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 - A picture still waiting to be uploaded shows as waiting, also after a restart, instead of "Synced". One the sync place refuses no longer blocks a passphrase change.
 - A damaged picture whose file disappears shows as not here yet, and is checked again when it comes back.
 - Choosing a page in a sheet's page picker could stop the app's interface.
+- Dropbox: a listing that changes while it is read no longer stops a sync or "Remove the old folder", and the app waits as long as Dropbox asks when it limits requests.
 
 ### Changed
 

@@ -1,4 +1,7 @@
 //! An in-process stand-in for the Dropbox API, for contract tests.
+//!
+//! It follows Dropbox's published API specification (`files.stone` and `auth.stone` in
+//! `dropbox/dropbox-api-spec`). What that leaves open is listed in `docs/architecture/dropbox.md`.
 
 use std::cell::{RefCell, RefMut};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -7,10 +10,13 @@ use std::rc::Rc;
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 
+mod files;
 mod listing;
 
+pub(crate) use files::{Change, Stored};
+
 use super::api::{DELETE, DOWNLOAD, LIST, LIST_CONTINUE, METADATA, TOKEN, UPLOAD};
-use crate::encode::{base64url, header_json};
+use crate::encode::base64url;
 use crate::{Http, HttpResponse, SyncError};
 
 /// The app key every test client uses.
@@ -23,8 +29,11 @@ const PAGE_SIZE: usize = 2;
 /// What the fake server holds, and how it misbehaves.
 #[derive(Debug, Default)]
 pub(crate) struct Server {
-    /// Files by Dropbox path: content and revision.
-    pub(crate) files: BTreeMap<String, (Vec<u8>, String)>,
+    /// Files by lowercase Dropbox path.
+    pub(crate) files: BTreeMap<String, Stored>,
+    /// Folders by lowercase path, with the name they were created with. They stay when their
+    /// last file goes.
+    folders: BTreeMap<String, String>,
     /// Access tokens accepted; clear it to expire them all.
     pub(crate) access: BTreeSet<String>,
     /// The only refresh token accepted.
@@ -45,6 +54,15 @@ pub(crate) struct Server {
     pub(crate) probes: Vec<String>,
     /// Error summaries answered (409) for the metadata of these lowercase paths.
     pub(crate) refusals: BTreeMap<String, String>,
+    /// What others do while a listing is read: one change before each page after the first.
+    pub(crate) meanwhile: VecDeque<Change>,
+    /// How many more follow-up requests answer that the cursor is no longer valid.
+    pub(crate) resets: u32,
+    /// The seconds to wait that a 429 or 503 names.
+    pub(crate) retry_after: Option<u64>,
+    /// Listings being read, by cursor.
+    cursors: BTreeMap<String, listing::Paging>,
+    pages: u64,
     writes: u64,
 }
 
@@ -81,6 +99,18 @@ impl Http for Fake {
 }
 
 impl Server {
+    /// Stores a file at `rev`, replacing the one whose path differs only in case, and
+    /// creates the folders above it.
+    pub(crate) fn store(&mut self, path: &str, bytes: &[u8], rev: &str) {
+        files::store(self, path, bytes, rev);
+    }
+
+    /// Empties the App folder.
+    pub(crate) fn wipe(&mut self) {
+        self.files.clear();
+        self.folders.clear();
+    }
+
     fn answer(
         &mut self,
         url: &str,
@@ -93,7 +123,7 @@ impl Server {
         );
         self.requests.push((url.to_owned(), headers.clone()));
         if let Some(status) = self.statuses.pop_front() {
-            return reply(status, &json!({"error_summary": "too_many_requests/.."}));
+            return self.refusal(status);
         }
         if url == TOKEN {
             return self.token(body);
@@ -108,18 +138,23 @@ impl Server {
                 assert_eq!(content_type, Some("application/json"), "JSON endpoint");
                 let arg: Value = serde_json::from_slice(body).unwrap();
                 match url {
-                    DELETE => self.delete(&arg),
+                    DELETE => files::delete(self, &arg),
                     METADATA => listing::metadata(self, &arg),
-                    _ => listing::list(self, &arg),
+                    LIST => listing::list(self, &arg),
+                    _ => listing::proceed(self, &arg),
                 }
             },
             DOWNLOAD => {
                 assert_eq!(content_type, None, "downloads send no body");
-                self.download(&serde_json::from_str(&headers["dropbox-api-arg"]).unwrap())
+                files::download(
+                    self,
+                    &serde_json::from_str(&headers["dropbox-api-arg"]).unwrap(),
+                )
             },
             UPLOAD => {
                 assert_eq!(content_type, Some("application/octet-stream"), "raw upload");
-                self.upload(
+                files::upload(
+                    self,
                     &serde_json::from_str(&headers["dropbox-api-arg"]).unwrap(),
                     body,
                 )
@@ -128,64 +163,21 @@ impl Server {
         }
     }
 
-    fn download(&self, arg: &Value) -> HttpResponse {
-        let path = arg["path"].as_str().unwrap();
-        let Some((bytes, rev)) = self.files.get(path) else {
-            return reply(
-                409,
-                &json!({"error_summary": "path/not_found/..", "error": {".tag": "path"}}),
-            );
-        };
-        let meta = json!({"path_display": path, "rev": rev, "size": bytes.len()}).to_string();
-        let headers = BTreeMap::from([("dropbox-api-result".to_owned(), header_json(&meta))]);
-        HttpResponse {
-            status: 200,
-            headers,
-            body: bytes.clone(),
+    /// A planned refusal; a 429 or 503 says how long to wait, in its header and a 429 also in
+    /// its body.
+    fn refusal(&self, status: u16) -> HttpResponse {
+        let mut body = json!({"error_summary": "too_many_requests/.."});
+        let wait = self.retry_after.filter(|_| matches!(status, 429 | 503));
+        if let Some(seconds) = wait {
+            let reason = json!({".tag": "too_many_requests"});
+            body["error"] = json!({"reason": reason, "retry_after": seconds});
         }
-    }
-
-    fn upload(&mut self, arg: &Value, body: &[u8]) -> HttpResponse {
-        assert_eq!(arg["autorename"], false, "never autorename");
-        assert_eq!(arg["mute"], true, "no notifications");
-        assert_eq!(arg["strict_conflict"], true, "strict conflicts");
-        let path = arg["path"].as_str().unwrap().to_owned();
-        let current = self.files.get(&path).map(|(_, rev)| rev.as_str());
-        let allowed = match arg["mode"][".tag"].as_str().unwrap() {
-            "add" => current.is_none(),
-            "update" => current.is_some() && current == arg["mode"]["update"].as_str(),
-            other => panic!("unexpected mode {other}"),
-        };
-        if !allowed {
-            return reply(409, &json!({"error_summary": "path/conflict/file/.."}));
+        let mut response = reply(status, &body);
+        if let Some(seconds) = wait {
+            let header = ("retry-after".to_owned(), seconds.to_string());
+            response.headers.extend([header]);
         }
-        self.writes += 1;
-        let rev = format!("{:012x}", 0x5A00 + self.writes);
-        self.files
-            .insert(path.clone(), (body.to_vec(), rev.clone()));
-        reply(
-            200,
-            &json!({"path_display": path, "rev": rev, "size": body.len()}),
-        )
-    }
-
-    fn delete(&mut self, arg: &Value) -> HttpResponse {
-        let path = arg["path"].as_str().unwrap();
-        let current = self.files.get(path).map(|(_, rev)| rev.clone());
-        match current {
-            None => reply(409, &json!({"error_summary": "path_lookup/not_found/.."})),
-            Some(rev) if Some(rev.as_str()) != arg["parent_rev"].as_str() => reply(
-                409,
-                &json!({"error_summary": "path_write/conflict/file/.."}),
-            ),
-            Some(_) => {
-                self.files.remove(path);
-                reply(
-                    200,
-                    &json!({"metadata": {".tag": "file", "path_display": path}}),
-                )
-            },
-        }
+        response
     }
 
     fn token(&mut self, body: &[u8]) -> HttpResponse {
