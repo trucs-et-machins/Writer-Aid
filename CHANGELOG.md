@@ -32,7 +32,11 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 ### Changed
 
 - Adding a very large picture is faster on devices with several cores, and the dialog shows how far it is.
+<<<<<<< HEAD
 - Syncing with a folder no longer reads every unchanged picture again each time.
+=======
+- Syncing with a folder no longer reads every unchanged picture again each time (Linux and macOS).
+>>>>>>> origin/main
 - No more ready-made AppImage: it contains system libraries whose licences ask us to publish their source too. On a Linux without an RPM or DEB, [build your own](https://github.com/trucs-et-machins/Writer-Aid/blob/main/docs/guides/build-appimage.md) with one command.
 - Releases include the source of WiX, the tool that makes the Windows `.msi`, as its licence asks. Nobody needs it to install the app.
 - Long messages, such as the summary after an import, stay on screen long enough to read.

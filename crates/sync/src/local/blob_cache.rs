@@ -117,13 +117,20 @@ pub(crate) fn hash_at(
     cache: &BlobCache,
     now: Option<i64>,
 ) -> Result<Option<Hashed>, SyncError> {
+<<<<<<< HEAD
     let meta = match fs::metadata(file) {
+=======
+    let before = match fs::metadata(file) {
+>>>>>>> origin/main
         Ok(meta) => meta,
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(err) => return Err(SyncError::io(file, err)),
     };
     crate::layout::refuse_long_blob(file, path)?;
+<<<<<<< HEAD
     let before = fingerprint(file, &meta);
+=======
+>>>>>>> origin/main
     let cached = cache
         .get(path)
         .zip(now)
@@ -131,7 +138,11 @@ pub(crate) fn hash_at(
     if let Some((stamp, _)) = cached {
         return Ok(Some(Hashed {
             hash: stamp.hash.clone(),
+<<<<<<< HEAD
             len: stamp.fingerprint.len,
+=======
+            len: before.len(),
+>>>>>>> origin/main
             stamp: Some(stamp.clone()),
             read: false,
         }));

@@ -9,9 +9,16 @@ use wa_vault::fsx::{plain_name, remove_optional, write_existing, write_new};
 use crate::encode::content_hash;
 use crate::error::{RemoteError, SyncError};
 use crate::layout;
+<<<<<<< HEAD
 use crate::local::blob_cache::{BlobCache, DAY_NS, now_ns};
+=======
+use crate::local::blob_cache::{BlobCache, now_ns};
+>>>>>>> origin/main
 use crate::remote::{Expect, Remote, RemoteEntry};
 use crate::versioned::{FORMAT_DIR, FORMAT3_DIR};
+
+/// How long a listing may reuse the hash of a blob: a day.
+const BLOB_HASH_AGE_NS: i64 = 24 * 3_600 * 1_000_000_000;
 
 /// A [`Remote`] in a local folder. Revisions are SHA-256 content hashes.
 ///
@@ -25,7 +32,11 @@ use crate::versioned::{FORMAT_DIR, FORMAT3_DIR};
 /// [`SyncError::Vanished`], since it may be an unplugged drive.
 ///
 /// A listing reuses the hash of an image blob whose file is unchanged since an earlier one
+<<<<<<< HEAD
 /// (see `local::blob_cache`), for at most a day. The hashes live in this
+=======
+/// (see `local::blob_cache`; never on Windows), for at most a day. The hashes live in this
+>>>>>>> origin/main
 /// value only, and `get`, `put` and `delete` never use them.
 #[derive(Debug, Clone)]
 pub struct FolderRemote {
@@ -46,7 +57,11 @@ impl FolderRemote {
     /// Lists the place when the clock says `now`; also how many blob files were read.
     fn list_at(&mut self, now: Option<i64>) -> Result<(Vec<RemoteEntry>, usize), SyncError> {
         self.present()?;
+<<<<<<< HEAD
         self.blobs.forget_older(now, DAY_NS);
+=======
+        self.blobs.forget_older(now, BLOB_HASH_AGE_NS);
+>>>>>>> origin/main
         let mut found = Found::new(&self.blobs, now);
         let prefix = format!("{FORMAT_DIR}/");
         let folder = self.root.join(FORMAT_DIR);
@@ -176,6 +191,10 @@ impl Remote for FolderRemote {
 }
 
 #[cfg(test)]
+<<<<<<< HEAD
+=======
+#[cfg(unix)]
+>>>>>>> origin/main
 mod blob_hash_tests;
 #[cfg(test)]
 mod blob_tests;

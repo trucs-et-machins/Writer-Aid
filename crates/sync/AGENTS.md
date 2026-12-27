@@ -31,7 +31,10 @@ flowchart LR
 | `layout.rs` | Which paths sync (`DIRS`); mapping `*.sync-conflict-*` / `(conflicted copy)` names back |
 | `local.rs`, `state.rs` | Working-copy access; the persisted three-way base; `SyncState::unsent` (files not sent yet) |
 | `local/blob_cache.rs` | Blob hashes with their stamps: the working copy's in `<state file>.blobs` (never in `state.json`), a folder place's in memory |
+<<<<<<< HEAD
 | `local/fingerprint.rs` | What tells an unchanged file without reading it, per system |
+=======
+>>>>>>> origin/main
 | `http.rs`, `http/` | `Http::post_capped`: a reply over the cap is refused on `Content-Length`, and the read stops at it |
 | `remote.rs`, `error.rs` | `Remote`, `RemoteEntry`, `Expect`; `SyncError` (alias `RemoteError`, names files, never their folders) |
 | `versioned.rs` | `Versioned`, `FORMAT_DIR`: the place seen through this format's folder `v2/`; `other_folder`/`other_header`: the one rule for other formats |
@@ -72,7 +75,11 @@ flowchart LR
   Attachments are write-once: a live copy beats a `Gone` one on either side. A blob the sink
   calls `Gone` (emptied by a purge, PR 16) works the same way: the removal replaces a live copy
   with no copy kept; `same_image` answers `None` for a mixed pair, so the merge decides.
+<<<<<<< HEAD
 - **Blob hash cache**: a stored hash is reused only if length, inode, mtime and ctime match (`local/fingerprint.rs`), the hash was taken more than 2 s after the file's mtime (coarse-clock margin), and the hash time is not in the future. Windows gives no change time: there the file index and creation time (`winapi-util`, ADR 0032) stand in, and no hash is reused after 24 hours, in the working copy too. A rewrite in place that keeps the length and sets the mtime back is not seen there until then. Any missing field or damaged cache means reading again. `FolderRemote::list` keeps such hashes for the blobs of the place under the same rules, in memory only: a new remote reads every blob once, a hash is dropped after 24 hours (damage that changes no stamp is still found daily), and `get`, `put` and `delete` always read the real bytes. `state.json` is unchanged because v0.6.1 refuses unknown keys (`deny_unknown_fields`); the cache is in a sidecar.
+=======
+- **Blob hash cache**: a stored hash is reused only if length, inode, mtime and ctime match, the hash was taken more than 2 s after the file's mtime (coarse-clock margin), and the hash time is not in the future. Windows' std has no file id or change time, so there every blob is read. Any missing field or damaged cache means reading again. `FolderRemote::list` keeps such hashes for the blobs of the place under the same rules, in memory only: a new remote reads every blob once, a hash is dropped after 24 hours (damage that changes no stamp is still found daily), and `get`, `put` and `delete` always read the real bytes. `state.json` is unchanged because v0.6.1 refuses unknown keys (`deny_unknown_fields`); the cache is in a sidecar.
+>>>>>>> origin/main
 - Only layout paths sync (`vault.json`, `pages|snapshots|devices|relations|marks|attachments|blobs|pins/<id>.wa`); the
   rest is ignored. Builds 0.3.0 and older know neither `relations/` nor `marks/` and so ignore
   them (ADR 0018, 0019). Builds 0.6.1 and older ignore `pins/` too (ADR 0029).
