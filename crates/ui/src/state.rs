@@ -7,6 +7,7 @@ pub mod app_key;
 pub mod attempt;
 pub mod dictionary;
 pub mod linking;
+pub mod lock;
 pub mod overlays;
 pub mod picture;
 pub mod sealed;
@@ -17,13 +18,13 @@ pub mod window;
 use std::rc::Rc;
 
 use leptos::prelude::{
-    Get, GetUntracked, GetValue, LocalStorage, RwSignal, Set, StoredValue, Update, With,
-    WithUntracked, provide_context, use_context,
+    Get, GetUntracked, LocalStorage, RwSignal, Set, StoredValue, Update, With, WithUntracked,
+    provide_context, use_context,
 };
 use leptos::task::spawn_local;
 use wa_api::{
-    AllTitles, ApiError, Call, GetSession, GetSettings, ListInbox, LockVault, SessionState,
-    SessionStatus, SetSettings, Settings, SyncStatus, Theme, TitleEntry,
+    AllTitles, ApiError, Call, GetSession, GetSettings, ListInbox, SessionState, SessionStatus,
+    SetSettings, Settings, SyncStatus, Theme, TitleEntry,
 };
 use wa_domain::PageId;
 
@@ -109,7 +110,7 @@ impl AppState {
         C: Call,
         C::Reply: 'static,
     {
-        let sent = backend::call(call);
+        let sent = lock::counted(backend::call(call));
         Box::pin(async move {
             let reply = sent.await;
             if matches!(reply, Err(ApiError::Locked)) {
@@ -221,18 +222,9 @@ impl AppState {
         });
     }
 
-    /// Finishes pending saves, locks the vault and goes to the unlock screen.
+    /// Finishes pending saves, locks the vault and goes to the unlock screen ([`lock::start`]).
     pub fn lock_now(self) {
-        let flush = self.before_lock.get_value();
-        spawn_local(async move {
-            if let Some(flush) = flush {
-                flush().await;
-            }
-            match self.call(&LockVault).await {
-                Ok(()) => self.set_state(SessionState::Locked),
-                Err(error) => self.toasts.error(&error),
-            }
-        });
+        lock::start(self);
     }
 
     /// Records a new session state without asking the backend.

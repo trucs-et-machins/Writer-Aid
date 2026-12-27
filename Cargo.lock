@@ -5786,6 +5786,7 @@ dependencies = [
 name = "wa-app"
 version = "0.6.1"
 dependencies = [
+ "gio",
  "image-webp",
  "jpeg-decoder",
  "jpeg-encoder",

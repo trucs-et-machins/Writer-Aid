@@ -7,6 +7,8 @@
 use wa_api::{RelationDraft, RelationRow};
 use wa_domain::{PageId, RELATION_PAIRS, RelationId};
 
+use crate::state::lock;
+
 /// What the form holds while the writer edits.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Form {
@@ -60,6 +62,12 @@ impl Form {
             role.clone_into(&mut self.role);
             reverse.clone_into(&mut self.reverse);
         }
+    }
+
+    /// The note, if the writer changed it since the form opened.
+    pub fn unsent(&self) -> Option<String> {
+        let before = self.base.as_ref().map_or("", |base| base.note.as_str());
+        lock::changed(&self.note, before)
     }
 
     /// Why it cannot be saved yet, in plain words; `None` when it can.

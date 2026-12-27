@@ -13,7 +13,7 @@ use super::kinds::KindPick;
 use super::select::Selected;
 use super::story::SetupPick;
 use crate::components::{Button, ButtonStyle, Dialog, FieldKind, TextField};
-use crate::state::{AppState, use_app};
+use crate::state::{AppState, lock, use_app};
 
 /// What the dialog is about.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -40,9 +40,9 @@ pub fn MarkDialog(
     let note = RwSignal::new(String::new());
     let pays_off = RwSignal::new(None::<MarkId>);
     follow(target, open, (kind, note, pays_off));
+    lock::keep(move || unsent(target.get_untracked()?, &note.get_untracked()));
     let existing = Signal::derive(move || matches!(target.get(), Some(Target::Existing(_))));
     let paying = Signal::derive(move || kind.get() == MarkKind::Payoff);
-    let label = move || note_label(kind.get());
     let quote = move || match target.get() {
         Some(Target::New(_, quote)) => quote,
         Some(Target::Existing(_)) | None => String::new(),
@@ -73,7 +73,7 @@ pub fn MarkDialog(
             </Show>
             <KindPick kind=kind same_family=existing />
             <SetupPick choice=pays_off shown=paying />
-            <TextField label=label value=note kind=FieldKind::Multiline />
+            <TextField label=move || note_label(kind.get()) value=note kind=FieldKind::Multiline />
             <div class="wa-dialog__actions">
                 <Show when=move || existing.get()>
                     <Button variant=ButtonStyle::Text icon="delete" on:click=move |_| act(Action::Delete)>"Delete"</Button>
@@ -128,6 +128,15 @@ fn follow(
             target.set(None);
         }
     });
+}
+
+/// The note about `target`, if the writer changed it since the dialog opened.
+fn unsent(target: Target, note: &str) -> Option<String> {
+    let before = match target {
+        Target::New(..) => String::new(),
+        Target::Existing(span) => span.note,
+    };
+    lock::changed(note, &before)
 }
 
 /// What the writer chose.

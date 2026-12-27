@@ -62,6 +62,12 @@ impl Form {
         }
     }
 
+    /// The label, if the writer changed it since the form opened.
+    pub fn unsent(&self) -> Option<String> {
+        let before = self.base.as_ref().map_or("", |base| base.label.as_str());
+        crate::state::lock::changed(&self.label, before)
+    }
+
     /// The form that changes the pin `id`, which was `base`.
     pub fn editing(id: PinId, base: PinDraft) -> Self {
         Self {

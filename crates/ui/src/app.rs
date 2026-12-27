@@ -133,6 +133,7 @@ fn SessionGuard() -> impl IntoView {
             });
         }
         if !unlocked {
+            platform::cover(false);
             names::forget();
             continuity::forget();
             graph::memory::forget();

@@ -1,5 +1,4 @@
-//! The dialog that adds, changes or removes one relationship. The other page is found with
-//! the sheet's page picker; ready-made labels fill both directions at once.
+//! The dialog that adds, changes or removes one relationship; ready-made labels fill both ways.
 
 use leptos::prelude::{
     AddAnyAttr, AriaAttributes, Callback, ClassAttribute, CollectView, Effect, ElementChild, Get,
@@ -15,7 +14,7 @@ use super::super::super::sheet::links::Picker;
 use super::super::super::text::shown_title;
 use super::form::{Form, choices};
 use crate::components::{Button, ButtonStyle, Chip, ChipStyle, Dialog, Icon};
-use crate::state::{AppState, use_app};
+use crate::state::{AppState, lock, use_app};
 
 /// The relationship dialog, open while `open` is true, editing `form`.
 #[component]
@@ -26,6 +25,10 @@ pub fn Editor(
     form: RwSignal<Form>,
 ) -> impl IntoView {
     let app = use_app();
+    lock::keep(move || {
+        form.with_untracked(Form::unsent)
+            .filter(|_| open.get_untracked())
+    });
     let removing = RwSignal::new(false);
     let name = move |id: Option<PageId>| title_of(app, id);
     let this = move || name(form.with(|form| form.page));

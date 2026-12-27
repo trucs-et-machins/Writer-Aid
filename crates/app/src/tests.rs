@@ -80,6 +80,7 @@ mod sealed_rekey;
 mod sealed_sync;
 mod second;
 mod session;
+mod sleep;
 mod sync;
 
 use std::fs;

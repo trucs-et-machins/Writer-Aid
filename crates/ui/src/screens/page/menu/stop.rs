@@ -12,7 +12,7 @@ use super::super::editor::EditorRef;
 use super::super::session::PageState;
 use super::super::{lastopen, saver};
 use crate::components::{Button, ButtonStyle, Dialog, FieldKind, TextField};
-use crate::state::use_app;
+use crate::state::{lock, use_app};
 
 /// The "What happens next?" dialog.
 #[component]
@@ -26,6 +26,7 @@ pub fn StopDialog(
 ) -> impl IntoView {
     let app = use_app();
     let note = RwSignal::new(String::new());
+    lock::keep(move || open.get_untracked().then(|| note.get_untracked()));
     let stop = move |_| {
         let text = note.get_untracked().trim().to_owned();
         let page = state.id.get_untracked();

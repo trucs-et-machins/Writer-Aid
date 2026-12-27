@@ -1,12 +1,13 @@
 //! Platform glue: the window width class, the on-screen keyboard, and in the app (not the
-//! demo) the Tauri `session`, `sync` and `picture` events and the Android back button.
+//! demo) the Tauri `session`, `sync`, `picture` and `sleep` events and the Android back button.
 
 pub mod focus;
 pub mod keyboard;
 
 use leptos::ev;
-use leptos::prelude::{Set, window, window_event_listener};
+use leptos::prelude::{Set, document, window, window_event_listener};
 use leptos::task::spawn_local;
+use wasm_bindgen::JsValue;
 use wasm_bindgen_futures::JsFuture;
 
 use crate::state::{AppState, BackHook, WindowClass, use_picture_heard};
@@ -29,6 +30,13 @@ pub fn is_android() -> bool {
         .navigator()
         .user_agent()
         .is_ok_and(|agent| agent.contains("Android"))
+}
+
+/// Hides everything on screen, or shows it again.
+pub fn cover(on: bool) {
+    if let Some(body) = document().body() {
+        let _set: Result<bool, JsValue> = body.toggle_attribute_with_force("data-covered", on);
+    }
 }
 
 /// Puts `text` on the clipboard and says how that went.
@@ -87,6 +95,7 @@ fn tauri_glue(app: AppState, on_back: BackHook) {
             heard.set(Some(progress));
         }
     });
+    tauri::listen("sleep", move |_| crate::state::lock::for_sleep(app));
     tauri::on_back_button(move |can_go_back| {
         if app.overlays.close_top() {
             return;
@@ -99,7 +108,7 @@ fn tauri_glue(app: AppState, on_back: BackHook) {
         }
         match window().history() {
             Ok(history) if can_go_back => {
-                let _back: Result<(), wasm_bindgen::JsValue> = history.back();
+                let _back: Result<(), JsValue> = history.back();
             },
             Ok(_) | Err(_) => tauri::exit(),
         }

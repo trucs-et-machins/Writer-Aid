@@ -20,7 +20,7 @@ fn told(device: &Device) -> Vec<(String, u8)> {
         .iter()
         .filter_map(|event| match event {
             Event::Picture(PictureProgress { token, percent }) => Some((token.clone(), *percent)),
-            Event::Session(_) | Event::Sync(_) => None,
+            Event::Session(_) | Event::Sync(_) | Event::Sleep => None,
         })
         .collect()
 }

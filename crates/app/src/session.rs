@@ -14,6 +14,7 @@ pub(crate) mod picture_purge;
 pub(crate) mod pins;
 mod reply;
 pub(crate) mod rescue;
+pub(crate) mod sleep;
 mod state;
 mod unlocked;
 pub(crate) mod vault;
@@ -66,7 +67,7 @@ fn picture_call(manager: &SessionManager, request: &Request) -> Result<Value, Ap
     }
 }
 
-/// What the UI hears without asking: the events `session`, `sync` and `picture`.
+/// What the UI hears without asking: the events `session`, `sync`, `picture` and `sleep`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Event {
     /// The session changed: unlocked, locked, or a vault arrived by sync.
@@ -75,6 +76,8 @@ pub(crate) enum Event {
     Sync(SyncStatus),
     /// How far the cleaning of a large picture is (see `attachments/progress.rs`).
     Picture(PictureProgress),
+    /// The computer goes to sleep or just woke: save and lock now (see `session/sleep.rs`).
+    Sleep,
 }
 
 /// Delivers [`Event`]s; the shell forwards them to the webview.

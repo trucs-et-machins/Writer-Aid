@@ -5,31 +5,24 @@ use leptos::prelude::{
     GlobalAttributes, IntoView, OnAttribute, PropAttribute, RwSignal, Set, Show, component,
     event_target_checked, view,
 };
-use leptos_router::NavigateOptions;
-use leptos_router::hooks::use_navigate;
 
+use super::flow::{Flow, Step};
 use crate::components::Button;
 
 /// The numbered words, "I wrote them down", and Continue.
 #[component]
 pub fn Words(
-    /// The recovery words; cleared on Continue.
-    words: RwSignal<Vec<String>>,
+    /// The screen's state: its recovery words are cleared on Continue. Then the unlock screen
+    /// goes on by itself: into the open vault, or to the passphrase if it locked meanwhile.
+    flow: Flow,
 ) -> impl IntoView {
     let kept = RwSignal::new(false);
     let tried = RwSignal::new(false);
-    let navigate = use_navigate();
     let done = move |_| {
         tried.set(true);
         if kept.get_untracked() {
-            words.set(Vec::new());
-            navigate(
-                "/",
-                NavigateOptions {
-                    replace: true,
-                    ..NavigateOptions::default()
-                },
-            );
+            flow.words.set(Vec::new());
+            flow.step.set(Step::Start);
         }
     };
     view! {
@@ -38,7 +31,7 @@ pub fn Words(
             <p class="wa-unlock__text">
                 "If you forget the passphrase, these words are the only way back in. Write them on paper, in order, and keep it somewhere safe."
             </p>
-            <WordGrid words=words />
+            <WordGrid words=flow.words />
             <label class="wa-check">
                 <input
                     type="checkbox"
