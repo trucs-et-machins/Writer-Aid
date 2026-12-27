@@ -33,6 +33,7 @@ flowchart LR
 | Guides | [build your own AppImage](guides/build-appimage.md) | Linux without an RPM or DEB: one command |
 | Guides | [getting-started](guides/getting-started.md) | Set up a Fedora/Nobara machine |
 | Guides | [dropbox-setup](guides/dropbox-setup.md) | Connect Dropbox; your own app; register the shared app |
+| Guides | [pull request screenshots](guides/pull-request-screenshots.md) | Take them, and show them in the description |
 | Guides | [releases](guides/releases.md) | Publish a version; go back to an older one |
 | Guides | [dependency updates](guides/dependency-updates.md) | Renovate, the weekly task, security exceptions |
 | Guides | [GitHub settings](guides/github-settings.md) | Settings for the public repository: rulesets, Actions, security |
