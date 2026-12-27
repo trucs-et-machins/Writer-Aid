@@ -70,6 +70,8 @@ fn a_choice_takes_the_preferred_license() {
         1,
         "old slash form"
     );
+    let boost = fallback("BSL-1.0", "x").unwrap();
+    assert!(boost[0].starts_with("Boost Software License"), "Boost");
     assert_eq!(fallback("Apache-2.0", "x").unwrap()[0], APACHE_2, "Apache");
 }
 

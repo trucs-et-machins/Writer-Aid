@@ -81,7 +81,7 @@ fn MarkdownPane(text: RwSignal<String>, open: RwSignal<bool>) -> impl IntoView {
         <p class="wa-dialog__body">"One Markdown document, to read through or paste elsewhere."</p>
         <textarea class="wa-compiled" readonly rows="12" aria-label="Manuscript" prop:value=move || text.get()></textarea>
         <div class="wa-dialog__actions">
-            <Button variant=ButtonStyle::Text on:click=move |_| platform::copy_text(app, &text.get_untracked())>
+            <Button variant=ButtonStyle::Text on:click=move |_| platform::clipboard::copy_told(app, &text.get_untracked())>
                 "Copy"
             </Button>
             <Button variant=ButtonStyle::Text on:click=move |_| open.set(false)>"Close"</Button>

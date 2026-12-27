@@ -8,7 +8,7 @@ use leptos::task::spawn_local;
 use wa_api::OpenDropboxConsole;
 
 use crate::components::{Button, ButtonStyle};
-use crate::platform;
+use crate::platform::clipboard;
 use crate::state::use_app;
 
 /// Where Dropbox apps live, to copy; `OpenDropboxConsole` opens the same page.
@@ -29,7 +29,7 @@ pub fn Address(
             <code class="wa-address__text">
                 {shown.into_iter().map(|piece| view! { {piece}<wbr /> }).collect_view()}
             </code>
-            <Button variant=ButtonStyle::Text on:click=move |_| platform::copy_text(app, &copied)>
+            <Button variant=ButtonStyle::Text on:click=move |_| clipboard::copy_told(app, &copied)>
                 "Copy address"
             </Button>
         </div>

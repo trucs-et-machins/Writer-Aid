@@ -23,7 +23,7 @@ Never use the API global; `crates/app/src/tests/no_global.rs` fails if any UI so
 | `screens/` | One module per route; writing and tool screens in [SCREENS.md](SCREENS.md) |
 | `screens/map/` | Pin editing (ADR 0029): `edit` (`Editing` state, save/remove/undo calls, pure point math), `form/` (pin form; pure rules in `form.rs`), `settle/` (conflict copies; pure `plan`), `moving`, `placing`, `actions`, `bar`, `show` (`?show=`), `words_edit` (sentences), `preview` (demo only). Saves, moves and removes call `changes::bump()` |
 | `view/` | Pan and zoom shared by pannable views: `camera` (Camera, Scales), `stage` (element, size, glides), `glide`, `wheel` (pure zoom steps), `listen` (non-passive wheel and pinch listeners) |
-| `theme.rs`, `platform.rs`, `clock.rs`, `start.rs` | `data-theme`, keyboard, `focus` (focus and scrolling), window class, time, `?theme=` |
+| `theme.rs`, `platform.rs`, `clock.rs`, `start.rs` | `data-theme`, keyboard, `focus` (focus and scrolling), `clipboard` (every copy and cut, marked sensitive; `copy`, never `navigator.clipboard`), window class, time, `?theme=` |
 | `style/app-*.css` | Our CSS on top of the design system (`main.css` is the design agent's) |
 
 ## Shell contract (screens plug in here)

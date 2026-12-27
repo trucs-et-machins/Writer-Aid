@@ -7,10 +7,6 @@ import { type Misspelling, misspellingAt } from "./spell/plugin";
 import { spellActions } from "./spell/tip";
 import { emitFacet, titlesField } from "./state";
 
-function copy(text: string): void {
-  navigator.clipboard?.writeText(text).catch(() => undefined);
-}
-
 function linkActions(view: EditorView, link: LinkTarget): MenuItem[] {
   const emit = view.state.facet(emitFacet);
   const list: MenuItem[] = [];
@@ -19,12 +15,12 @@ function linkActions(view: EditorView, link: LinkTarget): MenuItem[] {
     if (page !== null) {
       list.push(["Open link", () => emit("open-link", page)]);
     }
-    list.push(["Copy link", () => copy(link.text)]);
+    list.push(["Copy link", () => emit("copy", link.text)]);
   } else {
     if (openable(link.url)) {
       list.push(["Open link", () => emit("open-url", link.url)]);
     }
-    list.push(["Copy link", () => copy(link.url)]);
+    list.push(["Copy link", () => emit("copy", link.url)]);
   }
   return list;
 }

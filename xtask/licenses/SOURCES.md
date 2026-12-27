@@ -5,6 +5,7 @@ Git commits are pinned; release files are named by version. Fetched on 2026-12-2
 
 | File | Project | Origin (URL, commit or version) |
 |---|---|---|
+| `BSL-1.0.txt` | Boost Software License 1.0 | crate `error-code` 3.4.0, `LICENSE` (fetched 2026-12-27) |
 | `borrowed/libwebp-COPYING.txt` | libwebp | https://raw.githubusercontent.com/webmproject/libwebp/37320ddc005584cc1f6d9ba0cc9fded855f39250/COPYING |
 | `borrowed/rfc6386-section-20.26.txt` | RFC 6386 (VP8), November 2011 | https://www.rfc-editor.org/rfc/rfc6386.txt, lines 16815-16862 (page headers and footers kept) |
 | `borrowed/chromium-LICENSE.txt` | Chromium | https://raw.githubusercontent.com/chromium/chromium/f7a5023cd199da839b718ffc2c6aede1ebcf8377/LICENSE |

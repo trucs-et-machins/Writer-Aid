@@ -12,6 +12,7 @@ use wa_domain::{KindKey, PageId, builtin};
 use super::editor::{EditorEvent, EditorRef};
 use super::session::PageState;
 use super::{changes, lastopen, saver};
+use crate::platform::clipboard;
 use crate::state::{AppState, Dictionary};
 
 /// Goes to an address inside the app.
@@ -56,6 +57,7 @@ pub fn handle(page: &Page, go: &Go, event: EditorEvent) {
             }
         }),
         EditorEvent::AddWord(word) => dictionary.add(app, word),
+        EditorEvent::Copy(text) => clipboard::copy(app, text, None),
         EditorEvent::Peek(target) => peek(app, editor, &target),
     }
 }

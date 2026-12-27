@@ -1,5 +1,6 @@
 import type { EditorView } from "@codemirror/view";
 import { closeMenu, type MenuEntry, showMenu } from "../menu";
+import { emitFacet } from "../state";
 import { formatAction, keyLabel } from "./actions";
 import { glyphButtons } from "./bar";
 
@@ -12,25 +13,22 @@ function isMac(): boolean {
   return /Mac|iPhone|iPad/.test(navigator.platform);
 }
 
-function copy(text: string): void {
-  navigator.clipboard?.writeText(text).catch(() => undefined);
-}
-
 /** Cut, Copy (with a selection) and Paste: the WebView's own menu is replaced. */
 function clipboardItems(view: EditorView, hint: (key: string) => string): MenuEntry[] {
   const { from, to } = view.state.selection.main;
   const text = view.state.sliceDoc(from, to);
+  const copy = (): void => view.state.facet(emitFacet)("copy", text);
   const items: MenuEntry[] = [];
   if (from < to) {
     items.push([
       "Cut",
       () => {
-        copy(text);
+        copy();
         view.dispatch({ changes: { from, to }, userEvent: "delete.cut" });
       },
       hint("Mod-x"),
     ]);
-    items.push(["Copy", () => copy(text), hint("Mod-c")]);
+    items.push(["Copy", copy, hint("Mod-c")]);
   }
   const paste = (): void => {
     navigator.clipboard

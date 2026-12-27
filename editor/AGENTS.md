@@ -42,6 +42,7 @@ off: `everywhere`). `dictionaries` must be a path on the app's own origin; else 
 | `create-link` | title | writer picked `Create “…”`; `[[Title]]` is already inserted |
 | `open-url` | web or mail address | "Open link" in the link menu (right-click or long press on a link; also Copy link) |
 | `add-word` | the word as written | "Add to dictionary" on a misspelled word; already accepted in this editor |
+| `copy` | text | Copy, Cut or Copy link in one of our menus: the UI puts it on the clipboard, marked sensitive (ADR 0034). Ctrl+C and the system's menus fire the DOM event, which the UI hears too |
 | `peek` | page id | a link's card opened; answer with `setPeek` (kept in memory, last 20) |
 
 Before switching pages, save `getDoc(h)`, then call `setDoc`: a pending `change` is dropped,
@@ -111,8 +112,7 @@ Keep the `Closure` alive until `destroy`. Exceptions it throws are reported, not
   digits, single letters and `TK`. Its card (`spell/tip.ts`): "Not in the English
   dictionary" (or French, or both), up to three suggestions to click, "Add to dictionary".
   Right-click or long press: every suggestion, then "Add to dictionary" (`menu.ts` draws the
-  menu for links and words). While on, the
-  WebView's `spellcheck` is off; with `spelling: "off"` it is on, as before.
+  menu for links and words). While on, the WebView's `spellcheck` is off; with `spelling: "off"` it is on, as before.
 - Reading marks (`readmarks.ts`, parsing in `markspans.ts`): read-only mark decorations that
   map through edits (a mark whose text is deleted goes); `setDoc` drops them. Kept while
   `marks` is off. Per kind a line, never the lens's dotted or dashed ones nor spelling's wavy
