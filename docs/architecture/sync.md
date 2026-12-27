@@ -122,14 +122,8 @@ the only remote files ever deleted, once the remote holds their content elsewher
 | `MemoryRemote` | counter, new on every write | exact | tests here and in other crates; `Fault` injection |
 | `DropboxRemote` | Dropbox `rev` | `files/upload` `add` or `update(rev)`, `strict_conflict`; `delete_v2` `parent_rev` | Dropbox App folder over HTTPS |
 
-Dropbox paths are App-folder relative (`/v2/pages/x.wa`). It lists `/v2` (`files/list_folder`,
-recursive, `/continue`) and the App folder's top (not recursive), and looks for other formats'
-headers with `files/get_metadata` (only `not_found` or a folder is absent; `restricted_content` or any refusal lists it unreadable); `files/download` gives metadata in `Dropbox-API-Result`.
-Mapping: 409 `conflict` → `Conflict`, 409 `not_found` → `NotFound`, 401 → refresh the access
-token once, then `Auth`; 403 → `Auth`; 429, 5xx, network → `Offline`; any other refused
-download → `Unreadable` (that file only, with a `reason`), as is a listed file without `rev`.
-Sign-in is `OAuth2` PKCE without a client secret: `Pkce::new`, `authorize_url` (no redirect,
-Dropbox shows a code), `exchange_code`, later `refresh` ([setup](../guides/dropbox-setup.md)). Refresh uses the App key saved with the connection.
+Dropbox requests, error mapping, listings, rate limits, sign-in and what the fake server
+imitates: [the Dropbox remote](dropbox.md).
 
 ## Add a remote (WebDAV, Koofr, S3)
 
@@ -138,11 +132,11 @@ Dropbox shows a code), `exchange_code`, later `refresh` ([setup](../guides/dropb
 2. Pick a revision that changes on every write: WebDAV `ETag`, S3 `ETag` or version id.
 3. Map `Expect`: `Absent` is create-only (`If-None-Match: *`), `Rev(r)` is `If-Match: r`;
    delete with `If-Match`. Without server support, document the race as `FolderRemote` does.
-4. `list` returns every file of `v2/` as `/`-separated place paths, layout folders included
+4. `list` returns every file of `v2/`, each path once, as `/`-separated place paths, layout folders included
    (WebDAV: `PROPFIND` `Depth: 1` on each); unreadable ones as `RemoteEntry::unreadable`.
    Elsewhere it only looks for the headers `other_header` names; it never reads them.
 5. Map errors: 412 or 409 → `Conflict`, 404 → `NotFound`, 401 or 403 → `Auth`, 429, 5xx or
-   network → `Offline`, refused download → `Unreadable`, else `Protocol`; no bodies but a
+   network → `Offline` (keep to a `Retry-After`: `dropbox/pace.rs`), refused download → `Unreadable`, else `Protocol`; no bodies but a
    400's first words, letters, digits and a few signs only (`api::said`).
 6. Send HTTP through `Http` (tests stay offline); for GET, PUT or PROPFIND extend it, not `ureq`.
 7. Test with a fake server: `testkit::contract(&mut Versioned::new(remote))`, plus a two-device

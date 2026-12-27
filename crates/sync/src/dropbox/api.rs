@@ -19,6 +19,9 @@ pub(super) const DELETE: &str = "https://api.dropboxapi.com/2/files/delete_v2";
 pub(super) const METADATA: &str = "https://api.dropboxapi.com/2/files/get_metadata";
 pub(super) const TOKEN: &str = "https://api.dropboxapi.com/oauth2/token";
 
+/// Header of a request with a JSON body.
+pub(super) const JSON: [(&str, &str); 1] = [("Content-Type", "application/json")];
+
 /// One page of a folder listing.
 #[derive(Deserialize)]
 pub(super) struct ListPage {
@@ -31,9 +34,9 @@ pub(super) struct ListPage {
 #[derive(Deserialize)]
 pub(super) struct Entry {
     #[serde(rename = ".tag")]
-    tag: String,
+    pub(super) tag: String,
     #[serde(default)]
-    path_lower: Option<String>,
+    pub(super) path_lower: Option<String>,
     #[serde(default)]
     rev: Option<String>,
     #[serde(default)]
@@ -159,7 +162,7 @@ pub(super) fn parse<T: DeserializeOwned>(bytes: &[u8], what: &str) -> Result<T, 
         .map_err(|err| SyncError::Protocol(format!("{what}: {:?} error", err.classify())))
 }
 
-/// The files of a listing page; folders are skipped.
+/// The files of a listing; folders are skipped.
 ///
 /// Paths come from `path_lower`: vault file names are lowercase, and a case change made
 /// in the Dropbox web UI must not turn a file into an unknown one. A file listed without
@@ -193,6 +196,12 @@ pub(super) fn check(response: HttpResponse, path: &str) -> Result<HttpResponse, 
         ))),
         status => Err(status_error(status)),
     }
+}
+
+/// Whether Dropbox gave up the cursor of a listing, which must then begin again.
+pub(super) fn is_reset(response: &HttpResponse) -> bool {
+    let reply = parse::<ErrorReply>(&response.body, "error");
+    response.status == 409 && reply.is_ok_and(|reply| reply.error_summary.starts_with("reset"))
 }
 
 /// The start of a plain-text error reply, kept to letters, digits and a few signs: the

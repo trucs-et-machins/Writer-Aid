@@ -36,8 +36,7 @@ fn follows_listing_cursors_and_skips_folders() {
     let fake = Fake::new();
     for n in 0..5 {
         fake.server()
-            .files
-            .insert(format!("/v2/{}", page(n)), (vec![1, 2], format!("r{n}")));
+            .store(&format!("/v2/{}", page(n)), &[1, 2], &format!("r{n}"));
     }
     let entries = connect(&fake).list().unwrap();
     let paths: Vec<String> = entries.iter().map(|entry| entry.path.clone()).collect();
@@ -55,7 +54,7 @@ fn follows_listing_cursors_and_skips_folders() {
         .iter()
         .filter(|(url, _)| url == LIST_CONTINUE)
         .count();
-    assert_eq!(continued, 2, "three pages of two entries");
+    assert_eq!(continued, 3, "two folders and five files, two new a page");
 }
 
 #[test]
@@ -118,10 +117,8 @@ fn maps_statuses_to_errors() {
 fn escapes_non_ascii_paths_in_header_arguments() {
     let fake = Fake::new();
     let shadow = format!("pages/{:026} (Zoë’s conflicted copy).wa", 1);
-    fake.server().files.insert(
-        format!("/v2/{shadow}"),
-        (b"theirs".to_vec(), "r1".to_owned()),
-    );
+    fake.server()
+        .store(&format!("/v2/{shadow}"), b"theirs", "r1");
     let mut remote = crate::Versioned::new(connect(&fake));
     assert_eq!(
         remote.get(&shadow).unwrap(),
@@ -189,10 +186,7 @@ fn listed_paths_ignore_case_changes_made_on_dropbox() {
 #[test]
 fn a_format_keeps_to_its_own_folder_of_the_app_folder() {
     let fake = Fake::new();
-    fake.server().files.insert(
-        "/vault.json".to_owned(),
-        (b"format 1".to_vec(), "r0".to_owned()),
-    );
+    fake.server().store("/vault.json", b"format 1", "r0");
     let mut dropbox = connect(&fake);
     let mut ours = crate::Versioned::new(&mut dropbox);
     ours.put(&page(1), b"sealed", &Expect::Absent).unwrap();
@@ -221,12 +215,10 @@ fn only_this_formats_folder_is_listed_and_other_headers_are_only_looked_for() {
         ("/v02/vault.json", false),
         ("/v4/notes/vault.json", false),
     ] {
-        fake.server().files.clear();
+        fake.server().wipe();
         fake.server().lists.clear();
         fake.server().probes.clear();
-        fake.server()
-            .files
-            .insert(path.to_owned(), (b"x".to_vec(), "r0".to_owned()));
+        fake.server().store(path, b"x", "r0");
         let mut ours = crate::Versioned::new(connect(&fake));
         assert_eq!(ours.list().unwrap(), [], "{path}: nothing of ours");
         assert_eq!(ours.others(), there, "{path}");
