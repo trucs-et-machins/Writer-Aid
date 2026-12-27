@@ -1,9 +1,8 @@
 //! The binder: the manuscript tree in the list pane ([`BinderPane`]) and, on wide windows,
-//! an outline of the whole book in the main pane of `/binder` ([`BinderScreen`]).
+//! the corkboard in the main pane of `/binder` ([`BinderScreen`]).
 
 pub mod actions;
 pub mod menu;
-pub mod outline;
 pub mod row;
 pub mod state;
 pub mod tree;
@@ -26,6 +25,7 @@ use self::row::BinderRow;
 use self::state::{folded, use_outline};
 use self::tree::{Outline, Row, place};
 use crate::components::{Button, EmptyState, IconButton, Menu, MenuItem};
+use crate::screens::board::Corkboard;
 use crate::screens::page::text::{count, shown_title};
 use crate::state::{AppState, use_app};
 
@@ -133,6 +133,7 @@ fn BinderBar(
                 {title}
             </h1>
             <div class="wa-topbar__actions">
+                <IconButton icon="sticky_note_2" label="Corkboard" href="/board" />
                 <IconButton icon="calendar_view_week" label="Timeline" href="/timeline" />
                 <Menu label="New page" icon="add">
                     <MenuItem icon="segment" label="New scene" on:click=move |_| create(app, outline, go, builtin::SCENE) />
@@ -165,8 +166,8 @@ fn Empty(outline: RwSignal<Option<Outline>>, go: StoredValue<Go, LocalStorage>) 
     }
 }
 
-/// The main pane at `/binder` on wide windows: the whole book as an outline of cards.
+/// The main pane at `/binder` on wide windows: the corkboard.
 #[component]
 pub fn BinderScreen() -> impl IntoView {
-    view! { <outline::Board /> }
+    view! { <Corkboard /> }
 }

@@ -4,6 +4,7 @@
 //! See `SCREENS.md` next to this crate.
 
 pub mod binder;
+pub mod board;
 pub mod capture;
 pub mod continuity;
 pub mod desk;

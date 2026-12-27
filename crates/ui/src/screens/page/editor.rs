@@ -39,6 +39,8 @@ extern "C" {
     fn wa_focus(handle: u32) -> Result<(), JsValue>;
     #[wasm_bindgen(js_namespace = WaEditor, js_name = setCursor, catch)]
     fn wa_set_cursor(handle: u32, offset: u32) -> Result<(), JsValue>;
+    #[wasm_bindgen(js_namespace = WaEditor, js_name = getCursor, catch)]
+    fn wa_get_cursor(handle: u32) -> Result<i32, JsValue>;
     #[wasm_bindgen(js_namespace = WaEditor, js_name = destroy, catch)]
     fn wa_destroy(handle: u32) -> Result<(), JsValue>;
 }
@@ -202,6 +204,12 @@ impl EditorRef {
         if let Some(handle) = self.handle() {
             let _moved: Result<(), JsValue> = wa_set_cursor(handle, offset);
         }
+    }
+
+    /// Where the cursor or selection starts now, as a UTF-8 byte offset.
+    pub fn cursor(self) -> Option<u32> {
+        let at = wa_get_cursor(self.handle()?).ok()?;
+        u32::try_from(at).ok()
     }
 
     /// Removes the editor and drops its callback.

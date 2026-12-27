@@ -8,6 +8,8 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 
 ### Added
 
+- **Corkboard.** The binder's new Corkboard button shows your scenes as cards under their chapters (on a wide window it replaces the outline). Type a title or synopsis on a card, add scenes without leaving the board, and move cards by dragging, with Alt and the arrow keys, or from their menu. On a touch screen, drag a card by its handle.
+- **Split and merge scenes.** In a page's menu: "Split at the cursor" (Ctrl+Shift+Enter) makes a new scene of the text after it, and "Merge with the next" joins two scenes. Marks, setups, payoffs, pins, relationships and links follow the text. Undo is offered, and the text before is kept in the scene's snapshots.
 - **Sealed inbox.** You can save an idea or a shared quote while the app is locked. It is sealed to your vault, so a locked app cannot read it, and it appears in the Inbox as an ordinary capture the next time you unlock. Captures stay on the device that made them and are not synced.
 - After an update, the first unlock must come before captures can be sealed. Until then, text shared while locked waits in memory as before, and is lost if the app closes first.
 - Up to 500 captures can wait at once. The app says so when that is reached, and never drops an older one.
@@ -22,6 +24,7 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 
 ### Fixed
 
+- Typing on a page that another device moved to the trash brings the page back, instead of saving the words where you would not see them.
 - When two devices change the passphrase at the same time, everything written on the one that loses now reaches the other, also edits made after the app noticed and pictures that could not be copied at first. If something still waits, the app asks for that device's own passphrase once more.
 - A damaged page or pin no longer stops a passphrase change. What cannot be read is left out, counted at the end, and listed again before the old folder is removed. If another device still has it whole, it comes back when that device follows.
 - Pages, relationships and marks written on a device that was behind come back as themselves after a passphrase change, not as conflict copies, when nothing else changed them.

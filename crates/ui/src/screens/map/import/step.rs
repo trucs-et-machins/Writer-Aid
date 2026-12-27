@@ -51,7 +51,8 @@ pub fn of_error(error: &ApiError) -> Step {
         | ApiError::Storage(_)
         | ApiError::Sync(_)
         | ApiError::RemoveOld(_)
-        | ApiError::Pin(_) => Step::Failed(words::FAILED),
+        | ApiError::Pin(_)
+        | ApiError::Scene(_) => Step::Failed(words::FAILED),
     }
 }
 

@@ -13,6 +13,7 @@ use wa_domain::{
 use wa_search::{Index, SearchDoc};
 
 use self::derived::Derived;
+use crate::calls::scenes::SceneUndo;
 use crate::loaded::Loaded;
 use crate::pictures::Pictures;
 use crate::pins::HeldPins;
@@ -47,6 +48,8 @@ pub(crate) struct State {
     pub(crate) vault: Option<(wa_domain::VaultId, bool)>,
     /// Files changed in the old folder since the re-key, as the app last counted them.
     pub(crate) old_waiting: Option<u32>,
+    /// How to take back the last split or merge.
+    pub(crate) scene_undo: SceneUndo,
 }
 
 impl State {
@@ -76,6 +79,7 @@ impl State {
             derived: Derived::default(),
             vault: None,
             old_waiting: None,
+            scene_undo: SceneUndo::default(),
         };
         for page in loaded.pages {
             if !state.tombstones.contains_key(&page.id) {

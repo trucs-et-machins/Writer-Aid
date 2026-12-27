@@ -4,14 +4,27 @@
 //!
 //! They live outside every component: the binder pane and the page screen are siblings.
 
-use leptos::prelude::{ArcRwSignal, Get, Set, Update};
+use leptos::prelude::{ArcRwSignal, Get, GetUntracked, Set, Update};
 use wa_domain::{PageId, Status};
 
 thread_local! {
     static PAGES: ArcRwSignal<u64> = ArcRwSignal::new(0);
     static SNAPSHOTS: ArcRwSignal<u64> = ArcRwSignal::new(0);
     static RELATIONS: ArcRwSignal<u64> = ArcRwSignal::new(0);
+    static BUSY: ArcRwSignal<bool> = ArcRwSignal::new(false);
+    static SHOW: ArcRwSignal<Option<Show>> = ArcRwSignal::new(None);
     static STATUS: ArcRwSignal<Option<(PageId, Status)>> = ArcRwSignal::new(None);
+}
+
+/// What the page screen should show after a split, a merge or its undo.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Show {
+    /// The page to leave if it is on screen: split, or in the trash now.
+    pub leave: Option<PageId>,
+    /// The page to go to instead, or to show again if it is on screen.
+    pub to: PageId,
+    /// Where to put its cursor, as a UTF-8 byte offset.
+    pub at: Option<u32>,
 }
 
 /// Says that pages changed.
@@ -53,6 +66,38 @@ pub fn ask_status(id: PageId, status: Status) {
 /// The status change asked for, taken (tracked).
 pub fn take_status() -> Option<(PageId, Status)> {
     STATUS.with(|asked| {
+        let wanted = asked.get();
+        if wanted.is_some() {
+            asked.set(None);
+        }
+        wanted
+    })
+}
+
+/// Says whether a split or merge is on its way: nothing can be typed meanwhile.
+pub fn set_busy(busy: bool) {
+    BUSY.with(|shown| shown.set(busy));
+}
+
+/// Whether a split or merge is on its way (tracked).
+pub fn busy() -> bool {
+    BUSY.with(Get::get)
+}
+
+/// Whether a split or merge is on its way (untracked).
+pub fn is_busy() -> bool {
+    BUSY.with(GetUntracked::get_untracked)
+}
+
+/// Asks the page screen, if there is one, to follow a split, a merge or its undo. Any page
+/// on screen is looked up again: its links may have changed.
+pub fn ask_show(show: Show) {
+    SHOW.with(|asked| asked.set(Some(show)));
+}
+
+/// The newest of these requests, taken (tracked).
+pub fn take_show() -> Option<Show> {
+    SHOW.with(|asked| {
         let wanted = asked.get();
         if wanted.is_some() {
             asked.set(None);

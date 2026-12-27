@@ -19,4 +19,5 @@ pub(crate) mod pins;
 pub(crate) mod progress;
 pub(crate) mod reading;
 pub(crate) mod relations;
+pub(crate) mod scenes;
 pub(crate) mod story;

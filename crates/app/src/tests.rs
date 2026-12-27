@@ -67,6 +67,7 @@ mod rescue;
 mod review4;
 mod review4_place;
 mod round_kept;
+mod scenes;
 mod screen;
 mod sealed;
 mod sealed_crash;

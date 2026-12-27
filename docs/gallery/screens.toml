@@ -11,8 +11,8 @@ sources = ["crates/ui/src/screens/desk.rs", "crates/ui/src/screens/desk"]
 [[screen]]
 shot = "binder-light-desktop"
 area = "Writing"
-caption = "The binder: parts, chapters and scenes as a tree, with an outline of the whole book."
-sources = ["crates/ui/src/screens/binder.rs", "crates/ui/src/screens/binder"]
+caption = "The binder: parts, chapters and scenes as a tree, beside the corkboard of synopsis cards."
+sources = ["crates/ui/src/screens/binder.rs", "crates/ui/src/screens/binder", "crates/ui/src/screens/board.rs", "crates/ui/src/screens/board"]
 
 [[screen]]
 shot = "page-light-desktop"

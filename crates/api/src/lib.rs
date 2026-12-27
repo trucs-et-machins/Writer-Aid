@@ -30,6 +30,7 @@ mod progress;
 mod rekey;
 mod relations;
 pub mod saving;
+mod scenes;
 mod session;
 mod settings;
 mod share;
@@ -101,6 +102,7 @@ pub use relations::{
     AllRelations, ListRelations, RelationDraft, RelationGroup, RelationRow, RemoveRelation,
     SaveRelation,
 };
+pub use scenes::{MergeScenes, SceneRefusal, SceneSplit, ScenesMerged, SplitScene, UndoScene};
 pub use session::{
     CheckForget, CreateVault, CreatedVault, FORGET_WORD, ForgetCheck, ForgetVault, GetSession,
     LockVault, RecoverVault, SessionState, SessionStatus, UnlockVault,
@@ -196,6 +198,9 @@ pub enum ApiError {
     /// A pin was refused; the reason is a fixed word.
     #[error("the pin was refused")]
     Pin(PinRefusal),
+    /// A split, a merge or its undo was refused; the reason is a fixed word.
+    #[error("the scenes were left as they are")]
+    Scene(SceneRefusal),
     /// The item changed on another device since the version this request was built on.
     #[error("it changed on another device")]
     Conflict,

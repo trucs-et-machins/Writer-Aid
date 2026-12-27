@@ -16,7 +16,7 @@ use web_sys::HtmlElement;
 use super::editor::{self, EditorConfig, EditorRef};
 use super::events::{self, Go, Page};
 use super::session::PageState;
-use super::{changes, hat, highlights, lastopen, saver};
+use super::{changes, hat, highlights, lastopen, saver, scenes};
 use crate::backend::LocalFuture;
 use crate::layout::Shell;
 use crate::state::{AppState, Dictionary, use_dictionary};
@@ -37,7 +37,7 @@ pub fn wire(
     let ready = RwSignal::new(false);
     let dictionary = use_dictionary();
     dictionary.refresh(app);
-    let moving = Rc::clone(&go);
+    let (moving, scenes_go) = (Rc::clone(&go), Rc::clone(&go));
     let page = Page {
         app,
         state,
@@ -71,6 +71,7 @@ pub fn wire(
             state.edit(app, false, |meta| meta.status = Some(status));
         }
     });
+    follow_scenes(app, state, editor, scenes_go);
     let synced = Memo::new(move |_| app.sync.with(|sync| sync.as_ref()?.last_success));
     Effect::new(move |before: Option<_>| {
         let now = synced.get();
@@ -123,6 +124,25 @@ fn follow_saves(app: AppState, state: PageState, go: Go) {
                 app.toasts.show(RESCUED);
                 go(&format!("/page/{to}"));
             }
+        }
+    });
+}
+
+/// Follows splits, merges and their undo; one asked before this screen was there is dropped.
+fn follow_scenes(app: AppState, state: PageState, editor: EditorRef, go: Go) {
+    scenes::shortcut(app, state, editor);
+    Effect::new(move |before: Option<()>| {
+        let (Some(show), Some(())) = (changes::take_show(), before) else {
+            return;
+        };
+        let shown = state.id.get_untracked();
+        if show.leave.is_some() && shown == show.leave {
+            let at = show.at.map_or_else(String::new, |at| format!("?at={at}"));
+            go(&format!("/page/{}{at}", show.to));
+        } else if show.at.is_some() && shown == Some(show.to) {
+            state.open(app, editor, show.to, show.at);
+        } else {
+            state.refresh(app, editor);
         }
     });
 }

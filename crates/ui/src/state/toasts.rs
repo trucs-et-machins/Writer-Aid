@@ -7,6 +7,8 @@ use leptos::prelude::{
 };
 use wa_api::{ApiError, PageGone, PinRefusal};
 
+use crate::screens::page::scenes;
+
 /// How long a toast stays without an action, and with one.
 const PLAIN: Duration = Duration::from_secs(4);
 const WITH_ACTION: Duration = Duration::from_secs(8);
@@ -118,6 +120,7 @@ pub fn error_text(error: &ApiError) -> String {
         ApiError::PictureRemoved => "That picture was removed.".to_owned(),
         ApiError::PictureDamaged => "That picture is damaged and cannot be shown.".to_owned(),
         ApiError::Pin(refusal) => pin_text(*refusal),
+        ApiError::Scene(refusal) => scenes::refused(*refusal).to_owned(),
         ApiError::Conflict => "This changed on another device. Look at it again, then save.".to_owned(),
         ApiError::OldDevices { devices: _devices } => {
             "Update your older devices first: they cannot show pictures or pins. Or choose to go on anyway."

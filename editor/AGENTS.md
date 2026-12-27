@@ -20,6 +20,7 @@ loads it with a classic `<script>` before the wasm calls it. No logging anywhere
 | `exec(h, name) → bool` | `undo redo emDash quotes tk heading`, and every format: `bold italic strike big small h1 h2 h3 quote bullets numbers sceneBreak link clear` |
 | `focus(h)` | Focuses the text (opens the phone keyboard) |
 | `setCursor(h, offset)` | Cursor to a UTF-8 byte offset, centered |
+| `getCursor(h) → number` | Where the cursor or selection starts now, as a UTF-8 byte offset (`-1` for an unknown handle) |
 | `destroy(h)` | Removes the editor; pending events are dropped |
 
 Config: `{theme: "light"|"dark", font: "serif"|"sans"|"mono", fontSize: 10–48 px, focusMode,

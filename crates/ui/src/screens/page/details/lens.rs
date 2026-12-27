@@ -8,7 +8,7 @@ use leptos::prelude::{
 use leptos::task::spawn_local;
 use wa_api::{GetLens, Lens, Neighbor};
 
-use super::super::saver;
+use super::super::changes;
 use super::super::session::PageState;
 use super::super::text::shown_title;
 use crate::components::ListItem;
@@ -26,7 +26,7 @@ pub fn SceneLens(
     let lens = RwSignal::new(Lens::default());
     let date = Memo::new(move |_| state.meta.with(|meta| meta.story_date.clone()));
     Effect::new(move |_| {
-        let _after_each_save = saver::last();
+        changes::track();
         let dated = date.get();
         let Some(id) = state.id.get().filter(|_| dated.is_some()) else {
             lens.set(Lens::default());

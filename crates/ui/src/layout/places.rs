@@ -7,6 +7,8 @@ pub enum Place {
     Desk,
     /// `/binder`.
     Binder,
+    /// `/board`, the corkboard; reached from the binder.
+    Board,
     /// `/wiki`.
     Wiki,
     /// `/relationships`, reached from the wiki.
@@ -35,6 +37,7 @@ impl Place {
         match path.trim_end_matches('/') {
             "" => Self::Desk,
             "/binder" => Self::Binder,
+            "/board" => Self::Board,
             "/wiki" => Self::Wiki,
             "/relationships" => Self::Relationships,
             "/graph" => Self::Graph,
@@ -115,6 +118,7 @@ mod tests {
             ("", Place::Desk),
             ("/binder", Place::Binder),
             ("/binder/", Place::Binder),
+            ("/board", Place::Board),
             ("/page/3k9x", Place::Page),
             ("/relationships", Place::Relationships),
             ("/graph", Place::Graph),

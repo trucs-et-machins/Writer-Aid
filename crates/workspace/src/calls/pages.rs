@@ -75,6 +75,9 @@ pub(crate) fn create(cx: &mut Ctx<'_>, call: &CreatePage) -> Result<PageId, ApiE
 /// Replaces the body; a gain in words counts for today on this device. A page that is
 /// gone here keeps nothing: the text goes into a new page instead (`rescue.rs`).
 ///
+/// A page in the trash comes back: someone was still writing on it, maybe on a device that
+/// had not heard, and the app shows no trash (ADR 0033).
+///
 /// If the page does not hold exactly `base`, the writer has not seen what it holds: that
 /// is kept as a conflict copy first. "Today" uses the offset captured by `stats.week`.
 /// Once the text is stored the save succeeded, even if the words could not be counted.
@@ -93,7 +96,10 @@ pub(crate) fn save_body(cx: &mut Ctx<'_>, call: SaveBody) -> Result<Saved, ApiEr
         });
     }
     let seen = current.body == base;
-    save(cx, id, seen, |page| page.body = body)?;
+    save(cx, id, seen, |page| {
+        page.body = body;
+        page.meta.trashed = None;
+    })?;
     let after = cx.state.derived.words(id);
     let gained = after.saturating_sub(before);
     if gained > 0 {

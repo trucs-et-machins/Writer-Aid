@@ -17,6 +17,7 @@ pub mod lastopen;
 pub mod menu;
 pub mod mount;
 pub mod saver;
+pub mod scenes;
 pub mod session;
 pub mod sheet;
 pub mod sprint;
@@ -29,8 +30,8 @@ use leptos::ev;
 use leptos::html;
 use leptos::prelude::{
     ClassAttribute, Effect, ElementChild, Get, GetUntracked, IntoAny, IntoView, Memo, NodeRef,
-    NodeRefAttribute, OnAttribute, RwSignal, Set, Show, With, WithUntracked, component, on_cleanup,
-    view, window_event_listener,
+    NodeRefAttribute, OnAttribute, PropAttribute, RwSignal, Set, Show, With, WithUntracked,
+    component, on_cleanup, view, window_event_listener,
 };
 use leptos_router::NavigateOptions;
 use leptos_router::hooks::{use_location, use_navigate, use_params_map};
@@ -84,6 +85,7 @@ pub fn PageScreen() -> impl IntoView {
             <div
                 class="wa-page__editor"
                 class:wa-page__editor--gone=move || state.missing.get()
+                prop:inert=changes::busy
                 node_ref=node
                 on:focusin=move |_| typing.set(true)
                 on:focusout=move |_| typing.set(false)
