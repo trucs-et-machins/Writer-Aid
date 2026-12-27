@@ -149,37 +149,66 @@ pub(crate) fn open(
     vault: Arc<Vault>,
     extra: u32,
 ) -> Result<(), AppError> {
+    ready(manager, &vault)?;
+    install(manager, &mut manager.lock(), vault, extra)?;
+    log::info!("vault unlocked");
+    emit_session(manager);
+    Ok(())
+}
+
+/// [`open`] for the vault a re-key made, begun when `since` locks had passed. If the session was
+/// locked meanwhile it stays locked: the passphrase given before that lock no longer counts.
+pub(crate) fn replace_open(
+    manager: &SessionManager,
+    vault: Arc<Vault>,
+    since: u64,
+) -> Result<(), AppError> {
+    ready(manager, &vault)?;
+    let mut inner = manager.lock();
+    let open = matches!(inner.session, Session::Unlocked(_));
+    if !open && inner.locks != since {
+        log::info!("locked meanwhile: the new vault waits for an unlock");
+        return Ok(());
+    }
+    install(manager, &mut inner, vault, 0)
+}
+
+/// What comes before a vault is opened, without the session lock.
+fn ready(manager: &SessionManager, vault: &Vault) -> Result<(), AppError> {
     manager.fence.check(vault.profile())?;
     if let Err(err) = sync::forget_join(&manager.paths) {
         log::warn!("the join marker could not be removed: {err}");
     }
-    {
-        let mut guard = manager.lock();
-        let inner = &mut *guard;
-        let pending = inner.sync.pending_locked.saturating_add(extra);
-        let mut unlocked = Unlocked::load(vault, &inner.device, pending)?;
-        unlocked.purges = PurgeQueue::load(manager.paths.local().join(queue::FILE));
-        if matches!(inner.session, Session::Unlocked(_)) {
-            // An open vault is replaced (recovery): that is a change of session, as a lock is.
-            inner.locks = inner.locks.wrapping_add(1);
-        }
-        inner.session = Session::Unlocked(Box::new(unlocked));
-        inner.activity = manager.clock.now();
-        inner.background = None;
-        if inner.remote.kind == RemoteKind::None {
-            super::import_stale(inner, &manager.paths, manager.clock.now());
-        }
-        sync::import_kept(inner, &manager.paths, manager.clock.now());
-        sync::attach_token(manager, inner);
-        if inner.remote.kind == RemoteKind::None {
-            super::picture_purge::retry(inner, &manager.paths, manager.clock.now());
-        }
-        crate::sealed::drain::after_unlock(inner, &manager.paths, manager.clock.now());
-        crate::shared::file_held(inner, &manager.paths, manager.clock.now());
-        super::follow::stash_open(inner, &manager.paths);
+    Ok(())
+}
+
+fn install(
+    manager: &SessionManager,
+    inner: &mut Inner,
+    vault: Arc<Vault>,
+    extra: u32,
+) -> Result<(), AppError> {
+    let pending = inner.sync.pending_locked.saturating_add(extra);
+    let mut unlocked = Unlocked::load(vault, &inner.device, pending)?;
+    unlocked.purges = PurgeQueue::load(manager.paths.local().join(queue::FILE));
+    if matches!(inner.session, Session::Unlocked(_)) {
+        // An open vault is replaced (recovery): that is a change of session, as a lock is.
+        inner.locks = inner.locks.wrapping_add(1);
     }
-    log::info!("vault unlocked");
-    emit_session(manager);
+    inner.session = Session::Unlocked(Box::new(unlocked));
+    inner.activity = manager.clock.now();
+    inner.background = None;
+    if inner.remote.kind == RemoteKind::None {
+        super::import_stale(inner, &manager.paths, manager.clock.now());
+    }
+    sync::import_kept(inner, &manager.paths, manager.clock.now());
+    sync::attach_token(manager, inner);
+    if inner.remote.kind == RemoteKind::None {
+        super::picture_purge::retry(inner, &manager.paths, manager.clock.now());
+    }
+    crate::sealed::drain::after_unlock(inner, &manager.paths, manager.clock.now());
+    crate::shared::file_held(inner, &manager.paths, manager.clock.now());
+    super::follow::stash_open(inner, &manager.paths);
     Ok(())
 }
 

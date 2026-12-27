@@ -11,7 +11,7 @@ use wa_api::Capture;
 
 use super::PaneBody;
 use crate::components::{Button, FieldKind, TextField, TopBar};
-use crate::state::use_app;
+use crate::state::{lock, use_app};
 
 /// The capture screen. After saving it returns to where the writer came from.
 #[component]
@@ -19,6 +19,7 @@ pub fn CaptureScreen() -> impl IntoView {
     let app = use_app();
     let text = RwSignal::new(String::new());
     let busy = RwSignal::new(false);
+    lock::keep(move || Some(text.get_untracked()));
     let navigate = use_navigate();
     let save = move |event: SubmitEvent| {
         event.prevent_default();

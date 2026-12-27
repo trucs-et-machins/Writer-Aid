@@ -2,7 +2,7 @@
 //! what the writer typed stays in it.
 
 use leptos::prelude::{
-    AddAnyAttr, AriaAttributes, Callback, ClassAttribute, Effect, ElementChild, Get,
+    AddAnyAttr, AriaAttributes, Callback, ClassAttribute, Effect, ElementChild, Get, GetUntracked,
     GlobalAttributes, IntoView, Memo, OnAttribute, PropAttribute, RwSignal, Set, Show, Signal,
     Update, With, WithUntracked, component, event_target_value, view,
 };
@@ -18,7 +18,7 @@ use crate::screens::map::words_edit::{
 };
 use crate::screens::page::sheet::links::Picker;
 use crate::screens::page::text::shown_title;
-use crate::state::{AppState, use_app};
+use crate::state::{AppState, lock, use_app};
 
 /// The id of the hint under the form, which describes the label field.
 const HINT_ID: &str = "wa-pin-form-hint";
@@ -31,6 +31,10 @@ pub fn PinForm(
 ) -> impl IntoView {
     let app = use_app();
     let edit = state.edit;
+    lock::keep(move || {
+        let unsent = edit.form.with_untracked(super::Form::unsent);
+        unsent.filter(|_| edit.form_open.get_untracked())
+    });
     let picking = RwSignal::new(false);
     Effect::new(move |_| {
         if edit.form_open.get() {

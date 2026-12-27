@@ -1,8 +1,8 @@
 //! The session: no vault, locked, or unlocked with the decrypted workspace in memory.
 //!
-//! [`SessionManager`] answers the calls the shell handles itself and hands the rest to the
-//! workspace. It never touches Tauri, so tests drive it on temporary folders.
+//! [`SessionManager`] answers calls and never touches Tauri: tests drive it on temporary folders.
 
+pub(crate) mod ask;
 pub(crate) mod follow;
 pub(crate) mod forget;
 pub(crate) mod import_folder;
@@ -35,7 +35,7 @@ pub(crate) use self::follow::import_stale;
 pub(crate) use self::inner::{Inner, Login, Session};
 pub(crate) use self::obey::{Obey, before_round, notice};
 pub(crate) use self::reply::{reply, secret};
-pub(crate) use self::state::{check_idle, emit_session, outside_path};
+pub(crate) use self::state::{check_idle, emit_session, is_idle, outside_path};
 pub(crate) use self::unlocked::{Unlocked, is_open_conflict, on_vault};
 pub(crate) use self::vault::{lock_inner, open_vault};
 use crate::attachments::{calls as image_calls, progress::Imports};
@@ -66,7 +66,7 @@ fn picture_call(manager: &SessionManager, request: &Request) -> Result<Value, Ap
     }
 }
 
-/// What the UI hears without asking: the events `session`, `sync` and `picture`.
+/// What the UI hears without asking: the events `session`, `sync`, `picture` and `save-and-lock`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Event {
     /// The session changed: unlocked, locked, or a vault arrived by sync.
@@ -75,6 +75,8 @@ pub(crate) enum Event {
     Sync(SyncStatus),
     /// How far the cleaning of a large picture is (see `attachments/progress.rs`).
     Picture(PictureProgress),
+    /// The vault is about to lock: save and lock now (see `session/ask.rs`).
+    SaveAndLock,
 }
 
 /// Delivers [`Event`]s; the shell forwards them to the webview.
@@ -231,8 +233,7 @@ impl SessionManager {
     /// The app went to the background (mobile).
     #[cfg(any(mobile, test))]
     pub(crate) fn backgrounded(&self) {
-        let now = self.clock.now();
-        self.lock().background = Some(now);
+        self.lock().background = Some(self.clock.now());
     }
 
     /// The app came back (mobile): locks if it was away for more than a minute.

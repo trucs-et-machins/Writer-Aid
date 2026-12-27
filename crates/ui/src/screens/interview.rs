@@ -28,7 +28,7 @@ use super::page::session::PageState;
 use super::page::text::shown_title;
 use super::page::{page_id, saver};
 use crate::components::{Button, ButtonStyle, EmptyState, TopBar};
-use crate::state::{AppState, use_app};
+use crate::state::{AppState, lock, use_app};
 
 /// The interview screen.
 #[component]
@@ -110,6 +110,10 @@ fn follow_address(app: AppState, state: PageState, editor: EditorRef) -> Memo<Op
         if location.pathname.get() != here {
             state.save_now(app);
         }
+    });
+    lock::keep(move || {
+        state.save_now(app);
+        None
     });
     on_cleanup(move || {
         state.flush(app, editor);

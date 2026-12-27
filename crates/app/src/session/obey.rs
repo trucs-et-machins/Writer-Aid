@@ -121,13 +121,13 @@ pub(crate) fn notice(inner: &mut Inner, now: Timestamp) -> bool {
 /// answer. Then locks, even if the changes could not all leave: the answer then waits for
 /// the next round that sends them. False if nothing was pending.
 pub(crate) fn obey(manager: &SessionManager) -> bool {
-    let order = {
+    let (order, locks) = {
         let mut inner = manager.lock();
         let Some(obey) = inner.obey.take() else {
             return false;
         };
         inner.owed = Some(obey.order);
-        obey.order
+        (obey.order, inner.locks)
     };
     sync::sync_now(manager);
     let owed = manager.lock().owed;
@@ -135,6 +135,10 @@ pub(crate) fn obey(manager: &SessionManager) -> bool {
         log::warn!("the answer to a request to lock waits for the next sync");
     } else {
         sync::sync_now(manager);
+    }
+    if manager.lock().locks != locks {
+        log::info!("locked meanwhile, so an unlock since then stays");
+        return true;
     }
     vault::lock_now(manager);
     log::info!("locked at another device's request");

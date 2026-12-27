@@ -43,6 +43,19 @@ impl Form {
         }
     }
 
+    /// The form as plain lines, if it no longer shows `base`.
+    pub fn unsent(&self, base: &StoryCalendar) -> Option<String> {
+        let mut lines = vec![
+            "Story calendar, not saved".to_owned(),
+            format!("Years: {}", self.year_format),
+            format!("First year: {}", self.first_year),
+            format!("Weekdays: {}", self.weekdays),
+        ];
+        let months = self.months.iter();
+        lines.extend(months.map(|month| format!("{}: {} days", month.name, month.days)));
+        (*self != Self::of(base)).then(|| lines.join("\n"))
+    }
+
     /// The calendar the form describes, built on `base`.
     ///
     /// # Errors

@@ -73,7 +73,7 @@ pub fn Unlock() -> impl IntoView {
                 {move || match shown.get() {
                     Part::Welcome => view! { <welcome::Welcome step=step /> }.into_any(),
                     Part::Create => view! { <create::Create flow=flow /> }.into_any(),
-                    Part::Words => view! { <words::Words words=flow.words /> }.into_any(),
+                    Part::Words => view! { <words::Words flow=flow /> }.into_any(),
                     Part::Join => view! { <join::Join flow=flow /> }.into_any(),
                     Part::Finish => view! { <finish::FinishJoin flow=flow /> }.into_any(),
                     Part::Locked => view! { <locked::Locked flow=flow /> }.into_any(),

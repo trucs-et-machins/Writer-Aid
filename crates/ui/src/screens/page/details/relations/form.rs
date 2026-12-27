@@ -7,6 +7,8 @@
 use wa_api::{RelationDraft, RelationRow};
 use wa_domain::{PageId, RELATION_PAIRS, RelationId};
 
+use crate::state::lock;
+
 /// What the form holds while the writer edits.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Form {
@@ -60,6 +62,23 @@ impl Form {
             role.clone_into(&mut self.role);
             reverse.clone_into(&mut self.reverse);
         }
+    }
+
+    /// What the writer typed since the form opened: labels of their own, and the note.
+    pub fn unsent(&self) -> Option<String> {
+        let base = self.base.as_ref();
+        let known = |label: &str| {
+            let stored = base.is_some_and(|base| base.label == label || base.back == label);
+            stored || reverse_of(label).is_some()
+        };
+        let labels = [&self.role, &self.reverse].into_iter();
+        let note = lock::changed(&self.note, base.map_or("", |base| base.note.as_str()));
+        let typed: Vec<String> = labels
+            .filter(|label| !label.trim().is_empty() && !known(label))
+            .cloned()
+            .chain(note)
+            .collect();
+        (!typed.is_empty()).then(|| typed.join("\n"))
     }
 
     /// Why it cannot be saved yet, in plain words; `None` when it can.

@@ -42,7 +42,7 @@ pub(in crate::tests) fn three(cloud: &Cloud) -> (Device, Device, Device) {
 }
 
 /// Starts the re-key on `device`.
-pub(super) fn start(device: &Device) -> Result<wa_api::RekeyStatus, ApiError> {
+pub(in crate::tests) fn start(device: &Device) -> Result<wa_api::RekeyStatus, ApiError> {
     device.ask(&StartRekey {
         current: PASSPHRASE.to_owned(),
         new: NEW.to_owned(),

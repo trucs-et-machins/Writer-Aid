@@ -14,7 +14,7 @@ use super::DeskData;
 use super::bridge::resume;
 use crate::clock;
 use crate::components::{Button, ButtonStyle, Dialog, FieldKind, TextField};
-use crate::state::{AppState, use_app};
+use crate::state::{AppState, lock, use_app};
 
 /// The state of the dialog.
 #[derive(Clone, Copy, Debug)]
@@ -45,6 +45,10 @@ pub fn StopDialog(
             stop.saved.set(false);
             stop.text.set(String::new());
         }
+    });
+    lock::keep(move || {
+        let unsent = open.get_untracked() && !stop.saved.get_untracked();
+        unsent.then(|| stop.text.get_untracked())
     });
     let headline = move || {
         if stop.saved.get() {

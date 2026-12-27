@@ -18,7 +18,7 @@ use self::months::Months;
 use self::others::Others;
 use crate::components::{Button, FieldKind, TextField, TopBar};
 use crate::screens::PaneBody;
-use crate::state::{AppState, use_app};
+use crate::state::{AppState, lock, use_app};
 
 /// What the screen holds: the calendar as stored, the form, the other versions.
 #[derive(Clone, Copy, Debug)]
@@ -74,6 +74,10 @@ pub fn CalendarScreen() -> impl IntoView {
         view: RwSignal::new(None),
     };
     load(app, editing);
+    lock::keep(move || {
+        let base = editing.view.get_untracked()?.calendar;
+        editing.form.with_untracked(|form| form.unsent(&base))
+    });
     let made = Memo::new(move |_| {
         let base = editing.base.get();
         editing.form.with(|form| form.calendar(&base))

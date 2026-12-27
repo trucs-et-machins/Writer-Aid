@@ -21,10 +21,14 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 - Settings → About → Open-source licenses now also lists the code borrowed into the app, the installer parts and the Rust standard library. The About page credits the Independent JPEG Group.
 - **Keep only mine.** After a recovery with your 24 words, or two passphrase changes at once, more than one passphrase can open your vault. Settings → Security now says so, and retires every other one in one step.
 - When a device asks the others to lock because the passphrase is changing, they say so before they lock. Update every device to see the reason; older versions still lock.
+- **Locks when the computer sleeps.** On Linux before it sleeps, on Windows and macOS as soon as it wakes. The screen is hidden at once, your page is saved first, and text typed in an open form goes to the Inbox.
 
 ### Fixed
 
 - Typing on a page that another device moved to the trash brings the page back, instead of saving the words where you would not see them.
+- The idle lock on a computer no longer drops text typed in an open form: it goes to the Inbox.
+- If the vault locked while the 24 recovery words of a new vault were shown, Continue now leads to the unlock screen instead of doing nothing.
+- A vault that locks during a passphrase change stays locked when the change ends.
 - When two devices change the passphrase at the same time, everything written on the one that loses now reaches the other, also edits made after the app noticed and pictures that could not be copied at first. If something still waits, the app asks for that device's own passphrase once more.
 - A damaged page or pin no longer stops a passphrase change. What cannot be read is left out, counted at the end, and listed again before the old folder is removed. If another device still has it whole, it comes back when that device follows.
 - Pages, relationships and marks written on a device that was behind come back as themselves after a passphrase change, not as conflict copies, when nothing else changed them.

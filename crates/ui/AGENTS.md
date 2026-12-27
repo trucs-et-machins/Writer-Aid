@@ -15,6 +15,7 @@ Never use the API global; `crates/app/src/tests/no_global.rs` fails if any UI so
 | `state.rs` + `state/` | `AppState` (`use_app()`): session, settings, sync, titles, toasts, `sprint`…; `Linking` (`use_linking()`), `Attempt`, `BackHook`; `app_key` the shared Dropbox app |
 | `shared.rs` | `SharedText` (inside the router): `share.take` at start, on return to the screen and after unlock; snackbar, Inbox refresh, `/capture` for the shortcut; `Held` count for the lock screen |
 | `state/sealed.rs` | `Sealing` context: the sealed counts (`inbox.sealed`/`inbox.seal`, refreshed on each session state change and after `share.take` reports sealed text); pure wording for the lock screen and unlock notice |
+| `state/lock.rs` | Every lock the UI takes part in: hides the screen when the app asks (`save-and-lock`), files the text of open forms in the Inbox, saves the page, locks |
 | `screens/unlock/capture.rs` | The lock screen's capture step (ADR 0030): `Draft` (text, busy, note) lives in `Flow`; `seal` files at once when the vault is open, so leaving the locked screen never loses typed text |
 | `layout.rs` + `places.rs`, `nav.rs` | Adaptive shell: rail, list pane, `Outlet`, inspector, bottom bar, FAB |
 | `layout/panes.rs`, `fold.rs` | Wide windows: drag handles (`Splitter`) on the list and Details edges, folding Details (`FoldButton`, strip, Ctrl+Shift+D); `Settings.layout` per device |
@@ -38,6 +39,7 @@ Never use the API global; `crates/app/src/tests/no_global.rs` fails if any UI so
   folded state (`style/app-panes.css` caps them at 34vw); phones never see handles or strip.
 - Phones reach Inbox, Settings and Lock from the Desk top bar; keep those actions.
 - Editor: set `app.before_lock` to a save while a page is open (`lock_now` awaits it);
+  a form whose text is sent only on Save calls `state::lock::keep`, so a lock never drops it;
   `app.dark()` for its theme; CSS vars `--wa-editor-font` / `--wa-editor-size` on `<html>`.
   `vendor/wa-editor.js` is loaded by `index.html` before the wasm (`globalThis.WaEditor`).
 

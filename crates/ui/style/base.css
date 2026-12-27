@@ -154,3 +154,9 @@ ol[class] {
     outline-color: Highlight;
   }
 }
+
+/* The computer goes to sleep or just woke: nothing shows until the vault is locked. */
+body[data-covered],
+body[data-covered] * {
+  visibility: hidden !important;
+}

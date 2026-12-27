@@ -40,7 +40,7 @@ use crate::screens::wiki::names::{self, NameHarvest};
 use crate::screens::wiki::table::WikiTableScreen;
 use crate::shared::SharedText;
 use crate::state::sealed::{self, unreadable_line};
-use crate::state::{AppState, BackHook, Linking, Sprints, use_app, use_dictionary};
+use crate::state::{AppState, BackHook, Linking, Sprints, lock, use_app, use_dictionary};
 use crate::{platform, start, theme};
 
 /// The whole app.
@@ -133,6 +133,7 @@ fn SessionGuard() -> impl IntoView {
             });
         }
         if !unlocked {
+            lock::over();
             names::forget();
             continuity::forget();
             graph::memory::forget();
@@ -167,13 +168,12 @@ fn SessionGuard() -> impl IntoView {
             app.toasts.show(REKEYED.to_owned());
         }
     });
-    Effect::new(move |_| {
-        let Some(state) = app.session.with(|s| s.as_ref().map(|s| s.state)) else {
-            return;
-        };
+    Effect::new(move |was: Option<Option<SessionState>>| {
+        let state = app.session.with(|s| s.as_ref().map(|s| s.state))?;
         let path = location.pathname.get();
         if state != SessionState::Unlocked && path != "/unlock" {
-            app.return_to.set(Some(path));
+            app.return_to
+                .set(back_to(path, was == Some(Some(SessionState::Unlocked))));
             navigate(
                 "/unlock",
                 NavigateOptions {
@@ -182,7 +182,15 @@ fn SessionGuard() -> impl IntoView {
                 },
             );
         }
+        Some(state)
     });
+}
+
+/// Where an unlock leads back to, from `path`. A lock that found the writer on the capture
+/// screen kept the text, so that screen is done; reached while locked (the "New capture"
+/// shortcut) it still waits, on the lock screen's own capture step.
+fn back_to(path: String, was_open: bool) -> Option<String> {
+    Some(path).filter(|path| !(was_open && path == "/capture"))
 }
 
 /// What the writer reads, once, while a re-key on another device waits to be followed.
@@ -205,7 +213,7 @@ fn lock_asked_text(by: &str, for_passphrase: bool) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::lock_asked_text;
+    use super::{back_to, lock_asked_text};
 
     #[test]
     fn a_lock_request_says_who_asked_and_why() {
@@ -217,5 +225,14 @@ mod tests {
         assert!(why.starts_with("Another device asked"), "{why}");
         assert!(why.contains("the passphrase is being changed"), "{why}");
         assert!(why.ends_with("the new passphrase"), "{why}");
+    }
+
+    #[test]
+    fn a_lock_leads_back_to_the_screen_but_not_to_a_capture_already_kept() {
+        let back = |path: &str, was_open| back_to(path.to_owned(), was_open);
+        assert_eq!(back("/inbox", true).as_deref(), Some("/inbox"));
+        assert_eq!(back("/capture", true), None, "its text is in the Inbox");
+        let shortcut = back("/capture", false);
+        assert_eq!(shortcut.as_deref(), Some("/capture"), "it still waits");
     }
 }
