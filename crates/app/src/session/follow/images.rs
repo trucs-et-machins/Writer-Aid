@@ -22,6 +22,9 @@ use wa_vault::{
 pub(crate) const IMAGE_KINDS: [ObjectKind; 2] = [ObjectKind::Blob, ObjectKind::Attachment];
 
 mod gone;
+mod stash;
+
+pub(crate) use stash::stash;
 
 /// What a carry did, counted over every file it looked at.
 pub(crate) use super::carried::Carried;
@@ -50,44 +53,6 @@ pub(crate) fn carry(
     }
     gone::empty_removed(new);
     carried
-}
-
-/// Seals the images of a generation that lost a race (ADR 0026) under `older`, into `kept`
-/// as `<folder>-<id>-lost.wa`, so the winner carries them like its other set-aside versions.
-/// Returns how many could not be sealed; those stay in the losing folder.
-pub(crate) fn stash(ours: &Vault, older: &Vault, kept: &Path) -> u32 {
-    let mut failed = 0_u32;
-    for kind in IMAGE_KINDS {
-        let Ok(ids) = stored_ids(ours, kind) else {
-            count(&mut failed);
-            continue;
-        };
-        for id in ids {
-            if stash_one(ours, older, kept, kind, &id).is_err() {
-                count(&mut failed);
-            }
-        }
-    }
-    failed
-}
-
-/// Seals one image of a losing generation under `older` into `kept`.
-fn stash_one(
-    ours: &Vault,
-    older: &Vault,
-    kept: &Path,
-    kind: ObjectKind,
-    id: &[u8; 16],
-) -> Result<(), VaultError> {
-    let object = Id::<()>::from_bytes(*id);
-    let Some(plain) = read_stored(ours, kind, &object)? else {
-        return Ok(());
-    };
-    let sealed = wa_vault::seal_object(older, kind, &object, &plain)?;
-    let folder = kind.folder().unwrap_or_default();
-    let name = kept.join(format!("{folder}-{object}-lost.wa"));
-    fs::create_dir_all(kept).map_err(VaultError::from)?;
-    wa_vault::fsx::write_atomic(&name, &sealed).map_err(VaultError::from)
 }
 
 /// Counts a file written into the new folder; a blob's id is kept for the picture states.

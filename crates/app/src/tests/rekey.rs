@@ -25,6 +25,7 @@ mod keep_mine;
 mod left_out;
 mod locked_blob;
 mod lone;
+mod lost_later;
 mod lost_own;
 mod newest;
 mod orphans;

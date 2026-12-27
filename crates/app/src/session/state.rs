@@ -117,7 +117,7 @@ fn idle(manager: &SessionManager, may_sync: bool) {
         sync::expire_login(&mut inner, now);
         let overdue = super::obey::overdue(&inner, now);
         (
-            !overdue && expired(&mut inner, now) && vault::lock_inner(&mut inner),
+            !overdue && expired(&mut inner, now) && vault::lock_inner(&mut inner, &manager.paths),
             overdue,
         )
     };
