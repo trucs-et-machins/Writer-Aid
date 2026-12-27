@@ -112,8 +112,7 @@ Keep the `Closure` alive until `destroy`. Exceptions it throws are reported, not
   digits, single letters and `TK`. Its card (`spell/tip.ts`): "Not in the English
   dictionary" (or French, or both), up to three suggestions to click, "Add to dictionary".
   Right-click or long press: every suggestion, then "Add to dictionary" (`menu.ts` draws the
-  menu for links and words). While on, the
-  WebView's `spellcheck` is off; with `spelling: "off"` it is on, as before.
+  menu for links and words). While on, the WebView's `spellcheck` is off; with `spelling: "off"` it is on, as before.
 - Reading marks (`readmarks.ts`, parsing in `markspans.ts`): read-only mark decorations that
   map through edits (a mark whose text is deleted goes); `setDoc` drops them. Kept while
   `marks` is off. Per kind a line, never the lens's dotted or dashed ones nor spelling's wavy
