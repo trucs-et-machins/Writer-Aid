@@ -15,6 +15,7 @@
 # `/board` is the corkboard (`/binder` shows it on desktop); `?edit=demo:<key>` opens a card.
 # `?lens` opens the page with the edit lens on; `/page/demo:fr_essai` is a short French note.
 # `?fingerprint` offers fingerprint unlock (Android), `?fingerprint=on` with it turned on;
+# `/settings?keyboard=builtin|installed` shows the Android keyboard rows;
 # `?shared` holds two shared texts while locked; `?sealed[=unreadable]` two captures sealed while
 # locked (`/capture?locked&sealed` opens the lock screen's capture step, as the shortcut does).
 # `/settings?rekey=form|lock|copying|stopped|words|confirm` opens Change passphrase at a step
@@ -1433,6 +1434,30 @@ name = "fingerprint-settings-light-phone"
 route = "/settings?fingerprint=on"
 theme = "light"
 viewport = "phone"
+
+[[shot]]
+name = "keyboard-installed-light-phone"
+route = "/settings?keyboard=installed&section=security"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "keyboard-builtin-dark-phone"
+route = "/settings?keyboard=builtin&section=security"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "keyboard-installed-dark-desktop"
+route = "/settings?keyboard=installed&section=security"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "keyboard-builtin-light-desktop"
+route = "/settings?keyboard=builtin&section=security"
+theme = "light"
+viewport = "desktop"
 
 [[shot]]
 name = "shared-held-light-phone"

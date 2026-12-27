@@ -3,6 +3,13 @@
     <!-- The only permission: sync with Dropbox. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Lets Settings name the keyboard in use (KeyboardPlugin.kt); grants nothing else. -->
+    <queries>
+        <intent>
+            <action android:name="android.view.InputMethod" />
+        </intent>
+    </queries>
+
     <!-- AndroidTV support -->
     <uses-feature android:name="android.software.leanback" android:required="false" />
 

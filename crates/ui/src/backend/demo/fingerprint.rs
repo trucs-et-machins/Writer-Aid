@@ -1,4 +1,4 @@
-//! Demo answers to the fingerprint calls.
+//! Demo answers to the fingerprint calls, and to `keyboard.current` (`?keyboard=builtin|installed`).
 //!
 //! `?fingerprint` makes it available (off), `?fingerprint=on` available and on; without either
 //! it is hidden, as on desktop. A browser has no sensor: the prompt always ends as if the
@@ -7,7 +7,8 @@
 use serde_json::Value;
 use wa_api::{
     ApiError, BiometricOutcome, Biometrics, Call, DisableBiometrics, EnableBiometrics,
-    GetBiometrics, Request, SessionState, UnlockBiometrics, decode_args, encode_reply,
+    GetBiometrics, GetKeyboard, Keyboard, Request, SessionState, UnlockBiometrics, decode_args,
+    encode_reply,
 };
 
 use super::Demo;
@@ -42,9 +43,27 @@ pub fn answer(demo: &mut Demo, request: &Request) -> Option<Result<Value, ApiErr
             };
             encode_reply::<UnlockBiometrics>(&outcome)
         },
+        GetKeyboard::NAME => encode_reply::<GetKeyboard>(&keyboard()),
         _ => return None,
     };
     Some(reply)
+}
+
+/// The keyboard the address names.
+fn keyboard() -> Option<Keyboard> {
+    let search = crate::start::search();
+    let built_in = crate::start::pairs(&search)
+        .find(|(key, _value)| *key == "keyboard")
+        .map(|(_key, value)| value != "installed")?;
+    let name = if built_in {
+        "Gboard"
+    } else {
+        "Example Keyboard"
+    };
+    Some(Keyboard {
+        name: name.to_owned(),
+        built_in,
+    })
 }
 
 fn enable(demo: &mut Demo, request: &Request) -> Result<Value, ApiError> {

@@ -6,13 +6,11 @@ use leptos::prelude::{
     PropAttribute, Signal, With, component, event_target_value, view,
 };
 
-use wa_api::KeyboardLearning;
-
 use super::fingerprint::FingerprintRows;
+use super::keyboard::{self, KeyboardRows};
 use super::passphrase::PassphraseRows;
 use super::row::{Row, Section, SwitchRow};
 use crate::components::{Button, ButtonStyle};
-use crate::platform;
 use crate::state::use_app;
 
 /// The auto-lock delays offered, in minutes.
@@ -49,36 +47,10 @@ pub fn Security() -> impl IntoView {
                 checked=Signal::derive(move || app.settings.with(|s| s.privacy_shield))
                 on_toggle=move |on| app.edit_settings(|s| s.privacy_shield = on)
             />
-            {platform::is_android().then(|| view! { <KeyboardRow /> })}
+            {keyboard::shown().then(|| view! { <KeyboardRows /> })}
             <Row title="Lock now" detail="Wipes the keys from memory until you unlock again.">
                 <Button variant=ButtonStyle::Tonal icon="lock" on:click=move |_| app.lock_now()>"Lock"</Button>
             </Row>
         </Section>
-    }
-}
-
-/// Android: ask the keyboard not to learn from the writing (WB-08).
-#[component]
-fn KeyboardRow() -> impl IntoView {
-    let app = use_app();
-    let refused = move || {
-        app.settings
-            .with(|s| s.keyboard_learning == KeyboardLearning::Refused)
-    };
-    let choose = move |refuse: bool| {
-        let learning = if refuse {
-            KeyboardLearning::Refused
-        } else {
-            KeyboardLearning::Allowed
-        };
-        app.edit_settings(|s| s.keyboard_learning = learning);
-    };
-    view! {
-        <SwitchRow
-            title="Ask the keyboard not to learn from my writing"
-            detail="Suggestions and autocorrect keep working. This is a request; some keyboards ignore it."
-            checked=Signal::derive(refused)
-            on_toggle=choose
-        />
     }
 }

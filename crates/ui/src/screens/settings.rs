@@ -15,6 +15,7 @@ pub mod fingerprint;
 pub mod folder;
 pub mod forget;
 pub mod keep_mine;
+pub mod keyboard;
 pub mod left_out;
 pub mod licenses;
 pub mod manuscript;

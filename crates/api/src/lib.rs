@@ -111,8 +111,9 @@ pub use session::{
 };
 pub use settings::table::{Column, TableSort, TableView};
 pub use settings::{
-    EditorFont, EditorPrefs, GetSettings, Hat, KeyboardLearning, LayoutPrefs, LensLanguage,
-    MarksInEditor, Markup, SetSettings, Settings, Spelling, Theme, Typography,
+    EditorFont, EditorPrefs, GetKeyboard, GetSettings, Hat, Keyboard, KeyboardLearning,
+    LayoutPrefs, LensLanguage, MarksInEditor, Markup, SetSettings, Settings, Spelling, Theme,
+    Typography,
 };
 pub use share::{SharedReport, TakeShared};
 pub use story::{
