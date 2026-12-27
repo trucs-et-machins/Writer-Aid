@@ -54,6 +54,16 @@ impl Drop for Payload {
     }
 }
 
+/// Whether [`answer`] answers the call `name`.
+pub(crate) fn answers(name: &str) -> bool {
+    [
+        SealCapture::NAME,
+        GetSealedInbox::NAME,
+        DiscardDamaged::NAME,
+    ]
+    .contains(&name)
+}
+
 /// Answers `inbox.seal` (the text is wiped from the request), `inbox.sealed` and
 /// `inbox.discard_damaged`.
 pub(crate) fn answer(manager: &SessionManager, request: Request) -> Result<Value, ApiError> {

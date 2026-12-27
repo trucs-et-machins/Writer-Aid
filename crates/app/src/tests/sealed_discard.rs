@@ -67,7 +67,7 @@ fn only_the_damaged_capture_is_removed_and_only_while_unlocked() {
     unlock(&device, PASSPHRASE).unwrap();
     assert!(file.is_file(), "an unlock never removes it");
     assert_eq!(device.ask(&DiscardDamaged), Ok(counts(0, 0)));
-    assert!(was_files(&device).is_empty());
+    assert_eq!(was_files(&device), Vec::<PathBuf>::new());
     assert_eq!(titles(&device), ["Good"]);
     let device = device.restart(Fence::Dev);
     assert_eq!(waiting(&device), counts(0, 0));

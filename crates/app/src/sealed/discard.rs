@@ -27,10 +27,10 @@ pub(super) fn damaged(manager: &SessionManager) -> Result<SealedInbox, AppError>
         .collect();
     drain::file_waiting(&mut inner, &manager.paths, manager.clock.now());
     let mut removed = 0_usize;
-    for (shown, slot) in shown {
+    for (agreed, slot) in shown {
         let still = Marks::load(&slot).damaged;
         for waiting in files::captures(&slot.inbox())? {
-            if shown.contains(&waiting.id) && still.contains(&waiting.id) {
+            if agreed.contains(&waiting.id) && still.contains(&waiting.id) {
                 fsx::remove_optional(&waiting.path)?;
                 removed = removed.saturating_add(1);
             }

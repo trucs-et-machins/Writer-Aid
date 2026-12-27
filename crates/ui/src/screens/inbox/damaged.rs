@@ -55,7 +55,7 @@ pub fn DamagedCaptures(
         </Show>
         <Dialog open=asking headline="Remove for good?" icon="delete">
             <p class="wa-dialog__body">{move || question(damaged())}</p>
-            <p class="wa-dialog__body">"This cannot be undone. Keeping them does no harm: they take a little space, and the app tries them again at each unlock."</p>
+            <p class="wa-dialog__body">"This cannot be undone. Keeping a damaged capture does no harm: it takes a little space, and the app tries it again at each unlock."</p>
             <div class="wa-dialog__actions">
                 <Button variant=ButtonStyle::Text on:click=move |_| asking.set(false)>"Keep"</Button>
                 <Button variant=ButtonStyle::Text attr:disabled=move || busy.get() on:click=remove>"Remove for good"</Button>
