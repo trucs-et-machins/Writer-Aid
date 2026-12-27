@@ -1,5 +1,5 @@
 /* Adding and changing a map's picture: the empty map's accepted line, the progress bar of an
-   import that is being read (no value, so it moves), and the import dialog's wording. */
+   import that is being read (it moves until it has a value), and the import dialog's wording. */
 
 .wa-map__accepts {
   margin: 0;
@@ -26,6 +26,20 @@
 
   &::-moz-progress-bar {
     background: transparent;
+  }
+}
+
+/* Once the app tells how far it is, the bar has a value and looks like the re-key's. */
+.wa-import__bar[value] {
+  background: var(--md-sys-color-secondary-container);
+  animation: none;
+
+  &::-webkit-progress-value {
+    background: var(--md-sys-color-primary);
+  }
+
+  &::-moz-progress-bar {
+    background: var(--md-sys-color-primary);
   }
 }
 

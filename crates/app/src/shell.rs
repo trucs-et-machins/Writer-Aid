@@ -109,11 +109,12 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-/// Forwards an event to the webview as `session` or `sync`.
+/// Forwards an event to the webview as `session`, `sync` or `picture`.
 fn emit(app: &AppHandle, event: &Event) {
     let sent = match event {
         Event::Session(status) => app.emit("session", status),
         Event::Sync(status) => app.emit("sync", status),
+        Event::Picture(progress) => app.emit("picture", progress),
     };
     if let Err(err) = sent {
         log::warn!("the UI could not be notified: {err}");

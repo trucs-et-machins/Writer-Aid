@@ -13,7 +13,10 @@ output. The input bytes are dropped after the metadata is read and before shrink
   every entry bounds-checked. Damage reads as 1, never a refusal. Shrinking before rotation gives
   the same result.
 - **Shrink.** Longest side over 4096 becomes 4096 (Lanczos3 on premultiplied samples, so transparent
-  pixels never darken neighbours); the short side is rounded, never 0.
+  pixels never darken neighbours); the short side is rounded, never 0. A source of 1 MiB of samples
+  or more is shrunk by one thread per core, at most 4 (`shrink/crew.rs`): each takes the next band
+  of rows, so a thread that cannot start leaves its share to the others. The bytes are those of the
+  old one-thread shrink, which the tests keep (`shrink/tests/reference.rs`).
 - **Profile.** Kept only if RGB and at most 1 MiB, copied unchanged (it may carry its own
   description, maker and date). A PNG profile is inflated under twice the limit, then checked
   against 1 MiB. Larger, grey, CMYK or unreadable profiles are dropped; the picture is still
@@ -27,7 +30,32 @@ output. The input bytes are dropped after the metadata is read and before shrink
 - **Metadata.** Nothing else is written. Tests read output bytes for injected GPS-like text, names,
   comments, XMP and text chunks, and find none.
 
+## Progress
+
+`ingest` reports a percent on the calling thread: decoded 15, shrunk 88 (row by row in between),
+written 100. Each output try that is too large does half of what is left. The weights lie between a
+free machine (decode 20%, shrink 65%) and one thread (8%, 87%). Decoding and one encode report
+nothing inside, so the bar rests there; a noisy PNG can rest for seconds. After 0.5 s the app sends
+each percent as the event `picture` ([wa-app](../../crates/app/AGENTS.md)).
+
 ## Memory and time
+
+A synthetic 8064 by 6048 (48 MP) JPEG of 6.3 MB to 4096 by 3072 (1.1 MB), release build, 4 cores
+shared with other builds (load 2 to 7), three runs each, same output bytes (`clean_photo.rs`):
+
+| | One thread (before) | Up to 4 threads |
+|---|---|---|
+| Whole cleaning | 6.6, 7.2, 6.6 s | 3.0, 3.8, 3.6 s |
+| Shrink alone | 5.8, 5.9, 6.2 s | 2.8, 2.9, 2.8 s |
+| CPU time | 6.5 to 7.0 s | 6.2 to 6.8 s |
+| Peak resident | 298 MB | 299 MB (315 MB once in nine runs) |
+
+At load 6 to 13, with no core free, the gain was 0 to 25%. Decode took about 0.6 s and the JPEG
+about 0.4 s. No phone was measured.
+
+The RGBA picture below, same machine: shrink 4.8 to 5.0 s before, 2.4 to 2.7 s now; peak 228 MB
+both. The older figures, one thread:
+
 
 Release build, one process, 8192 by 4608 RGBA gradient PNG (160 KB) to 4096 by 2304 PNG (155 KB):
 peak resident 227 MB. On a loaded machine: decode 0.31 s, shrink 3.6 to 4.5 s, PNG encode
@@ -60,6 +88,6 @@ checked within 8 levels on a smooth pattern (8 x, 8 y, 4 (x + y)); non-interleav
 (baseline, one component per scan, with and without restart markers) use the same pattern. The
 decompression bombs (iCCP, zTXt/iTXt) and declared-size refusals are kept.
 
-`crates/app/src/images/tests/clean_*.rs` cover each step. The timing harness `clean_peak.rs` is
-ignored and is run by hand in a release build with the environment variables named in its doc
-comments.
+`crates/app/src/images/tests/clean_*.rs` cover each step. The timing harnesses `clean_peak.rs`
+and `clean_photo.rs` are ignored and are run by hand in a release build with the environment
+variables named in their doc comments.

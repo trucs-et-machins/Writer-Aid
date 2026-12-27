@@ -100,6 +100,26 @@ pub(crate) fn scan(root: &Path, cache: &BlobCache) -> Result<Scan, SyncError> {
     Ok(found)
 }
 
+/// The vault paths of the image blobs under `root`, none of them opened. Empty when the
+/// folder is missing, is a link or cannot be listed.
+pub(crate) fn blob_paths(root: &Path) -> Vec<String> {
+    let folder = root.join(layout::BLOB_DIR);
+    if is_link(&folder) {
+        return Vec::new();
+    }
+    let entries = fs::read_dir(&folder).into_iter().flatten().flatten();
+    entries
+        .filter(|entry| {
+            entry
+                .file_type()
+                .is_ok_and(|kind| !kind.is_dir() && !kind.is_symlink())
+        })
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .map(|name| format!("{}/{name}", layout::BLOB_DIR))
+        .filter(|path| layout::is_blob(path))
+        .collect()
+}
+
 /// Hashes the synced files at `paths` under `root`, as [`scan`] does for the folders.
 #[cfg(test)]
 pub(crate) fn scan_paths(root: &Path, paths: &[String], cache: &BlobCache) -> Scan {

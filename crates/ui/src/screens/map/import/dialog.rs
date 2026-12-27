@@ -1,14 +1,15 @@
 //! The add-a-picture dialog, one step at a time, and the older-devices question it may lead to.
 
 use leptos::prelude::{
-    AddAnyAttr, AnyView, AriaAttributes, Callback, ClassAttribute, ElementChild, Get, IntoAny,
-    IntoView, Signal, With, component, view,
+    AddAnyAttr, AnyView, Callback, ClassAttribute, ElementChild, Get, IntoAny, IntoView, Signal,
+    With, component, view,
 };
 
 use wa_api::PictureState;
 
 use super::super::state::Loaded;
 use super::flow::{choose, go_anyway};
+use super::progress::Preparing;
 use super::step::Step;
 use super::{ImportFlow, words};
 use crate::components::{Button, ButtonStyle, Dialog};
@@ -65,9 +66,7 @@ fn body(flow: ImportFlow) -> AnyView {
         }
         .into_any(),
         Step::Preparing => view! {
-            <p class="wa-dialog__body">{words::PREPARING}</p>
-            <p class="wa-dialog__body">{words::PREPARING_WAIT}</p>
-            <progress class="wa-import__bar" aria-label=words::PREPARING></progress>
+            <Preparing flow=flow />
             {actions(flow, None, words::CANCEL)}
         }
         .into_any(),

@@ -1,11 +1,11 @@
 //! Orientation: the eight EXIF orientations on a non-square picture, checked against grid
 //! operations written here from the orientation's meaning (never read from the implementation).
 
-use super::super::clean::ingest;
 use super::super::decode::decode;
 use super::build::{png_chunk, png_with};
 use super::clean_build::{Extras, jpeg_with_extras, png_with_chunks_at, tiff, webp_extended};
 use super::clean_grid::{Cell, Grid};
+use super::ingest;
 use jpeg_encoder::ColorType as JpegColor;
 use png::{BitDepth, ColorType as PngColor};
 

@@ -35,8 +35,10 @@ read. Unlock reads only `attachments/`: a blob is never opened there.
 
 `picture_state` (domain) gives the state of a picture from its record and the blob's file check:
 a gone marker is removed; a live record with its blob file is here, without one not yet here; a
-blob that an earlier open found unreadable is damaged. Unlock never opens a blob, so right after
-unlock a present blob reads as here until somebody opens it.
+blob that an earlier open found unreadable is damaged while its file is there. Unlock never opens
+a blob, so right after unlock a present blob reads as here until somebody opens it. `map.get`
+checks the file name again, and `image.get` hands on what it found, so both say the same; a file
+that is gone takes the damage mark with it, and one that comes back is judged afresh.
 
 ## Size caps
 
@@ -85,7 +87,7 @@ unlock a present blob reads as here until somebody opens it.
   it; a new pick replaces it. An unknown token answers `TokenGone`.
 - **Name:** the record gets the placeholder name `Picture` (the domain requires a name); the
   file name is never kept.
-- **Pending:** an import counts one write per file (the blob and the record) until a sync round takes each one off; a file written before a failure still counts.
+- **Pending:** an import counts one write per file (the blob and the record) until a sync round takes each one off; a file written before a failure still counts. An image the place refuses leaves that count and shows as pending apart from it, also after a restart ([sync](sync.md)): it never holds up a re-key.
 - **Read** (`image.get`): the state comes from the record and the blob file; the bytes are
   refused before they are read when the record is over 8 MiB, and leave only when their length
   and SHA-256 match the record. Base64 text and the `mime` go to the UI; the session lock is not

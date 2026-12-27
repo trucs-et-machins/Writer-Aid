@@ -32,6 +32,16 @@ pub const NO_PICTURE: &str = "Add the drawing or photo your pins belong on.";
 pub const NO_PICTURE_PINS: &str = "Its pins are listed below.";
 /// Shown while the picture is read and cleaned.
 pub const PREPARING: &str = "Preparing the picture…";
+
+/// The progress line: how far the cleaning is, in tens, so a screen reader is not flooded.
+pub fn preparing(percent: Option<u8>) -> String {
+    match percent.map(|percent| percent / 10 * 10) {
+        None => PREPARING.to_owned(),
+        Some(0) => format!("{PREPARING} Less than 10% done."),
+        Some(tens) => format!("{PREPARING} {tens}% done."),
+    }
+}
+
 /// Said under the progress line.
 pub const PREPARING_WAIT: &str = "A large photo can take 25 seconds or more. Keep this open.";
 /// The change note, before the picker opens.
@@ -93,7 +103,18 @@ pub const fn refusal(reason: PictureRefusal) -> &'static str {
 mod tests {
     use wa_api::PictureRefusal;
 
-    use super::refusal;
+    use super::{preparing, refusal};
+
+    #[test]
+    fn the_progress_line_moves_in_tens() {
+        assert_eq!(preparing(None), "Preparing the picture…");
+        assert_eq!(
+            preparing(Some(4)),
+            "Preparing the picture… Less than 10% done."
+        );
+        assert_eq!(preparing(Some(45)), "Preparing the picture… 40% done.");
+        assert_eq!(preparing(Some(100)), "Preparing the picture… 100% done.");
+    }
 
     #[test]
     fn every_refusal_says_what_to_do() {

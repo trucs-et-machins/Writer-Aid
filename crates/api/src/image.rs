@@ -90,6 +90,19 @@ pub struct ImportedImage {
     pub height: u32,
 }
 
+/// The payload of the app event `picture`: how far the cleaning of an [`ImportImage`] is.
+///
+/// Sent only for a cleaning that takes more than about half a second, for the newest import
+/// and while the vault stays open. The percent never goes down within one import. An event of
+/// an earlier import may still arrive late: `token` tells them apart.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PictureProgress {
+    /// The token the import was called with; it is used up and opens nothing.
+    pub token: String,
+    /// 1 to 100; 100 only once the picture is cleaned.
+    pub percent: u8,
+}
+
 /// Reads the stored bytes of a picture, base64 encoded.
 ///
 /// Answers [`ImageData`]. Errors: [`ApiError::PictureNotHere`](crate::ApiError),
@@ -141,7 +154,8 @@ impl Call for DropImage {
 #[cfg(test)]
 mod tests {
     use super::{
-        DiscardImage, DropImage, GetImage, ImagePick, ImportImage, PickImage, PictureRefusal,
+        DiscardImage, DropImage, GetImage, ImagePick, ImportImage, PickImage, PictureProgress,
+        PictureRefusal,
     };
     use crate::Call as _;
 
@@ -184,6 +198,16 @@ mod tests {
         assert_eq!(request.args, serde_json::Value::Null);
         let decoded: PickImage = crate::decode_args(&request).expect("decodes");
         assert_eq!(decoded, PickImage);
+    }
+
+    #[test]
+    fn the_progress_event_holds_a_token_and_a_percent_only() {
+        let progress = PictureProgress {
+            token: "t".to_owned(),
+            percent: 40,
+        };
+        let text = serde_json::to_value(&progress).expect("encodes");
+        assert_eq!(text, serde_json::json!({"token": "t", "percent": 40}));
     }
 
     #[test]

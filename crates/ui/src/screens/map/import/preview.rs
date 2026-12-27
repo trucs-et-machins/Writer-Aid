@@ -1,7 +1,7 @@
 //! The `?import=` preview of the dialog's states, for the demo and the screenshots. A name
 //! maps to one step; a refusal name also makes the demo's import refuse in that way.
 
-use wa_api::PictureRefusal;
+use wa_api::{PictureProgress, PictureRefusal};
 
 use super::step::Step;
 use super::words;
@@ -9,6 +9,9 @@ use crate::screens::older_devices::preview_devices;
 
 /// The token a previewed older-devices question holds, so "Add the picture anyway" can go on.
 pub const PREVIEW_TOKEN: &str = "preview-pick";
+
+/// How far the import of `?import=progress` is.
+const PREVIEW_PERCENT: u8 = 45;
 
 /// The preview name in the address (`?import=name`), if the demo has one.
 #[cfg(feature = "demo")]
@@ -31,11 +34,19 @@ pub fn asked() -> Option<Step> {
     step_named(&name)
 }
 
+/// The fixed progress `?import=progress` shows; the app has none.
+pub fn asked_progress() -> Option<PictureProgress> {
+    (asked_name()? == "progress").then(|| PictureProgress {
+        token: PREVIEW_TOKEN.to_owned(),
+        percent: PREVIEW_PERCENT,
+    })
+}
+
 /// The step a preview name stands for.
 pub fn step_named(name: &str) -> Option<Step> {
     match name {
         "ask" => Some(Step::Ask),
-        "busy" => Some(Step::Preparing),
+        "busy" | "progress" => Some(Step::Preparing),
         "gone" => Some(Step::Gone),
         "older" => Some(Step::Older(preview_devices())),
         "failed" => Some(Step::Failed(words::FAILED)),
@@ -68,6 +79,7 @@ mod tests {
     #[test]
     fn every_preview_name_has_one_state() {
         assert_eq!(step_named("busy"), Some(Step::Preparing));
+        assert_eq!(step_named("progress"), Some(Step::Preparing));
         assert_eq!(
             step_named("toobig"),
             Some(Step::Refused(PictureRefusal::TooBig))

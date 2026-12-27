@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::time::Instant;
 
-use super::{Round, reconcile, shadow, skip};
+use super::{Content, Round, ours, reconcile, shadow, skip};
 use crate::error::SyncError;
 use crate::layout;
 use crate::remote::RemoteEntry;
@@ -91,7 +91,42 @@ pub(super) fn objects(
             offline_streak = blob_step(round, path, step, offline_streak)?;
         }
     }
+    note_unsent(round, &paths, local, remote);
     Ok(())
+}
+
+/// Names in the report the blobs of `paths` left for later whose upload is still to come:
+/// the remote lists none, or ours changed since the base and is sound. Only the second case
+/// reads a file.
+fn note_unsent(
+    round: &mut Round<'_>,
+    paths: &BTreeSet<String>,
+    local: &BTreeMap<String, String>,
+    remote: &BTreeMap<String, RemoteEntry>,
+) {
+    let skipped: BTreeSet<&String> = round.report.skipped.iter().collect();
+    let unsent = paths.iter().filter(|path| {
+        layout::is_blob(path)
+            && skipped.contains(path)
+            && local.get(*path).is_some_and(|scanned| {
+                !remote.contains_key(*path) || edited_and_sound(round, path, scanned)
+            })
+    });
+    let unsent = unsent.cloned().collect();
+    round.report.unsent_blobs = unsent;
+}
+
+/// Whether our blob at `path` changed since both sides last agreed and is not damaged.
+fn edited_and_sound(round: &Round<'_>, path: &str, scanned: &str) -> bool {
+    let edited = round
+        .state
+        .base(path)
+        .is_some_and(|base| base.hash != scanned);
+    edited
+        && ours(round, path, scanned)
+            .ok()
+            .flatten()
+            .is_some_and(|bytes| round.sink.inspect(path, &bytes) != Content::Unreadable)
 }
 
 /// Offline results in a row after which the other blobs of a round wait. A rate limit (429)

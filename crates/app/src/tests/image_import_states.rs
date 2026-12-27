@@ -30,7 +30,7 @@ fn new_file() -> (Id<()>, Timestamp) {
 fn cleaned_with_mark(device: &Device) -> (u64, Prepared) {
     let token = pick(device, png());
     let (mark, raw) = picked::take(&device.manager, &token).expect("taken");
-    (mark, prepare(raw).expect("cleaned"))
+    (mark, prepare(raw, &|_| {}).expect("cleaned"))
 }
 
 /// How many picture records the open vault holds.
@@ -140,10 +140,10 @@ fn a_text_save_goes_through_while_a_picture_is_cleaned() {
                     token,
                     anyway: false,
                 },
-                |raw| {
+                |raw, report| {
                     started_tx.send(()).expect("told");
                     go_rx.recv().expect("released");
-                    prepare(raw)
+                    prepare(raw, report)
                 },
             )
         });
