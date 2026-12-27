@@ -47,6 +47,7 @@ mod relations;
 mod relations_edges;
 mod scenes_merge;
 mod scenes_props;
+mod scenes_review;
 mod scenes_split;
 mod scenes_undo;
 mod stale;

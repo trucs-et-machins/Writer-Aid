@@ -13,6 +13,7 @@ use wa_api::{ApiError, Binder};
 use wa_domain::PageId;
 
 use super::tree::{Outline, outline};
+use crate::backend::LocalFuture;
 use crate::screens::page::changes;
 use crate::state::AppState;
 
@@ -49,15 +50,7 @@ pub fn folded() -> BTreeSet<PageId> {
 pub fn use_outline(app: AppState) -> RwSignal<Option<Outline>> {
     let rows = RwSignal::new(None);
     let timer = StoredValue::new(None::<TimeoutHandle>);
-    let load = move || {
-        spawn_local(async move {
-            match app.call(&Binder).await {
-                Ok(tree) => rows.set(Some(outline(&tree))),
-                Err(ApiError::Locked) => {},
-                Err(error) => app.toasts.error(&error),
-            }
-        });
-    };
+    let load = move || spawn_local(reload(app, rows));
     Effect::new(move |first: Option<()>| {
         changes::track();
         app.titles.track();
@@ -72,4 +65,17 @@ pub fn use_outline(app: AppState) -> RwSignal<Option<Outline>> {
         timer.set_value(set_timeout_with_handle(load, SETTLE).ok());
     });
     rows
+}
+
+/// Loads the binder into `rows` now.
+pub fn reload(app: AppState, rows: RwSignal<Option<Outline>>) -> LocalFuture<()> {
+    Box::pin(async move {
+        match app.call(&Binder).await {
+            Ok(tree) => {
+                let _gone = rows.try_set(Some(outline(&tree)));
+            },
+            Err(ApiError::Locked) => {},
+            Err(error) => app.toasts.error(&error),
+        }
+    })
 }

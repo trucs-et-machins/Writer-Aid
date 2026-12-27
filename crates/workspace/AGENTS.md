@@ -31,7 +31,7 @@ flowchart TD
 | `Workspace::open(loaded, me, device_name, store)` | Unlock: index what the vault held (`Loaded`) |
 | `Workspace::create_new(me, device_name, store, now)` | New vault: starter templates, "My Book" › "Chapter 1" › "Scene 1" |
 | `Workspace::demo(store, now)`, `demo_page_id(key)` | Feature `demo`: `fixtures/demo/demo.json` with stable FNV-1a ids |
-| `Workspace::handle(request, now)` | Answer one call (63 names, see `dispatch.rs`) |
+| `Workspace::handle(request, now)` | Answer one call (66 names, see `dispatch.rs`) |
 | `add_conflict_copy(id, version, now)` | Keeps a version as page `id` after the original, tagged `conflict`; false if `id` was ever used |
 | `is_copy_of`, `take_copies()` | Whether a copy still holds a version; copies made by saves |
 | `bury(id, now)` | Writes the tombstone again for a purged page that came back |
@@ -62,6 +62,7 @@ flowchart TD
 | `calls/mentions.rs`, `calls/names.rs` | Appearances and linking mentions; the name harvester (manuscript bodies only, names of live pages known) |
 | `seed.rs`, `demo.rs`, `demo/fixture.rs`, `demo/relations.rs`, `demo/marks.rs`, `demo/ledger.rs`, `demo/maps.rs`, `hooks.rs` | New vault, demo world (with relationships, marks, setups, payoffs and one map with three pins), conflict copies |
 | `calls/continuity.rs` + `continuity/` | `continuity.list`: `links`, `dates` (undated, out of order), `lives` (after death, before birth), `relations`, `setups` (open in the last fifth, orphan payoffs) |
+| `calls/scenes.rs` + `scenes/` | `scene.split`, `scene.merge`, `scene.undo` ([ADR 0033](../../docs/adr/0033-split-and-merge-scenes.md)): `journal` (writes, noted in order), `back` (undo, and after a failed write), `carry` (marks follow their passage), `relink` (links), `details` |
 | `calls/ledger.rs` | `ledger.list`; `check` (a setup's label, a payoff's live setup); `Places` (binder order, chapter numbers) ([ADR 0025](../../docs/adr/0025-setup-payoff-ledger.md)) |
 | `relations.rs`, `calls/relations.rs` | `Relations` for the app around sync; the `relation.*` calls |
 | `pins.rs`, `pins/` | `Pins` for the app around sync; `held.rs` keeps live pins with a forward (by map) and a reverse (by page) index; `rules.rs` save, remove and `shown`; `cascade.rs` the purge of pins |
@@ -84,6 +85,8 @@ flowchart TD
   that fails never fails the purge or blocks other markers: the sweep writes it later.
   The same goes for its relationships (`Store::put_relation_tombstone`). Relationships with
   a page in the trash are hidden, not changed; removing one writes its marker.
+- Split and merge (ADR 0033): snapshots, the new or longer page, what follows the text, then the shorter or trashed page; every write goes through `scenes::journal::Work`, or an undo misses it.
+- A text save to a page in the trash brings it back; details saves leave it there.
 - Words today: gains from `page.save_text` on this device, on the day given by the UTC offset
   of the first `stats.week` after unlock (fixed until lock; UTC before it). Other calls never count words.
 - A save to a page that is gone here (purged elsewhere, unreadable, unknown) is stored at once
@@ -130,7 +133,6 @@ flowchart TD
   ([guide](../../docs/guides/plaintext-backup.md)). A missing, damaged or newer manifest is
   refused whole; a second template for one kind is skipped. `backup_meta_props.rs` round-trips
   every kind of metadata.
-
 - Pins (ADR 0029): a save or removal reaches memory only after the store accepted it. Trash hides a pin without writing. A purge of a page or map marks its pins, a `conflict` copy only with its map; a pin whose page or map has not arrived is kept.
 
 ## Tests

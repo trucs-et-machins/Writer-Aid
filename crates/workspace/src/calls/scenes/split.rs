@@ -4,7 +4,7 @@ use wa_api::{ApiError, SceneRefusal, SceneSplit, SplitScene};
 use wa_domain::{LooseEndKind, Page, PageMeta, find_links, loose_ends};
 
 use super::carry::{self, Landed, Text};
-use super::{details, journal, refused, scene};
+use super::{details, is_copy, journal, refused, scene};
 use crate::calls::history;
 use crate::ctx::Ctx;
 use crate::state::{fresh, invalid};
@@ -21,6 +21,9 @@ struct Cut<'a> {
 /// Splits a page at `call.at`; answers the new page.
 pub(crate) fn split(cx: &mut Ctx<'_>, call: &SplitScene) -> Result<SceneSplit, ApiError> {
     let page = scene(cx.state, call.id)?.clone();
+    if is_copy(&page) {
+        return Err(refused(SceneRefusal::ConflictCopy));
+    }
     if page.body != call.base {
         return Err(refused(SceneRefusal::Changed));
     }
@@ -33,13 +36,13 @@ pub(crate) fn split(cx: &mut Ctx<'_>, call: &SplitScene) -> Result<SceneSplit, A
         work.page(new, true)?;
         let whole = Text::of(&page);
         carry::marks(work, whole, page.id, |at| {
-            if at.start < cut.head.len() {
+            if at.start < cut.head.len() || at.end <= cut.from {
                 Landed {
                     on: Text {
                         body: cut.head,
                         ..whole
                     },
-                    at: at.start..at.end.min(cut.head.len()),
+                    at: at.start.min(cut.head.len())..at.end.min(cut.head.len()),
                 }
             } else {
                 let on = Text {

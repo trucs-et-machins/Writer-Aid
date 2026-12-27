@@ -13,6 +13,7 @@ use crate::components::Snackbars;
 use crate::layout::AppShell;
 use crate::screens::NotFound;
 use crate::screens::binder::BinderScreen;
+use crate::screens::board::{Corkboard, draft};
 use crate::screens::capture::CaptureScreen;
 use crate::screens::continuity::{self, ContinuityScreen};
 use crate::screens::desk::Desk;
@@ -55,10 +56,7 @@ pub fn App() -> impl IntoView {
     platform::start(app, on_back);
     app.refresh_session();
     app.load_settings();
-    let sprint = Sprints::default();
-    provide_context(sprint);
     provide_shared_state(app);
-    sprint.preview(app);
     view! {
         <Router>
             <SessionGuard />
@@ -68,6 +66,7 @@ pub fn App() -> impl IntoView {
                 <ParentRoute path=path!("") view=AppShell>
                     <Route path=path!("") view=Desk />
                     <Route path=path!("binder") view=BinderScreen />
+                    <Route path=path!("board") view=Corkboard />
                     <Route path=path!("wiki") view=WikiScreen />
                     <Route path=path!("wiki/names") view=NameHarvest />
                     <Route path=path!("wiki/table") view=WikiTableScreen />
@@ -97,9 +96,12 @@ pub fn App() -> impl IntoView {
     }
 }
 
-/// Provides the in-memory held count and the sealed counts, and keeps the counts in step with
+/// Provides the writing sprint, the in-memory held count and the sealed counts, and keeps the counts in step with
 /// the session state (ADR 0030, 0024).
 fn provide_shared_state(app: AppState) {
+    let sprint = Sprints::default();
+    provide_context(sprint);
+    sprint.preview(app);
     crate::shared::provide_held();
     sealed::provide();
     let sealing = sealed::use_sealing();
@@ -123,6 +125,7 @@ fn SessionGuard() -> impl IntoView {
         let unlocked = app.unlocked();
         if unlocked && was == Some(false) {
             saver::retry(app);
+            draft::retry(app);
             sealed::refresh_then(app, sealing, move |counts| {
                 if let Some(line) = unreadable_line(counts.unreadable) {
                     app.toasts.show(line);

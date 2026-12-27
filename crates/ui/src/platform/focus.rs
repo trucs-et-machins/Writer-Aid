@@ -65,6 +65,11 @@ pub fn return_to(selector: &'static str) {
     });
 }
 
+/// Focuses the element matching `selector` once the change under way is on screen.
+pub fn later(selector: String) {
+    request_animation_frame(move || focus(&selector));
+}
+
 /// The text field that has the focus.
 fn typing_field() -> Option<Element> {
     closest(&document().active_element()?, ".wa-field")

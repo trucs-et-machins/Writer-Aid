@@ -15,6 +15,7 @@ use super::super::tree::{Row, Step, held, step};
 use super::RowMenu;
 use crate::components::{Icon, aria_bool, status_name};
 use crate::platform;
+use crate::screens::page::scenes;
 use crate::screens::page::text::{kind_name, status_class};
 use crate::screens::settings::backup::Ask;
 use crate::state::AppState;
@@ -65,8 +66,13 @@ pub fn creations(
         .collect_view()
 }
 
-/// Up, down, indent and outdent, where there is room.
-pub fn moves(app: AppState, row: &Row, menu: RwSignal<Option<RowMenu>>) -> impl IntoView + use<> {
+/// Up, down and, unless `flat`, indent and outdent, where there is room.
+pub fn moves(
+    app: AppState,
+    row: &Row,
+    menu: RwSignal<Option<RowMenu>>,
+    flat: bool,
+) -> impl IntoView + use<> {
     let options = [
         (Step::Up, "Move up", "wa-binder-menu__up", "expand_more"),
         (Step::Down, "Move down", "", "expand_more"),
@@ -80,6 +86,7 @@ pub fn moves(app: AppState, row: &Row, menu: RwSignal<Option<RowMenu>>) -> impl 
     ];
     options
         .into_iter()
+        .filter(|(way, ..)| !flat || matches!(way, Step::Up | Step::Down))
         .filter_map(|(way, label, turn, icon)| {
             let call = step(row, way)?;
             let shift = move |_| {
@@ -94,6 +101,25 @@ pub fn moves(app: AppState, row: &Row, menu: RwSignal<Option<RowMenu>>) -> impl 
             })
         })
         .collect_view()
+}
+
+/// "Merge with next", for a scene or chapter with nothing under it that has one after it.
+pub fn merge(app: AppState, row: &Row, menu: RwSignal<Option<RowMenu>>) -> impl IntoView + use<> {
+    let kinds = [builtin::SCENE, builtin::CHAPTER];
+    let fits = row.children == 0 && kinds.contains(&row.page.kind.as_str());
+    let (id, next) = (row.page.id, row.next.filter(|_| fits));
+    next.map(|next| {
+        let pick = move |_| {
+            menu.set(None);
+            scenes::merge(app, id, next);
+        };
+        view! {
+            <button type="button" role="menuitem" class="wa-menu__item" on:click=pick>
+                <Icon name="add_link" />
+                {format!("Merge with next {}", kind_name(row.page.kind.as_str()).to_lowercase())}
+            </button>
+        }
+    })
 }
 
 /// "Export manuscript…" on a book, part or chapter: Markdown, or a standard `.docx`.

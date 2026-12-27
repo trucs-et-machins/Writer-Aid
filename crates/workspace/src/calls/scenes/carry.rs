@@ -53,6 +53,7 @@ pub(super) fn marks<'n>(
         match mark.anchor.locate(old.body) {
             Some(range) => {
                 let Landed { on, at } = place(&range);
+                let at = within(on.body, &at);
                 moved.page = on.page;
                 if mark.anchor.locate(on.body) != Some(at.clone())
                     && let Some(anchor) = Anchor::around(on.body, at)
@@ -70,4 +71,15 @@ pub(super) fn marks<'n>(
         }
     }
     Ok(())
+}
+
+/// `at` cut to `body`; a passage of which nothing is left becomes the character next to it.
+fn within(body: &str, at: &Range<usize>) -> Range<usize> {
+    let (start, end) = (at.start.min(body.len()), at.end.min(body.len()));
+    if start < end {
+        return start..end;
+    }
+    let before = body.get(..start).and_then(|text| text.chars().next_back());
+    let first = body.chars().next().map_or(0, char::len_utf8);
+    before.map_or(0..first, |c| start - c.len_utf8()..start)
 }

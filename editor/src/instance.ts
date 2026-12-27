@@ -151,6 +151,11 @@ export class Instance {
     });
   }
 
+  /** Where the cursor, or the selection, starts, as a UTF-8 byte offset. */
+  getCursor(): number {
+    return utf8Length(this.getDoc().slice(0, this.view.state.selection.main.from));
+  }
+
   /** Removes the editor; pending events are dropped. */
   destroy(): void {
     this.changes.cancel();

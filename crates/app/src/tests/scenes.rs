@@ -151,3 +151,14 @@ fn an_undo_reaches_the_other_device() {
         assert!(binder(device) == before, "as before, without copies");
     }
 }
+
+#[test]
+fn words_typed_on_a_scene_merged_away_elsewhere_stay_in_the_binder() {
+    let cloud = Cloud::default();
+    let (laptop, phone, next) = start(&cloud);
+    merge(&laptop, next);
+    settle(&[&laptop, &phone]);
+    write(&phone, next, "THE NEXT SCENE. AND ON.");
+    settle(&[&laptop, &phone]);
+    assert_all_hold([&laptop, &phone], &[HEAD, TAIL, "AND ON."]);
+}

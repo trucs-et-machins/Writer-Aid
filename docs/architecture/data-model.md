@@ -119,7 +119,7 @@ Links and the rank rule are in [links and ranks](links-and-ranks.md).
 
 ## Trash and tombstones
 
-- Trash is reversible: `meta.trashed` is set and the page syncs like any edit. Pages under a trashed page count as trashed too.
+- Trash is reversible: `meta.trashed` is set and the page syncs like any edit; a text save brings the page back. Pages under a trashed page count as trashed too.
 - Permanent deletion replaces the page with `PageRecord::Gone(Tombstone)`, so the
   deletion reaches every device instead of looking like a page not synced yet. Each of its
   snapshots, relationships, marks and pins becomes a marker (`SnapshotRecord::Gone`,

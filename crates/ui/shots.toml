@@ -12,6 +12,7 @@
 # selects a few words (selection toolbar), `?tip=formatmenu` also opens the formatting menu.
 # `?hat=draft|edit` wears that hat on the page.
 # `?markdown=everywhere|plain` shows Markdown symbols on every line, or plain text.
+# `/board` is the corkboard (`/binder` shows it on desktop); `?edit=demo:<key>` opens a card.
 # `?lens` opens the page with the edit lens on; `/page/demo:fr_essai` is a short French note.
 # `?fingerprint` offers fingerprint unlock (Android), `?fingerprint=on` with it turned on;
 # `?shared` holds two shared texts while locked; `?sealed[=unreadable]` two captures sealed while
@@ -89,6 +90,30 @@ name = "binder-dark-phone"
 route = "/binder"
 theme = "dark"
 viewport = "phone"
+
+[[shot]]
+name = "board-light-phone"
+route = "/board"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "board-dark-phone"
+route = "/board"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "board-edit-light-phone"
+route = "/board?edit=demo:s_lamp"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "board-edit-dark-desktop"
+route = "/board?edit=demo:s_lamp"
+theme = "dark"
+viewport = "desktop"
 
 [[shot]]
 name = "page-light-desktop"

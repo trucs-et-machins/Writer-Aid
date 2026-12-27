@@ -1,6 +1,6 @@
 //! What a merge makes of two pages' details, and the title of the second half of a split.
 
-use wa_domain::{FieldValue, Page, PageMeta};
+use wa_domain::{FieldValue, Page, PageId, PageMeta};
 
 use super::relink::Redirect;
 use crate::backlinks::names;
@@ -42,12 +42,25 @@ pub(super) fn join(kept: &Page, gone: &Page, redirect: &Redirect) -> (PageMeta, 
             },
         }
     }
+    meta.fields.retain(|_, value| keep_others(value, kept.id));
     match (&meta.story_date, &other.story_date) {
         (Some(ours), Some(theirs)) => differing |= ours != theirs,
         (None, Some(theirs)) => meta.story_date = Some(theirs.clone()),
         (_, None) => {},
     }
     (meta, differing)
+}
+
+/// Takes links to `page` itself out of its sheet; false if nothing is left of the value.
+fn keep_others(value: &mut FieldValue, page: PageId) -> bool {
+    match value {
+        FieldValue::Link(id) => *id != page,
+        FieldValue::Links(ids) => {
+            ids.retain(|id| *id != page);
+            true
+        },
+        FieldValue::Text(_) | FieldValue::Number(_) | FieldValue::Choice(_) => true,
+    }
 }
 
 /// Both synopses, the second on its own line.
@@ -76,7 +89,7 @@ const fn is_blank(value: &FieldValue) -> bool {
     }
 }
 
-/// `title` with the first free number from 2 on, such as "Arrival (2)"; empty stays empty.
+/// `title` with the first free number from 2 on, such as "Arrival (2)" (a year in it is no such number); empty stays empty.
 pub(super) fn next_title(state: &State, title: &str) -> String {
     let title = title.trim();
     if title.is_empty() {
@@ -84,7 +97,8 @@ pub(super) fn next_title(state: &State, title: &str) -> String {
     }
     let numbered = title.strip_suffix(')').and_then(|rest| {
         let (stem, number) = rest.rsplit_once(" (")?;
-        Some((stem, number.parse::<u32>().ok()?))
+        let number = number.parse::<u32>().ok()?;
+        (2..100).contains(&number).then_some((stem, number))
     });
     let (stem, last) = numbered.unwrap_or((title, 1));
     let taken = |name: &str| {

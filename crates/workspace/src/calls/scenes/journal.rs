@@ -1,11 +1,14 @@
 //! What a split or merge changed, in order, so it can be taken back: at once when a write
 //! fails, or later by `scene.undo`. Kept in memory only, for the last one.
 
+use std::collections::BTreeSet;
+
 use wa_api::ApiError;
 use wa_domain::{Mark, MarkRecord, Page, PageId, Pin, PinId, Relation, RelationId};
 
-use super::back::{put_pin, put_relation, take_back};
+use super::back::{attached, put_pin, put_relation, take_back};
 use crate::ctx::Ctx;
+use crate::state::fresh;
 
 /// One file written.
 pub(super) enum Change {
@@ -31,9 +34,11 @@ pub(super) struct PageChange {
 /// The last split or merge.
 #[derive(Default)]
 pub(crate) struct SceneUndo {
-    /// Counts them, so an old `Undo` never takes back a newer one.
-    pub(super) count: u64,
+    /// Random, so an old `Undo` never takes back a newer one, also after a lock.
+    pub(super) name: u64,
     pub(super) changes: Vec<Change>,
+    /// What was on its pages when it was done; more than that stops the undo.
+    pub(super) attached: BTreeSet<[u8; 16]>,
 }
 
 /// Writes the changes of one split or merge and notes each.
@@ -93,6 +98,7 @@ pub(super) fn run<T>(
     cx: &mut Ctx<'_>,
     steps: impl FnOnce(&mut Work<'_, '_>) -> Result<T, ApiError>,
 ) -> Result<(T, u64), ApiError> {
+    let name = random_name()?;
     let mut work = Work {
         cx,
         done: Vec::new(),
@@ -101,10 +107,11 @@ pub(super) fn run<T>(
     let done = work.done;
     match outcome {
         Ok(made) => {
-            let last = &mut cx.state.scene_undo;
-            last.count = last.count.saturating_add(1);
-            last.changes = done;
-            let name = last.count;
+            cx.state.scene_undo = SceneUndo {
+                name,
+                attached: attached(cx.state, &done),
+                changes: done,
+            };
             Ok((made, name))
         },
         Err(error) => {
@@ -112,4 +119,11 @@ pub(super) fn run<T>(
             Err(error)
         },
     }
+}
+
+/// A random name small enough for any JSON reader.
+fn random_name() -> Result<u64, ApiError> {
+    let id: PageId = fresh()?;
+    let bits = id.as_bytes().iter().take(6);
+    Ok(bits.fold(0, |name, byte| (name << 8_u32) | u64::from(*byte)))
 }

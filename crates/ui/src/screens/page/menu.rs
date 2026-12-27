@@ -1,6 +1,6 @@
 //! The page's overflow menu.
 //!
-//! Read, interview (sheets), graph of links, snapshot now, freeze the draft, writing sprint,
+//! Read, interview (sheets), graph of links, snapshot now, split, merge, freeze the draft, writing sprint,
 //! focus mode, typewriter scrolling, edit lens, reading marks, Markdown symbols, plain-text
 //! export, stop for
 //! today, trash.
@@ -27,7 +27,7 @@ use super::editor::EditorRef;
 use super::session::PageState;
 use super::sprint::SprintDialog;
 use super::text::behavior;
-use super::{changes, saver};
+use super::{changes, saver, scenes};
 use crate::components::{Menu, MenuItem};
 use crate::platform;
 use crate::screens::interview::flow::can_interview;
@@ -70,6 +70,8 @@ pub fn PageMenu(
             <MenuItem icon="link" label="Graph of links" on:click=move |_| graph(app, state, editor, leave) />
             <MenuItem icon="history" label="Snapshot now" on:click=move |_| snapshots::take(app, state, editor) />
             <Show when=move || manuscript.get()>
+                <MenuItem icon="horizontal_rule" label="Split at the cursor" on:click=move |_| scenes::split(app, state, editor) />
+                <MenuItem icon="add_link" label="Merge with the next" on:click=move |_| merge(app, state) />
                 <MenuItem icon="bookmark" label="Freeze draft…" on:click=move |_| freezing.set(true) />
             </Show>
             <MenuItem icon="edit_note" label="Writing sprint…" on:click=move |_| sprint.dialog().set(true) />
@@ -112,6 +114,13 @@ fn read(app: AppState, state: PageState, editor: EditorRef, leave: Leave) {
         saver::settled().await;
         leave.try_with_value(|go| go(&format!("/read?from={id}")));
     });
+}
+
+/// Merges the page after this one into it.
+fn merge(app: AppState, state: PageState) {
+    if let Some(id) = state.id.get_untracked() {
+        scenes::merge_next(app, id);
+    }
 }
 
 /// Whether the page has a sheet to interview (tracked).

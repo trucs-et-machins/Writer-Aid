@@ -2,7 +2,7 @@
 //! points at it; the next page goes to the trash.
 
 use wa_api::{ApiError, MergeScenes, SceneRefusal, ScenesMerged};
-use wa_domain::{Behavior, Extra, Page, PageId, Pin, Relation, Snapshot};
+use wa_domain::{Behavior, Extra, Page, PageId, Pin, Relation, Snapshot, Timestamp};
 
 use super::carry::{self, Landed, Text};
 use super::journal::{self, Work};
@@ -21,6 +21,8 @@ struct Joined {
     body: String,
     /// The second text before it was joined, links changed.
     second: Relinked,
+    /// Where the first text ends in `body`.
+    first: usize,
     /// Where the second text starts in `body`, and how much blank space was cut before it.
     at: usize,
     skipped: usize,
@@ -49,7 +51,10 @@ pub(crate) fn merge(cx: &mut Ctx<'_>, call: &MergeScenes) -> Result<ScenesMerged
         };
         carry::marks(work, Text::of(&kept), kept.id, |at| Landed {
             on,
-            at: first.range(at),
+            at: {
+                let at = first.range(at);
+                at.start.min(joined.first)..at.end.min(joined.first)
+            },
         })?;
         carry::marks(work, Text::of(&gone), kept.id, |at| {
             let at = joined.second.range(at);
@@ -97,6 +102,7 @@ fn check(state: &State, kept: &Page, gone: &Page) -> Result<(), ApiError> {
 /// left open at the end of the first is closed, or it would hide the second.
 fn join(first: &str, second: Relinked) -> Joined {
     let mut body = first.trim_end().to_owned();
+    let end = body.len();
     let added = second.body.trim_start();
     let skipped = second.body.len() - added.len();
     if !added.is_empty() && !body.is_empty() {
@@ -110,13 +116,14 @@ fn join(first: &str, second: Relinked) -> Joined {
     Joined {
         body,
         second,
+        first: end,
         at,
         skipped,
     }
 }
 
 /// Keeps the page as it was, and the other one too, both in the history of the page that
-/// stays: the trash may be emptied.
+/// stays: the app shows no trash. The page's own version counts as the newer one.
 fn snapshots(cx: &mut Ctx<'_>, kept: &Page, gone: &Page) -> Result<(), ApiError> {
     let title = match gone.meta.title.trim() {
         "" => "Untitled",
@@ -126,7 +133,7 @@ fn snapshots(cx: &mut Ctx<'_>, kept: &Page, gone: &Page) -> Result<(), ApiError>
         id: fresh()?,
         page: kept.id,
         label: format!("“{title}”, before it was merged in"),
-        taken: cx.now,
+        taken: Timestamp::from_millis(cx.now.millis().saturating_sub(1)),
         meta: gone.meta.clone(),
         body: gone.body.clone(),
         extra: Extra::new(),

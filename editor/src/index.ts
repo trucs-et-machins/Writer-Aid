@@ -78,6 +78,11 @@ function setCursor(handle: number, offset: number): void {
   editors.get(handle)?.setCursor(offset);
 }
 
+/** Where the cursor or selection starts, as a UTF-8 byte offset; -1 for an unknown handle. */
+function getCursor(handle: number): number {
+  return editors.get(handle)?.getCursor() ?? -1;
+}
+
 /** Removes the editor; its handle becomes invalid. */
 function destroy(handle: number): void {
   editors.get(handle)?.destroy();
@@ -98,6 +103,7 @@ export const WaEditor = Object.freeze({
   exec,
   focus,
   setCursor,
+  getCursor,
   destroy,
 });
 

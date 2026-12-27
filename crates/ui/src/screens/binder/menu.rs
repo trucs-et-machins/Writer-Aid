@@ -21,7 +21,7 @@ use wa_domain::PageId;
 use wasm_bindgen::{JsCast as _, JsValue};
 use web_sys::{DomRect, HtmlElement};
 
-use self::items::{StatusPick, backups, creations, manuscript, moves};
+use self::items::{StatusPick, backups, creations, manuscript, merge, moves};
 use super::actions::{self, Go};
 use super::tree::{Outline, Row};
 use crate::components::Icon;
@@ -36,6 +36,8 @@ pub struct RowMenu {
     pub row: Row,
     /// Its position, as inline CSS.
     pub style: String,
+    /// Opened on the corkboard: no indent or outdent, which have no meaning there.
+    pub flat: bool,
 }
 
 impl RowMenu {
@@ -60,7 +62,11 @@ impl RowMenu {
                 )
             }
         });
-        Self { row, style }
+        Self {
+            row,
+            style,
+            flat: false,
+        }
     }
 }
 
@@ -118,7 +124,7 @@ fn Body(
             let _focused: Result<(), JsValue> = item.focus();
         }
     });
-    let RowMenu { row, style } = shown;
+    let RowMenu { row, style, flat } = shown;
     let close = move || menu.set(None);
     let keys = move |event: KeyboardEvent| {
         if event.key() == "Escape" {
@@ -133,7 +139,8 @@ fn Body(
         actions::trash(app, trash_id, below, go.with_value(Rc::clone));
     };
     let created = creations(app, &row, menu, go);
-    let moved = moves(app, &row, menu);
+    let moved = moves(app, &row, menu, flat);
+    let merged = merge(app, &row, menu);
     let exported = manuscript(&row, menu, saving.1);
     let saved = backups(&row, menu, saving.0);
     let read_id = row.page.id;
@@ -151,6 +158,7 @@ fn Body(
             {created}
             <hr class="wa-menu__divider" />
             {moved}
+            {merged}
             <hr class="wa-menu__divider" />
             <StatusPick app=app id=row.page.id current=row.page.status menu=menu />
             {exported}

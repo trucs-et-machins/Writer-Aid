@@ -42,18 +42,15 @@ impl Redirect {
         }
     }
 
-    /// The other pages to change: not those in the trash, nor conflict copies, which must
-    /// stay exactly the version they keep.
+    /// The other pages to change, also in the trash: they may come back. Not conflict copies,
+    /// which must stay exactly the version they keep.
     pub(super) fn sources(&self, state: &State) -> Vec<PageId> {
         let names = self.name.iter().cloned().collect();
         let found = state.derived.sources(self.from, &names);
         found
             .into_iter()
             .filter(|id| *id != self.from && *id != self.to)
-            .filter(|id| {
-                let page = state.pages.get(id);
-                page.is_some_and(|page| page.meta.trashed.is_none() && !is_copy(page))
-            })
+            .filter(|id| state.pages.get(id).is_some_and(|page| !is_copy(page)))
             .collect()
     }
 
@@ -63,10 +60,14 @@ impl Redirect {
         let mut edits = Vec::new();
         let mut done = 0;
         for link in find_links(body) {
-            let Some(label) = self.label(&link) else {
+            let Some(shown) = self.shown(&link) else {
                 continue;
             };
-            let markup = link_markup(self.to, Some(&label));
+            let whole = body.get(link.start..link.end).unwrap_or_default();
+            let markup = match whole.split_once('|').filter(|_| link.label.is_some()) {
+                Some((_, label)) => format!("[[@{}|{label}", self.to),
+                None => link_markup(self.to, Some(shown)),
+            };
             out.push_str(body.get(done..link.start).unwrap_or_default());
             out.push_str(&markup);
             done = link.end;
@@ -76,14 +77,13 @@ impl Redirect {
         Relinked { body: out, edits }
     }
 
-    /// What `link` shows, if it leads to the page that goes.
-    fn label(&self, link: &Link) -> Option<String> {
-        let shown = match &link.target {
-            LinkTarget::Page(id) if *id == self.from => &self.title,
-            LinkTarget::Title(title) if self.name.as_ref() == Some(&fold(title)) => title,
-            LinkTarget::Page(_) | LinkTarget::Title(_) => return None,
-        };
-        Some(link.label.clone().unwrap_or_else(|| shown.clone()))
+    /// What `link` shows without a label, if it leads to the page that goes.
+    fn shown<'a>(&'a self, link: &'a Link) -> Option<&'a str> {
+        match &link.target {
+            LinkTarget::Page(id) if *id == self.from => Some(&self.title),
+            LinkTarget::Title(title) if self.name.as_ref() == Some(&fold(title)) => Some(title),
+            LinkTarget::Page(_) | LinkTarget::Title(_) => None,
+        }
     }
 
     /// A sheet value with its links changed, each page named once.

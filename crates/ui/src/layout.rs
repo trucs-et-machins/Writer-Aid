@@ -157,7 +157,7 @@ fn list_shown(app: AppState, shell: Shell) -> bool {
 fn follow_place(app: AppState, shell: Shell) {
     Effect::new(move |_| {
         let next = match shell.place.get() {
-            Place::Binder => Some(ListPane::Binder),
+            Place::Binder | Place::Board => Some(ListPane::Binder),
             Place::Wiki | Place::Relationships | Place::Graph | Place::Map => Some(ListPane::Wiki),
             Place::Page => page_list(app),
             Place::Desk

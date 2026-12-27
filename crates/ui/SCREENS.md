@@ -8,7 +8,8 @@ page shows how the pieces fit.
 | Route / place | Module | What |
 |---|---|---|
 | `/page/:id` | `screens/page.rs` | Top bar (`bar`, "Open map" on maps), sheet (`sheet/`), editor, details (`details/`), thumb bar (`thumbs`) |
-| list pane, `/binder` | `screens/binder.rs` | `BinderPane` tree (`tree`, `row`, `menu/`, `actions`); `BinderScreen` outline on wide windows |
+| list pane, `/binder` | `screens/binder.rs` | `BinderPane` tree (`tree`, `row`, `menu/`, `actions`); `BinderScreen` is the corkboard on wide windows |
+| `/board`, `/binder` on wide windows | `screens/board.rs` | Corkboard: `model` (pure: sections, where a card may go, one step on or back), `section`, `card` + `card/fields` (title and synopsis typed on the card), `drag` + `drag/aim` (mouse from anywhere, a finger from the handle; scrolls at the edges), `draft` (saves what is typed; `flush` before a lock, split or merge), `state` (moves with Undo, new cards). Demo: `?edit=demo:<key>` opens a card |
 | list pane, `/wiki` | `screens/wiki.rs` | `WikiPane` by kind; `WikiScreen` card grid (`cards`) on wide windows; Maps group always listed (`maps.rs`: rows and cards open `/map/:id`, pin count, hint) |
 | `/read?from=<id>`, `/read` | `screens/read.rs` | Reading view: `text` (pieces tied to body bytes), `pager` (CSS columns, page per session), `select` (DOM selection → byte range), `dialog` (reading kinds, then Setup and Payoff; `story` picks a payoff's setup); demo `&mark` opens the dialog, `&mark=payoff` on a Payoff |
 | `/marks` | `screens/marks.rs` | Revision queue (reading kinds): filters by kind, chapter, open/done; a row opens `/page/:id?at=` |
@@ -19,6 +20,7 @@ page shows how the pieces fit.
 
 - `page/session.rs` (`PageState`) holds the loaded page and its edited metadata; `open` flushes
   the previous page first. `saver.rs` sends one save at a time and decides what is shown.
+- Split and merge (`page/scenes.rs`, ADR 0033): page, binder row and card menus, Ctrl/Cmd+Shift+Enter (split). `run` saves what waits (`before_lock`, card drafts), sends the call while `changes::busy` makes the editor inert, then `changes::ask_show` tells the page on screen what to show. Do the same for any call that changes a page behind the editor.
 - `page/editor.rs` (`EditorRef`) binds `globalThis.WaEditor`; `mount.rs` mounts it once its
   node exists and sets `app.before_lock` to a flush.
 - Writing sprint (`state/sprint.rs`, pure clock in `sprint/timer.rs`): memory only, started
@@ -47,9 +49,7 @@ page shows how the pieces fit.
   `use_dictionary()`), sent as `spellWords`; the editor's `add-word` event calls
   `dictionary.add`. Settings › Spelling › Your words (`settings/spelling_words.rs`) searches
   them and calls `dictionary.remove`. Dictionaries: `assets/dict/` (licences beside them).
-- Reading marks in the editor (`page/highlights.rs`): `mark.page` after each load or newer
-  version, each sync round and each time they are turned on, once saves settle, sent only if
-  the editor still holds the stored text; the page menu's "Reading marks" toggles
+- Reading marks in the editor (`page/highlights.rs`): `mark.page` after each load or newer version, each sync round and each time they are turned on, once saves settle, sent only if the editor still holds the stored text; the page menu's "Reading marks" toggles
   `EditorPrefs.marks` (per device). Kind inks and line styles
   are shared with `/read` (`style/app-read.css`, `editor/src/readmarks.ts`).
 - `?at=<byte offset>` places the cursor (`setCursor`) on open, and again when only `?at`

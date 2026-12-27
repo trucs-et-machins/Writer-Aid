@@ -1,29 +1,70 @@
 //! Taking back a split or merge (`scene.undo`), or the part of one that was written.
 
+use std::collections::BTreeSet;
+
 use wa_api::{ApiError, SceneRefusal};
 use wa_domain::{Mark, MarkRecord, Page, PageId, Pin, Relation};
 
 use super::journal::{Change, PageChange};
 use super::{has_pages, refused};
+use crate::backlinks::names;
 use crate::ctx::Ctx;
 use crate::state::State;
 
 /// `scene.undo`: takes back the last split or merge, unless one of its pages changed since.
 pub(crate) fn undo(cx: &mut Ctx<'_>, name: u64) -> Result<(), ApiError> {
-    let last = core::mem::take(&mut cx.state.scene_undo.changes);
-    if cx.state.scene_undo.count != name || last.is_empty() {
-        cx.state.scene_undo.changes = last;
+    let last = core::mem::take(&mut cx.state.scene_undo);
+    if last.name != name || last.changes.is_empty() {
+        cx.state.scene_undo = last;
         return Err(refused(SceneRefusal::UndoGone));
     }
-    let outcome = if last.iter().all(|change| can_undo(cx.state, change)) {
-        take_back(cx, &last)
+    let as_left = last.changes.iter().all(|change| can_undo(cx.state, change))
+        && attached(cx.state, &last.changes).is_subset(&last.attached);
+    let outcome = if as_left {
+        take_back(cx, &last.changes)
     } else {
         Err(refused(SceneRefusal::Changed))
     };
     if outcome.is_err() {
-        cx.state.scene_undo.changes = last;
+        cx.state.scene_undo = last;
     }
     outcome
+}
+
+/// The marks on the pages an undo needs, and everything that names a page it would trash:
+/// pins, relationships, snapshots and pages linking there.
+pub(super) fn attached(state: &State, changes: &[Change]) -> BTreeSet<[u8; 16]> {
+    let (mut needed, mut new) = (BTreeSet::new(), BTreeSet::new());
+    for change in changes {
+        if let Change::Page(page) = change
+            && page.needed
+        {
+            needed.insert(page.after.id);
+            if page.before.is_none() {
+                new.insert(page.after.id);
+            }
+        }
+    }
+    let mut found = BTreeSet::new();
+    for record in state.marks.values() {
+        if let MarkRecord::Live(mark) = record
+            && needed.contains(&mark.page)
+        {
+            found.insert(*mark.id.as_bytes());
+        }
+    }
+    let pins = state.pins.all().filter(|pin| new.contains(&pin.page));
+    found.extend(pins.map(|pin| *pin.id.as_bytes()));
+    let relations = state.relations.values();
+    let relations = relations.filter(|it| new.contains(&it.from) || new.contains(&it.to));
+    found.extend(relations.map(|it| *it.id.as_bytes()));
+    let snapshots = state.snapshots.values().filter(|it| new.contains(&it.page));
+    found.extend(snapshots.map(|it| *it.id.as_bytes()));
+    for page in new.iter().filter_map(|id| state.pages.get(id)) {
+        let sources = state.derived.sources(page.id, &names(page));
+        found.extend(sources.iter().map(|id| *id.as_bytes()));
+    }
+    found
 }
 
 /// Whether the undo can go on: every page it needs is as it was left.
