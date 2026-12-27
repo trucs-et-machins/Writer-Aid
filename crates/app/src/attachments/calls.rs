@@ -50,7 +50,8 @@ pub(crate) fn import_with(
 /// Writes `prepared` as file `id` into the vault open at `mark`. Every file written is counted
 /// as one pending write, also when a later file fails. The device check is not repeated here:
 /// [`first::admit`] ran before the picture was taken, so a device listed during the cleaning
-/// does not lose the picture (ADR 0027). The device file is written as a text save writes it
+/// does not lose the picture (ADR 0027). The picture is held in the purge queue first: if no
+/// map takes it before the vault locks, it is purged after a later unlock (WB-74). The device file is written as a text save writes it
 /// (WB-59).
 pub(crate) fn store_at(
     manager: &SessionManager,
@@ -61,6 +62,7 @@ pub(crate) fn store_at(
     let mut inner = manager.lock();
     let open = picked::open_at(&mut inner, mark)?;
     let shared = open.workspace.store().shared();
+    open.purges.hold(*id.as_bytes());
     let mut written = 0;
     let stored = import::store(
         &shared,

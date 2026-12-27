@@ -111,6 +111,7 @@ that is gone takes the damage mark with it, and one that comes back is judged af
 - **Uses:** every page that names the picture counts: trashed maps and conflict copies included.
   Snapshots do not count: a restore copies the text, not the picture (`calls/history.rs`).
   Nothing is purged while any file of the vault cannot be read, since it may be an unreadable page.
+- **Import not used** (WB-74): held in the queue's file; if no map took it, it waits from the next unlock.
 - **Queue:** released pictures wait in `local/picture-purges.json` of the slot (ids only, written
   atomically; `attachments/queue.rs`). Without sync they are purged at once, and retried at unlock.
   With sync they are purged only after a successful round that began after they were queued and

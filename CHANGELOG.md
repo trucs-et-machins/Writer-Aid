@@ -13,7 +13,8 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 - **Sealed inbox.** You can save an idea or a shared quote while the app is locked. It is sealed to your vault, so a locked app cannot read it, and it appears in the Inbox as an ordinary capture the next time you unlock. Captures stay on the device that made them and are not synced.
 - After an update, the first unlock must come before captures can be sealed. Until then, text shared while locked waits in memory as before, and is lost if the app closes first.
 - Up to 500 captures can wait at once. The app says so when that is reached, and never drops an older one.
-- **Story maps.** Wiki → Maps: give a map a picture (PNG, JPEG or WebP), zoom and move around it, and pin your characters, places and scenes on it. A page shows which maps it is on. Pictures are encrypted like your writing and sync between your devices.
+- A capture whose file is damaged is kept and tried again at each unlock. The Inbox shows how many there are, and Remove… deletes them if you agree.
+- **Story maps.** Wiki → Maps: give a map a picture (PNG, JPEG or WebP), zoom and move around it, and pin your characters, places and scenes on it. A page shows which maps it is on. Pictures are encrypted like your writing and sync between your devices. A picture added just as the app locks, before it is on its map, is cleared after the next unlock: add it again.
 - Pictures are **not** in the plain-text backup: keep the original files. Pins are.
 - Versions before 0.7.0 cannot show pictures or pins; the app asks before the first one if another device is older.
 - Before old files are removed after a passphrase change, Settings lists any pictures and pins that would be lost and asks you to confirm. It also says how many pictures a passphrase change had to leave out.
@@ -36,7 +37,7 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 ### Changed
 
 - Adding a very large picture is faster on devices with several cores, and the dialog shows how far it is.
-- Syncing with a folder no longer reads every unchanged picture again each time (Linux and macOS).
+- Syncing with a folder no longer reads every unchanged picture again each time.
 - No more ready-made AppImage: it contains system libraries whose licences ask us to publish their source too. On a Linux without an RPM or DEB, [build your own](https://github.com/trucs-et-machins/Writer-Aid/blob/main/docs/guides/build-appimage.md) with one command.
 - Releases include the source of WiX, the tool that makes the Windows `.msi`, as its licence asks. Nobody needs it to install the app.
 - Long messages, such as the summary after an import, stay on screen long enough to read.

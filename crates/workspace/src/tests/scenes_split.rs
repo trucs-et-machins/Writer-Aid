@@ -14,11 +14,16 @@ pub(super) fn whole() -> String {
     format!("{HEAD}\n\n{TAIL}")
 }
 
+/// The text of `page`, and where `text` starts in it.
+fn cut_before(ws: &Ws, id: &Value, text: &str) -> (String, usize) {
+    let body = page(ws, id).body.clone();
+    let at = body.find(text).unwrap();
+    (body, at)
+}
+
 /// Splits `page` right before `text`.
 pub(super) fn split_at(ws: &mut Ws, page: &Value, text: &str) -> Result<Value, ApiError> {
-    let id: PageId = serde_json::from_value(page.clone()).unwrap();
-    let body = ws.state.pages[&id].body.clone();
-    let at = body.find(text).unwrap();
+    let (body, at) = cut_before(ws, page, text);
     call(
         ws,
         "scene.split",
@@ -154,8 +159,8 @@ fn what_cannot_be_split_changes_nothing() {
     write(&mut ws, &scene, body);
     let writes = ws.store().writes;
     let at = |text: &str| body.find(text).unwrap();
-    let mut split = |at: usize, base: &str| {
-        let args = json!({"id": scene, "at": at, "base": base});
+    let mut split = |place: usize, base: &str| {
+        let args = json!({"id": scene, "at": place, "base": base});
         call(&mut ws, "scene.split", args)
     };
     for nothing in [0, at("Été"), body.len(), body.len() - 1] {

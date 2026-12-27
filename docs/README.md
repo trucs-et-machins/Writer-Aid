@@ -74,6 +74,7 @@ flowchart LR
 | [0029](adr/0029-maps-and-pins.md) | Maps are pages, pins are records of their own |
 | [0030](adr/0030-sealed-inbox.md) | The sealed inbox: captures sealed to the vault's public key |
 | [0031](adr/0031-damaged-files-and-kept-passphrase.md) | Damaged files never stop a re-key; one kept passphrase; why a lock is asked |
+| [0032](adr/0032-unchanged-pictures-on-windows.md) | Telling an unchanged picture on Windows |
 | [0033](adr/0033-split-and-merge-scenes.md) | Splitting and merging scenes |
 
 ## Doc rules

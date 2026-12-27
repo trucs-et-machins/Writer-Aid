@@ -118,7 +118,7 @@ the only remote files ever deleted, once the remote holds their content elsewher
 
 | Remote | Revision | Conditional writes | Use |
 |---|---|---|---|
-| `FolderRemote` | SHA-256 of the content; a listing re-reads an image blob only if its file changed (length, inode, times) or a day passed, on Windows always (std has no change time or file id) | checked just before writing; a missing root is never created; lists only `v2/`, `v3/` and their layout folders (each generation's `vault.json` too); at the root it only looks for other formats' headers (never read, no link followed; one it cannot look at counts as there) | Syncthing, Dropbox-desktop folder |
+| `FolderRemote` | SHA-256 of the content; a listing re-reads an image blob only if its file changed (length, file id, times; on Windows creation time for change time, [ADR 0032](../adr/0032-unchanged-pictures-on-windows.md)) or a day passed | checked just before writing; a missing root is never created; lists only `v2/`, `v3/` and their layout folders (each generation's `vault.json` too); at the root it only looks for other formats' headers (never read, no link followed; one it cannot look at counts as there) | Syncthing, Dropbox-desktop folder |
 | `MemoryRemote` | counter, new on every write | exact | tests here and in other crates; `Fault` injection |
 | `DropboxRemote` | Dropbox `rev` | `files/upload` `add` or `update(rev)`, `strict_conflict`; `delete_v2` `parent_rev` | Dropbox App folder over HTTPS |
 

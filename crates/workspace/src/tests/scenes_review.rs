@@ -80,8 +80,8 @@ fn typing_on_a_scene_that_was_merged_away_brings_it_back() {
     ok(&mut ws, "page.save_text", args);
     assert!(page(&ws, &second).meta.trashed.is_some(), "nothing typed");
     let typed = format!("{TAIL} NEW WORDS");
-    let args = json!({"id": second, "base": TAIL, "body": typed});
-    ok(&mut ws, "page.save_text", args);
+    let more = json!({"id": second, "base": TAIL, "body": typed});
+    ok(&mut ws, "page.save_text", more);
     let page = page(&ws, &second);
     assert_eq!(
         (page.meta.trashed, page.body.as_str()),

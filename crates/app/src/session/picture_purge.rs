@@ -30,11 +30,15 @@ pub(crate) fn answer(manager: &SessionManager, request: &Request) -> Result<Valu
     let ready = at_once.then(|| pictures_owed(&manager.paths));
     on_vault(&mut inner, now, |open| {
         let offered = offered(open, request)?;
+        let taken = taken(request)?;
         let reply = if request.name == DiscardImage::NAME {
             Value::Null
         } else {
             open.workspace.handle(request, now)?
         };
+        if let Some(image) = taken {
+            open.purges.taken(*image.as_bytes());
+        }
         release(open, now, &offered, ready);
         Ok(reply)
     })
@@ -101,6 +105,15 @@ fn offered(open: &Unlocked, request: &Request) -> Result<Vec<ImageId>, ApiError>
         },
         _ => Ok(Vec::new()),
     }
+}
+
+/// The picture a map takes with this call, once it succeeds.
+fn taken(request: &Request) -> Result<Option<ImageId>, ApiError> {
+    if request.name != MapSetImage::NAME {
+        return Ok(None);
+    }
+    let call: MapSetImage = decode_args(request)?;
+    Ok(Some(call.image))
 }
 
 /// Queues the offered pictures no page names. When nothing has to be waited for, `ready` says

@@ -1,12 +1,14 @@
 //! Images the place does not take: they show as pending, through locks and restarts, until it
 //! does, and never count as writes, so nothing that waits for the last write waits for them.
 
-use wa_api::{DisconnectRemote, GetSession, SyncNow, SyncPhase, SyncStatus};
+use wa_api::{DisconnectRemote, GetSession, MapSetImage, SyncNow, SyncPhase, SyncStatus};
+use wa_domain::PageId;
 use wa_sync::{Expect, Remote, RemoteEntry, RemoteError, SyncError};
 
 use super::Device;
 use super::image_gate::created_current;
 use super::image_import::{import_now, pending};
+use super::image_purge::{inner, map};
 use super::join::{save, unlock};
 use super::remote::Cloud;
 use crate::fence::Fence;
@@ -53,12 +55,24 @@ fn shown(device: &Device) -> SyncStatus {
     device.ask(&GetSession).unwrap().sync.unwrap()
 }
 
-/// A device in step with a place that then refuses the image it imports.
+/// Imports an image and sets it on the map `page`: one no map took is cleared after a restart
+/// (WB-74).
+fn import_on(device: &Device, page: PageId) {
+    let call = MapSetImage {
+        id: page,
+        base: None,
+        image: import_now(device).id,
+    };
+    inner(device, &call).unwrap();
+}
+
+/// A device in step with a place that then refuses the image it imports for a map.
 fn refused(cloud: &Cloud) -> Device {
     let (device, _words) = created_current();
+    let page = map(&device, "Harbour");
     assert_eq!(cloud.link(&device).unwrap().pending, 0, "all sent");
     cloud.refuse_blobs(true);
-    import_now(&device);
+    import_on(&device, page);
     device
 }
 
@@ -118,8 +132,9 @@ fn a_refused_image_still_shows_after_a_restart_before_and_after_a_round() {
 fn an_image_not_reached_is_counted_once_and_after_a_restart_too() {
     let cloud = Cloud::default();
     let (device, _words) = created_current();
+    let page = map(&device, "Harbour");
     cloud.link(&device).unwrap();
-    import_now(&device);
+    import_on(&device, page);
     let status = sync_limited(&device, &cloud);
     assert_eq!((status.phase, status.pending), (SyncPhase::Idle, 1));
     assert_eq!(pending(&device), 1, "its write still waits");

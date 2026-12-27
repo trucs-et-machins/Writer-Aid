@@ -7,6 +7,7 @@ use wa_vault::fsx;
 use crate::attachments::queue;
 use crate::error::AppError;
 use crate::paths::{Paths, Slot};
+use crate::sealed::marks;
 use crate::session::follow::{PAGES_DONE, STALE};
 
 /// Removes this device's copy in the older slot `slot`; `v3/local/` itself stays, as it
@@ -27,6 +28,7 @@ pub(super) fn remove(slot: &Paths) -> Result<(), AppError> {
         slot.dropbox_secret(),
         slot.biometric(),
         slot.local().join(queue::FILE),
+        slot.local().join(marks::FILE),
     ];
     for file in files
         .into_iter()

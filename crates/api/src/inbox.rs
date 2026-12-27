@@ -57,8 +57,23 @@ pub struct SealedInbox {
     pub ready: bool,
     /// Captures waiting for an unlock, encrypted on this device; without the unreadable ones.
     pub waiting: u32,
-    /// Sealed captures the last unlock could not open; they are kept, never deleted.
+    /// Sealed captures the last unlock could not open or file; kept, and tried again at each.
     pub unreadable: u32,
+    /// Those of `unreadable` that are damaged: only the writer removes them ([`DiscardDamaged`]).
+    #[serde(default)]
+    pub damaged: u32,
+}
+
+/// Deletes the damaged sealed captures for good, once the writer agreed to it.
+///
+/// Each is tried once more first; one that opens now is filed instead. Needs an open vault;
+/// answered by the app shell.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DiscardDamaged;
+
+impl Call for DiscardDamaged {
+    const NAME: &'static str = "inbox.discard_damaged";
+    type Reply = SealedInbox;
 }
 
 /// Where a filed capture goes.
