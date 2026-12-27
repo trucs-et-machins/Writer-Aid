@@ -7,17 +7,17 @@ use wa_api::{
     ExportCheck, ExportMarkdown, FileCapture, FreezeDraft, GetBridge, GetCalendar, GetDictionary,
     GetGraph, GetLens, GetPage, GetStoryBoard, GetTimeline, HarvestNames, ImportFiles,
     LinkMentions, ListDevices, ListInbox, ListLedger, ListMarks, ListRelations, ListSnapshots,
-    LockOthers, LooseEnds, ManuscriptDocx, MapGet, MapList, MapRemoveImage, MapSetImage, MovePage,
-    PageMarks, PeekPage, PinOnPage, PinRemove, PinSave, PurgePage, ReadPages, RefreshPage,
-    RemoveRelation, RemoveWord, Request, RestorePage, RestoreSnapshot, SaveBody, SaveMeta,
-    SaveRelation, SearchText, SearchTitles, SetBridge, SetCalendar, SetLastOpen, SetMarkDone,
-    TakeSnapshot, TrashPage, UseCalendar, WeekStats, Wiki, WikiTable, WordTotal, decode_args,
-    encode_reply,
+    LockOthers, LooseEnds, ManuscriptDocx, MapGet, MapList, MapRemoveImage, MapSetImage,
+    MergeScenes, MovePage, PageMarks, PeekPage, PinOnPage, PinRemove, PinSave, PurgePage,
+    ReadPages, RefreshPage, RemoveRelation, RemoveWord, Request, RestorePage, RestoreSnapshot,
+    SaveBody, SaveMeta, SaveRelation, SearchText, SearchTitles, SetBridge, SetCalendar,
+    SetLastOpen, SetMarkDone, SplitScene, TakeSnapshot, TrashPage, UndoScene, UseCalendar,
+    WeekStats, Wiki, WikiTable, WordTotal, decode_args, encode_reply,
 };
 
 use crate::calls::{
     backup, continuity, dictionary, find, graph, history, inbox, ledger, maps, marks, mentions,
-    names, organize, pages, peek, pins, progress, reading, relations, story,
+    names, organize, pages, peek, pins, progress, reading, relations, scenes, story,
 };
 use crate::ctx::Ctx;
 use crate::devices;
@@ -144,7 +144,7 @@ fn mark_calls(cx: &mut Ctx<'_>, request: &Request) -> Result<Value, ApiError> {
     }
 }
 
-/// Answers the map and pin calls; any other name is unknown.
+/// Answers the map and pin calls; anything else goes on to the split and merge calls.
 fn map_calls(cx: &mut Ctx<'_>, request: &Request) -> Result<Value, ApiError> {
     match request.name.as_str() {
         MapList::NAME => run(request, |MapList| Ok(maps::list(cx.state))),
@@ -158,6 +158,16 @@ fn map_calls(cx: &mut Ctx<'_>, request: &Request) -> Result<Value, ApiError> {
         PinSave::NAME => run(request, |c: PinSave| pins::save(cx, c)),
         PinRemove::NAME => run(request, |c: PinRemove| pins::remove(cx, c)),
         PinOnPage::NAME => run(request, |c: PinOnPage| Ok(pins::on_page(cx.state, c.page))),
+        _ => scene_calls(cx, request),
+    }
+}
+
+/// Answers the split and merge calls; any other name is unknown.
+fn scene_calls(cx: &mut Ctx<'_>, request: &Request) -> Result<Value, ApiError> {
+    match request.name.as_str() {
+        SplitScene::NAME => run(request, |c: SplitScene| scenes::split(cx, &c)),
+        MergeScenes::NAME => run(request, |c: MergeScenes| scenes::merge(cx, &c)),
+        UndoScene::NAME => run(request, |c: UndoScene| scenes::undo(cx, c.undo)),
         other => Err(ApiError::UnknownCall(other.to_owned())),
     }
 }

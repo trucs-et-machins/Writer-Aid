@@ -74,6 +74,7 @@ pub fn reason(error: &ApiError) -> String {
         | ApiError::PictureRemoved
         | ApiError::PictureDamaged
         | ApiError::Pin(_)
+        | ApiError::Scene(_)
         | ApiError::Conflict => error_text(error),
         ApiError::OldDevices { devices: _devices } => error_text(error),
     }

@@ -1,0 +1,103 @@
+//! What a merge makes of two pages' details, and the title of the second half of a split.
+
+use wa_domain::{FieldValue, Page, PageMeta};
+
+use super::relink::Redirect;
+use crate::backlinks::names;
+use crate::state::State;
+use crate::text::fold;
+
+/// The details of `kept` with those of `gone` added, links changed by `redirect`, and
+/// whether both had a value for something only one fits in (`kept`'s stays).
+pub(super) fn join(kept: &Page, gone: &Page, redirect: &Redirect) -> (PageMeta, bool) {
+    let mut meta = kept.meta.clone();
+    let other = &gone.meta;
+    if meta.title.trim().is_empty() {
+        meta.title.clone_from(&other.title);
+    }
+    meta.status = match (meta.status, other.status) {
+        (Some(ours), Some(theirs)) => Some(ours.min(theirs)),
+        (ours, theirs) => ours.or(theirs),
+    };
+    meta.synopsis = synopsis(&meta.synopsis, &other.synopsis);
+    add(&mut meta.tags, &other.tags);
+    add(&mut meta.aliases, &other.aliases);
+    let mut differing = false;
+    for value in meta.fields.values_mut() {
+        *value = redirect.field(value);
+    }
+    for (key, theirs) in &other.fields {
+        let theirs = redirect.field(theirs);
+        match meta.fields.get_mut(key) {
+            Some(FieldValue::Links(ours)) if matches!(theirs, FieldValue::Links(_)) => {
+                if let FieldValue::Links(more) = &theirs {
+                    add(ours, more);
+                }
+            },
+            Some(ours) if !is_blank(ours) => {
+                differing |= !is_blank(&theirs) && *ours != theirs;
+            },
+            _ => {
+                meta.fields.insert(key.clone(), theirs);
+            },
+        }
+    }
+    match (&meta.story_date, &other.story_date) {
+        (Some(ours), Some(theirs)) => differing |= ours != theirs,
+        (None, Some(theirs)) => meta.story_date = Some(theirs.clone()),
+        (_, None) => {},
+    }
+    (meta, differing)
+}
+
+/// Both synopses, the second on its own line.
+fn synopsis(ours: &str, theirs: &str) -> String {
+    match (ours.trim(), theirs.trim()) {
+        (_, "") => ours.to_owned(),
+        ("", _) => theirs.to_owned(),
+        (first, second) if first == second => ours.to_owned(),
+        (first, second) => format!("{first}\n{second}"),
+    }
+}
+
+fn add<T: Clone + PartialEq>(ours: &mut Vec<T>, theirs: &[T]) {
+    for value in theirs {
+        if !ours.contains(value) {
+            ours.push(value.clone());
+        }
+    }
+}
+
+const fn is_blank(value: &FieldValue) -> bool {
+    match value {
+        FieldValue::Text(text) | FieldValue::Choice(text) => text.is_empty(),
+        FieldValue::Links(ids) => ids.is_empty(),
+        FieldValue::Number(_) | FieldValue::Link(_) => false,
+    }
+}
+
+/// `title` with the first free number from 2 on, such as "Arrival (2)"; empty stays empty.
+pub(super) fn next_title(state: &State, title: &str) -> String {
+    let title = title.trim();
+    if title.is_empty() {
+        return String::new();
+    }
+    let numbered = title.strip_suffix(')').and_then(|rest| {
+        let (stem, number) = rest.rsplit_once(" (")?;
+        Some((stem, number.parse::<u32>().ok()?))
+    });
+    let (stem, last) = numbered.unwrap_or((title, 1));
+    let taken = |name: &str| {
+        let name = fold(name);
+        let mut live = state.pages.values().filter(|it| it.meta.trashed.is_none());
+        live.any(|page| names(page).contains(&name))
+    };
+    let mut number = last.saturating_add(1);
+    loop {
+        let name = format!("{stem} ({number})");
+        if number == u32::MAX || !taken(&name) {
+            return name;
+        }
+        number = number.saturating_add(1);
+    }
+}
