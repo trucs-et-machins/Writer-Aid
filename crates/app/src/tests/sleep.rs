@@ -4,18 +4,25 @@ use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use wa_api::{CreateVault, GetSettings, LockVault, Request, SessionState, SetSettings};
+use wa_api::{
+    CreateVault, GetNewWords, GetSettings, LockOthers, LockVault, Request, SessionState,
+    SetSettings,
+};
 use wa_domain::Timestamp;
 
 use super::Device;
 use super::PASSPHRASE;
+use super::devices::two;
 use super::join::{body, save, unlock};
-use super::lineage::PAGE;
+use super::lineage::{PAGE, pair};
+use super::rekey::flow::start;
+use super::rekey::{NEW, sync};
+use super::remote::Cloud;
 use crate::fence::Fence;
 use crate::paths::Paths;
-use crate::session::sleep::{lock_for_sleep, slept};
+use crate::session::ask::{save_and_lock, slept};
 use crate::session::{Event, Notify, SessionManager};
-use crate::timers::after_nap;
+use crate::timers::{after_nap, auto_lock};
 
 const NIGHT_MS: i64 = 8 * 3_600_000;
 const SOON: Duration = Duration::from_millis(80);
@@ -26,7 +33,7 @@ fn told(device: &Device) -> usize {
     let events = device.events.lock().unwrap();
     events
         .iter()
-        .filter(|event| **event == Event::Sleep)
+        .filter(|event| **event == Event::SaveAndLock)
         .count()
 }
 
@@ -34,7 +41,7 @@ fn told(device: &Device) -> usize {
 fn a_ui_that_does_not_answer_is_locked_out_after_the_grace() {
     let (device, _words) = Device::created();
     let started = Instant::now();
-    lock_for_sleep(&device.manager, SOON);
+    save_and_lock(&device.manager, SOON);
     assert!(started.elapsed() >= SOON, "it had its time");
     assert_eq!(device.state(), SessionState::Locked);
     assert_eq!(told(&device), 1, "asked once");
@@ -50,7 +57,7 @@ fn a_locked_vault_neither_waits_nor_tells() {
     let (device, _words) = Device::created();
     device.ask(&LockVault).unwrap();
     let started = Instant::now();
-    lock_for_sleep(&device.manager, LATE);
+    save_and_lock(&device.manager, LATE);
     assert!(started.elapsed() < LATE, "at once");
     assert_eq!(told(&device), 0);
 }
@@ -62,7 +69,7 @@ fn answering(dir: &std::path::Path) -> (Arc<SessionManager>, Arc<Mutex<Vec<bool>
     let (ui, seen) = (Arc::clone(&me), Arc::clone(&answers));
     let notify: Notify = Box::new(move |event| {
         let manager = ui.get().and_then(Weak::upgrade);
-        let (Event::Sleep, Some(manager)) = (event, manager) else {
+        let (Event::SaveAndLock, Some(manager)) = (event, manager) else {
             return;
         };
         let seen = Arc::clone(&seen);
@@ -92,7 +99,7 @@ fn a_ui_that_answers_saves_first_and_sleep_does_not_wait_for_the_grace() {
     };
     manager.handle(Request::new(&create).unwrap()).unwrap();
     let started = Instant::now();
-    lock_for_sleep(&manager, LATE);
+    save_and_lock(&manager, LATE);
     assert!(started.elapsed() < LATE, "as soon as it is locked");
     drop(manager);
     let device = Device::on(dir, Fence::Dev);
@@ -149,4 +156,65 @@ fn only_a_long_jump_forward_is_a_sleep() {
     assert!(!slept(at(0), at(29_999)), "a busy computer");
     assert!(slept(at(0), at(30_000)), "asleep");
     assert!(!slept(at(NIGHT_MS), at(0)), "a clock set back");
+}
+
+#[test]
+fn a_lock_during_a_rekey_is_not_undone_by_its_end() {
+    let cloud = Cloud::default();
+    let (laptop, _phone) = pair(&cloud);
+    let laptop = Arc::new(laptop);
+    let asleep = Arc::clone(&laptop);
+    cloud.on_round_call(move || {
+        let sending = asleep.manager.lock().rekey.total > 0;
+        if sending {
+            save_and_lock(&asleep.manager, SOON);
+        }
+        sending
+    });
+    sync(&laptop, &cloud);
+    start(&laptop).unwrap();
+    assert_eq!(told(&laptop), 1, "it slept while files were sent");
+    assert_eq!(laptop.state(), SessionState::Locked, "and stays locked");
+    unlock(&laptop, NEW).unwrap();
+    let words = laptop.ask(&GetNewWords).unwrap();
+    assert_eq!(
+        words.len(),
+        24,
+        "the new words are shown at the next unlock"
+    );
+}
+
+#[test]
+fn the_idle_limit_lets_the_ui_save_first() {
+    let (device, _words) = Device::created();
+    auto_lock(&device.manager);
+    assert_eq!(told(&device), 0, "not idle");
+    device.manager.clock.advance(NIGHT_MS);
+    auto_lock(&device.manager);
+    assert_eq!((device.state(), told(&device)), (SessionState::Locked, 1));
+}
+
+#[test]
+fn a_lock_request_still_syncing_never_locks_a_vault_unlocked_since() {
+    let cloud = Cloud::default();
+    let (laptop, phone) = two(&cloud);
+    laptop.ask(&LockOthers::default()).unwrap();
+    sync(&laptop, &cloud);
+    sync(&phone, &cloud);
+    let phone = Arc::new(phone);
+    let (writer, place) = (Arc::clone(&phone), cloud.clone());
+    cloud.on_round_call(move || {
+        save_and_lock(&writer.manager, SOON);
+        unlock(&writer, PASSPHRASE).unwrap();
+        writer.manager.lock().live = Some(Box::new(place.clone()));
+        true
+    });
+    save(&phone, PAGE, "Written before the request was obeyed.");
+    phone.ask(&LockVault).unwrap();
+    assert_eq!(told(&phone), 1, "the lock came during the sync");
+    assert_eq!(
+        phone.state(),
+        SessionState::Unlocked,
+        "the new session stays"
+    );
 }

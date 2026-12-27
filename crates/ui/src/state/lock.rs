@@ -1,5 +1,5 @@
-//! Locking from the UI: the lock button, another device's request, and the computer going to
-//! sleep. What the screens still hold is saved first.
+//! Locking from the UI: the lock button, another device's request, and the app's own locks (the
+//! computer sleeps, the idle limit). What the screens still hold is saved first.
 //!
 //! The page editor's text goes through [`AppState::before_lock`]. Text typed in a form that
 //! was not sent yet has no page of its own: [`keep`] files it in the Inbox.
@@ -9,7 +9,7 @@ use std::rc::Rc;
 
 use leptos::prelude::{GetValue, document, on_cleanup};
 use leptos::task::spawn_local;
-use wa_api::{Capture, LockVault};
+use wa_api::{ApiError, Capture, LockVault, SealCapture, SessionState};
 use wasm_bindgen::{JsCast as _, JsValue};
 use web_sys::HtmlElement;
 
@@ -32,6 +32,10 @@ thread_local! {
     static NEXT: Cell<u32> = const { Cell::new(0) };
     /// A lock is under way.
     static BUSY: Cell<bool> = const { Cell::new(false) };
+    /// How often the vault was found locked: a lock under way then has nothing left to do.
+    static LOCKS: Cell<u32> = const { Cell::new(0) };
+    /// What was filed for which form since the vault opened, so a second try files it once.
+    static FILED: RefCell<Vec<(u32, String)>> = const { RefCell::new(Vec::new()) };
     /// How many calls wait for their answer.
     static CALLS: Cell<u32> = const { Cell::new(0) };
 }
@@ -52,35 +56,56 @@ pub fn changed(now: &str, before: &str) -> Option<String> {
     (!now.trim().is_empty() && now != before).then(|| now.to_owned())
 }
 
-/// The computer goes to sleep or just woke: hides the screen, saves and locks. The app locks
-/// by itself soon after, so the cover always goes with the open vault.
-pub fn for_sleep(app: AppState) {
-    if app.session_state() == Some(wa_api::SessionState::Unlocked) {
+/// The app is about to lock: hides the screen, saves and locks. The app locks by itself soon
+/// after, so the cover always goes with the open vault.
+pub fn asked(app: AppState) {
+    if app.session_state() == Some(SessionState::Unlocked) {
         platform::cover(true);
         start(app);
     }
 }
 
+/// The vault is locked: shows the screen again, and forgets the lock that led here.
+pub fn over() {
+    platform::cover(false);
+    LOCKS.set(LOCKS.get().wrapping_add(1));
+    FILED.with_borrow_mut(Vec::clear);
+    BUSY.set(false);
+}
+
 /// Finishes pending saves, locks the vault and goes to the unlock screen. If typed text
 /// could not be kept, the vault stays open and the writer reads why.
+///
+/// Forms go before the page: a page save that fails takes seconds and its text stays in the
+/// save queue, while a form's text goes with the screen.
 pub fn start(app: AppState) {
     if BUSY.replace(true) {
         return;
     }
+    let locks = LOCKS.get();
+    let locked = move || LOCKS.get() != locks;
     spawn_local(async move {
         leave_field();
-        let _turn: Result<JsValue, JsValue> = sleep(0).await;
-        if let Some(flush) = app.before_lock.get_value() {
-            flush().await;
+        calls_done().await;
+        if locked() {
+            return;
         }
-        if file_forms(app).await {
-            calls_done().await;
-            match app.call(&LockVault).await {
-                Ok(()) => app.set_state(wa_api::SessionState::Locked),
-                Err(error) => app.toasts.error(&error),
-            }
+        let page = app.before_lock.get_value().map(|flush| flush());
+        let kept = file_forms(app).await;
+        if let Some(page) = page {
+            page.await;
         }
-        BUSY.set(false);
+        calls_done().await;
+        if locked() {
+            return;
+        }
+        if kept && let Err(error) = app.call(&LockVault).await {
+            app.toasts.error(&error);
+        }
+        if !locked() {
+            BUSY.set(false);
+            app.refresh_session();
+        }
     });
 }
 
@@ -92,19 +117,33 @@ fn leave_field() {
     }
 }
 
-/// Files what every form holds; false if one could not be filed.
+/// Files what every form holds; false if one could not be filed. A vault locked meanwhile
+/// takes the text sealed (ADR 0030).
 fn file_forms(app: AppState) -> LocalFuture<bool> {
     let forms = FORMS.with_borrow(Clone::clone);
-    let texts: Vec<String> = forms.iter().filter_map(|(_id, typed)| typed()).collect();
+    let typed = forms.iter().filter_map(|(id, typed)| Some((*id, typed()?)));
+    let new = |entry: &(u32, String)| {
+        !entry.1.trim().is_empty() && !FILED.with_borrow(|filed| filed.contains(entry))
+    };
+    let entries: Vec<(u32, String)> = typed.filter(new).collect();
     Box::pin(async move {
-        for text in texts {
-            if text.trim().is_empty() {
-                continue;
-            }
-            if let Err(error) = app.call(&Capture { text }).await {
+        for (id, text) in entries {
+            let filed = app
+                .call(&Capture { text: text.clone() })
+                .await
+                .map(|_id| ());
+            let filed = match filed {
+                Err(ApiError::Locked) => {
+                    let sealed = app.call(&SealCapture { text: text.clone() }).await;
+                    sealed.map(|_counts| ())
+                },
+                other => other,
+            };
+            if let Err(error) = filed {
                 app.toasts.error(&error);
                 return false;
             }
+            FILED.with_borrow_mut(|all| all.push((id, text)));
             app.toasts.show(KEPT);
         }
         true

@@ -103,6 +103,13 @@ pub(crate) fn check_idle(manager: &SessionManager) {
     idle(manager, true);
 }
 
+/// Whether the open vault passed its idle or background limit.
+pub(crate) fn is_idle(manager: &SessionManager) -> bool {
+    let now = manager.clock.now();
+    let mut inner = manager.lock();
+    matches!(inner.session, Session::Unlocked(_)) && expired(&mut inner, now)
+}
+
 /// [`check_idle`] that returns at once (the app's main thread): a request to lock the
 /// UI left unanswered waits for the timer thread, since obeying syncs.
 #[cfg(any(mobile, test))]

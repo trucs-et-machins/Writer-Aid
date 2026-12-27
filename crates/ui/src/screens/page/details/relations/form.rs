@@ -64,10 +64,21 @@ impl Form {
         }
     }
 
-    /// The note, if the writer changed it since the form opened.
+    /// What the writer typed since the form opened: labels of their own, and the note.
     pub fn unsent(&self) -> Option<String> {
-        let before = self.base.as_ref().map_or("", |base| base.note.as_str());
-        lock::changed(&self.note, before)
+        let base = self.base.as_ref();
+        let known = |label: &str| {
+            let stored = base.is_some_and(|base| base.label == label || base.back == label);
+            stored || reverse_of(label).is_some()
+        };
+        let labels = [&self.role, &self.reverse].into_iter();
+        let note = lock::changed(&self.note, base.map_or("", |base| base.note.as_str()));
+        let typed: Vec<String> = labels
+            .filter(|label| !label.trim().is_empty() && !known(label))
+            .cloned()
+            .chain(note)
+            .collect();
+        (!typed.is_empty()).then(|| typed.join("\n"))
     }
 
     /// Why it cannot be saved yet, in plain words; `None` when it can.

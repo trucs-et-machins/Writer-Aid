@@ -40,7 +40,7 @@ use crate::screens::wiki::names::{self, NameHarvest};
 use crate::screens::wiki::table::WikiTableScreen;
 use crate::shared::SharedText;
 use crate::state::sealed::{self, unreadable_line};
-use crate::state::{AppState, BackHook, Linking, Sprints, use_app, use_dictionary};
+use crate::state::{AppState, BackHook, Linking, Sprints, lock, use_app, use_dictionary};
 use crate::{platform, start, theme};
 
 /// The whole app.
@@ -133,7 +133,7 @@ fn SessionGuard() -> impl IntoView {
             });
         }
         if !unlocked {
-            platform::cover(false);
+            lock::over();
             names::forget();
             continuity::forget();
             graph::memory::forget();

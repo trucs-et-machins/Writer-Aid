@@ -1,9 +1,9 @@
-//! The computer is about to sleep, or just woke (WB-11): the UI saves what is typed, the
-//! vault locks.
+//! A lock the app decides on (the computer sleeps or slept, the idle limit on a desktop): the
+//! UI saves what is typed first (WB-11).
 //!
-//! The UI hears [`Event::Sleep`], saves and sends `vault.lock`. Whatever it does, the vault is
-//! locked after [`GRACE`]: page text not saved by then stays in the UI's save queue and is
-//! saved after the next unlock, as with every lock the UI does not ask for.
+//! The UI hears [`Event::SaveAndLock`], saves and sends `vault.lock`. Whatever it does, the
+//! vault is locked after [`GRACE`]: page text not saved by then stays in the UI's save queue
+//! and is saved after the next unlock.
 
 use std::thread;
 use std::time::{Duration, Instant};
@@ -27,12 +27,12 @@ pub(crate) const fn slept(before: Timestamp, now: Timestamp) -> bool {
 
 /// Has the UI save and lock, and locks without it after `grace`. Returns once locked; at
 /// once if no vault is open. Never on the main thread, which carries the UI's calls.
-pub(crate) fn lock_for_sleep(manager: &SessionManager, grace: Duration) {
+pub(crate) fn save_and_lock(manager: &SessionManager, grace: Duration) {
     let Some(locks) = open_since(manager) else {
         return;
     };
     let started = Instant::now();
-    manager.emit(Event::Sleep);
+    manager.emit(Event::SaveAndLock);
     while open_since(manager) == Some(locks) {
         if started.elapsed() >= grace {
             log::warn!("the interface did not lock in time: locking without it");

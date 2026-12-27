@@ -20,7 +20,7 @@ mod logind {
     use gio::glib::{self, ToVariant as _};
     use gio::{BusType, Cancellable, DBusCallFlags, DBusConnection, DBusSignalFlags, UnixFDList};
 
-    use crate::session::{SessionManager, sleep};
+    use crate::session::{SessionManager, ask};
 
     const NAME: &str = "org.freedesktop.login1";
     const PATH: &str = "/org/freedesktop/login1";
@@ -61,7 +61,7 @@ mod logind {
                 move |bus, _sender, _path, _interface, _signal, value| {
                     if value.get::<(bool,)>() == Some((true,)) {
                         log::info!("the computer goes to sleep: locking");
-                        sleep::lock_for_sleep(&manager, sleep::GRACE);
+                        ask::save_and_lock(&manager, ask::GRACE);
                         held.replace(None);
                     } else {
                         held.replace(delay_again(bus));

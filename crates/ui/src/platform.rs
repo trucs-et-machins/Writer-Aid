@@ -1,5 +1,5 @@
 //! Platform glue: the window width class, the on-screen keyboard, and in the app (not the
-//! demo) the Tauri `session`, `sync`, `picture` and `sleep` events and the Android back button.
+//! demo) the Tauri `session`, `sync`, `picture` and `save-and-lock` events and the Android back button.
 
 pub mod focus;
 pub mod keyboard;
@@ -95,7 +95,7 @@ fn tauri_glue(app: AppState, on_back: BackHook) {
             heard.set(Some(progress));
         }
     });
-    tauri::listen("sleep", move |_| crate::state::lock::for_sleep(app));
+    tauri::listen("save-and-lock", move |_| crate::state::lock::asked(app));
     tauri::on_back_button(move |can_go_back| {
         if app.overlays.close_top() {
             return;

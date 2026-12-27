@@ -77,6 +77,7 @@ flowchart LR
 | [0031](adr/0031-damaged-files-and-kept-passphrase.md) | Damaged files never stop a re-key; one kept passphrase; why a lock is asked |
 | [0032](adr/0032-unchanged-pictures-on-windows.md) | Telling an unchanged picture on Windows |
 | [0033](adr/0033-split-and-merge-scenes.md) | Splitting and merging scenes |
+| [0034](adr/0034-lock-on-sleep.md) | The vault locks when the computer sleeps |
 | [0035](adr/0035-combining-two-versions.md) | Settling two versions of a page (proposed) |
 
 ## Doc rules

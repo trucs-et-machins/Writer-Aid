@@ -16,7 +16,7 @@ use crate::error::AppError;
 use crate::paths::Slot;
 use crate::sealed;
 use crate::session::follow::{STALE, carry_secret};
-use crate::session::vault::{open, strong};
+use crate::session::vault::{replace_open, strong};
 use crate::session::{SessionManager, emit_session, rescue};
 use crate::sync::{self, rekeyed};
 
@@ -27,6 +27,7 @@ use crate::sync::{self, rekeyed};
 /// `BadSecret` for a wrong current passphrase; refused while another re-key waits to be
 /// followed or resumed, or when the last writes cannot be sent.
 pub(crate) fn start(manager: &SessionManager, call: StartRekey) -> Result<RekeyStatus, AppError> {
+    let since = manager.lock().locks;
     let new = strong(call.new)?;
     let current = SecretString::from(call.current);
     let paths = &manager.paths;
@@ -47,7 +48,7 @@ pub(crate) fn start(manager: &SessionManager, call: StartRekey) -> Result<RekeyS
     let journal = stage::make(manager, &old, &new)?;
     journal::save(paths, &journal)?;
     log::info!("re-key staged: {} files to send", journal.total);
-    finish(manager, &old, &new)
+    finish(manager, &old, &new, since)
 }
 
 /// `rekey.resume`: the new passphrase opens the stage, and the re-key goes on.
@@ -55,6 +56,7 @@ pub(crate) fn start(manager: &SessionManager, call: StartRekey) -> Result<RekeyS
 /// # Errors
 /// `BadSecret` for another passphrase; as [`start`] otherwise.
 pub(crate) fn resume(manager: &SessionManager, call: ResumeRekey) -> Result<RekeyStatus, AppError> {
+    let since = manager.lock().locks;
     let new = SecretString::from(call.new);
     let _rounds = manager.rounds();
     let Some(journal) = journal::load(&manager.paths) else {
@@ -75,9 +77,9 @@ pub(crate) fn resume(manager: &SessionManager, call: ResumeRekey) -> Result<Reke
         open.workspace.store().shared()
     };
     if journal.words {
-        return activate(manager, &old, &new, journal);
+        return activate(manager, &old, &new, (journal, since));
     }
-    finish(manager, &old, &new)
+    finish(manager, &old, &new, since)
 }
 
 /// `rekey.cancel`: before the new vault is in use, drops the stage; nothing else changed.
@@ -122,6 +124,7 @@ fn finish(
     manager: &SessionManager,
     old: &Arc<Vault>,
     new: &SecretString,
+    since: u64,
 ) -> Result<RekeyStatus, AppError> {
     let paths = &manager.paths;
     let mut journal = journal::load(paths).ok_or(AppError::Malformed)?;
@@ -148,17 +151,18 @@ fn finish(
             return Err(err);
         }
     }
-    activate(manager, old, new, journal)
+    activate(manager, old, new, (journal, since))
 }
 
 /// Moves the stage to the new slot (`v3/vault/` from format 2, `v3/<id>/vault/` from
 /// format 3), carries the Dropbox sign-in, and opens the new vault. The journal says first
-/// that the place switched, so a crash here resumes here.
+/// that the place switched, so a crash here resumes here. `since` counts the locks before the
+/// re-key: after a later one the new vault is in use but not open.
 fn activate(
     manager: &SessionManager,
     old: &Vault,
     new: &SecretString,
-    mut journal: Journal,
+    (mut journal, since): (Journal, u64),
 ) -> Result<RekeyStatus, AppError> {
     let paths = &manager.paths;
     let from = paths.at(paths.slot());
@@ -190,7 +194,7 @@ fn activate(
         sealed::files::refresh_key_logged(&to, &vault);
     }
     log::info!("re-key done: this device uses the new vault");
-    open(manager, Arc::new(vault), 0)?;
+    replace_open(manager, Arc::new(vault), since)?;
     emit_session(manager);
     Ok(status(manager))
 }
