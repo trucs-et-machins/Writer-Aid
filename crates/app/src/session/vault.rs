@@ -15,6 +15,7 @@ use super::{Inner, Session, SessionManager, Unlocked, emit_session};
 use crate::attachments::queue::{self, PurgeQueue};
 use crate::error::AppError;
 use crate::fence::Fence;
+use crate::paths::Paths;
 use crate::store::VaultStore;
 use crate::sync;
 
@@ -62,9 +63,6 @@ pub(crate) fn unlock(manager: &SessionManager, call: UnlockVault) -> Result<(), 
         .fence
         .check(sync::rekeyed::local_header(&manager.paths)?.profile())?;
     let vault = Vault::unlock(&dir, &passphrase)?;
-    if let Err(err) = super::follow::stash_lost(&manager.paths, &vault) {
-        log::warn!("what this generation wrote could not be set aside yet: {err}");
-    }
     open(manager, Arc::new(vault), 0)
 }
 
@@ -104,14 +102,16 @@ pub(crate) fn recover(manager: &SessionManager, call: RecoverVault) -> Result<()
 
 /// `vault.lock`, auto-lock and app exit: drops the keys and tells the UI.
 pub(crate) fn lock_now(manager: &SessionManager) {
-    let locked = lock_inner(&mut manager.lock());
+    let locked = lock_inner(&mut manager.lock(), &manager.paths);
     if locked {
         emit_session(manager);
     }
 }
 
-/// Drops the open vault, wiping its keys; true if it was open.
-pub(crate) fn lock_inner(inner: &mut Inner) -> bool {
+/// Drops the open vault, wiping its keys; true if it was open. What a generation that lost to
+/// another re-key wrote is set aside first, while its key is still here.
+pub(crate) fn lock_inner(inner: &mut Inner, paths: &Paths) -> bool {
+    super::follow::stash_open(inner, paths);
     let Session::Unlocked(unlocked) = &inner.session else {
         return false;
     };
@@ -176,6 +176,7 @@ pub(crate) fn open(
         }
         crate::sealed::drain::after_unlock(inner, &manager.paths, manager.clock.now());
         crate::shared::file_held(inner, &manager.paths, manager.clock.now());
+        super::follow::stash_open(inner, &manager.paths);
     }
     log::info!("vault unlocked");
     emit_session(manager);

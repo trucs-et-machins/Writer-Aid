@@ -117,7 +117,7 @@ fn refresh_header(manager: &SessionManager, inner: &mut Inner) -> bool {
         },
         Err(err) => {
             log::warn!("the synced vault header does not fit the open vault ({err}): locking");
-            lock_inner(inner);
+            lock_inner(inner, &manager.paths);
         },
     }
     true

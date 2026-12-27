@@ -21,6 +21,7 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 
 ### Fixed
 
+- When two devices change the passphrase at the same time, everything written on the one that loses now reaches the other, also edits made after the app noticed and pictures that could not be copied at first. If something still waits, the app asks for that device's own passphrase once more.
 - A damaged page or pin no longer stops a passphrase change. What cannot be read is left out, counted at the end, and listed again before the old folder is removed. If another device still has it whole, it comes back when that device follows.
 - Pages, relationships and marks written on a device that was behind come back as themselves after a passphrase change, not as conflict copies, when nothing else changed them.
 - A picture you removed just before a passphrase change is now really removed, and its space freed.
