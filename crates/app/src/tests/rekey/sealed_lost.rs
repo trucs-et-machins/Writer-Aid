@@ -3,7 +3,7 @@
 //! reach the winner, whatever a damaged file does.
 
 use serde_json::Value;
-use wa_api::StartRekey;
+use wa_api::{RemoveOldVault, StartRekey};
 use wa_vault::fsx;
 
 use super::super::Device;
@@ -11,10 +11,12 @@ use super::super::join::{save, unlock};
 use super::super::lineage::{PAGE, count};
 use super::super::remote::Cloud;
 use super::super::sealed::{captures, lock, seal, seal_next, text_of, titles, waiting, was_files};
-use super::flow::confirm;
+use super::flow::{confirm, start};
+use super::left_out::alone;
 use super::second::{NEWER, start_again};
 use super::second_safety::{FIRST, rekeyed_once};
 use super::{NEW, relock, sync};
+use crate::fence::Fence;
 use crate::paths::Slot;
 
 /// The passphrase of the laptop's own, losing re-key.
@@ -71,6 +73,46 @@ fn captures_sealed_by_the_loser_reach_the_winner() {
         sync(device, &cloud);
     }
     assert_eq!(titles(&phone), ["Sealed after the first unlock"]);
+}
+
+#[test]
+fn a_removal_that_finds_a_rival_rekey_leaves_older_captures_for_the_winner() {
+    let cloud = Cloud::default();
+    let laptop = alone();
+    cloud.link(&laptop).unwrap();
+    start(&laptop).unwrap();
+    confirm(&laptop);
+    let theirs = Cloud::default();
+    for (path, bytes) in cloud.raw() {
+        theirs.store_raw(&path, &bytes);
+    }
+    lock(&laptop);
+    seal(&laptop, "Waiting in the first generation").unwrap();
+    let sealed = was_files(&laptop).remove(0);
+    let waiting_file = std::fs::read(&sealed).unwrap();
+    relock(&laptop, NEW).unwrap();
+    sync(&laptop, &cloud);
+    assert!(!sealed.exists(), "filed at the unlock");
+    let call = StartRekey {
+        current: NEW.to_owned(),
+        new: MINE.to_owned(),
+    };
+    laptop.ask(&call).unwrap();
+    confirm(&laptop);
+    sync(&laptop, &cloud);
+    fsx::write_atomic(&sealed, &waiting_file).unwrap();
+    let phone = Device::new(Fence::Dev);
+    theirs.link(&phone).unwrap();
+    unlock(&phone, NEW).unwrap();
+    sync(&phone, &theirs);
+    start_again(&phone).unwrap();
+    for (path, bytes) in theirs.raw() {
+        cloud.store_raw(&path, &bytes);
+    }
+    laptop.ask(&RemoveOldVault).unwrap_err();
+    assert!(sealed.exists(), "still in the slot the winner opens");
+    relock(&laptop, NEWER).unwrap();
+    assert_eq!(waiting(&laptop).waiting, 0, "filed by the winner");
 }
 
 #[test]
