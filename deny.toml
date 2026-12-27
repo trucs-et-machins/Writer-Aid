@@ -17,6 +17,8 @@ ignore = [
     { id = "RUSTSEC-2026-0370", reason = "zbus_names, via tauri-plugin-opener on Linux (xdg portal); no fixed release yet" },
     { id = "RUSTSEC-2026-0371", reason = "zvariant, via tauri-plugin-opener on Linux (xdg portal); no fixed release yet" },
     { id = "RUSTSEC-2026-0372", reason = "zvariant_derive, via tauri-plugin-opener on Linux; no fixed release yet" },
+    # Remove when tauri-plugin-opener accepts zbus 6.9 (it needs 5.x) and that is 14 days old (2027-01-09).
+    { id = "RUSTSEC-2026-0724", reason = "zbus, via tauri-plugin-opener on Linux; medium (local denial of service); only used to show a file in its folder, which the app never calls" },
 ]
 
 [licenses]
