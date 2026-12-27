@@ -59,6 +59,7 @@ Rust everywhere, except one small TypeScript module wrapping the CodeMirror edit
 - `cargo xtask ci` passes.
 - The touched crate's `AGENTS.md` and any affected doc in `docs/` are up to date.
 - UI changes: `cargo xtask shots` run and the screens reviewed (phone + desktop, light + dark).
+  The pull request shows the changed screens, before and after: [how](docs/guides/pull-request-screenshots.md).
 - The backlog item in `docs/plan/` is ticked.
 
 ## Style
