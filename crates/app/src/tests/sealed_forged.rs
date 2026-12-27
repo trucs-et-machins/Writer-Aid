@@ -3,7 +3,7 @@
 
 use std::fs;
 
-use wa_api::GetPage;
+use wa_api::{DiscardDamaged, GetPage};
 use wa_vault::{InboxKey, fsx};
 use wa_workspace::demo_page_id;
 
@@ -34,6 +34,9 @@ fn a_forged_capture_never_replaces_a_synced_page_whose_file_was_deleted() {
     );
     let state = waiting(&laptop);
     assert_eq!((state.waiting, state.unreadable), (0, 1), "kept, counted");
+    assert_eq!(state.damaged, 0, "it opens, so it is not offered");
+    laptop.ask(&DiscardDamaged).unwrap();
+    assert!(file.is_file(), "never removed as damaged");
     let text = phone.ask(&GetPage { id }).unwrap().page.body;
     assert_eq!(text, "The synthetic original.");
 }

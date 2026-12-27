@@ -45,6 +45,14 @@
   }
 }
 
+/* A note about captures, with an action beside it. */
+.wa-inbox__note {
+  flex: 1 1 16rem;
+  margin: 0;
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--wa-type-body-medium);
+}
+
 /* A capture is the writer's own line: set it in the book face. */
 .wa-inbox__title {
   font-family: var(--wa-font-prose);

@@ -1,6 +1,7 @@
 //! The inbox (`/inbox`): captures waiting to be filed, newest first. Each one can be filed
 //! into a page (added to its end, or kept as a note under it) or moved to the trash.
 
+pub mod damaged;
 pub mod file;
 
 use leptos::either::EitherOf3;
@@ -12,6 +13,7 @@ use leptos::task::spawn_local;
 use wa_api::{ListInbox, PageSummary, RestorePage, TrashPage};
 use wa_domain::PageId;
 
+use self::damaged::DamagedCaptures;
 use self::file::FileInto;
 use super::PaneBody;
 use super::search::kit::{count, page_href};
@@ -46,7 +48,10 @@ pub fn Inbox() -> impl IntoView {
             <IconButton icon="edit_note" label="Capture" href="/capture" />
         </TopBar>
         <PaneBody>
-            <div class="wa-inbox">{list}</div>
+            <div class="wa-inbox">
+                <DamagedCaptures on_done=reload />
+                {list}
+            </div>
         </PaneBody>
         <FileInto capture=filing on_done=reload />
     }

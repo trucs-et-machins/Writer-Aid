@@ -444,6 +444,30 @@ theme = "dark"
 viewport = "phone"
 
 [[shot]]
+name = "inbox-damaged-light-desktop"
+route = "/inbox?sealed=unreadable"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "inbox-damaged-light-phone"
+route = "/inbox?sealed=unreadable"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "inbox-damaged-dark-desktop"
+route = "/inbox?sealed=unreadable"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "inbox-damaged-dark-phone"
+route = "/inbox?sealed=unreadable"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
 name = "inbox-light-desktop"
 route = "/inbox"
 theme = "light"

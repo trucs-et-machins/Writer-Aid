@@ -1,16 +1,20 @@
 //! The sealed inbox (ADR 0030): a capture written while the vault is locked is sealed to the
-//! device's public inbox key, and filed at the next unlock. Answers `inbox.seal` and
-//! `inbox.sealed`.
+//! device's public inbox key, and filed at the next unlock. Answers `inbox.seal`,
+//! `inbox.sealed` and `inbox.discard_damaged`.
 
+mod discard;
 pub(crate) mod drain;
 pub(crate) mod files;
 pub(crate) mod handover;
+pub(crate) mod marks;
 #[cfg(test)]
 mod tests;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use wa_api::{ApiError, Call as _, Capture, GetSealedInbox, Request, SealCapture, SealedInbox};
+use wa_api::{
+    ApiError, Call as _, Capture, DiscardDamaged, GetSealedInbox, Request, SealCapture, SealedInbox,
+};
 use wa_domain::{PageId, Timestamp};
 use wa_vault::InboxKey;
 use zeroize::{Zeroize as _, Zeroizing};
@@ -20,7 +24,8 @@ use crate::paths::Paths;
 use crate::session::{Inner, Session, SessionManager, on_vault, reply, secret};
 use crate::shared::MAX_CHARS;
 
-/// Most captures that may wait at once; the next is refused, never an older one dropped.
+/// Most captures that may wait at once; the next is refused, never an older one dropped. Those
+/// an unlock could not open do not count: no unlock would make room.
 pub(crate) const MAX_WAITING: usize = 500;
 
 /// Why a blank capture is refused.
@@ -49,10 +54,14 @@ impl Drop for Payload {
     }
 }
 
-/// Answers `inbox.seal` (the text is wiped from the request) and `inbox.sealed`.
+/// Answers `inbox.seal` (the text is wiped from the request), `inbox.sealed` and
+/// `inbox.discard_damaged`.
 pub(crate) fn answer(manager: &SessionManager, request: Request) -> Result<Value, ApiError> {
     if request.name == SealCapture::NAME {
         return secret(request, |call: SealCapture| seal(manager, call));
+    }
+    if request.name == DiscardDamaged::NAME {
+        return reply(&request, |DiscardDamaged| discard::damaged(manager));
     }
     reply(&request, |GetSealedInbox| Ok(status(manager)))
 }
@@ -91,38 +100,21 @@ pub(crate) fn status(manager: &SessionManager) -> SealedInbox {
     report(&manager.paths, &manager.lock())
 }
 
-/// The counts the UI shows, from the session already locked.
+/// The counts the UI shows, from the session already locked. Folders that cannot be read count
+/// as empty, with a log line.
 pub(crate) fn report(paths: &Paths, inner: &Inner) -> SealedInbox {
     let open = matches!(inner.session, Session::Unlocked(_));
+    let tally = marks::tally(paths).unwrap_or_else(|err| {
+        log::warn!("the sealed inbox could not be counted: {err}");
+        marks::Tally::default()
+    });
+    let count = |captures: usize| u32::try_from(captures).unwrap_or(u32::MAX);
     SealedInbox {
         ready: open || files::read_key(paths).is_some(),
-        waiting: count_waiting(paths).saturating_sub(inner.sealed_unreadable),
-        unreadable: inner.sealed_unreadable,
+        waiting: count(tally.waiting),
+        unreadable: count(tally.unreadable),
+        damaged: count(tally.damaged),
     }
-}
-
-/// Captures waiting on this device: in the slot in use and in every older slot. A folder
-/// that cannot be read counts as none, with a log line.
-pub(crate) fn count_waiting(paths: &Paths) -> u32 {
-    match waiting(paths) {
-        Ok(count) => u32::try_from(count).unwrap_or(u32::MAX),
-        Err(err) => {
-            log::warn!("the sealed inbox could not be counted: {err}");
-            0
-        },
-    }
-}
-
-/// [`count_waiting`] as a number, or the error of reading a folder.
-///
-/// # Errors
-/// I/O errors reading the inbox folders.
-pub(crate) fn waiting(paths: &Paths) -> Result<usize, AppError> {
-    let mut total = files::captures(&paths.inbox())?.len();
-    for older in paths.older() {
-        total = total.saturating_add(files::captures(&older.inbox())?.len());
-    }
-    Ok(total)
 }
 
 /// Seals `text` as a new capture file in the slot in use. Refused while locked with no usable
@@ -145,7 +137,7 @@ fn seal_into(
     key: &InboxKey,
     (text, now): (&str, Timestamp),
 ) -> Result<(), AppError> {
-    if waiting(paths)? >= MAX_WAITING {
+    if marks::tally(paths)?.waiting >= MAX_WAITING {
         return Err(AppError::invalid(FULL));
     }
     let id = PageId::random().map_err(|_err| AppError::unsupported("no randomness available"))?;

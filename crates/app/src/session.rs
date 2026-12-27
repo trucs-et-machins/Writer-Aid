@@ -23,11 +23,11 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde_json::Value;
 use wa_api::{
-    ApiError, Call, CheckForget, ConnectFolder, CreateVault, DiscardImage, DisconnectRemote,
-    DropImage, DropboxBegin, DropboxFinish, DropboxPending, ForgetVault, GetImage, GetSealedInbox,
-    GetSession, GetSettings, ImportImage, LockVault, MapSetImage, OldBuilds, PinSave, RecoverVault,
-    Request, SealCapture, SessionStatus, SetSettings, SyncNow, SyncStatus, UnlockVault,
-    UnreadableVersions,
+    ApiError, Call, CheckForget, ConnectFolder, CreateVault, DiscardDamaged, DiscardImage,
+    DisconnectRemote, DropImage, DropboxBegin, DropboxFinish, DropboxPending, ForgetVault,
+    GetImage, GetSealedInbox, GetSession, GetSettings, ImportImage, LockVault, MapSetImage,
+    OldBuilds, PinSave, RecoverVault, Request, SealCapture, SessionStatus, SetSettings, SyncNow,
+    SyncStatus, UnlockVault, UnreadableVersions,
 };
 use wa_vault::Vault;
 
@@ -124,7 +124,6 @@ impl SessionManager {
             obey: None,
             owed: None,
             shared: crate::shared::Shared::default(),
-            sealed_unreadable: 0,
             rekey: rekey::Progress::default(),
         };
         Ok(Self {
@@ -145,7 +144,9 @@ impl SessionManager {
         state::touch_call(self, &request);
         let request = match request.name.as_str() {
             CreateVault::NAME => return secret(request, |c| vault::create(self, c)),
-            SealCapture::NAME | GetSealedInbox::NAME => return sealed::answer(self, request),
+            SealCapture::NAME | GetSealedInbox::NAME | DiscardDamaged::NAME => {
+                return sealed::answer(self, request);
+            },
             UnlockVault::NAME => return secret(request, |c| vault::unlock(self, c)),
             RecoverVault::NAME => return secret(request, |c| vault::recover(self, c)),
             name if name.starts_with(rekey::PREFIX) => return rekey::handle(self, request),

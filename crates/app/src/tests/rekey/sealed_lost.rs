@@ -77,6 +77,12 @@ fn a_damaged_capture_never_stops_the_loser_from_following() {
     seal_next(&laptop, "Good").unwrap();
     unlock(&laptop, MINE).unwrap();
     assert!(!damaged.exists(), "moved out of the losing slot");
+    let moved = waiting(&laptop);
+    assert_eq!(
+        (moved.waiting, moved.damaged),
+        (1, 1),
+        "still damaged there"
+    );
     relock(&laptop, NEWER).unwrap();
     assert_eq!(titles(&laptop), ["Good"]);
     let state = waiting(&laptop);

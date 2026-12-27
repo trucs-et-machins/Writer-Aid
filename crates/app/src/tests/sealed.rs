@@ -119,7 +119,8 @@ fn a_capture_sealed_while_locked_is_filed_once_at_the_unlock() {
         SealedInbox {
             ready: true,
             waiting: 1,
-            unreadable: 0
+            unreadable: 0,
+            damaged: 0,
         }
     );
     assert_eq!(was_files(&device).len(), 1, "one sealed file");
@@ -137,7 +138,8 @@ fn a_capture_sealed_while_locked_is_filed_once_at_the_unlock() {
         SealedInbox {
             ready: true,
             waiting: 0,
-            unreadable: 0
+            unreadable: 0,
+            damaged: 0,
         }
     );
 }

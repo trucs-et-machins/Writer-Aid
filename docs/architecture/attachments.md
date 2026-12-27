@@ -109,6 +109,8 @@ unlock a present blob reads as here until somebody opens it.
 - **Uses:** every page that names the picture counts: trashed maps and conflict copies included.
   Snapshots do not count: a restore copies the text, not the picture (`calls/history.rs`).
   Nothing is purged while any file of the vault cannot be read, since it may be an unreadable page.
+- **Import not used** (WB-74): an import is held in the queue's file until a map takes it. One left
+  by a lock or a crash waits like a released picture from the next unlock on.
 - **Queue:** released pictures wait in `local/picture-purges.json` of the slot (ids only, written
   atomically; `attachments/queue.rs`). Without sync they are purged at once, and retried at unlock.
   With sync they are purged only after a successful round that began after they were queued and

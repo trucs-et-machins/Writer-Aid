@@ -19,7 +19,8 @@ fn without_a_vault_a_seal_is_refused() {
         SealedInbox {
             ready: false,
             waiting: 0,
-            unreadable: 0
+            unreadable: 0,
+            damaged: 0,
         }
     );
 }
@@ -83,7 +84,8 @@ fn five_hundred_waiting_refuse_the_next_and_drop_none() {
         SealedInbox {
             ready: true,
             waiting: 500,
-            unreadable: 0
+            unreadable: 0,
+            damaged: 0,
         }
     );
     assert_eq!(was_files(&device).len(), 500, "no file dropped");

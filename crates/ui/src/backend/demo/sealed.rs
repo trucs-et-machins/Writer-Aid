@@ -1,12 +1,14 @@
-//! Demo answers to the sealed inbox (ADR 0030): `inbox.seal` and `inbox.sealed`.
+//! Demo answers to the sealed inbox (ADR 0030): `inbox.seal`, `inbox.sealed` and
+//! `inbox.discard_damaged`.
 //!
 //! Locked, a capture waits in memory and is filed at the unlock, as the app does. `?sealed`
-//! starts locked with two waiting; `?sealed=unreadable` also keeps one unreadable after the unlock.
+//! starts locked with two waiting; `?sealed=unreadable` also keeps one damaged after the unlock,
+//! and shows it at once in a demo that starts unlocked.
 
 use serde_json::Value;
 use wa_api::{
-    ApiError, Call as _, Capture, GetSealedInbox, Request, SealCapture, SealedInbox, SessionState,
-    decode_args, encode_reply,
+    ApiError, Call as _, Capture, DiscardDamaged, GetSealedInbox, Request, SealCapture,
+    SealedInbox, SessionState, decode_args, encode_reply,
 };
 use wa_domain::Timestamp;
 
@@ -26,6 +28,7 @@ pub fn answer(
     match request.name.as_str() {
         SealCapture::NAME => Some(seal(demo, request, now)),
         GetSealedInbox::NAME => Some(encode_reply::<GetSealedInbox>(&counts(demo))),
+        DiscardDamaged::NAME => Some(discard(demo)),
         _ => None,
     }
 }
@@ -36,7 +39,18 @@ fn counts(demo: &Demo) -> SealedInbox {
         ready: demo.session != SessionState::NoVault,
         waiting: u32::try_from(demo.sealed.len()).unwrap_or(u32::MAX),
         unreadable: demo.unreadable,
+        damaged: demo.unreadable,
     }
+}
+
+/// Removes the damaged captures, as an open vault does.
+fn discard(demo: &mut Demo) -> Result<Value, ApiError> {
+    match demo.session {
+        SessionState::Unlocked => demo.unreadable = 0,
+        SessionState::Locked => return Err(ApiError::Locked),
+        SessionState::NoVault => return Err(ApiError::NoVault),
+    }
+    encode_reply::<DiscardDamaged>(&counts(demo))
 }
 
 fn seal(demo: &mut Demo, request: &Request, now: Timestamp) -> Result<Value, ApiError> {
@@ -95,6 +109,7 @@ pub fn starting(session: SessionState) -> (Vec<String>, u32) {
                 unreadable,
             )
         },
+        (Some((_key, "unreadable")), SessionState::Unlocked) => (Vec::new(), 1),
         _ => (Vec::new(), 0),
     }
 }

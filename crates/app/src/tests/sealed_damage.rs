@@ -129,7 +129,8 @@ fn junk_names_in_the_inbox_folder_are_ignored() {
         SealedInbox {
             ready: true,
             waiting: 0,
-            unreadable: 0
+            unreadable: 0,
+            damaged: 0,
         }
     );
     for path in written {

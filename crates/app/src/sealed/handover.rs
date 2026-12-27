@@ -7,6 +7,7 @@ use wa_domain::Timestamp;
 use wa_vault::{InboxKey, Vault, Zeroizing, open_inbox, open_previous};
 
 use super::files::{self, Waiting};
+use super::marks;
 use super::seal_into;
 use crate::error::AppError;
 use crate::paths::Paths;
@@ -99,7 +100,7 @@ fn move_found(from: Option<&Vault>, key: &InboxKey, found: &[Waiting], into: &Pa
 }
 
 /// Seals one capture again for the slot `into`, then deletes its file. One that does not open moves
-/// as it is, so it is kept and counted there and never stops the device.
+/// as it is and is marked there, so it is kept, counted, and never stops the device.
 fn move_one(
     from: Option<&Vault>,
     key: &InboxKey,
@@ -112,7 +113,9 @@ fn move_one(
         Err(err) => return Err(err.into()),
     };
     let Some(plain) = opened else {
-        return Ok(files::set_aside(&waiting.path, &into.inbox(), &waiting.id)?);
+        files::set_aside(&waiting.path, &into.inbox(), &waiting.id)?;
+        marks::add(into, waiting.id, from.is_some());
+        return Ok(());
     };
     let sealed = key.seal(&waiting.id, &plain)?;
     match files::write_new(&into.inbox(), &waiting.id, &sealed) {
