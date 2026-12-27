@@ -28,6 +28,9 @@ pub(crate) struct PurgeQueue {
     /// Where the ids are kept; in memory only without it.
     file: Option<PathBuf>,
     ids: BTreeSet<[u8; 16]>,
+    /// Pictures imported since the unlock that no map took yet. They are kept in the file with
+    /// the others, so those a lock or a crash leaves behind wait like them from the next unlock.
+    held: BTreeSet<[u8; 16]>,
     /// The ids that were waiting when the running sync round began.
     armed: BTreeSet<[u8; 16]>,
 }
@@ -39,20 +42,35 @@ impl PurgeQueue {
         Self {
             ids: kept.iter().map(|id| *id.as_bytes()).collect(),
             file: Some(file),
-            armed: BTreeSet::new(),
+            ..Self::default()
         }
     }
 
-    /// Every id waiting.
+    /// Every id waiting; not the pictures held for a map.
     pub(crate) fn waiting(&self) -> BTreeSet<[u8; 16]> {
         self.ids.clone()
     }
 
-    /// Adds `ids` and keeps the queue.
+    /// Adds `ids` and keeps the queue. A picture held for a map waits from now on.
     pub(crate) fn add(&mut self, ids: impl IntoIterator<Item = [u8; 16]>) {
         let before = self.ids.len();
         self.ids.extend(ids);
         if self.ids.len() != before {
+            self.held.retain(|id| !self.ids.contains(id));
+            self.save();
+        }
+    }
+
+    /// Holds `id`, a picture being imported, for the map that is about to take it.
+    pub(crate) fn hold(&mut self, id: [u8; 16]) {
+        if self.held.insert(id) {
+            self.save();
+        }
+    }
+
+    /// Lets go of `id`: a map took it.
+    pub(crate) fn taken(&mut self, id: [u8; 16]) {
+        if self.held.remove(&id) {
             self.save();
         }
     }
@@ -69,6 +87,7 @@ impl PurgeQueue {
     /// Forgets every id in memory; the caller removes the file.
     pub(crate) fn forget(&mut self) {
         self.ids.clear();
+        self.held.clear();
         self.armed.clear();
     }
 
@@ -87,7 +106,11 @@ impl PurgeQueue {
         let Some(file) = &self.file else {
             return;
         };
-        let ids: Vec<Id<()>> = self.ids.iter().map(|id| Id::from_bytes(*id)).collect();
+        let ids: Vec<Id<()>> = self
+            .ids
+            .union(&self.held)
+            .map(|id| Id::from_bytes(*id))
+            .collect();
         if let Err(err) = files::write_json(file, &ids) {
             log::warn!("the pictures waiting for a purge could not be kept: {err}");
         }
@@ -109,5 +132,20 @@ mod tests {
             [[1; 16]]
         );
         assert!(queue.take_armed().is_empty(), "taken once per round");
+    }
+
+    #[test]
+    fn a_held_picture_waits_only_once_the_queue_is_read_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join(super::FILE);
+        let mut queue = PurgeQueue::load(file.clone());
+        queue.hold([1; 16]);
+        queue.hold([2; 16]);
+        queue.taken([2; 16]);
+        queue.arm();
+        assert!(queue.waiting().is_empty(), "a map may still take it");
+        assert!(queue.take_armed().is_empty(), "nor does a round take it");
+        let next = PurgeQueue::load(file).waiting();
+        assert_eq!(next.into_iter().collect::<Vec<_>>(), [[1; 16]]);
     }
 }

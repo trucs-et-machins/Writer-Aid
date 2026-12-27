@@ -32,8 +32,15 @@
     A capture taken while the losing vault is open is sealed for that older generation too.
   - **Removing the old folder** first moves what still waits in an older slot to the slot in
     use the same way, and removes nothing if that fails.
-  - **Failure.** A file that does not open is kept, counted and never deleted. At most 500
-    captures wait: the next is refused with a clear message, never by dropping an older one.
+  - **Failure.** A file that does not open is kept, counted, and tried again at each unlock.
+    At most 500 captures wait: the next is refused with a clear message, never by dropping an
+    older one. Kept files are not among those 500 (WB-75).
+  - **Kept files are marked** (WB-75) in `local/inbox-unreadable.json` of their slot (ids only,
+    rewritten by each unlock), so the counts hold after a restart: `damaged` (the slot's key does
+    not open it) or `other` (not filed for a reason that may pass, or no key kept for its slot).
+  - **Only the writer lets a damaged file go** (WB-75): Inbox › Remove… asks first, then
+    `inbox.discard_damaged`, with the vault open, tries each file once more and deletes those that
+    were marked damaged and still are. `other` ones are never offered.
   - **Shared text** is sealed while locked. Only if that fails does it wait in memory (ADR 0024).
   - **Forget** counts waiting captures as unsynced work and removes them with the slot.
   - **Dependency:** `x25519-dalek` 3 (with `curve25519-dalek` 5), the RustCrypto-compatible

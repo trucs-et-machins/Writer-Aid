@@ -230,7 +230,8 @@ impl ImportFlow {
     }
 }
 
-/// Discards an unused import; a failure leaves it as waste, which the next purge may take.
+/// Discards an unused import. If the vault locked first, the backend clears it after the next
+/// unlock (WB-74).
 pub fn discard(app: AppState, id: ImageId) {
     spawn_local(async move {
         let _answered = app.call(&DiscardImage { id }).await;

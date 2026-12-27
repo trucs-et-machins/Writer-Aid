@@ -66,7 +66,8 @@ pub use image::{
 };
 pub use import::{ImportFiles, ImportFromFolder, ImportReport};
 pub use inbox::{
-    Capture, FileCapture, FileMode, GetSealedInbox, ListInbox, SealCapture, SealedInbox,
+    Capture, DiscardDamaged, FileCapture, FileMode, GetSealedInbox, ListInbox, SealCapture,
+    SealedInbox,
 };
 pub use ledger::{Ledger, LedgerEnd, LedgerSetup, ListLedger};
 pub use maps::{
