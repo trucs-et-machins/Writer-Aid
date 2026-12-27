@@ -35,11 +35,7 @@ fn rev_and_reads(remote: &mut FolderRemote) -> (Option<String>, usize) {
     (blob.map(|entry| entry.rev), reads)
 }
 
-<<<<<<< HEAD
 /// Overwrites `file` in place, keeping its file id.
-=======
-/// Overwrites `file` in place, keeping its inode.
->>>>>>> origin/main
 fn overwrite(file: &Path, bytes: &[u8]) {
     let mut open = File::options().write(true).open(file).unwrap();
     open.write_all(bytes).unwrap();
@@ -68,7 +64,6 @@ fn a_same_length_rewrite_in_place_is_found() {
     assert_seen(&mut remote, b"damaged");
 }
 
-<<<<<<< HEAD
 /// Overwrites `file` in place and sets its old modification time back.
 fn overwrite_unseen(file: &Path, bytes: &[u8]) {
     let before = fs::metadata(file).unwrap().modified().unwrap();
@@ -99,19 +94,6 @@ fn a_rewrite_with_its_mtime_set_back_is_found_by_a_new_remote_and_after_a_day() 
     assert_eq!(blob.unwrap().rev, content_hash(b"damaged"), "after a day");
 }
 
-=======
-#[test]
-fn a_rewrite_with_its_mtime_set_back_is_found() {
-    let (_dir, file, mut remote) = listed_place(b"picture");
-    let before = fs::metadata(&file).unwrap().modified().unwrap();
-    overwrite(&file, b"damaged");
-    let open = File::options().write(true).open(&file).unwrap();
-    open.set_modified(before).unwrap();
-    assert_eq!(fs::metadata(&file).unwrap().modified().unwrap(), before);
-    assert_seen(&mut remote, b"damaged");
-}
-
->>>>>>> origin/main
 #[test]
 fn a_file_renamed_over_it_is_found_even_with_the_same_mtime() {
     let (dir, file, mut remote) = listed_place(b"picture");
