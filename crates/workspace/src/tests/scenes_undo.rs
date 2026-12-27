@@ -42,8 +42,8 @@ fn a_split_is_taken_back_whole() {
     let before = view(&ws);
     let made = split_at(&mut ws, &scene, TAIL).unwrap();
     undo(&mut ws, &made).unwrap();
-    assert!(view(&ws) == before, "as if it never happened");
-    assert!(view(&reopened(&ws)) == before, "on disk too");
+    assert_eq!(view(&ws), before, "as if it never happened");
+    assert_eq!(view(&reopened(&ws)), before, "on disk too");
     assert_eq!(undo(&mut ws, &made), Err(GONE), "once");
 }
 
@@ -57,9 +57,9 @@ fn a_merge_is_taken_back_whole_with_links_and_marks() {
     mark(&mut ws, &second, "She waited.", "good");
     let before = view(&ws);
     let made = merge(&mut ws, &first, &second).unwrap();
-    assert!(view(&ws) != before);
+    assert_ne!(view(&ws), before);
     undo(&mut ws, &made).unwrap();
-    assert!(view(&ws) == before, "as if it never happened");
+    assert_eq!(view(&ws), before, "as if it never happened");
 }
 
 #[test]
@@ -72,12 +72,12 @@ fn nothing_typed_since_is_ever_undone() {
     assert_eq!(undo(&mut ws, &made), Err(CHANGED));
     ok(&mut ws, "page.trash", json!({"id": made["new"]}));
     assert_eq!(undo(&mut ws, &made), Err(CHANGED), "edited, then trashed");
-    let (first, second) = {
-        let mut other = fresh();
-        let pair = two(&mut other);
-        ws = other;
-        pair
-    };
+}
+
+#[test]
+fn a_text_typed_after_a_merge_is_never_undone() {
+    let mut ws = fresh();
+    let (first, second) = two(&mut ws);
     let made = merge(&mut ws, &first, &second).unwrap();
     write(&mut ws, &first, "Another text.");
     assert_eq!(undo(&mut ws, &made), Err(CHANGED));

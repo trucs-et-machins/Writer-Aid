@@ -15,9 +15,9 @@ state, run `cargo xtask shots` (listed in [shots.toml](../../crates/ui/shots.tom
 
 The desk, where a session starts: yesterday's bridge note, the week, captures waiting in the inbox, loose ends and recent pages.
 
-<img src="binder-light-desktop.webp" alt="The binder: parts, chapters and scenes as a tree, with an outline of the whole book." width="720">
+<img src="binder-light-desktop.webp" alt="The binder: parts, chapters and scenes as a tree, beside the corkboard of synopsis cards." width="720">
 
-The binder: parts, chapters and scenes as a tree, with an outline of the whole book.
+The binder: parts, chapters and scenes as a tree, beside the corkboard of synopsis cards.
 
 <img src="page-light-desktop.webp" alt="A scene in the editor, between the binder and the page's details." width="720">
 
