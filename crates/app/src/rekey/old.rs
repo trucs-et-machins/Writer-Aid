@@ -81,13 +81,13 @@ pub(crate) fn remove_old(
     if remote_set {
         refuse_behind(manager)?;
     }
-    keep_captures(manager)?;
     let older = paths.older();
     if remote_set {
         let status = crate::sync::round(manager, &rounds);
         if status.phase != wa_api::SyncPhase::Idle {
             return Err(AppError::invalid("sync must work to remove the old folder"));
         }
+        keep_captures(manager)?;
         let mut remote = manager
             .lock()
             .live
@@ -106,6 +106,7 @@ pub(crate) fn remove_old(
         manager.lock().live = Some(remote);
         removed?;
     } else {
+        keep_captures(manager)?;
         images::bring_across(manager, paths, &older)?;
         let lost = text::settle(manager, &older, false, confirmed)?;
         images::check(manager, paths, &older, None, (lost, confirmed))?;
@@ -117,7 +118,8 @@ pub(crate) fn remove_old(
     Ok(status(manager))
 }
 
-/// Moves the captures still waiting in the older slots to the slot in use (ADR 0030).
+/// Moves the captures still waiting in the older slots to the slot in use (ADR 0030). Only
+/// after a round found that no other re-key won: the winner cannot open the slot in use.
 fn keep_captures(manager: &SessionManager) -> Result<(), AppError> {
     let mut inner = manager.lock();
     let open = inner.session.unlocked_mut().ok_or(ApiError::Locked)?;
