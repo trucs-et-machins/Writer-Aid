@@ -13,7 +13,7 @@ advisory_ignores = 6
 bans_skips = 0
 
 [vet]
-exemptions = 512
+exemptions = 518
 trusted = 0
 
 [typos]

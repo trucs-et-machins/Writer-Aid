@@ -60,6 +60,8 @@ pub enum EditorEvent {
     OpenUrl(String),
     /// The writer chose "Add to dictionary" on this word.
     AddWord(String),
+    /// The writer copied this text from one of the editor's menus.
+    Copy(String),
     /// A link's card opened for this page id: answer with [`EditorRef::peek`].
     Peek(String),
 }
@@ -74,6 +76,7 @@ impl EditorEvent {
             "create-link" => Some(Self::CreateLink(data)),
             "open-url" => Some(Self::OpenUrl(data)),
             "add-word" => Some(Self::AddWord(data)),
+            "copy" => Some(Self::Copy(data)),
             "peek" => Some(Self::Peek(data)),
             _ => None,
         }

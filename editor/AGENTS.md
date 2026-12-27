@@ -42,6 +42,7 @@ off: `everywhere`). `dictionaries` must be a path on the app's own origin; else 
 | `create-link` | title | writer picked `Create “…”`; `[[Title]]` is already inserted |
 | `open-url` | web or mail address | "Open link" in the link menu (right-click or long press on a link; also Copy link) |
 | `add-word` | the word as written | "Add to dictionary" on a misspelled word; already accepted in this editor |
+| `copy` | text | Copy, Cut or Copy link in one of our menus: the UI puts it on the clipboard, marked sensitive (ADR 0034). Ctrl+C and the system's menus fire the DOM event, which the UI hears too |
 | `peek` | page id | a link's card opened; answer with `setPeek` (kept in memory, last 20) |
 
 Before switching pages, save `getDoc(h)`, then call `setDoc`: a pending `change` is dropped,

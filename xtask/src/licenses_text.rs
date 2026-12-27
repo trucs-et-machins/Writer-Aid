@@ -22,12 +22,13 @@ pub(crate) struct Group {
 
 const MIT: &str = include_str!("../licenses/MIT.txt");
 const BSD_3: &str = include_str!("../licenses/BSD-3-Clause.txt");
+const BSL_1: &str = include_str!("../licenses/BSL-1.0.txt");
 const MPL_2: &str = include_str!("../licenses/MPL-2.0.txt");
 /// The standard Apache License 2.0 text (also what the Material Symbols icons use).
 pub(crate) const APACHE_2: &str = include_str!("../../LICENSE-APACHE");
 
 /// For a choice (`A OR B`), the license whose text is used: the first one found here.
-const PREFERENCE: [&str; 4] = ["MIT", "Apache-2.0", "BSD-3-Clause", "MPL-2.0"];
+const PREFERENCE: [&str; 5] = ["MIT", "Apache-2.0", "BSD-3-Clause", "BSL-1.0", "MPL-2.0"];
 
 /// The standard text of one license, with `holders` on the copyright line.
 fn standard(id: &str, holders: &str) -> Option<String> {
@@ -35,6 +36,7 @@ fn standard(id: &str, holders: &str) -> Option<String> {
         "MIT" => Some(MIT.replace("<holders>", holders)),
         "BSD-3-Clause" => Some(BSD_3.replace("<holders>", holders)),
         "Apache-2.0" => Some(APACHE_2.to_owned()),
+        "BSL-1.0" => Some(BSL_1.to_owned()),
         "MPL-2.0" => Some(MPL_2.to_owned()),
         _ => None,
     }

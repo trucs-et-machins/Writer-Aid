@@ -3,6 +3,7 @@
 //! The opener and dialog plugins are used from Rust only; the UI gets no permission for them.
 
 mod biometric;
+mod clipboard;
 mod folders;
 mod keystore;
 pub(crate) mod pick_image;
@@ -17,7 +18,7 @@ use tauri::plugin::TauriPlugin;
 use tauri::{AppHandle, Emitter as _, Manager as _, RunEvent, Wry};
 use wa_api::{
     ApiError, Call as _, DropboxBegin, ForgetVault, PickFolder, PickImage, RecoverVault, Request,
-    TakeShared,
+    TakeShared, WriteClipboard,
 };
 
 use crate::fence::Fence;
@@ -43,7 +44,8 @@ pub(crate) fn run() {
         .setup(setup)
         .invoke_handler(tauri::generate_handler![call]);
     let builder = pick_image::install(builder);
-    match share::install(keystore::install(watch_background(builder))).build(context()) {
+    let builder = clipboard::install(keystore::install(watch_background(builder)));
+    match share::install(builder).build(context()) {
         Ok(app) => app.run(|handle, event| {
             if matches!(event, RunEvent::Exit)
                 && let Some(shell) = handle.try_state::<Shell>()
@@ -138,6 +140,9 @@ fn answer(app: &AppHandle, request: Request) -> Result<Value, ApiError> {
     if request.name == PickFolder::NAME {
         let call = wa_api::decode_args::<PickFolder>(&request)?;
         return wa_api::encode_reply::<PickFolder>(&folders::choose(app, &call.title)?);
+    }
+    if request.name == WriteClipboard::NAME {
+        return clipboard::answer(app, &request);
     }
     let manager = app
         .try_state::<Shell>()

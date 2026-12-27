@@ -8,6 +8,7 @@
 
 mod biometric;
 mod board;
+mod clipboard;
 mod continuity;
 mod devices;
 mod dictionary;
@@ -48,6 +49,7 @@ pub use biometric::{
 pub use board::{
     BoardCharacter, BoardFinding, BoardGroup, BoardRelation, BoardScene, GetStoryBoard, StoryBoard,
 };
+pub use clipboard::WriteClipboard;
 pub use continuity::{Continuity, Finding, FindingKind, Severity, Why};
 pub use devices::{
     DeviceList, DeviceRow, ListDevices, LockAnswer, LockOthers, OldBuilds, OldDevice,

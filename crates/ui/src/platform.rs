@@ -1,14 +1,13 @@
 //! Platform glue: the window width class, the on-screen keyboard, and in the app (not the
 //! demo) the Tauri `session`, `sync`, `picture` and `save-and-lock` events and the Android back button.
 
+pub mod clipboard;
 pub mod focus;
 pub mod keyboard;
 
 use leptos::ev;
 use leptos::prelude::{Set, document, window, window_event_listener};
-use leptos::task::spawn_local;
 use wasm_bindgen::JsValue;
-use wasm_bindgen_futures::JsFuture;
 
 use crate::state::{AppState, BackHook, WindowClass, use_picture_heard};
 
@@ -18,6 +17,7 @@ pub fn start(app: AppState, on_back: BackHook) {
     app.window.set(window_class());
     let _resize = window_event_listener(ev::resize, move |_| app.window.set(window_class()));
     keyboard::watch(app);
+    clipboard::watch(app);
     #[cfg(not(feature = "demo"))]
     tauri_glue(app, on_back);
     #[cfg(feature = "demo")]
@@ -37,19 +37,6 @@ pub fn cover(on: bool) {
     if let Some(body) = document().body() {
         let _set: Result<bool, JsValue> = body.toggle_attribute_with_force("data-covered", on);
     }
-}
-
-/// Puts `text` on the clipboard and says how that went.
-pub fn copy_text(app: AppState, text: &str) {
-    let written = window().navigator().clipboard().write_text(text);
-    spawn_local(async move {
-        match JsFuture::from(written).await {
-            Ok(_done) => app.toasts.show("Copied."),
-            Err(_refused) => app
-                .toasts
-                .show("Could not copy. Select the text and copy it by hand."),
-        }
-    });
 }
 
 /// The width class of the window, matching the breakpoints of `layout.css`.
