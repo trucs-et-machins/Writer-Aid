@@ -174,20 +174,20 @@ pub(crate) fn read_with(
 }
 
 /// Where picture `id` stands. Only the blob's file name is checked; the blob is opened only by
-/// the read that marks it `Damaged` (see [`Records::mark_damaged`]).
+/// the read that marks it `Damaged` (see [`Records::mark_damaged`]). The mark counts only
+/// while the file is there: without it the picture is not here yet.
 pub(crate) fn picture_of(vault: &Vault, records: &Records, id: &[u8; 16]) -> PictureState {
     #[cfg(test)]
     CHECKS.with(|checks| checks.set(checks.get() + 1));
     if !records.listed() {
         return PictureState::NotYet;
     }
-    if records.is_damaged(id) {
-        return PictureState::Damaged;
-    }
-    let blob = if vault.holds_file(ObjectKind::Blob, &Id::<()>::from_bytes(*id)) {
-        BlobFile::Present
-    } else {
+    let blob = if !vault.holds_file(ObjectKind::Blob, &Id::<()>::from_bytes(*id)) {
         BlobFile::Absent
+    } else if records.is_damaged(id) {
+        BlobFile::Damaged
+    } else {
+        BlobFile::Present
     };
     picture_state(records.get(id), blob)
 }

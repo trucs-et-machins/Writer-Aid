@@ -221,8 +221,9 @@ fn send_first(manager: &SessionManager, rounds: &MutexGuard<'_, ()>) -> Result<(
     if manager.lock().remote.kind == RemoteKind::None {
         return Ok(());
     }
+    let waiting = || sync::writes_waiting(&mut manager.lock());
     let mut status = sync::round(manager, rounds);
-    if status.phase == wa_api::SyncPhase::Idle && status.pending > 0 {
+    if status.phase == wa_api::SyncPhase::Idle && waiting() > 0 {
         status = sync::round(manager, rounds);
     }
     if status.phase != wa_api::SyncPhase::Idle {

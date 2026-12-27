@@ -3,6 +3,7 @@
 
 use super::super::decode::{Format, decode};
 use super::super::output::write;
+use super::super::progress::Progress;
 use super::super::shrink::fit;
 use super::build::png_with;
 use png::{BitDepth, ColorType as PngColor};
@@ -12,13 +13,23 @@ use std::io::Write;
 use std::time::Instant;
 
 /// Hex SHA-256 of bytes, to compare outputs between builds.
-fn digest(bytes: &[u8]) -> String {
+pub(super) fn digest(bytes: &[u8]) -> String {
     Sha256::digest(bytes)
         .iter()
         .fold(String::new(), |mut hex, byte| {
             write!(hex, "{byte:02x}").expect("a String takes any text");
             hex
         })
+}
+
+/// The peak resident size of this process, as Linux reports it.
+pub(super) fn peak() -> String {
+    let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
+    status
+        .lines()
+        .find(|line| line.starts_with("VmHWM"))
+        .unwrap_or("VmHWM unknown")
+        .to_owned()
 }
 
 const WIDTH: u32 = 8192;
@@ -56,18 +67,13 @@ fn measure_the_peak_and_the_parts_of_one_ingest() {
     let picture = decode(&bytes).expect("decodes");
     let decode_time = decode_clock.elapsed();
     let shrink_clock = Instant::now();
-    let shrunk = fit(picture).expect("shrinks");
+    let shrunk = fit(picture, &|_, _| {}).expect("shrinks");
     let shrink_time = shrink_clock.elapsed();
     let write_clock = Instant::now();
-    let written = write(shrunk, None, Format::Png).expect("writes");
+    let written = write(shrunk, None, Format::Png, &Progress::new(&|_| {})).expect("writes");
     let (format, out) = (written.format, written.bytes);
     let write_time = write_clock.elapsed();
-    let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
-    let peak = status
-        .lines()
-        .find(|line| line.starts_with("VmHWM"))
-        .unwrap_or("VmHWM unknown");
-    println!("{peak}");
+    println!("{}", peak());
     println!(
         "decode {decode_time:?} | shrink {shrink_time:?} | encode {write_time:?} | {format:?} {} bytes | sha {}",
         out.len(),
@@ -76,7 +82,7 @@ fn measure_the_peak_and_the_parts_of_one_ingest() {
 }
 
 /// A photograph-like RGBA picture: a gradient with a little noise, opaque.
-fn photo_like(width: u32, height: u32) -> Vec<u8> {
+pub(super) fn photo_like(width: u32, height: u32) -> Vec<u8> {
     let mut seed = 1_u32;
     let mut data = Vec::new();
     for y in 0..height {
@@ -134,7 +140,7 @@ fn compare_png_compression() {
     ] {
         let picture = super::super::Picture::new(WIDTH, HEIGHT, super::super::Channels::Rgba, data);
         let shrink_clock = Instant::now();
-        let shrunk = fit(picture).expect("shrinks");
+        let shrunk = fit(picture, &|_, _| {}).expect("shrinks");
         println!(
             "{name}: shrink {:?} | pixels sha {}",
             shrink_clock.elapsed(),

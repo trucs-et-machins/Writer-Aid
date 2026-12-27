@@ -25,9 +25,9 @@ use serde_json::Value;
 use wa_api::{
     ApiError, Call, CheckForget, ConnectFolder, CreateVault, DiscardImage, DisconnectRemote,
     DropImage, DropboxBegin, DropboxFinish, DropboxPending, ForgetVault, GetImage, GetSealedInbox,
-    GetSession, GetSettings, ImportImage, LockVault, MapSetImage, OldBuilds, PinSave, RecoverVault,
-    Request, SealCapture, SessionStatus, SetSettings, SyncNow, SyncStatus, UnlockVault,
-    UnreadableVersions,
+    GetSession, GetSettings, ImportImage, LockVault, MapSetImage, OldBuilds, PictureProgress,
+    PinSave, RecoverVault, Request, SealCapture, SessionStatus, SetSettings, SyncNow, SyncStatus,
+    UnlockVault, UnreadableVersions,
 };
 use wa_vault::Vault;
 
@@ -38,7 +38,7 @@ pub(crate) use self::reply::{reply, secret};
 pub(crate) use self::state::{check_idle, emit_session, outside_path};
 pub(crate) use self::unlocked::{Unlocked, is_open_conflict, on_vault};
 pub(crate) use self::vault::{lock_inner, open_vault};
-use crate::attachments::calls as image_calls;
+use crate::attachments::{calls as image_calls, progress::Imports};
 use crate::clock::Clock;
 use crate::error::AppError;
 use crate::fence::Fence;
@@ -66,13 +66,15 @@ fn picture_call(manager: &SessionManager, request: &Request) -> Result<Value, Ap
     }
 }
 
-/// What the UI hears without asking: the events `session` and `sync`.
+/// What the UI hears without asking: the events `session`, `sync` and `picture`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Event {
     /// The session changed: unlocked, locked, or a vault arrived by sync.
     Session(SessionStatus),
     /// A sync round started or ended.
     Sync(SyncStatus),
+    /// How far the cleaning of a large picture is (see `attachments/progress.rs`).
+    Picture(PictureProgress),
 }
 
 /// Delivers [`Event`]s; the shell forwards them to the webview.
@@ -94,6 +96,8 @@ pub(crate) struct SessionManager {
     pub(crate) creating: Mutex<()>,
     notify: Notify,
     running: AtomicBool,
+    /// Which picture import is the newest.
+    pub(crate) imports: Imports,
 }
 
 impl SessionManager {
@@ -109,7 +113,7 @@ impl SessionManager {
         let clock = Clock::default();
         let remote = files::read_or_default(&paths.remote(), "remote settings");
         let inner = Inner {
-            sync: sync::starting_info(&session, &remote),
+            sync: sync::starting_info(&session, &remote, &paths),
             session,
             device,
             settings: crate::settings::load(&paths.settings()),
@@ -136,6 +140,7 @@ impl SessionManager {
             creating: Mutex::new(()),
             notify,
             running: AtomicBool::new(true),
+            imports: Imports::default(),
         })
     }
 

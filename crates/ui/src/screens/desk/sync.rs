@@ -22,7 +22,7 @@ use super::super::marks::conflicts::MarkConflicts;
 use super::super::search::kit::count;
 use super::super::settings::sync::needs_link;
 use super::super::settings::sync::paused::{PausedNotice, is_paused};
-use crate::components::sync_chip::SyncLook;
+use crate::components::sync_chip::{SyncLook, sync_tip};
 use crate::components::{Button, ButtonStyle, Dialog, Icon, TopBar, last_synced};
 use crate::platform;
 use crate::state::attempt::sentence;
@@ -67,11 +67,7 @@ pub fn SyncButton(
 ) -> impl IntoView {
     let app = use_app();
     let look = Memo::new(move |_| app.sync.with(|status| SyncLook::of(status.as_ref())));
-    let tip = move || {
-        app.sync
-            .with(|status| last_synced(status.as_ref()))
-            .unwrap_or_else(|| look.get().label)
-    };
+    let tip = move || app.sync.with(|status| sync_tip(status.as_ref()));
     view! {
         <button
             type="button"

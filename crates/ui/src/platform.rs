@@ -1,5 +1,5 @@
 //! Platform glue: the window width class, the on-screen keyboard, and in the app (not the
-//! demo) the Tauri `session` and `sync` events and the Android back button.
+//! demo) the Tauri `session`, `sync` and `picture` events and the Android back button.
 
 pub mod focus;
 pub mod keyboard;
@@ -9,10 +9,11 @@ use leptos::prelude::{Set, window, window_event_listener};
 use leptos::task::spawn_local;
 use wasm_bindgen_futures::JsFuture;
 
-use crate::state::{AppState, BackHook, WindowClass};
+use crate::state::{AppState, BackHook, WindowClass, use_picture_heard};
 
 /// Starts watching the window and, in the app, the Tauri events.
 pub fn start(app: AppState, on_back: BackHook) {
+    let _heard = use_picture_heard();
     app.window.set(window_class());
     let _resize = window_event_listener(ev::resize, move |_| app.window.set(window_class()));
     keyboard::watch(app);
@@ -64,9 +65,10 @@ fn window_class() -> WindowClass {
 #[cfg(not(feature = "demo"))]
 fn tauri_glue(app: AppState, on_back: BackHook) {
     use leptos::prelude::GetValue as _;
-    use wa_api::{SessionStatus, SyncStatus};
+    use wa_api::{PictureProgress, SessionStatus, SyncStatus};
 
     use crate::backend::tauri;
+    use crate::state::PictureHeard;
 
     tauri::listen("session", move |payload| {
         if let Ok(status) = serde_json::from_value::<SessionStatus>(payload) {
@@ -77,6 +79,12 @@ fn tauri_glue(app: AppState, on_back: BackHook) {
     tauri::listen("sync", move |payload| {
         if let Ok(status) = serde_json::from_value::<SyncStatus>(payload) {
             app.sync.set(Some(status));
+        }
+    });
+    let PictureHeard(heard) = use_picture_heard();
+    tauri::listen("picture", move |payload| {
+        if let Ok(progress) = serde_json::from_value::<PictureProgress>(payload) {
+            heard.set(Some(progress));
         }
     });
     tauri::on_back_button(move |can_go_back| {
