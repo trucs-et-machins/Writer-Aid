@@ -6,12 +6,10 @@
 | WB-02 | ✓ Sealed inbox: captures encrypted to the vault's public key ([ADR 0030](../adr/0030-sealed-inbox.md)) | Capture while locked; a thief gets write-only access |  |
 | WB-03 | ✓ Share-to-app (Android share sheet) + launcher shortcut; [ADR 0024](../adr/0024-shared-text-in-memory.md) | Collect quotes and links from any app into the inbox |  |
 | WB-04 | Darlings jar: cuts > 40 words kept in device-owned monthly logs, 90-day prune | Cut boldly | M |
-| WB-05 | Paragraph three-way merge for conflicts | Fewer conflict copies | L |
 | WB-06 | ✓ Corkboard of synopsis cards (`/board`); split a scene at the cursor, merge it with the next; [ADR 0033](../adr/0033-split-and-merge-scenes.md) | Structural revision |  |
 | WB-07 | ✓ Peek sheet on `[[links]]` (a tap on a phone opens the card as a bottom sheet); list views by kind (`/wiki/table`: sortable, hideable, reorderable columns kept per device and kind; compact list on phones; cells edit in place); filter chips with counts | Facts without leaving the scene |  |
 | WB-08 | ✓ Ask the keyboard not to learn (IME no-personalized-learning, via wry) | Gboard never learns the manuscript |  |
 | WB-09 | WebDAV remote (Koofr, Nextcloud) and S3 (Backblaze B2) | Free alternatives to Dropbox | XL |
-| WB-10 | Import old Markdown/Obsidian drafts; EPUB reader copy | Bring past work in; reread on an e-reader | L |
 | WB-11 | Secure copy (no clipboard history), keyboard check, lock on suspend | Fewer leak paths | M |
 | WB-12 | Syncthing folder on Android (all-files access, opt-in) | Cloud-free sync | L |
 | WB-13 | ✓ French typography: « », non-breaking spaces before ; : ! ? | Writing in French some days |  |
