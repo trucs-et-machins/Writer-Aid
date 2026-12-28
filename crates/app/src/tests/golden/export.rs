@@ -1,18 +1,22 @@
 //! Export fixtures (`export-*`): plain-text backups written by a release, with made-up text.
 //! Every release must import each of them into a new vault, whole. Add one with
-//! `WA_NEW_GOLDEN=export-1-b cargo test -p wa-app --lib golden::export::add -- --ignored`,
+//! `WA_NEW_GOLDEN=export-3-b cargo test -p wa-app --lib golden::export::add -- --ignored`,
 //! then pin it in `RELEASED` (ADR 0015).
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
+use serde_json::json;
 use wa_api::{
-    AddMark, AllTitles, Binder, ExportToFolder, GetPage, ImportFromFolder, SetMarkDone,
-    TakeSnapshot,
+    AddMark, AllTitles, Binder, EditableMeta, ExportToFolder, GetPage, ImportFromFolder, SaveMeta,
+    SetMarkDone, TakeSnapshot,
 };
-use wa_domain::{ExportManifest, ExportScope, LinkTarget, MANIFEST_FILE, MarkKind, find_links};
+use wa_domain::{
+    ExportManifest, ExportScope, LinkTarget, MANIFEST_FILE, MarkKind, PageId, builtin, find_links,
+};
 use wa_vault::fsx;
 
+use super::export_meta::{listed, read_fixture};
 use super::{fixtures, hashes, manifest, root};
 use crate::fence::Fence;
 use crate::tests::Device;
@@ -60,8 +64,10 @@ fn every_export_fixture_imports_whole_into_a_new_vault() {
             "{name}: every mark"
         );
         let after = device.ask(&AllTitles).unwrap().len();
+        let read = read_fixture(&name).0;
+        let hidden = read.pages.iter().filter(|r| !listed(&r.page)).count();
         assert_eq!(
-            after - before,
+            after - before + hidden,
             usize::try_from(report.pages).unwrap(),
             "{name}: added"
         );
@@ -110,6 +116,27 @@ fn add_marks(device: &Device) {
     }
 }
 
+/// Gives the first character made-up facts that change at story dates, taken from `scene`, and
+/// keeps a snapshot of them.
+fn add_facts(device: &Device, scene: PageId) {
+    let titles = device.ask(&AllTitles).unwrap();
+    let of_kind = |kind: &str| titles.iter().find(|t| t.kind.as_str() == kind).unwrap().id;
+    let (id, place) = (of_kind(builtin::CHARACTER), of_kind(builtin::PLACE));
+    let base = EditableMeta::of(&device.ask(&GetPage { id }).unwrap().page.meta);
+    let text = |value: &str| json!({"type": "text", "value": value});
+    let mut meta = base.clone();
+    meta.field_changes = serde_json::from_value(json!({
+        "home": [{"from": {"day": 20}, "value": {"type": "link", "value": place}, "scene": scene},
+            {"from": {"day": 45}}],
+        "want": [{"from": {"day": 20, "time": "evening"}, "value": text("A made-up new wish.")}],
+        "eyes": [{"from": {"day": 31}, "value": text("grey"), "later": 1}],
+    }))
+    .unwrap();
+    device.ask(&SaveMeta { id, meta, base }).unwrap();
+    let label = "With facts".to_owned();
+    device.ask(&TakeSnapshot { id, label }).unwrap();
+}
+
 /// Every id link in the vault points at a page it holds.
 fn assert_links_resolve(device: &Device, name: &str) {
     let ids: BTreeSet<_> = device
@@ -147,6 +174,7 @@ fn add() {
         .unwrap();
     let tree = device.ask(&Binder).unwrap();
     let book = tree.first().unwrap();
+    add_facts(&device, book.children.first().unwrap().page.id);
     for (node, label) in [
         (book, "Draft 1"),
         (book.children.first().unwrap(), "Before the cut"),

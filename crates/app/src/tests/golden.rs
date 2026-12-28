@@ -37,7 +37,7 @@ use crate::sync::rekeyed::generation;
 
 /// Every released fixture, and the SHA-256 of its lines of `MANIFEST.sha256` (each line
 /// with its newline, in order). Changing a fixture and its lines needs a change here too.
-const RELEASED: [(&str, &str); 20] = [
+const RELEASED: [(&str, &str); 21] = [
     (
         "export-1-a",
         "ea55be56baed732301784920c1afaf611d5f0f63f8d34cf7ee163cc7c8406b59",
@@ -117,6 +117,10 @@ const RELEASED: [(&str, &str); 20] = [
     (
         "export-2-a",
         "dd9ddc89e4a1425fe29630c5c1b0d21914f5156bd54de71e5acbc2a39b061b74",
+    ),
+    (
+        "export-3-a",
+        "87772030d5401df38f4762d3759f90233ba1f06472bdb1776b1d9d2ffda1e9b4",
     ),
 ];
 

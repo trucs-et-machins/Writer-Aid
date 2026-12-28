@@ -1,11 +1,13 @@
 //! Export fixtures bring their metadata back: status, synopsis, tags, aliases, sheet fields
-//! (links by the title they point at), parents, snapshots and templates.
+//! (links by the title they point at), facts by story date, parents, snapshots and templates.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use wa_api::saving::CONFLICT_TAG;
 use wa_api::{AllTitles, GetPage, ImportFromFolder, ListSnapshots};
-use wa_domain::{FieldValue, Page, PageId, PageMeta, ReadBackup, Timestamp, read_backup};
+use wa_domain::{
+    FieldValue, Page, PageId, PageMeta, ReadBackup, Timestamp, is_hidden_kind, read_backup,
+};
 
 use super::export::exports;
 use super::root;
@@ -23,7 +25,7 @@ fn files_with(files: &[(String, String)], needle: &str) -> usize {
 }
 
 /// The fixture as written, checked against its raw text so the reader cannot hide a loss.
-fn read_fixture(name: &str) -> (ReadBackup, Vec<(String, String)>) {
+pub(super) fn read_fixture(name: &str) -> (ReadBackup, Vec<(String, String)>) {
     let files = read_folder(&root().join(name)).unwrap().files;
     let read = read_backup(&files, Timestamp::from_millis(0));
     assert!(read.skipped.is_empty(), "{name}: {:?}", read.skipped);
@@ -79,6 +81,19 @@ fn shown(page: &Page, titles: &BTreeMap<PageId, String>) -> BTreeMap<String, Str
         (key.as_str().to_owned(), value)
     });
     fields.collect()
+}
+
+/// Whether the app lists `page` by title; it never lists the spelling dictionary.
+pub(super) fn listed(page: &Page) -> bool {
+    !is_hidden_kind(&page.meta.kind)
+}
+
+/// The facts by story date in `meta`, page ids as the titles they had.
+fn facts(meta: &PageMeta, titles: &BTreeMap<PageId, String>) -> String {
+    let text = serde_json::to_string(&meta.field_changes).unwrap();
+    titles.iter().fold(text, |text, (id, title)| {
+        text.replace(&id.to_string(), title)
+    })
 }
 
 /// The tags an imported page got, less the conflict tag every imported story calendar gets.
@@ -137,7 +152,7 @@ fn every_export_fixture_brings_its_metadata_back() {
         let parent =
             |p: Option<PageId>, titles: &BTreeMap<PageId, String>| titles.get(&p?).cloned();
         let pages = read.pages.iter().map(|r| &r.page);
-        for old in pages.filter(|p| p.meta.template.is_none()) {
+        for old in pages.filter(|p| p.meta.template.is_none() && listed(p)) {
             let got = by_key[&(old.meta.kind.clone(), old.meta.title.clone())];
             let what = format!("{name}: {}", old.meta.title);
             let (o, g) = (&old.meta, &got.meta);
@@ -158,6 +173,11 @@ fn every_export_fixture_brings_its_metadata_back() {
                 "{what}: fields"
             );
             assert_eq!(
+                facts(g, &new_titles),
+                facts(o, &old_titles),
+                "{what}: facts"
+            );
+            assert_eq!(
                 parent(g.parent, &new_titles),
                 parent(o.parent, &old_titles),
                 "{what}: parent"
@@ -171,5 +191,23 @@ fn every_export_fixture_brings_its_metadata_back() {
             written.sort();
             assert_eq!(snapshots_of(&device, got.id), written, "{what}: snapshots");
         }
+    }
+}
+
+#[test]
+fn a_format_3_fixture_holds_facts_in_a_page_and_in_a_snapshot() {
+    let read = |name: &str| read_fixture(name).0;
+    let format_3: Vec<ReadBackup> = exports()
+        .iter()
+        .map(|name| read(name))
+        .filter(|read| read.format == Some(3))
+        .collect();
+    assert!(!format_3.is_empty(), "there is one");
+    for read in format_3 {
+        let pages = read.pages.iter().map(|r| &r.page.meta);
+        let snapshots = read.snapshots.iter().map(|r| &r.snapshot.meta);
+        let dated = |meta: &PageMeta| !meta.field_changes.is_empty();
+        assert_eq!(pages.filter(|meta| dated(meta)).count(), 1);
+        assert_eq!(snapshots.filter(|meta| dated(meta)).count(), 1);
     }
 }

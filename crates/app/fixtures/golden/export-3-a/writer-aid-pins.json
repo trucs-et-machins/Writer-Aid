@@ -1,0 +1,44 @@
+{
+  "pins": [
+    {
+      "id": "11mxa10v9epg41x7hbvaht2jya",
+      "map": "39yb2rwrg61vfbjskr73w78937",
+      "page": "1rm6ve05rep8shzkrd8n80e94v",
+      "x": 2500,
+      "y": 3000,
+      "label": "Archive door",
+      "created": "2026-12-28T16:22:09.801Z",
+      "updated": "2026-12-28T16:22:09.801Z"
+    },
+    {
+      "id": "14n52ppk65p7v4vw9dffhh64dz",
+      "map": "39yb2rwrg61vfbjskr73w78937",
+      "page": "5px391rkpzq34yta4f5e2rtzm6",
+      "x": 8100,
+      "y": 2200,
+      "label": "Maren's boat",
+      "created": "2026-12-28T16:22:09.801Z",
+      "updated": "2026-12-28T16:22:09.801Z"
+    },
+    {
+      "id": "1c4k09tza1z88yfkpegj7yqtay",
+      "map": "39yb2rwrg61vfbjskr73w78937",
+      "page": "580v0s0n28c1vd1q2kf4k2b9t1",
+      "x": 6200,
+      "y": 5400,
+      "created": "2026-12-28T16:22:09.801Z",
+      "updated": "2026-12-28T16:22:09.801Z"
+    },
+    {
+      "id": "4jqak3b7gr5gxfd21a1zdgct0x",
+      "map": "39yb2rwrg61vfbjskr73w78937",
+      "page": "5px391rkpzq34yta4f5e2rtzm6",
+      "x": 7600,
+      "y": 2700,
+      "label": "Maren's boat",
+      "created": "2026-12-28T16:22:09.801Z",
+      "updated": "2026-12-28T16:22:09.801Z",
+      "conflict": true
+    }
+  ]
+}
