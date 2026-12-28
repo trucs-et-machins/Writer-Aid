@@ -36,7 +36,8 @@ fn export_writes_markdown_files_into_a_new_folder() {
             .fold(target.clone(), |folder, part| folder.join(part));
         let written = fs::read_to_string(&file).unwrap();
         if relative == MANIFEST_FILE {
-            assert!(written.contains("\"writer-aid-export\": 1"), "the manifest");
+            let format = "\"writer-aid-export\": 3";
+            assert!(written.contains(format), "the demo has facts by story date");
         } else {
             assert_eq!(written, *content, "{relative}");
         }
