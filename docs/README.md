@@ -80,6 +80,7 @@ flowchart LR
 | [0033](adr/0033-split-and-merge-scenes.md) | Splitting and merging scenes |
 | [0034](adr/0034-lock-on-sleep.md) | The vault locks when the computer sleeps; copies marked sensitive |
 | [0035](adr/0035-combining-two-versions.md) | Settling two versions of a page (proposed) |
+| [0037](adr/0037-darlings-jar.md) | The darlings jar: long cuts kept for a while (proposed) |
 
 ## Doc rules
 
