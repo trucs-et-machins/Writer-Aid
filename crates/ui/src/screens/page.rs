@@ -76,9 +76,9 @@ pub fn PageScreen() -> impl IntoView {
                 <EmptyState
                     icon="search"
                     title="This page is not here"
-                    body="It may be in the trash, or the link is out of date."
+                    body="It may have been deleted, or the link is out of date."
                 >
-                    <a class="wa-btn wa-btn--tonal" href="/binder">"Open the binder"</a>
+                    <a class="wa-btn wa-btn--tonal" href="/binder">"Open the binder"</a><a class="wa-btn wa-btn--text" href="/trash">"Look in the trash"</a>
                 </EmptyState>
             </Show>
             <Sheet state=state />

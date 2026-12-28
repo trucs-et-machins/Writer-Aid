@@ -1,0 +1,131 @@
+/* The trash (/trash, /trash/:id). Owned by crates/ui/src/screens/trash. */
+.wa-trash {
+  display: grid;
+  align-content: start;
+  gap: var(--wa-space-3);
+  width: min(100%, 44rem);
+  margin-inline: auto;
+  padding: var(--wa-space-2) var(--wa-space-4) var(--wa-space-6);
+}
+
+.wa-trash__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wa-space-1) var(--wa-space-3);
+}
+
+.wa-trash__count {
+  flex: 1 1 14rem;
+  padding-inline: var(--wa-space-2);
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--wa-type-label-large);
+}
+
+.wa-trash__list { display: grid; gap: var(--wa-space-2); margin: 0; padding: 0; list-style: none; }
+
+.wa-trash__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-2) var(--wa-space-3);
+  padding: var(--wa-space-3) var(--wa-space-3) var(--wa-space-3) var(--wa-space-4);
+  border-radius: var(--md-sys-shape-corner-large);
+  background: var(--md-sys-color-surface-container-low);
+}
+
+.wa-trash__text {
+  display: grid;
+  flex: 1 1 18rem;
+  gap: var(--wa-space-1);
+  min-width: 0;
+  color: var(--md-sys-color-on-surface);
+  text-decoration: none;
+
+  &:hover .wa-trash__title { text-decoration: underline; text-decoration-thickness: 1px; }
+}
+
+.wa-trash__meta, .wa-trash__place {
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--wa-type-body-small);
+}
+
+.wa-trash__meta {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-2);
+
+  & > .wa-icon { flex: none; font-size: 1.125rem; }
+}
+
+.wa-trash__title { font: var(--wa-type-title-medium); overflow-wrap: anywhere; }
+
+.wa-trash__badge {
+  display: inline-block;
+  margin-inline-start: var(--wa-space-2);
+  padding: 2px var(--wa-space-2);
+  border-radius: var(--md-sys-shape-corner-small);
+  background: var(--md-sys-color-tertiary-container);
+  color: var(--md-sys-color-on-tertiary-container);
+  font: var(--wa-type-label-medium);
+  white-space: nowrap;
+}
+
+.wa-trash__excerpt {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-family: var(--wa-font-prose);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.wa-trash__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--wa-space-1);
+  margin-inline-start: auto;
+}
+
+/* Reading one page. */
+.wa-trash__about { display: grid; gap: var(--wa-space-1); padding-inline: var(--wa-space-2); }
+
+.wa-trash__choices { display: flex; flex-wrap: wrap; gap: var(--wa-space-2); margin-block-start: var(--wa-space-2); }
+
+.wa-trash__versions { display: flex; flex-wrap: wrap; gap: var(--wa-space-2); }
+
+.wa-trash__paper {
+  display: grid;
+  gap: var(--wa-space-3);
+  padding: var(--wa-space-4);
+  border-radius: var(--md-sys-shape-corner-large);
+  background: var(--md-sys-color-surface-container-low);
+}
+
+.wa-trash__heading { font: var(--wa-type-title-medium); overflow-wrap: anywhere; }
+
+.wa-trash__sheet {
+  display: grid;
+  gap: var(--wa-space-2);
+  margin: 0;
+
+  & dt { color: var(--md-sys-color-on-surface-variant); font: var(--wa-type-label-medium); }
+
+  & dd { margin: 0; font: var(--wa-type-body-medium); white-space: pre-wrap; overflow-wrap: anywhere; }
+}
+
+/* As typed: line breaks are the writer's own. */
+.wa-trash__body {
+  font-family: var(--wa-font-prose);
+  font-size: var(--wa-prose-size);
+  line-height: var(--wa-prose-line-height);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+/* The way in, at the end of the binder and the wiki. */
+.wa-trash-link { margin-block: var(--wa-space-3) var(--wa-space-2); }

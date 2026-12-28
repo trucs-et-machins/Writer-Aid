@@ -9,7 +9,7 @@
 //! another version of the app, `?failed` a file the last sync could not read.
 //! `?fingerprint[=on]` offers fingerprint unlock (off, or on); `?shared` holds shared text;
 //! `?rekey=` previews a re-key (see [`rekey`]); `?sealed[=unreadable]` locks with captures
-//! sealed on the device (see [`sealed`]).
+//! sealed on the device (see [`sealed`]); `?trash` fills the trash (see [`trash`]).
 //! Any non-empty passphrase unlocks. Nothing leaves the tab.
 
 pub mod device;
@@ -19,6 +19,7 @@ pub mod picture;
 pub mod rekey;
 pub mod sealed;
 pub mod shared;
+pub mod trash;
 pub mod vault;
 
 use core::future::ready;
@@ -135,6 +136,11 @@ impl Demo {
             && let Some(world) = workspace.as_mut()
         {
             let _shown_anyway = world.devices().demo_asked(now);
+        }
+        if flag("trash")
+            && let Some(world) = workspace.as_mut()
+        {
+            trash::fill(world, now);
         }
         if rekey::after()
             && let Some(world) = workspace.as_mut()

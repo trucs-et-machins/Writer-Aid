@@ -31,7 +31,7 @@ flowchart TD
 | `Workspace::open(loaded, me, device_name, store)` | Unlock: index what the vault held (`Loaded`) |
 | `Workspace::create_new(me, device_name, store, now)` | New vault: starter templates, "My Book" › "Chapter 1" › "Scene 1" |
 | `Workspace::demo(store, now)`, `demo_page_id(key)` | Feature `demo`: `fixtures/demo/demo.json` with stable FNV-1a ids |
-| `Workspace::handle(request, now)` | Answer one call (66 names, see `dispatch.rs`) |
+| `Workspace::handle(request, now)` | Answer one call (names in `dispatch.rs`) |
 | `add_conflict_copy(id, version, now)` | Keeps a version as page `id` after the original, tagged `conflict`; false if `id` was ever used |
 | `is_copy_of`, `take_copies()` | Whether a copy still holds a version; copies made by saves |
 | `bury(id, now)` | Writes the tombstone again for a purged page that came back |
@@ -63,6 +63,7 @@ flowchart TD
 | `seed.rs`, `demo.rs`, `demo/fixture.rs`, `demo/relations.rs`, `demo/marks.rs`, `demo/ledger.rs`, `demo/maps.rs`, `hooks.rs` | New vault, demo world (with relationships, marks, setups, payoffs and one map with three pins), conflict copies |
 | `calls/continuity.rs` + `continuity/` | `continuity.list`: `links`, `dates` (undated, out of order), `lives` (after death, before birth), `relations`, `setups` (open in the last fifth, orphan payoffs) |
 | `calls/scenes.rs` + `scenes/` | `scene.split`, `scene.merge`, `scene.undo` ([ADR 0033](../../docs/adr/0033-split-and-merge-scenes.md)): `journal` (writes, noted in order), `back` (undo, and after a failed write), `carry` (marks follow their passage), `relink` (links), `details` |
+| `calls/trash.rs` + `trash/` | `trash.*` ([ADR 0036](../../docs/adr/0036-trash-screen.md)): `heap` (groups, what a deletion takes, `seen`), `read` (plain text) |
 | `calls/ledger.rs` | `ledger.list`; `check` (a setup's label, a payoff's live setup); `Places` (binder order, chapter numbers) ([ADR 0025](../../docs/adr/0025-setup-payoff-ledger.md)) |
 | `relations.rs`, `calls/relations.rs` | `Relations` for the app around sync; the `relation.*` calls |
 | `pins.rs`, `pins/` | `Pins` for the app around sync; `held.rs` keeps live pins with a forward (by map) and a reverse (by page) index; `rules.rs` save, remove and `shown`; `cascade.rs` the purge of pins |
@@ -78,7 +79,7 @@ flowchart TD
 - Kind behavior: its template (first live by id, as `wa_domain::template_for`), else the built-in key, else note.
 - Maps (ADR 0029): every page of kind `map` is a story map; `wiki.list` always has its group ("Maps", `map`), even empty. The app makes no template for `map`.
 - Binder: live manuscript pages by parent and rank; top-level pages first, then pages whose
-  parent is missing, trashed or not manuscript; a sync cycle is cut, never hidden.
+  parent is missing, trashed or not manuscript, with theirs; a sync cycle is cut, never hidden.
 - Trash marks a page and its descendants with one time; restore brings back those trashed
   with it; purge (trashed pages only) leaves tombstones for it and its trashed descendants,
   and replaces each of their snapshots and marks by a marker (`put_snapshot_tombstone`, `put_mark`). A marker
@@ -145,6 +146,5 @@ snapshots the demo binder with insta; `perf.rs` is ignored: run
 (1,000 pages: `page.get` about 30 µs, a hub with 999 backlinks about 6 ms);
 `continuity_perf.rs`: 150,000 words, 750 after-death findings, about 16 ms in release;
 `graph_perf.rs`: 1,000 pages and 5,000 links, `graph.get` about 60 ms and a layout of all
-1,000 dots about 1 s in release (loose bounds so debug builds pass);
-`board.rs`: 500 dated scenes and 40 characters, `timeline.board` about 40 ms in debug.
+1,000 dots about 1 s in release (loose bounds so debug builds pass); `board.rs`: 500 dated scenes and 40 characters, `timeline.board` about 40 ms in debug.
 Snapshot changes: `INSTA_UPDATE=always cargo test -p wa-workspace --all-features --locked`, then review the diff.

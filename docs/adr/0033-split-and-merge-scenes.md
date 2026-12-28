@@ -3,8 +3,8 @@
 - **Status:** accepted (2026-12-27), for backlog item WB-06
 - **Context:** Structural revision means cutting a scene in two and joining two scenes. Both
   change several files, any of which another device may be editing, and the app can stop
-  between any two writes. The app has no screen for the trash, so a page in it is out of the
-  writer's reach once the Undo of a message is gone.
+  between any two writes. The app had no screen for the trash then, so a page in it was out of
+  the writer's reach once the Undo of a message was gone ([ADR 0036](0036-trash-screen.md) adds one).
 - **Decision:** three calls, `scene.split`, `scene.merge` and `scene.undo`, made only of
   records that already exist. No stored format changes; older builds see ordinary edits.
 
