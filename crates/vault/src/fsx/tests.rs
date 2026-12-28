@@ -159,7 +159,9 @@ fn write_new_starts_over_after_a_crash_left_its_temp_file() {
 
 #[test]
 fn plain_names_stay_in_their_folder_on_every_system() {
-    use super::name::plain_name_on;
+    use super::name::{plain_name, plain_name_on};
+    assert!(plain_name("notes.md"), "on this system");
+    assert!(!plain_name(".."), "on this system");
     for name in [
         "notes.md",
         "01 Book",
@@ -205,4 +207,12 @@ fn plain_names_stay_in_their_folder_on_every_system() {
     for name in ["CONSOLE.md", "COM10", "LPT", "Comet.md", "nullable"] {
         assert!(plain_name_on(name, true), "{name:?} is no device");
     }
+}
+
+#[test]
+fn a_folder_in_a_files_place_is_an_error_not_a_missing_file() {
+    let dir = tempfile::tempdir().unwrap();
+    assert!(read_optional(dir.path()).is_err(), "not read as absent");
+    assert!(remove_optional(dir.path()).is_err(), "not told as deleted");
+    assert!(dir.path().is_dir(), "still there");
 }

@@ -55,3 +55,11 @@ fn an_inbox_key_is_for_its_own_vault_and_profile_only() {
     assert!(!key.is_for(&other), "another vault");
     assert!(!key.is_for(&real), "the same id with another profile");
 }
+
+#[test]
+fn no_two_vaults_share_an_inbox_key() {
+    let (here, there) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let ours = InboxKey::of(&vault(here.path())).unwrap();
+    let other = InboxKey::of(&vault(there.path())).unwrap();
+    assert_ne!(ours.public, other.public, "each from its own vault key");
+}

@@ -1,0 +1,62 @@
+//! Reading, sealing and naming single objects, and what a vault shows in a log.
+
+use std::fs;
+
+use wa_domain::PageId;
+
+use super::{CANARY, synthetic, tempdir};
+use crate::envelope::ObjectKind;
+use crate::error::VaultError;
+use crate::{open_object, read_kept, read_stored, seal_object, stored_ids, write_new_object};
+
+#[test]
+fn stored_objects_are_listed_and_read_and_a_missing_one_is_none() {
+    let dir = tempdir();
+    let (vault, _) = synthetic(dir.path());
+    let (page, absent) = (PageId::from_bytes([7; 16]), PageId::from_bytes([8; 16]));
+    vault.write(ObjectKind::Page, &page, CANARY).unwrap();
+    assert_eq!(stored_ids(&vault, ObjectKind::Page).unwrap(), [[7; 16]]);
+    let found = read_stored(&vault, ObjectKind::Page, &page).unwrap();
+    assert_eq!(found.unwrap().as_slice(), CANARY, "in the folder");
+    let missing = read_stored(&vault, ObjectKind::Page, &absent).unwrap();
+    assert!(missing.is_none(), "no such file");
+    let aside = dir.path().join("aside");
+    fs::copy(dir.path().join(format!("pages/{page}.wa")), &aside).unwrap();
+    let kept = read_kept(&vault, ObjectKind::Page, &page, &aside).unwrap();
+    assert_eq!(kept.unwrap().as_slice(), CANARY, "set aside");
+}
+
+#[test]
+fn an_object_sealed_without_a_file_opens_as_itself() {
+    let dir = tempdir();
+    let (vault, _) = synthetic(dir.path());
+    let page = PageId::from_bytes([7; 16]);
+    let sealed = seal_object(&vault, ObjectKind::Page, &page, CANARY).unwrap();
+    let opened = open_object(&vault, ObjectKind::Page, &page, &sealed).unwrap();
+    assert_eq!(opened.as_slice(), CANARY);
+}
+
+/// A folder in the place of the temp file stops the write on every system but Windows, whose
+/// temp files have names of their own.
+#[cfg(not(windows))]
+#[test]
+fn a_disk_error_is_never_told_as_an_object_that_exists() {
+    let dir = tempdir();
+    let (vault, _) = synthetic(dir.path());
+    let page = PageId::from_bytes([7; 16]);
+    let blocked = dir.path().join(format!("blobs/{page}.wa.tmp-new"));
+    fs::create_dir_all(blocked).unwrap();
+    let refused = write_new_object(&vault, ObjectKind::Blob, &page, CANARY);
+    assert!(matches!(refused, Err(VaultError::Io(_))), "{refused:?}");
+}
+
+#[test]
+fn a_vault_in_a_log_names_itself_and_never_its_key() {
+    let dir = tempdir();
+    let (vault, _) = synthetic(dir.path());
+    let shown = format!("{vault:?}");
+    assert!(shown.contains(&format!("{:?}", vault.vault_id())), "which");
+    let key = format!("{:?}", vault.master.as_bytes());
+    assert!(!shown.contains(&key), "no key");
+    assert!(shown.contains(".."), "says that it leaves something out");
+}

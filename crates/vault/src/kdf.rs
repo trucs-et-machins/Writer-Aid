@@ -243,5 +243,7 @@ mod tests {
         let params = KdfParams::calibrate(Duration::ZERO).unwrap();
         assert_eq!(params, FLOOR, "a zero target keeps the floor");
         assert!(params.meets_floor(), "floor holds");
+        let slowest = KdfParams::calibrate(Duration::MAX).unwrap();
+        assert_eq!(slowest.iterations, 10, "more passes, up to 10");
     }
 }
