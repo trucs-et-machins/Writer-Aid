@@ -164,7 +164,7 @@ fn token_call(http: &mut dyn Http, form: &Secret) -> Result<TokenReply, SyncErro
 
 #[cfg(test)]
 mod tests {
-    use super::{Pkce, authorize_url, exchange_code, refresh};
+    use super::{ACCEPT_BELOW, Pkce, authorize_url, exchange_code, refresh, unreserved};
     use crate::SyncError;
     use crate::dropbox::RefreshToken;
     use crate::dropbox::fake::{APP_KEY, CODE, Fake};
@@ -183,6 +183,16 @@ mod tests {
         );
         assert_ne!(verifier, second.verifier.expose(), "fresh each time");
         assert_eq!(first.challenge().len(), 43, "SHA-256 in base64url");
+    }
+
+    #[test]
+    fn every_verifier_character_is_equally_likely() {
+        let mut drawn = std::collections::BTreeMap::new();
+        for byte in 0..ACCEPT_BELOW {
+            *drawn.entry(unreserved(byte)).or_insert(0) += 1;
+        }
+        assert_eq!(drawn.len(), 66, "all unreserved characters of RFC 7636");
+        assert!(drawn.values().all(|&times| times == 3), "{drawn:?}");
     }
 
     #[test]

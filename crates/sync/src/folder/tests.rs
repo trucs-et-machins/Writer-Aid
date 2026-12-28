@@ -218,13 +218,13 @@ fn a_header_that_cannot_be_looked_at_counts_as_there() {
 fn of_racing_creates_exactly_one_wins() {
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir_all(dir.path().join("v3")).unwrap();
-    let won: Vec<bool> = std::thread::scope(|scope| {
+    let puts: Vec<Result<String, SyncError>> = std::thread::scope(|scope| {
         let mut racers = Vec::new();
         for n in 0..8_u8 {
             let root = dir.path().to_path_buf();
             racers.push(scope.spawn(move || {
                 let mut remote = FolderRemote::new(&root);
-                remote.put("v3/vault.json", &[n], &Expect::Absent).is_ok()
+                remote.put("v3/vault.json", &[n], &Expect::Absent)
             }));
         }
         racers
@@ -232,5 +232,9 @@ fn of_racing_creates_exactly_one_wins() {
             .map(|racer| racer.join().unwrap())
             .collect()
     });
-    assert_eq!(won.iter().filter(|won| **won).count(), 1, "{won:?}");
+    let won = puts.iter().filter(|put| put.is_ok()).count();
+    let refused = puts
+        .iter()
+        .filter(|put| matches!(put, Err(SyncError::Conflict(_))));
+    assert_eq!((won, refused.count()), (1, 7), "the others: {puts:?}");
 }

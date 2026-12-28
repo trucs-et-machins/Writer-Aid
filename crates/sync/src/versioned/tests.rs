@@ -145,3 +145,22 @@ fn a_later_generation_keeps_everything_in_its_own_folder() {
         b"the first generation's stub"
     );
 }
+
+#[test]
+fn a_rekeyed_vault_notices_other_formats_but_not_its_own_stub() {
+    let generation = "0123456789abcdefghjkmnpqrs".to_owned();
+    for scope in [Scope::V3(generation.clone()), Scope::Later(generation)] {
+        for (header, noticed) in [
+            ("v2/vault.json", false),
+            ("v3/vault.json", false),
+            ("vault.json", true),
+            ("v4/vault.json", true),
+        ] {
+            let mut place = MemoryRemote::default();
+            place.store(header, b"a header");
+            let mut ours = Versioned::scoped(&mut place, scope.clone());
+            ours.list().unwrap();
+            assert_eq!(ours.others(), noticed, "{header} from {scope:?}");
+        }
+    }
+}

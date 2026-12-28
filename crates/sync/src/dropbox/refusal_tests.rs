@@ -73,3 +73,22 @@ fn only_a_genuine_not_found_means_no_other_format() {
     );
     assert!(other_format_noticed(OTHER_HEADER, None), "a header");
 }
+
+#[test]
+fn an_unknown_refusal_is_named_by_its_tags_and_nothing_else() {
+    let refused = |summary: &str| {
+        let body = serde_json::json!({ "error_summary": summary });
+        let refused = super::api::check(super::fake::reply(409, &body), "pages/x.wa");
+        refused.unwrap_err().to_string()
+    };
+    let said = refused("path/disallowed_name/.. /My Novel/Chapter One");
+    assert!(
+        said.ends_with("Dropbox error path/disallowed_name/"),
+        "{said}"
+    );
+    let long = refused(&"tag/".repeat(99));
+    assert!(
+        long.ends_with(&format!("error {}", "tag/".repeat(20))),
+        "{long}"
+    );
+}

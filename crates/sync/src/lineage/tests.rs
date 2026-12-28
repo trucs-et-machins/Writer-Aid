@@ -166,3 +166,14 @@ fn unknown_keys_of_a_stamp_survive_every_rewrite_at_every_level() {
         "and claims nothing"
     );
 }
+
+#[test]
+fn versions_that_say_the_same_share_their_content_whatever_they_are_built_on() {
+    let first = built("same", None);
+    let again = built("same", Some(&built("before", Some(&first))));
+    let other = built("other", Some(&first));
+    let content = |record: &Value| Lineage::of(record).content().to_owned();
+    assert_eq!(content(&first), content(&again), "another history");
+    assert_eq!(content(&first), content(&plain("same")), "or none");
+    assert_ne!(content(&first), content(&other), "another text");
+}

@@ -167,6 +167,8 @@ pub fn blob_cache_path(state_file: impl AsRef<Path>) -> PathBuf {
 }
 
 #[cfg(test)]
+mod caller_tests;
+#[cfg(test)]
 mod tests {
     use super::{Base, SyncState};
     use crate::SyncError;

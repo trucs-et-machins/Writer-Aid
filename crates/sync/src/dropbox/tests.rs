@@ -214,6 +214,8 @@ fn only_this_formats_folder_is_listed_and_other_headers_are_only_looked_for() {
         ("/v2x/vault.json", false),
         ("/v02/vault.json", false),
         ("/v4/notes/vault.json", false),
+        ("/notes.txt", false),
+        ("/vault.json/x.wa", false),
     ] {
         fake.server().wipe();
         fake.server().lists.clear();
