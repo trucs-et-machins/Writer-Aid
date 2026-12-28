@@ -67,24 +67,36 @@ impl Targets {
         &self,
         fields: BTreeMap<FieldKey, FieldValue>,
     ) -> BTreeMap<FieldKey, FieldValue> {
-        let moved = |id: PageId| self.id(id).unwrap_or(id);
-        let kept = fields.into_iter().map(|(key, value)| {
-            let value = match value {
-                FieldValue::Link(id) => FieldValue::Link(moved(id)),
-                FieldValue::Links(ids) => FieldValue::Links(ids.into_iter().map(moved).collect()),
-                other @ (FieldValue::Text(_) | FieldValue::Number(_) | FieldValue::Choice(_)) => {
-                    other
-                },
-            };
-            (key, value)
-        });
-        kept.collect()
+        fields
+            .into_iter()
+            .map(|(key, value)| (key, self.value(value)))
+            .collect()
     }
 
-    /// Metadata with its parent and sheet links moved to new ids (a parent not imported is dropped).
+    /// The new id of a page, or `id` itself when that page is not imported.
+    fn moved(&self, id: PageId) -> PageId {
+        self.id(id).unwrap_or(id)
+    }
+
+    fn value(&self, value: FieldValue) -> FieldValue {
+        match value {
+            FieldValue::Link(id) => FieldValue::Link(self.moved(id)),
+            FieldValue::Links(ids) => {
+                FieldValue::Links(ids.into_iter().map(|id| self.moved(id)).collect())
+            },
+            other @ (FieldValue::Text(_) | FieldValue::Number(_) | FieldValue::Choice(_)) => other,
+        }
+    }
+
+    /// Metadata with its parent, sheet links and facts by story date moved to new ids (a parent
+    /// not imported is dropped).
     pub(super) fn meta(&self, mut meta: PageMeta) -> PageMeta {
         meta.parent = meta.parent.and_then(|old| self.id(old));
         meta.fields = self.fields(core::mem::take(&mut meta.fields));
+        for change in meta.field_changes.values_mut().flatten() {
+            change.value = change.value.take().map(|value| self.value(value));
+            change.scene = change.scene.map(|scene| self.moved(scene));
+        }
         meta
     }
 
