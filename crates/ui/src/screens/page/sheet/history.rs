@@ -19,7 +19,7 @@ use wa_domain::{FieldDef, PageId, StoryCalendar};
 
 use self::draft::Purpose;
 use self::form::{Form, FormView};
-use self::rows::{Removed, Rows};
+use self::rows::{News, Rows};
 use super::super::details::when::calendar;
 use super::super::session::PageState;
 use super::changes::act::{CHANGED, Fact, Refused, save};
@@ -44,10 +44,8 @@ pub struct History {
     pub purpose: RwSignal<Option<Purpose>>,
     /// What the form holds.
     pub form: StoredValue<Form>,
-    /// The change just removed, for Undo.
-    pub removed: RwSignal<Option<Removed>>,
-    /// The fact changed elsewhere since the writer saw it.
-    pub stale: RwSignal<bool>,
+    /// What the last action led to.
+    pub news: RwSignal<News>,
     /// Dated scenes, once loaded.
     pub timeline: RwSignal<Option<Vec<TimelineEntry>>>,
     /// The story calendar.
@@ -63,8 +61,7 @@ impl History {
             def: RwSignal::new(None),
             purpose: RwSignal::new(None),
             form: StoredValue::new(Form::new()),
-            removed: RwSignal::new(None),
-            stale: RwSignal::new(false),
+            news: RwSignal::new(News::Nothing),
             timeline: RwSignal::new(None),
             calendar: calendar(app),
         };
@@ -80,7 +77,7 @@ impl History {
     pub fn show(self, app: AppState, def: FieldDef) {
         self.def.set(Some(def));
         self.list();
-        self.stale.set(false);
+        self.news.set(News::Nothing);
         self.timeline.set(None);
         self.open.set(true);
         spawn_local(async move {
@@ -93,7 +90,9 @@ impl History {
     /// Goes back from the form to the list of changes.
     pub fn list(self) {
         self.purpose.set(None);
-        self.removed.set(None);
+        if self.news.with_untracked(|news| *news != News::Stale) {
+            self.news.set(News::Nothing);
+        }
         focus::later(FIRST.to_owned());
     }
 
@@ -105,8 +104,7 @@ impl History {
         self.form
             .get_value()
             .load(purpose, &self.fact_now(), &scenes);
-        self.stale.set(false);
-        self.removed.set(None);
+        self.news.set(News::Nothing);
         self.purpose.set(Some(purpose));
         focus::later(FIRST.to_owned());
     }
@@ -144,11 +142,11 @@ impl History {
         match save(&mut meta, &key, seen, act) {
             Ok(()) => {
                 self.state.edit(app, false, |held| *held = meta);
-                self.stale.set(false);
+                self.news.set(News::Nothing);
                 true
             },
             Err(Refused::Changed) => {
-                self.stale.set(true);
+                self.news.set(News::Stale);
                 false
             },
             Err(Refused::Wrong(_)) => false,
@@ -197,7 +195,7 @@ fn Body(history: History) -> impl IntoView {
     view! {
         <div class="wa-facts">
             <div role="status">
-                {move || history.stale.get().then(|| view! { <p class="wa-facts__stale">{CHANGED}</p> })}
+                {move || history.news.with(|news| *news == News::Stale).then(|| view! { <p class="wa-facts__stale">{CHANGED}</p> })}
             </div>
             {shown}
         </div>

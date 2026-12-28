@@ -67,15 +67,15 @@ fn back_again_returns_to_what_held_between_the_change_and_the_next() {
     let edited = held
         .clone()
         .edit(0, since(3), Some(text("sought")), Some(since(4)));
-    let days = [(3, Some("sought")), (4, Some("free")), (20, Some("dead"))];
-    assert_eq!(edited, Ok(fact(Some("free"), &days)));
+    let sought = [(3, Some("sought")), (4, Some("free")), (20, Some("dead"))];
+    assert_eq!(edited, Ok(fact(Some("free"), &sought)));
 }
 
 #[test]
 fn an_edit_moves_the_change_and_keeps_what_this_version_does_not_know() {
     let mut held = fact(Some("a"), &[(3, Some("b")), (5, Some("c"))]);
-    let _none = held.changes[0].extra.insert("later".to_owned(), 1.into());
-    let _none = held.changes[0]
+    held.changes[0].extra.insert("later".to_owned(), 1.into());
+    held.changes[0]
         .from
         .extra
         .insert("zone".to_owned(), 2.into());
@@ -121,16 +121,16 @@ fn undo_puts_back_exactly_the_change_removed() {
 fn nothing_is_saved_over_a_fact_that_changed_meanwhile() {
     let key = FieldKey::new("eyes").unwrap();
     let mut meta = EditableMeta::default();
-    let _none = meta.fields.insert(key.clone(), text("blue"));
+    meta.fields.insert(key.clone(), text("blue"));
     let seen = Fact::of(&meta, &key);
     let grey = |fact: Fact| fact.add(since(5), Some(text("grey")), None);
     for elsewhere in ["start", "change"] {
         let mut now = meta.clone();
         if elsewhere == "start" {
-            let _old = now.fields.insert(key.clone(), text("green"));
+            now.fields.insert(key.clone(), text("green"));
         } else {
             let later = vec![change(2, Some("red"))];
-            let _none = now.field_changes.insert(key.clone(), later);
+            now.field_changes.insert(key.clone(), later);
         }
         let before = now.clone();
         let refused = save(&mut now, &key, &seen, grey);
@@ -143,10 +143,13 @@ fn nothing_is_saved_over_a_fact_that_changed_meanwhile() {
         "only the fact is looked at"
     );
     assert_eq!(meta.field_changes[&key], [change(5, Some("grey"))]);
-    let seen = Fact::of(&meta, &key);
-    save(&mut meta, &key, &seen, |fact| Ok(fact.remove(0).unwrap().0)).unwrap();
+    let changed = Fact::of(&meta, &key);
+    save(&mut meta, &key, &changed, |fact| {
+        Ok(fact.remove(0).unwrap().0)
+    })
+    .unwrap();
     assert!(meta.field_changes.is_empty(), "no empty list is left");
-    let seen = Fact::of(&meta, &key);
-    save(&mut meta, &key, &seen, |fact| Ok(fact.with_start(None))).unwrap();
+    let left = Fact::of(&meta, &key);
+    save(&mut meta, &key, &left, |fact| Ok(fact.with_start(None))).unwrap();
     assert!(meta.fields.is_empty(), "nothing known");
 }

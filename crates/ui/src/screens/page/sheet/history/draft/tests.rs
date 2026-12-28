@@ -5,14 +5,14 @@ use wa_domain::{Extra, FieldChange, FieldValue, StoryMoment};
 use super::super::super::changes::act::{Fact, Since};
 use super::{A_NUMBER, Back, Draft, Purpose, SAY_BACK, SAY_WHEN, follow, near, offers_later};
 
-fn number(number: i64) -> Option<FieldValue> {
-    Some(FieldValue::Number(number))
+const fn number(number: i64) -> FieldValue {
+    FieldValue::Number(number)
 }
 
 fn change(day: i64, value: i64) -> FieldChange {
     FieldChange {
         from: StoryMoment::on(day),
-        value: number(value),
+        value: Some(number(value)),
         scene: None,
         extra: Extra::new(),
     }
@@ -30,7 +30,7 @@ fn draft(purpose: Purpose) -> Draft {
         purpose,
         later: false,
         since: Some(on(5)),
-        then: number(2),
+        then: Some(number(2)),
         wrong: false,
         back: Back::Never,
     }
@@ -38,7 +38,7 @@ fn draft(purpose: Purpose) -> Draft {
 
 fn one() -> Fact {
     Fact {
-        start: number(1),
+        start: Some(number(1)),
         changes: Vec::new(),
     }
 }
@@ -104,7 +104,11 @@ fn each_purpose_does_its_own_thing() {
         since: None,
         ..draft(Purpose::Start)
     };
-    assert_eq!(start.act(moved).unwrap().start, number(2), "no date asked");
+    assert_eq!(
+        start.act(moved).unwrap().start,
+        Some(number(2)),
+        "no date asked"
+    );
     assert!(offers_later(Purpose::Add, &one()));
     assert!(!offers_later(Purpose::Add, &Fact::default()));
 }

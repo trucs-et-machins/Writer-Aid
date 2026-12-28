@@ -14,6 +14,7 @@ use super::super::changes::{known, line};
 use super::super::place::{Place, ValueInput};
 use super::History;
 use super::draft::{Back, Draft, Purpose, follow, near, offers_later};
+use super::rows::News;
 use super::since::{When, WhenPicker};
 use crate::components::{Button, ButtonStyle, next_id};
 use crate::state::{lock, use_app};
@@ -151,7 +152,7 @@ pub fn FormView(
     };
     view! {
         <h3 class="wa-facts__title">{title}</h3>
-        {move || history.stale.get().then(|| as_it_is(history))}
+        {move || history.news.with(|news| *news == News::Stale).then(|| as_it_is(history))}
         <Show when=asks><Choices history=history /></Show>
         <Show when=move || !first()>
             <WhenPicker history=history when=form.when label="When" />

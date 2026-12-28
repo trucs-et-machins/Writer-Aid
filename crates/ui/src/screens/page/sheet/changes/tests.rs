@@ -94,7 +94,7 @@ fn a_path_reads_every_value_in_story_order() {
     at.from.time = "evening".to_owned();
     let said = line(&at, &StoryCalendar::default(), &[]);
     assert_eq!(said, "grey, from Day 4 · evening");
-    let sentence = |said: &str| line(&change(3, Some(said)), &StoryCalendar::default(), &[]);
+    let sentence = |words: &str| line(&change(3, Some(words)), &StoryCalendar::default(), &[]);
     assert_eq!(
         sentence("To rest."),
         "To rest, from Day 4",
@@ -137,16 +137,16 @@ fn a_choice_that_changes_heads_the_sheet_with_all_its_values() {
         FieldKey::new("age").unwrap(),
         FieldKey::new("role").unwrap(),
     );
-    let _none = meta.fields.insert(age.clone(), FieldValue::Number(4));
+    meta.fields.insert(age.clone(), FieldValue::Number(4));
     assert_eq!(first_choice(&meta, &[]), None);
     let mut later = change(3, None);
     later.value = Some(FieldValue::Choice("Antagonist".to_owned()));
-    let _none = meta.field_changes.insert(role.clone(), vec![later]);
+    meta.field_changes.insert(role.clone(), vec![later]);
     assert_eq!(
         first_choice(&meta, &[]).as_deref(),
         Some("nothing known → Antagonist")
     );
     assert!(answered(&meta, &role) && answered(&meta, &age));
-    let _none = meta.field_changes.insert(role.clone(), Vec::new());
+    meta.field_changes.insert(role.clone(), Vec::new());
     assert!(!answered(&meta, &role), "an empty list says nothing");
 }

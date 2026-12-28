@@ -25,6 +25,17 @@ pub struct Removed {
     pub change: FieldChange,
 }
 
+/// What the last action led to, told in the dialog.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum News {
+    /// Nothing to tell.
+    Nothing,
+    /// A change was removed; it can be put back.
+    Removed(Box<Removed>),
+    /// Nothing was saved: the fact changed elsewhere since the writer saw it.
+    Stale,
+}
+
 /// The list.
 #[component]
 pub fn Rows(
@@ -42,7 +53,7 @@ pub fn Rows(
             {move || first_row(history)}
             {rows}
         </ol>
-        <div role="status">{move || history.removed.get().map(|gone| undo_row(history, gone))}</div>
+        <div role="status">{move || undo_row(history)}</div>
         <div class="wa-facts__more">
             <Button variant=ButtonStyle::Text icon="add" class="wa-facts__add" on:click=move |_| history.ask(Purpose::Add)>"Add a change"</Button>
         </div>
@@ -157,25 +168,30 @@ fn remove(app: AppState, history: History, seen: &Fact, at: usize) {
         Ok(left)
     });
     if saved {
-        history.removed.set(gone);
+        history
+            .news
+            .set(gone.map_or(News::Nothing, |gone| News::Removed(Box::new(gone))));
         focus::later(".wa-facts__undo".to_owned());
     }
 }
 
 /// "Change removed" and Undo, which puts back exactly that change.
-fn undo_row(history: History, gone: Removed) -> impl IntoView {
+fn undo_row(history: History) -> Option<impl IntoView> {
     let app = use_app();
+    let News::Removed(gone) = history.news.get() else {
+        return None;
+    };
     let undo = move |_| {
-        let Removed { at, change } = gone.clone();
+        let Removed { at, change } = (*gone).clone();
         let now = leptos::prelude::untrack(|| history.fact());
         if history.save(app, &now, |fact| Ok(fact.restore(at, change))) {
             history.list();
         }
     };
-    view! {
+    Some(view! {
         <p class="wa-facts__removed">
             "Change removed"
             <Button variant=ButtonStyle::Text class="wa-facts__undo" on:click=undo>"Undo"</Button>
         </p>
-    }
+    })
 }
