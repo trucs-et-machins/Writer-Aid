@@ -1,13 +1,11 @@
 //! Which places count, what stands there afterwards, and that markup survives any of it.
 
-use proptest::prelude::*;
+mod props;
 
 use super::{
     Doubt, Edit, Finder, Hint, Hit, Match, fit, hint, moved_to, replace_hits, reversed, usable,
 };
 use crate::ids::PageId;
-use crate::links::find_links;
-use crate::markers::{loose_ends, strip_comments};
 
 const ID: &str = "0123456789abcdefghjkmnpqrs";
 
@@ -236,42 +234,4 @@ fn passages_are_followed() {
     assert_eq!(moved_to(&edits, &(5..9)), 5..10);
     assert_eq!(moved_to(&edits, &(6..8)), 5..10, "cut by an edit");
     assert_eq!(moved_to(&edits, &(10..30)), 11..28);
-}
-
-proptest! {
-    /// Whatever the text: links lead where they led, comments and TK stay, and the rest of the
-    /// text is the same byte for byte.
-    #[test]
-    fn replacing_never_breaks_a_page(
-        parts in prop::collection::vec(prop::sample::select(vec![
-            "Iris", "iris", " ", "%", "%%", "[", "[[", "]]", "|", "Iris]]", "’", "s", "-", "\n",
-            "<big>", "</big>", "TK", "\u{301}", "\u{a0}", "é", "@", "https://", "[[Iris]]",
-            "[[@0123456789abcdefghjkmnpqrs|Iris]]", "*", "x",
-        ]), 0..24),
-        with in prop::sample::select(vec!["Maeve", "", "%", "<big>", "a’b", "é", "I r i s"]),
-        whole in any::<bool>(),
-        words in prop::sample::select(vec!["Iris", "x", "s", "%", "<", "é"]),
-    ) {
-        let text = parts.concat();
-        let finder = Finder::new(words, if whole { WHOLE } else { PARTS }).unwrap();
-        let hits = finder.hits(&text);
-        prop_assert!(hits.iter().zip(hits.iter().skip(1)).all(|(a, b)| a.at.end <= b.at.start));
-        let Some(new) = all(&finder, words, with, &text) else {
-            return Ok(());
-        };
-        if with.is_empty() {
-            prop_assert!(find_links(&new).len() <= find_links(&text).len());
-        } else {
-            prop_assert_eq!(find_links(&new).len(), find_links(&text).len());
-        }
-        let comments = |body: &str| loose_ends(body).iter().filter(|it| {
-            it.kind == crate::markers::LooseEndKind::Comment
-        }).count();
-        prop_assert_eq!(comments(&new), comments(&text));
-        if hits.is_empty() {
-            prop_assert_eq!(new, text);
-        } else if comments(&text) == 0 {
-            prop_assert_eq!(strip_comments(&new), new);
-        }
-    }
 }
