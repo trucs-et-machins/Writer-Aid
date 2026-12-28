@@ -135,7 +135,7 @@ pub struct Lens {
     pub wants_date: bool,
 }
 
-/// Asks for the lens around a page.
+/// Asks for the lens around a page. Sent by the UI on its own, so it does not count as activity.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GetLens {
     /// The page.

@@ -29,7 +29,7 @@ use self::history::{History, HistoryDialog, asked, asked_form};
 use super::session::PageState;
 use super::text::{initials, shown_title};
 use crate::components::{Icon, IconButton, aria_bool};
-use crate::state::{AppState, use_app};
+use crate::state::{AppState, lock, use_app};
 
 thread_local! {
     static OPEN: ArcRwSignal<bool> = ArcRwSignal::new(true);
@@ -136,9 +136,13 @@ fn follow_address(app: AppState, history: History, fields: Vec<FieldDef>) {
         let id = history.state.id.get();
         let key = id.and_then(|id| asked(&path, &search, id));
         let def = key.and_then(|key| fields.iter().find(|def| def.key.as_str() == key));
-        match def {
-            Some(def) => history.show(app, def.clone()),
-            None => history.open.set(false),
+        if let Some(def) = def {
+            history.show(app, def.clone());
+        } else {
+            if let Some(typed) = history.typing() {
+                lock::file(app, typed);
+            }
+            history.open.set(false);
         }
     });
     let waiting = StoredValue::new(asked_form(&crate::start::search()));

@@ -56,6 +56,16 @@ pub fn changed(now: &str, before: &str) -> Option<String> {
     (!now.trim().is_empty() && now != before).then(|| now.to_owned())
 }
 
+/// Files `text` of a form that closes with its page in the Inbox.
+pub fn file(app: AppState, text: String) {
+    spawn_local(async move {
+        match app.call(&Capture { text }).await {
+            Ok(_id) => app.toasts.show(KEPT),
+            Err(error) => app.toasts.error(&error),
+        }
+    });
+}
+
 /// The app is about to lock: hides the screen, saves and locks. The app locks by itself soon
 /// after, so the cover always goes with the open vault.
 pub fn asked(app: AppState) {

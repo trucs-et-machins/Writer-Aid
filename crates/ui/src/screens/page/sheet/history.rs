@@ -65,12 +65,14 @@ impl History {
             timeline: RwSignal::new(None),
             calendar: calendar(app),
         };
-        lock::keep(move || {
-            let typing =
-                history.open.get_untracked() && history.purpose.with_untracked(Option::is_some);
-            typing.then(|| history.form.get_value().unsent()).flatten()
-        });
+        lock::keep(move || history.typing());
         history
+    }
+
+    /// Text typed in the open form and not saved.
+    pub fn typing(self) -> Option<String> {
+        let typing = self.open.get_untracked() && self.purpose.with_untracked(Option::is_some);
+        typing.then(|| self.form.get_value().unsent()).flatten()
     }
 
     /// Opens the history of the field `def`, with the scenes as they are dated now.

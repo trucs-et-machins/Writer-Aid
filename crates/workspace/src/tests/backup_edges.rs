@@ -2,7 +2,7 @@
 
 use serde_json::{Value, json};
 use wa_api::ApiError;
-use wa_domain::{MANIFEST_FILE, PageId};
+use wa_domain::{FieldKey, MANIFEST_FILE, PageId};
 
 use super::facts::{mira, page, save};
 use super::{Ws, call, create, fresh, id_of, ok, pid};
@@ -133,6 +133,7 @@ fn mira_elsewhere() -> (Ws, Value, [Value; 2]) {
         let link = json!({"type": "link", "value": vale});
         let links = json!({"type": "links", "value": [vale, who]});
         meta["fields"]["home"] = link.clone();
+        meta["fields"]["groups"] = link.clone();
         meta["field_changes"]["home"] = json!([{"from": {"day": 9}, "value": link, "scene": who},
             {"from": {"day": 10}, "value": links}]);
     });
@@ -147,7 +148,12 @@ fn mira_elsewhere() -> (Ws, Value, [Value; 2]) {
     let new = id_of(&other, "Mira");
     let meta = page(&other, &new).meta;
     let then = other.state.snapshots.values().next().unwrap().meta.clone();
-    assert_eq!(meta.fields.len(), 1, "a start value to a missing page goes");
+    let kept: Vec<&str> = meta.fields.keys().map(FieldKey::as_str).collect();
+    assert_eq!(
+        kept,
+        ["eyes", "home"],
+        "only a value that never changes goes"
+    );
     let facts = [json!(meta.field_changes), json!(then.field_changes)];
     (other, vale, facts)
 }

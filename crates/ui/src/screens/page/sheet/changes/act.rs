@@ -134,7 +134,8 @@ impl Fact {
         self.add(since, value, back)
     }
 
-    /// Change `at` holds from `since` on and says `value`.
+    /// Change `at` holds from `since` on and says `value`. It keeps its place among those of
+    /// its day unless its new clock time moves it.
     ///
     /// # Errors
     ///
@@ -149,7 +150,9 @@ impl Fact {
         let Some((mut fact, held)) = self.clone().remove(at) else {
             return Err(CHANGED);
         };
-        let stays = held.from.order() == since.at.order();
+        let (day, time) = since.at.order();
+        let same_time = time.is_none() || held.from.order().1 == time;
+        let stays = held.from.day == day && same_time;
         let mut change = held;
         change.from.day = since.at.day;
         change.from.time = since.at.time;

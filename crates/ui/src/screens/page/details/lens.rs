@@ -5,8 +5,8 @@
 //! then of the sheets it names (ADR 0038).
 
 use leptos::prelude::{
-    ClassAttribute, CollectView, Effect, ElementChild, Get, IntoView, Memo, RwSignal, Set, Track,
-    With, component, view,
+    ClassAttribute, CollectView, Effect, ElementChild, Get, GetValue, IntoView, Memo, RwSignal,
+    Set, StoredValue, Track, UpdateValue, With, component, view,
 };
 use leptos::task::spawn_local;
 use wa_api::{AgeAt, GetLens, Lens, Neighbor, SheetThen};
@@ -28,24 +28,11 @@ pub fn SceneLens(
     /// The page on screen.
     state: PageState,
 ) -> impl IntoView {
-    let app = use_app();
-    let lens = RwSignal::new(Lens::default());
-    let date = Memo::new(move |_| state.meta.with(|meta| meta.story_date.clone()));
-    Effect::new(move |_| {
-        changes::track();
-        date.track();
-        let Some(id) = state.id.get() else {
-            lens.set(Lens::default());
-            return;
-        };
-        spawn_local(async move {
-            if let Ok(found) = app.call(&GetLens { id }).await {
-                lens.set(found);
-            }
-        });
-    });
+    let lens = follow(state);
     move || {
-        let found = lens.get();
+        let on_screen = state.id.get();
+        let held = lens.get().filter(|(id, _)| Some(*id) == on_screen);
+        let found = held.map_or_else(Lens::default, |(_, found)| found);
         let (previous, next, then) = (found.previous, found.next, found.then);
         let ages = found.ages;
         let alone = ages
@@ -63,7 +50,7 @@ pub fn SceneLens(
                         {next.map(|near| neighbor(&near, false))}
                     </div>
                     {(!alone.is_empty()).then(|| ages_then(alone))}
-                    {(!then.is_empty()).then(|| true_then(then, &ages, state.id.get()))}
+                    {(!then.is_empty()).then(|| true_then(then, &ages, on_screen))}
                 </section>
             }
         });
@@ -74,6 +61,33 @@ pub fn SceneLens(
         });
         view! { {shown}{wants} }
     }
+}
+
+/// The lens of the page on screen, asked for again when something in it may have changed. A
+/// late answer never replaces a newer one.
+fn follow(state: PageState) -> RwSignal<Option<(PageId, Lens)>> {
+    let app = use_app();
+    let lens = RwSignal::new(None::<(PageId, Lens)>);
+    let asked = StoredValue::new(0_u64);
+    let changed = changes::story(app);
+    let date = Memo::new(move |_| state.meta.with(|meta| meta.story_date.clone()));
+    Effect::new(move |_| {
+        changed();
+        date.track();
+        let Some(id) = state.id.get() else {
+            lens.set(None);
+            return;
+        };
+        asked.update_value(|count| *count = count.wrapping_add(1));
+        let mine = asked.get_value();
+        spawn_local(async move {
+            let found = app.call(&GetLens { id }).await;
+            if asked.try_get_value() == Some(mine) {
+                lens.set(found.ok().map(|found| (id, found)));
+            }
+        });
+    });
+    lens
 }
 
 fn ages_then(ages: Vec<AgeAt>) -> impl IntoView {

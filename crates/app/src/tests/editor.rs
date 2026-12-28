@@ -1,6 +1,6 @@
 //! The UI's real save queue against the real session, with sync in between.
 
-use wa_api::{ListSnapshots, RestoreSnapshot, TakeSnapshot};
+use wa_api::{GetLens, GetSheetAsOf, ListSnapshots, RestoreSnapshot, TakeSnapshot};
 #[cfg(unix)]
 use wa_api::{LockVault, SyncNow};
 use wa_workspace::demo_page_id;
@@ -141,6 +141,10 @@ fn a_refresh_never_delays_the_auto_lock() {
     let before = laptop.manager.lock().activity;
     laptop.manager.clock.advance(30_000);
     Editor::default().refresh(&laptop);
+    let id = demo_page_id(PAGE);
+    laptop.ask(&GetLens { id }).unwrap();
+    let scene = id;
+    laptop.ask(&GetSheetAsOf { page: id, scene }).unwrap();
     assert_eq!(laptop.manager.lock().activity, before, "not activity");
     Editor::open(&laptop);
     assert!(laptop.manager.lock().activity > before, "any other call is");

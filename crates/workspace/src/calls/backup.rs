@@ -154,9 +154,9 @@ fn orphans(read: &mut ReadBackup, ids: &BTreeMap<PageId, PageId>, skipped: &mut 
     });
 }
 
-/// Drops sheet links to pages that are neither imported nor in the vault. A fact by story date
-/// is never dropped, or the one before it would run on: it keeps such a link, which reads as a
-/// missing page, and loses only such a scene.
+/// Drops sheet links to pages that are neither imported nor in the vault. A field that changes
+/// at a story date is kept whole, its value before any change too: such a link reads as a
+/// missing page, and only such a scene goes.
 fn drop_dangling(state: &State, pages: &mut [Page], snapshots: &mut [Snapshot]) {
     let known: BTreeSet<PageId> = pages
         .iter()
@@ -166,7 +166,9 @@ fn drop_dangling(state: &State, pages: &mut [Page], snapshots: &mut [Snapshot]) 
     let metas = pages.iter_mut().map(|page| &mut page.meta);
     let metas = metas.chain(snapshots.iter_mut().map(|snapshot| &mut snapshot.meta));
     for meta in metas {
-        meta.fields.retain(|_, value| match value {
+        let changing = &meta.field_changes;
+        meta.fields.retain(|key, value| match value {
+            _ if changing.get(key).is_some_and(|list| !list.is_empty()) => true,
             FieldValue::Link(id) => known.contains(id),
             FieldValue::Links(ids) => {
                 ids.retain(|id| known.contains(id));

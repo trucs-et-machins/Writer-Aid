@@ -111,8 +111,8 @@ hand edit) is cut at its first file, which becomes a top page. Of two templates 
 kind, the first file by path is kept and the other named.
 
 Known losses: trashed pages are not exported; body links to pages outside an exported part
-become plain text; sheet links to pages the vault does not hold are dropped on import. A fact
-by story date never is: its link then reads "(missing page)", and only such a `scene` goes.
+become plain text; sheet links to pages the vault does not hold are dropped on import. A field
+that changes at a story date is kept whole: such a link reads "(missing page)"; only such a `scene` goes.
 
 **An import cut short** (a failed write, the app closed) keeps the whole pages it wrote, parents
 first. Importing again adds everything again beside them: delete the partial copy first.

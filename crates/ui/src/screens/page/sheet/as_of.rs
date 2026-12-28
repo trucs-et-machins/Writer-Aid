@@ -2,8 +2,8 @@
 //! nobody types today's words into another time (ADR 0038).
 
 use leptos::prelude::{
-    AddAnyAttr, AriaAttributes, ClassAttribute, Effect, ElementChild, Get, GetUntracked, IntoAny,
-    IntoView, Memo, RwSignal, Set, component, view,
+    AddAnyAttr, AriaAttributes, ClassAttribute, Effect, ElementChild, Get, GetUntracked, GetValue,
+    IntoAny, IntoView, Memo, RwSignal, Set, StoredValue, UpdateValue, component, view,
 };
 use leptos::task::spawn_local;
 use leptos_router::NavigateOptions;
@@ -51,14 +51,20 @@ pub fn AsOf(
     let app = use_app();
     let navigate = use_navigate();
     let found = RwSignal::new(None::<Result<SheetAsOf, ()>>);
+    let asked = StoredValue::new(0_u64);
+    let follow = changes::story(app);
     Effect::new(move |_| {
-        changes::track();
+        follow();
         let Some(page) = state.id.get() else {
             return;
         };
+        asked.update_value(|count| *count = count.wrapping_add(1));
+        let mine = asked.get_value();
         spawn_local(async move {
             let reply = app.call(&GetSheetAsOf { page, scene }).await;
-            found.set(Some(reply.map_err(|_error| ())));
+            if asked.try_get_value() == Some(mine) {
+                found.set(Some(reply.map_err(|_error| ())));
+            }
         });
     });
     let close = move |_| {

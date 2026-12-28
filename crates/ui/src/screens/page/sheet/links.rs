@@ -86,7 +86,7 @@ pub fn LinkValues(
         <div class="wa-sheet-field" class:wa-sheet-field--wide=many>
             <span class="wa-sheet-field__label">{label}</span>
             <div class="wa-sheet-pills">
-                <For each=move || ids.get() key=|id| *id children=move |id| view! { <Pill id=id remove=remove /> } />
+                <For each=move || ids.get() key=|id| *id children=move |id| view! { <Pill id=id remove=remove in_form=place.in_form() /> } />
                 <Show when=can_add>
                     <button type="button" class="wa-chip wa-chip--assist wa-sheet-add" on:click=move |_| picking.set(true)>
                         <Icon name="add_link" />
@@ -101,9 +101,9 @@ pub fn LinkValues(
     }
 }
 
-/// One linked page: tap to open it, × to remove the link.
+/// One linked page: tap to open it (not in a form, which would be lost), × to remove the link.
 #[component]
-fn Pill(id: PageId, remove: Callback<PageId>) -> impl IntoView {
+fn Pill(id: PageId, remove: Callback<PageId>, in_form: bool) -> impl IntoView {
     let app = use_app();
     let entry = Memo::new(move |_| {
         app.titles.with(|titles| {
@@ -119,7 +119,7 @@ fn Pill(id: PageId, remove: Callback<PageId>) -> impl IntoView {
     let icon = move || entry.get().map_or("sticky_note_2", |(_, icon)| icon);
     view! {
         <span class="wa-chip wa-chip--assist wa-sheet-pill" class:wa-sheet-pill--missing=move || entry.with(Option::is_none)>
-            <a class="wa-sheet-pill__link" href=format!("/page/{id}")>
+            <a class="wa-sheet-pill__link" href=(!in_form).then(|| format!("/page/{id}"))>
                 <Icon name=icon />
                 <span class="wa-sheet-pill__title">{title}</span>
             </a>

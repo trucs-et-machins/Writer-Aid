@@ -69,6 +69,7 @@ pub struct SheetAsOf {
 }
 
 /// Asks for a sheet as of a scene. `NotFound` when either page is not here or in the trash.
+/// Sent by the UI on its own, so it does not count as activity.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GetSheetAsOf {
     /// The sheet's page.

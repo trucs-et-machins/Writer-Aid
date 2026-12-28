@@ -97,6 +97,29 @@ fn an_edit_moves_the_change_and_keeps_what_this_version_does_not_know() {
 }
 
 #[test]
+fn a_time_without_a_clock_value_keeps_the_order_of_the_day() {
+    let at = |time: &str| {
+        let mut at = since(3);
+        time.clone_into(&mut at.at.time);
+        at
+    };
+    let mut held = fact(Some("blue"), &[(3, Some("grey")), (3, Some("red"))]);
+    held.changes[0].from = at("evening").at;
+    held.changes[1].from = at("night").at;
+    let later = |time: &str| {
+        let edited = held.clone().edit(0, at(time), Some(text("grey")), None);
+        edited.unwrap().changes[1].value.clone()
+    };
+    assert_eq!(later(""), Some(text("red")), "no time");
+    assert_eq!(later("after supper"), Some(text("red")), "words");
+    assert_eq!(
+        later("23:00"),
+        Some(text("grey")),
+        "a later clock time moves it"
+    );
+}
+
+#[test]
 fn undo_puts_back_exactly_the_change_removed() {
     let held = fact(Some("a"), &[(3, Some("b")), (3, Some("c")), (5, None)]);
     for at in 0..3 {

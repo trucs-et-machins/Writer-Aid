@@ -87,9 +87,16 @@ pub(crate) fn set_settings(manager: &SessionManager, settings: Settings) -> Resu
     Ok(())
 }
 
-/// Records activity for a call, except the UI's own refresh after a sync round.
+/// Calls the UI sends on its own, after a sync round too: the writer did nothing.
+const UNASKED: [&str; 3] = [
+    wa_api::RefreshPage::NAME,
+    wa_api::GetLens::NAME,
+    wa_api::GetSheetAsOf::NAME,
+];
+
+/// Records activity for a call, except those the UI sends on its own.
 pub(crate) fn touch_call(manager: &SessionManager, request: &Request) {
-    if request.name != wa_api::RefreshPage::NAME {
+    if !UNASKED.contains(&request.name.as_str()) {
         touch(manager);
     }
 }

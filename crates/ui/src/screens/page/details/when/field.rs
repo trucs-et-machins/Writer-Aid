@@ -9,6 +9,8 @@ use leptos::prelude::{
     Update, With, WithUntracked, component, event_target_value, view,
 };
 use wa_domain::{CalendarDate, DAY_PARTS, StoryCalendar, StoryMoment, from_plain_day, plain_day};
+use wasm_bindgen::JsCast as _;
+use web_sys::HtmlInputElement;
 
 use crate::components::next_id;
 
@@ -122,6 +124,14 @@ pub fn DayParts(
     view! { <datalist id=id>{parts.collect_view()}</datalist> }
 }
 
+/// Shows `held` in a box the writer leaves, so a number that was refused never looks saved.
+fn show_again(event: &web_sys::Event, held: &str) {
+    let target = event.target();
+    if let Some(input) = target.and_then(|it| it.dyn_into::<HtmlInputElement>().ok()) {
+        input.set_value(held);
+    }
+}
+
 /// One change to a calendar date.
 type Turn = Box<dyn FnOnce(&mut CalendarDate)>;
 
@@ -165,6 +175,7 @@ fn DateParts(
         }
     };
     let year = move || parts.get().map_or_default(|date| date.year.to_string());
+    let left = move |event| show_again(&event, &year());
     let month_options = move || {
         let names: Vec<String> =
             calendar.with(|c| (0..c.months.len()).map(|at| c.month_name(at)).collect());
@@ -180,7 +191,7 @@ fn DateParts(
     view! {
         <select class="wa-sheet-field__input wa-when__day" aria-label="Day" on:change=on_day>{day_options}</select>
         <select class="wa-sheet-field__input wa-when__month" aria-label="Month" on:change=on_month>{month_options}</select>
-        <input class="wa-sheet-field__input wa-when__year" aria-label="Year" inputmode="numeric" autocomplete="off" prop:value=year on:input=on_year />
+        <input class="wa-sheet-field__input wa-when__year" aria-label="Year" inputmode="numeric" autocomplete="off" prop:value=year on:input=on_year on:change=left />
     }
 }
 
@@ -200,43 +211,12 @@ fn PlainDay(moment: Signal<Option<StoryMoment>>, change: Callback<Edit>) -> impl
             change.run(Edit::Day(number));
         }
     };
+    let left = move |event| show_again(&event, &shown());
     view! {
         <span class="wa-when__unit">"Day"</span>
-        <input class="wa-sheet-field__input wa-when__year" aria-label="Day number" inputmode="numeric" autocomplete="off" prop:value=shown on:input=on_day />
+        <input class="wa-sheet-field__input wa-when__year" aria-label="Day number" inputmode="numeric" autocomplete="off" prop:value=shown on:input=on_day on:change=left />
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use wa_domain::{CalendarDate, Extra, Month, StoryCalendar, StoryMoment};
-
-    use super::{Edit, moved};
-
-    #[test]
-    fn a_day_past_the_end_of_a_shorter_month_moves_to_its_last_day() {
-        let month = |days| Month {
-            name: String::new(),
-            days,
-            extra: Extra::new(),
-        };
-        let calendar = StoryCalendar {
-            months: vec![month(30), month(5)],
-            ..StoryCalendar::default()
-        };
-        let date = CalendarDate {
-            year: 1,
-            month: 1,
-            day: 30,
-        };
-        assert_eq!(moved(&calendar, date), Some(34));
-        assert_eq!(moved(&calendar, CalendarDate { month: 7, ..date }), None);
-    }
-
-    #[test]
-    fn a_change_leaves_the_rest_of_the_moment_alone() {
-        let mut at = StoryMoment::on(4);
-        Edit::Time("dusk".to_owned()).apply(&mut at);
-        Edit::Day(9).apply(&mut at);
-        assert_eq!((at.day, at.time.as_str()), (9, "dusk"));
-    }
-}
+mod tests;
