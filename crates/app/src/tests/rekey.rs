@@ -11,6 +11,7 @@ mod cuts;
 mod damaged_meta;
 mod dropbox_http;
 mod dropbox_images;
+mod facts;
 pub(super) mod flow;
 mod gone_blob;
 mod image_skip;

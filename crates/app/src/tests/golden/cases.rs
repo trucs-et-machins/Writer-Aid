@@ -80,7 +80,8 @@ fn pages() -> Vec<Value> {
 }
 
 /// Story time (from `format-2-c`): page 1 is dated, page 20 is a character with a life
-/// span, and page 19 holds the story calendar.
+/// span, and page 19 holds the story calendar. Its sheet changes at story dates (from
+/// `format-2-k`): to every type of value and to nothing, tied to a scene and not.
 fn story_time(all: &mut Vec<Value>) {
     all[0]["meta"]["story_date"] = json!({"start": {"day": 4512, "time": "dawn", "later": 11},
         "later": {"deep": [11]}});
@@ -92,7 +93,27 @@ fn story_time(all: &mut Vec<Value>) {
     let mut character = meta("character", None);
     character["story_date"] = json!({"start": {"day": -9000},
         "end": {"day": 9000, "time": "23:59"}});
+    character["fields"] = json!({"text": {"type": "text", "value": "blue"}});
+    character["field_changes"] = changes();
     all.extend([page(19, &calendar), page(20, &character)]);
+}
+
+/// Facts by story date (ADR 0038).
+fn changes() -> Value {
+    let values = [
+        json!({"type": "text", "value": "grey"}),
+        json!({"type": "number", "value": -5}),
+        json!({"type": "choice", "value": "x"}),
+        json!({"type": "links", "value": [id(1), id(2)]}),
+    ];
+    let mut text: Vec<Value> = (5000..)
+        .zip(values)
+        .map(|(day, value)| json!({"from": {"day": day}, "value": value}))
+        .collect();
+    text.push(json!({"from": {"day": 6000, "time": "after supper", "later": 13}, "later": 13}));
+    let link = json!({"from": {"day": 4512, "time": "dawn"}, "scene": id(1),
+        "value": {"type": "link", "value": id(1)}, "later": {"deep": [13]}});
+    json!({"text": text, "link": [link]})
 }
 
 /// Fills a new vault: the pages, a snapshot, a snapshot of the purged page 12 replaced by
@@ -107,8 +128,10 @@ pub(super) fn fill(vault: &Arc<Vault>) {
             PageRecord::Gone(gone) => store.put_tombstone(&gone).unwrap(),
         }
     }
+    let mut older = meta("scene", Some("draft"));
+    older["field_changes"] = changes();
     let snapshot = json!({"id": id(13), "page": id(1), "label": "Draft 1", "taken": 6,
-        "meta": meta("scene", Some("draft")), "body": "An older synthetic text.", "later": 6});
+        "meta": older, "body": "An older synthetic text.", "later": 6});
     let snapshot: Snapshot = serde_json::from_value(snapshot).unwrap();
     store.put_snapshot(&snapshot).unwrap();
     gone_snapshot(&mut store);

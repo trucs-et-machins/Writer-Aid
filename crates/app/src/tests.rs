@@ -9,6 +9,7 @@ mod devices_safety;
 mod editor;
 mod editor_random;
 mod export;
+mod facts;
 mod fence;
 mod forget;
 mod forget_locked;
