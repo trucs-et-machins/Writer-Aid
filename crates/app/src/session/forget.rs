@@ -26,6 +26,7 @@ pub(crate) fn check(manager: &SessionManager) -> Result<ForgetCheck, AppError> {
     Ok(ForgetCheck {
         remote,
         unsynced: unsynced(manager, remote)?,
+        cuts: crate::cuts::count(&manager.paths)?,
     })
 }
 

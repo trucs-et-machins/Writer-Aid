@@ -7,6 +7,7 @@ mod blob_refused;
 mod carried_held;
 #[cfg(unix)]
 mod carry_refused;
+mod cuts;
 mod damaged_meta;
 mod dropbox_http;
 mod dropbox_images;

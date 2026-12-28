@@ -206,6 +206,7 @@ fn install(
     if inner.remote.kind == RemoteKind::None {
         super::picture_purge::retry(inner, &manager.paths, manager.clock.now());
     }
+    crate::cuts::open(inner, &manager.paths, manager.clock.now());
     crate::sealed::drain::after_unlock(inner, &manager.paths, manager.clock.now());
     crate::shared::file_held(inner, &manager.paths, manager.clock.now());
     super::follow::stash_open(inner, &manager.paths);

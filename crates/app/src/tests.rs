@@ -3,6 +3,7 @@
 mod calendar;
 mod canary;
 mod copies;
+mod cuts;
 mod devices;
 mod devices_safety;
 mod editor;

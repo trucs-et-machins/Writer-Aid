@@ -5,6 +5,7 @@ use std::path::Path;
 use wa_vault::fsx;
 
 use crate::attachments::queue;
+use crate::cuts;
 use crate::error::AppError;
 use crate::paths::{Paths, Slot};
 use crate::sealed::marks;
@@ -19,7 +20,7 @@ pub(super) fn remove(slot: &Paths) -> Result<(), AppError> {
     if let Slot::Later(_) = slot.slot() {
         return gone(&slot.format());
     }
-    for dir in [slot.vault(), slot.kept()] {
+    for dir in [slot.vault(), slot.kept(), cuts::files::folder(slot)] {
         gone(&dir)?;
     }
     let files = [

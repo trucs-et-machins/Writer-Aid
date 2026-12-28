@@ -1,25 +1,25 @@
 //! The workspace's store: every change is stamped with its lineage (ADR 0013) and
 //! encrypted into the vault folder at once.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use serde::Serialize;
 use serde_json::Value;
-use wa_domain::{
-    DeviceState, Id, MarkRecord, Page, PageId, PageRecord, Pin, PinRecord, PinTombstone, Relation,
-    RelationRecord, RelationTombstone, Snapshot, SnapshotRecord, SnapshotTombstone, Tombstone,
-};
+use wa_domain::Id;
 use wa_sync::lineage::{Dot, Lineage};
 use wa_vault::{ObjectKind, Vault};
-use wa_workspace::{Store, StoreError};
+use wa_workspace::StoreError;
 use zeroize::Zeroizing;
 
+use crate::cuts::files::Shelf;
 use crate::load::Object;
 use head::{Head, Heads, Parent};
 
 mod head;
+mod port;
 
-/// A [`Store`] writing each record as one encrypted, atomically replaced file.
+/// A [`wa_workspace::Store`] writing each record as one encrypted, atomically replaced file.
 ///
 /// It owns the unlocked vault: dropping the workspace drops the keys. It also counts the
 /// writes not synced yet, for the status chip.
@@ -29,6 +29,8 @@ pub(crate) struct VaultStore {
     heads: Heads,
     /// Whether a write is the version held, saved once more because its file was damaged.
     again: bool,
+    /// The jar of this device in each slot, the one in use first (ADR 0037).
+    shelves: Vec<Shelf>,
 }
 
 impl VaultStore {
@@ -39,7 +41,13 @@ impl VaultStore {
             pending,
             heads: Heads::new(),
             again: false,
+            shelves: Vec::new(),
         }
+    }
+
+    /// Keeps cuts in the first of `folders`; deleting one looks in all of them.
+    pub(crate) fn keep_cuts_in(&mut self, folders: Vec<PathBuf>) {
+        self.shelves = folders.into_iter().map(Shelf::at).collect();
     }
 
     /// The workspace now holds this version of `object`, read from disk.
@@ -177,73 +185,5 @@ impl VaultStore {
         );
         self.pending = self.pending.saturating_add(1);
         Ok(())
-    }
-}
-
-impl Store for VaultStore {
-    fn put_page(&mut self, page: &Page) -> Result<(), StoreError> {
-        let record = PageRecord::Live(Box::new(page.clone()));
-        self.put(ObjectKind::Page, &page.id, &record, Parent::Held)
-    }
-
-    fn put_unrelated(&mut self, page: &Page) -> Result<(), StoreError> {
-        let record = PageRecord::Live(Box::new(page.clone()));
-        self.put(ObjectKind::Page, &page.id, &record, Parent::Unseen)
-    }
-
-    fn copy_id(&self, page: PageId, attempt: u32) -> Result<PageId, StoreError> {
-        let object = Object {
-            kind: ObjectKind::Page,
-            id: *page.as_bytes(),
-        };
-        let held = self.heads.get(&object.key());
-        held.and_then(|head| object.copy_id(&head.lineage, attempt))
-            .ok_or_else(|| StoreError::Write("the version to keep is unknown".to_owned()))
-    }
-
-    fn put_tombstone(&mut self, tombstone: &Tombstone) -> Result<(), StoreError> {
-        self.put(
-            ObjectKind::Page,
-            &tombstone.id,
-            &PageRecord::Gone(Box::new(tombstone.clone())),
-            Parent::Held,
-        )
-    }
-
-    fn put_snapshot(&mut self, snapshot: &Snapshot) -> Result<(), StoreError> {
-        self.put(ObjectKind::Snapshot, &snapshot.id, snapshot, Parent::Held)
-    }
-
-    fn put_snapshot_tombstone(&mut self, tombstone: &SnapshotTombstone) -> Result<(), StoreError> {
-        let record = SnapshotRecord::Gone(Box::new(tombstone.clone()));
-        self.put(ObjectKind::Snapshot, &tombstone.id, &record, Parent::Held)
-    }
-
-    fn put_device(&mut self, device: &DeviceState) -> Result<(), StoreError> {
-        self.put(ObjectKind::Device, &device.device, device, Parent::Held)
-    }
-
-    fn put_mark(&mut self, record: &MarkRecord) -> Result<(), StoreError> {
-        self.put(ObjectKind::Mark, &record.id(), record, Parent::Held)
-    }
-
-    fn put_relation(&mut self, relation: &Relation) -> Result<(), StoreError> {
-        let record = RelationRecord::Live(Box::new(relation.clone()));
-        self.put(ObjectKind::Relation, &relation.id, &record, Parent::Held)
-    }
-
-    fn put_relation_tombstone(&mut self, tombstone: &RelationTombstone) -> Result<(), StoreError> {
-        let record = RelationRecord::Gone(Box::new(tombstone.clone()));
-        self.put(ObjectKind::Relation, &tombstone.id, &record, Parent::Held)
-    }
-
-    fn put_pin(&mut self, pin: &Pin) -> Result<(), StoreError> {
-        let record = PinRecord::Live(Box::new(pin.clone()));
-        self.put(ObjectKind::Pin, &pin.id, &record, Parent::Held)
-    }
-
-    fn put_pin_tombstone(&mut self, tombstone: &PinTombstone) -> Result<(), StoreError> {
-        let record = PinRecord::Gone(Box::new(tombstone.clone()));
-        self.put(ObjectKind::Pin, &tombstone.id, &record, Parent::Held)
     }
 }

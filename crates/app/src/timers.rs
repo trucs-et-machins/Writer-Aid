@@ -48,13 +48,14 @@ fn start(
     }
 }
 
-/// The idle and background rules. On a desktop the UI saves first; a phone's app is paused by
+/// The idle and background rules, and the days of the jar (ADR 0037). On a desktop the UI saves first; a phone's app is paused by
 /// then and saved when it left the screen.
 pub(crate) fn auto_lock(manager: &SessionManager) {
     if !cfg!(mobile) && session::is_idle(manager) {
         ask::save_and_lock(manager, ask::GRACE);
     }
     session::check_idle(manager);
+    crate::cuts::tick(manager);
 }
 
 /// After each nap of the wake thread, begun at `before`: if the computer slept meanwhile, the
