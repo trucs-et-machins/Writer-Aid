@@ -1,6 +1,7 @@
 //! Pins in the backup: one JSON file at the root, beside the marks file (ADR 0015, ADR 0029).
 //!
-//! A backup with pins is format 2 (see [`super::manifest`]): readers before 0.7 refuse it whole.
+//! A backup with pins is at least format 2 (see [`super::manifest`]), so readers before 0.7
+//! refuse it whole; the format never says whether there are pins, only this file does.
 
 use std::collections::{BTreeMap, BTreeSet};
 

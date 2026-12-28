@@ -16,6 +16,7 @@ enum Op {
     Page { kind: usize, parent: usize },
     Text { page: usize, to: usize, label: bool },
     Groups { page: usize, to: usize },
+    Fact { page: usize, to: usize },
     Snapshot { page: usize },
 }
 
@@ -27,6 +28,7 @@ fn op() -> impl Strategy<Value = Op> {
         (0..KINDS.len(), n()).prop_map(|(kind, parent)| Op::Page { kind, parent }),
         (n(), n(), proptest::bool::ANY).prop_map(|(page, to, label)| Op::Text { page, to, label }),
         (n(), n()).prop_map(|(page, to)| Op::Groups { page, to }),
+        (n(), n()).prop_map(|(page, to)| Op::Fact { page, to }),
         n().prop_map(|page| Op::Snapshot { page }),
     ]
 }
@@ -59,11 +61,18 @@ fn apply(ws: &mut Ws, op: &Op, count: usize) {
             );
             call(ws, "page.save_text", args)
         },
-        Op::Groups { page, to } => {
+        Op::Groups { page, to } | Op::Fact { page, to } => {
             let id = nth(ws, page);
             let mut meta =
                 serde_json::to_value(wa_api::EditableMeta::of(&ws.state.pages[&id].meta)).unwrap();
-            meta["fields"]["groups"] = json!({"type": "links", "value": [nth(ws, to)]});
+            let to = nth(ws, to);
+            let value = json!({"type": "links", "value": [to]});
+            if matches!(op, Op::Fact { .. }) {
+                let change = json!({"from": {"day": count}, "value": value, "scene": to});
+                meta["field_changes"]["groups"] = json!([change]);
+            } else {
+                meta["fields"]["groups"] = value;
+            }
             let args = seen(ws, json!({"id": id, "meta": meta}));
             call(ws, "page.save_details", args)
         },

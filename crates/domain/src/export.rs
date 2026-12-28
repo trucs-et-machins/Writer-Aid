@@ -19,6 +19,7 @@
 mod compile;
 mod data;
 mod docx;
+mod facts;
 mod front;
 #[cfg(test)]
 mod guard;
@@ -39,12 +40,13 @@ pub(crate) use self::data::{
 pub use self::docx::{ManuscriptFont, ManuscriptStyle, manuscript_docx, manuscript_file_name};
 pub(crate) use self::front::clean as link_text;
 pub use self::manifest::{EXPORT_FORMAT, ExportManifest, ExportScope, MANIFEST_FILE};
-pub(crate) use self::manifest::{FORMAT_KEY, PINS_FORMAT, PLAIN_FORMAT};
+pub(crate) use self::manifest::{FACTS_FORMAT, FORMAT_KEY, PINS_FORMAT, PLAIN_FORMAT};
 pub(crate) use self::marks::read as read_marks;
 pub use self::marks::{BackupMark, MARKS_FILE};
 pub(crate) use self::pins::read as read_pins;
 pub use self::pins::{BackupPin, PINS_FILE, backup_has_pins, rebind_pins, select_pins};
 pub(crate) use self::snapshots::OF_KEY as SNAPSHOT_OF_KEY;
+use crate::calendar::calendar_in_use;
 use crate::ids::{PageId, SnapshotId};
 use crate::mark::Mark;
 use crate::page::{Extra, Page};
@@ -79,8 +81,8 @@ pub struct BackupOptions<'a> {
 /// `created`, `updated` and, when there is any, `writer-aid`: the exact sheet values,
 /// template and unknown keys as one line of JSON. Id links become `[[name]]` or
 /// `[[name|text]]`, where `name` is the target's file name and `text` its label
-/// or title; links to pages left out become plain text. Title links and comments
-/// are kept as written. Values are JSON, which YAML reads the same way.
+/// or title; links to pages left out become plain text. Title links and comments are kept
+/// as written. `field-changes` lists the facts by story date for people. Values are JSON, which YAML reads the same way.
 pub fn export_markdown(pages: &BTreeMap<PageId, Page>) -> Vec<ExportFile> {
     let none = BTreeMap::new();
     let (mut files, _exported) = build(pages, &none, &ExportScope::Vault);
@@ -108,7 +110,8 @@ pub fn export_backup_marked(
     export_backup_with(pages, snapshots, marks, &[], options)
 }
 
-/// [`export_backup_marked`] with the `pins` (live ones) too. Format 2 when there are pins.
+/// [`export_backup_marked`] with the `pins` (live ones) too. Format 3 when a page or a snapshot
+/// holds facts by story date, else 2 when there are pins.
 pub fn export_backup_with(
     pages: &BTreeMap<PageId, Page>,
     snapshots: &BTreeMap<SnapshotId, Snapshot>,
@@ -147,6 +150,9 @@ pub fn export_backup_with(
         manifest.pins = Some(count(placed));
         manifest.format = PINS_FORMAT;
         files.push(file);
+    }
+    if facts::any(pages, snapshots, &exported) {
+        manifest.format = FACTS_FORMAT;
     }
     let text = serde_json::to_string_pretty(&manifest).unwrap_or_default();
     files.push(ExportFile {
@@ -224,11 +230,12 @@ fn build(
     let vault = tree::Vault::scoped(pages, scope);
     let places = paths::assign(&vault);
     let links = front::Links::new(pages, &places);
+    let calendar = calendar_in_use(pages.values());
     let mut files: Vec<ExportFile> = places
         .iter()
         .filter_map(|(id, place)| {
             let page = pages.get(id)?;
-            let content = front::render(page, vault.spec(page), &links);
+            let content = front::render(page, vault.spec(page), &links, &calendar);
             Some(ExportFile {
                 path: place.path(),
                 content,

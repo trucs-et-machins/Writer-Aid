@@ -1,5 +1,5 @@
 //! Round trip of everything a page holds: a random vault with statuses, synopses, tags,
-//! aliases, every field type (keys like `id` or `snapshot-of` too), templates, unknown keys,
+//! aliases, every field type (keys like `id` or `snapshot-of` too), facts by story date, templates, unknown keys,
 //! odd titles and extreme times is exported and imported into an empty vault; every page
 //! and snapshot comes back the same but for its id.
 
