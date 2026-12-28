@@ -63,6 +63,7 @@ flowchart TD
 | `seed.rs`, `demo.rs`, `demo/fixture.rs`, `demo/relations.rs`, `demo/marks.rs`, `demo/ledger.rs`, `demo/maps.rs`, `hooks.rs` | New vault, demo world (with relationships, marks, setups, payoffs and one map with three pins), conflict copies |
 | `calls/continuity.rs` + `continuity/` | `continuity.list`: `links`, `dates` (undated, out of order), `lives` (after death, before birth), `relations`, `setups` (open in the last fifth, orphan payoffs) |
 | `calls/scenes.rs` + `scenes/` | `scene.split`, `scene.merge`, `scene.undo` ([ADR 0033](../../docs/adr/0033-split-and-merge-scenes.md)): `journal` (writes, noted in order), `back` (undo, and after a failed write), `carry` (marks follow their passage), `relink` (links), `details` |
+| `calls/replace.rs` + `replace/` | `replace.*` ([ADR 0039](../../docs/adr/0039-replace-across-the-book.md)): `list` (scope, places), `around` (excerpts), `page` (the parts searched, the changed page), `run` (snapshot, page, marks through `scenes::journal::Work`), `undo` (page by page) |
 | `calls/trash.rs` + `trash/` | `trash.*` ([ADR 0036](../../docs/adr/0036-trash-screen.md)): `heap` (groups, what a deletion takes, `seen`), `read` (plain text) |
 | `calls/compare.rs` | `snapshot.compare`, `snapshot.bring_back` and its undo, both through `pages::save_body` ([ADR 0040](../../docs/adr/0040-comparing-a-snapshot.md)) |
 | `cuts.rs`, `cuts/watch.rs`, `calls/cuts.rs` | The darlings jar ([ADR 0037](../../docs/adr/0037-darlings-jar.md)): `Workspace::cuts()` (`open`, `set_keep`, `tick`); `before_save` keeps what `page.save_text` takes out, before the page is written; `after_save` drops a cut once a stored live page holds all of it; the `cut.*` calls |
@@ -146,5 +147,4 @@ snapshots the demo binder with insta; `perf.rs` is ignored: run
 (1,000 pages: `page.get` about 30 µs, a hub with 999 backlinks about 6 ms);
 `continuity_perf.rs`: 150,000 words, 750 after-death findings, about 16 ms in release;
 `graph_perf.rs`: 1,000 pages and 5,000 links, `graph.get` about 60 ms and a layout of all
-1,000 dots about 1 s in release (loose bounds so debug builds pass); `board.rs`: 500 dated scenes and 40 characters, `timeline.board` about 40 ms in debug.
-Snapshot changes: `INSTA_UPDATE=always cargo test -p wa-workspace --all-features --locked`, then review the diff.
+1,000 dots about 1 s in release (loose bounds so debug builds pass); `board.rs`: 500 dated scenes and 40 characters, `timeline.board` about 40 ms in debug. Snapshot changes: `INSTA_UPDATE=always cargo test -p wa-workspace --all-features --locked`, then review the diff.

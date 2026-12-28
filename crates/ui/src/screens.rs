@@ -21,6 +21,7 @@ pub mod older_devices;
 pub mod page;
 pub mod read;
 pub mod relations;
+pub mod replace;
 pub mod search;
 pub mod settings;
 pub mod timeline;

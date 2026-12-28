@@ -54,6 +54,6 @@ Scope is a crate or area: `feat(vault): recovery phrase`. Breaking changes add `
 - [ ] `cargo xtask ci` passes.
 - [ ] Touched crate `AGENTS.md` and affected docs updated, within size limits.
 - [ ] UI change: `cargo xtask shots` reviewed (phone and desktop, light and dark), and the
-  pull request [shows the changed screens](docs/guides/pull-request-screenshots.md).
+  pull request [shows or links the changed screens](docs/guides/pull-request-screenshots.md).
 - [ ] Backlog item ticked in `docs/plan/`.
 - [ ] No real writing, titles or passphrases in code, tests, logs or fixtures.

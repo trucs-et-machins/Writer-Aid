@@ -17,9 +17,7 @@ use crate::screens::board::{Corkboard, draft};
 use crate::screens::capture::CaptureScreen;
 use crate::screens::compare::CompareScreen;
 use crate::screens::continuity::{self, ContinuityScreen};
-use crate::screens::cuts::CutsScreen;
-use crate::screens::cuts::news::JarNews;
-use crate::screens::cuts::read::CutScreen;
+use crate::screens::cuts::{CutsScreen, news::JarNews, read::CutScreen};
 use crate::screens::desk::Desk;
 use crate::screens::desk::sync::SyncScreen;
 use crate::screens::gallery::Gallery;
@@ -32,6 +30,7 @@ use crate::screens::marks::MarksScreen;
 use crate::screens::page::{PageScreen, saver};
 use crate::screens::read::ReadScreen;
 use crate::screens::relations::RelationsScreen;
+use crate::screens::replace::ReplaceScreen;
 use crate::screens::search::Search;
 use crate::screens::settings::SettingsScreen;
 use crate::screens::settings::licenses::LicensesScreen;
@@ -80,6 +79,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("graph") view=GraphScreen />
                     <Route path=path!("map/:id") view=MapScreen />
                     <Route path=path!("search") view=Search />
+                    <Route path=path!("replace") view=ReplaceScreen />
                     <Route path=path!("inbox") view=Inbox />
                     <Route path=path!("trash") view=TrashScreen />
                     <Route path=path!("trash/cuts") view=CutsScreen />

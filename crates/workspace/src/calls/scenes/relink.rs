@@ -3,7 +3,7 @@
 
 use core::ops::Range;
 
-use wa_domain::{FieldValue, Link, LinkTarget, Page, PageId, find_links, link_markup};
+use wa_domain::{FieldValue, Link, LinkTarget, Page, PageId, find_links, link_markup, moved_to};
 
 use super::is_copy;
 use crate::backlinks::names;
@@ -111,20 +111,6 @@ impl Redirect {
 impl Relinked {
     /// Where a passage of the old text is in the new one; a cut link counts whole.
     pub(super) fn range(&self, old: &Range<usize>) -> Range<usize> {
-        self.at(old.start, false)..self.at(old.end, true)
-    }
-
-    fn at(&self, old: usize, is_end: bool) -> usize {
-        let (mut added, mut removed) = (0, 0);
-        for (edit, len) in &self.edits {
-            if edit.end <= old {
-                added += len;
-                removed += edit.len();
-            } else if edit.start < old {
-                let inside = if is_end { *len } else { 0 };
-                return (edit.start + added + inside).saturating_sub(removed);
-            }
-        }
-        (old + added).saturating_sub(removed)
+        moved_to(&self.edits, old)
     }
 }

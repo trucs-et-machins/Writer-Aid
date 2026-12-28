@@ -4,7 +4,6 @@ Companion to [AGENTS.md](AGENTS.md). Each module's first doc line says what it d
 page shows how the pieces fit.
 
 ## Writing screens
-
 | Route / place | Module | What |
 |---|---|---|
 | `/page/:id` | `screens/page.rs` | Top bar (`bar`, "Open map" on maps), sheet (`sheet/`), editor, details (`details/`), thumb bar (`thumbs`) |
@@ -87,6 +86,7 @@ page shows how the pieces fit.
 | `/` | `screens/desk.rs` | Greeting, bridge note, week, inbox and loose-end cards, recent pages, Stop for today |
 | `/sync` | `screens/desk/sync.rs` | `SyncScreen`: status, Sync now, conflict copies, files sync could not reach (also a dialog from the desk, `/?sync`; the sync chip links here) |
 | `/search` | `screens/search.rs` | Titles, Text and Loose ends tabs over one field (`?q=`, `?tab=`) |
+| `/replace` | `screens/replace.rs` | Replace across the book (ADR 0039): `form`, `state` (the list, made again as the form or the book changes), pure `ticks` and `text`, `page` (a page's places), `act` (saves first, then runs or takes back, as split and merge do), `done` (what happened, Undo). `?q=`, `?with=`, `?in=<id>`, `?wiki`; demo `&done[=undone]` |
 | `/inbox` | `screens/inbox.rs` | Captures newest first; "File into…" (`inbox/file.rs`); a note with Remove… while damaged sealed captures are kept (`inbox/damaged.rs`) |
 | `/trash`, `/trash/:id` | `screens/trash.rs` | Trashed pages (`row`, words in `text`), one to read (`read`), Restore with Undo and deletion (`actions`), the question first (`ask`: holds what was shown; ADR 0036); from the Desk menu, the Inbox bar and the end of the binder and wiki (`TrashLink`); `tabs`: Pages \| Cuts; demo `?trash[=one\|all\|empty]` |
 | `/trash/cuts`, `/trash/cuts/:id` | `screens/cuts.rs` | The darlings jar ([ADR 0037](../../docs/adr/0037-darlings-jar.md)): long cuts of this device (`row`, words in `text`), of one page with `?page=<id>` (page menu › Cuts from this page); one to read (`read`), copy, keep as a note, delete (`actions`); Empty cuts… (`ask`). `putback`: `ask` leaves a request that the page screen takes once when it mounts (never kept, so nothing inserts twice): `cut.place` with the editor's exact text, again if that changed, then the editor's `insertAt`; a doubtful place sets `PageState.doubt` and shows `bar`. `news`: toasts from `Saved.cut`, `lead_to`. Switch in Settings › Writing (`settings/cuts.rs`). Demo: `?cuts[=ask\|unreadable]` fills the jar, `/trash/cuts/demo:n` the nth cut, `/page/<id>?cuts&putback=n` puts it back |

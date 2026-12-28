@@ -6,7 +6,7 @@
   in a scene, shown for an author rather than a developer".
 - **Decision:** a screen (`/page/:id/compare/:snapshot`) that shows one page of prose, and lets one
   paragraph come back. The comparison is a pure function of two texts in `wa-domain`, without a
-  new crate in the build (`wa-domain` now also uses `unicode-normalization`, as search does). **Nothing stored or synced changes.**
+  new crate in the build. **Nothing stored or synced changes.**
 
 ## What the writer sees
 

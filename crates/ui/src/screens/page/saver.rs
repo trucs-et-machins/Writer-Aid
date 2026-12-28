@@ -84,6 +84,11 @@ pub fn unsaved(id: PageId) -> bool {
     with_queue(|queue| queue.unsaved(id)).unwrap_or(true)
 }
 
+/// Whether a change of any page is not saved yet.
+pub fn waits() -> bool {
+    with_queue(|queue| queue.waiting()).unwrap_or(true)
+}
+
 /// The page screen is gone: forgets saved texts.
 pub fn close() {
     with_queue(SaveQueue::close);

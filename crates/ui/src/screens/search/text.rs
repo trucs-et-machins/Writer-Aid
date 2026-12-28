@@ -3,14 +3,16 @@
 use leptos::either::EitherOf3;
 use leptos::prelude::{
     AddAnyAttr, AriaAttributes, ClassAttribute, CollectView, Effect, ElementChild, Get, GetValue,
-    GlobalAttributes, IntoView, RwSignal, Set, SetValue, Signal, StoredValue, component, view,
+    GlobalAttributes, IntoView, RwSignal, Set, SetValue, Show, Signal, StoredValue, With,
+    component, view,
 };
 use leptos::task::spawn_local;
 use wa_api::{SearchText, TextHit};
 use wa_domain::{KindKey, builtin};
 
 use super::kit::{count, marked, page_href, page_mark};
-use crate::components::{Chip, ChipStyle, EmptyState};
+use crate::components::{Chip, ChipStyle, EmptyState, Icon};
+use crate::screens::replace::href_for;
 use crate::state::{AppState, use_app};
 
 /// Hits asked for per query.
@@ -70,6 +72,12 @@ pub fn TextTab(
         .collect_view();
     view! {
         <div class="wa-chip-set wa-find__chips" role="group" aria-label="Kinds">{chips}</div>
+        <Show when=move || !query.with(|query| query.trim().is_empty())>
+            <a class="wa-btn wa-btn--text wa-find__replace" href=move || href_for(&query.get())>
+                <Icon name="edit" />
+                "Replace…"
+            </a>
+        </Show>
         {move || match hits.get() {
             None => EitherOf3::A(view! {
                 <EmptyState icon="search" title="Search the words" body="Find any line in your scenes, sheets and notes." />
