@@ -9,9 +9,11 @@ flowchart LR
     B --> P["Pull request chore(release): vX.Y.Z"]
     P --> M["Merge: tag-release.yml tags vX.Y.Z"]
     M --> W["Release workflow, after your OK"]
-    W --> D["Linux, Windows, macOS packages"]
+    W --> D["Linux, Windows packages"]
     W --> A["APK, signed with your key"]
     D & A --> R["GitHub release + SHA256SUMS + attestations"]
+    M2["macOS package, when a Mac is free"] --> R
+    W --> M2
 ```
 
 ## What each file is for
@@ -58,6 +60,12 @@ paid certificate yet (WX-05), so each system warns once at the first start.
 
 Never push a `v*` tag by hand before the release PR is merged: the tag would point at the
 old version and the release would refuse it.
+Before a release, Actions → **Cross-platform** → *Run workflow* tests the Mac version.
+
+**The Mac package comes last.** The release does not wait for it. If GitHub found no Mac
+("not acquired by Runner"), open the release run and choose *Re-run failed jobs*, as often as
+needed, within 30 days. Never *Re-run all jobs*: the release exists already.
+
 A failed release: fix the cause, then release the next patch version; a tag is never moved.
 `v0.1.0` (the first trialled build) has no release: `v0.1.1` is the same app. `v0.4.0` was
 pushed before its bump and has no release either: `v0.4.1` is the first 0.4.

@@ -1,8 +1,10 @@
 name: Cross-platform
 
-# Windows tests and macOS clippy and tests: every push to main (which keeps the macOS cache
-# warm), by hand, and pull requests that carry the `cross-platform` label. Windows clippy
-# runs in ci.yml, on every pull request. A Windows part takes about a quarter of an hour.
+# Windows tests: every push to main, by hand, and pull requests that carry the
+# `cross-platform` label. macOS clippy and tests: by hand and with the label only, because
+# GitHub often has no Mac runner free, which failed main for no reason in the code. Run them
+# by hand before a release. Windows clippy runs in ci.yml, on every pull request. A Windows
+# part takes about a quarter of an hour.
 on:
   push:
     branches: [main]
@@ -28,7 +30,7 @@ jobs:
   native:
     name: ${{ matrix.os }}
     if: >-
-      github.event_name != 'pull_request'
+      github.event_name == 'workflow_dispatch'
       || contains(github.event.pull_request.labels.*.name, 'cross-platform')
     strategy:
       fail-fast: false
