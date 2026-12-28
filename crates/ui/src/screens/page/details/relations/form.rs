@@ -26,6 +26,10 @@ pub struct Form {
     pub reverse: String,
     /// A free note.
     pub note: String,
+    /// The first story day it holds, if known.
+    pub start: Option<i64>,
+    /// The last story day it holds, if known.
+    pub end: Option<i64>,
 }
 
 impl Form {
@@ -53,6 +57,8 @@ impl Form {
             role,
             reverse,
             note: draft.note.clone(),
+            start: draft.start,
+            end: draft.end,
         }
     }
 
@@ -81,6 +87,17 @@ impl Form {
         (!typed.is_empty()).then(|| typed.join("\n"))
     }
 
+    fn days_changed(&self) -> bool {
+        let base = self.base.as_ref();
+        base.is_none_or(|base| (base.start, base.end) != (self.start, self.end))
+    }
+
+    fn ends_early(&self) -> bool {
+        self.start
+            .zip(self.end)
+            .is_some_and(|(start, end)| end < start)
+    }
+
     /// Why it cannot be saved yet, in plain words; `None` when it can.
     pub fn problem(&self) -> Option<&'static str> {
         if self.other.is_none() {
@@ -89,14 +106,15 @@ impl Form {
             Some("A page cannot relate to itself.")
         } else if self.role.trim().is_empty() || self.reverse.trim().is_empty() {
             Some("Say how they relate, both ways.")
+        } else if self.days_changed() && self.ends_early() {
+            Some("It cannot end before it begins.")
         } else {
             None
         }
     }
 
     /// The relationship to save, in its stored direction: a new one goes from the other
-    /// page to this one. Story days are not edited here: a change keeps those it started
-    /// from (reserved for the story calendar, ADR 0017).
+    /// page to this one.
     pub fn draft(&self) -> RelationDraft {
         let this_is_to = self.base.as_ref().is_none_or(|base| base.to == self.page);
         let (from, to, label, back) = if this_is_to {
@@ -104,15 +122,14 @@ impl Form {
         } else {
             (self.page, self.other, &self.reverse, &self.role)
         };
-        let base = self.base.as_ref();
         RelationDraft {
             from,
             to,
             label: label.trim().to_owned(),
             back: back.trim().to_owned(),
             note: self.note.clone(),
-            start: base.and_then(|base| base.start),
-            end: base.and_then(|base| base.end),
+            start: self.start,
+            end: self.end,
         }
     }
 }

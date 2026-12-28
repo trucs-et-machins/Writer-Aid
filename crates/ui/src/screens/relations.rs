@@ -4,15 +4,16 @@
 use leptos::either::EitherOf3;
 use leptos::prelude::{
     AriaAttributes, ClassAttribute, CollectView, Effect, ElementChild, Get, IntoAny, IntoView,
-    RwSignal, Set, component, view,
+    RwSignal, Set, With, component, view,
 };
 use leptos::task::spawn_local;
 use wa_api::{AllRelations, RelationGroup, RelationRow};
-use wa_domain::builtin;
+use wa_domain::{StoryCalendar, builtin};
 
 use super::PaneBody;
 use super::page::changes;
 use super::page::details::relations::{leading, supporting};
+use super::page::details::when::calendar;
 use super::page::text::{initials, kind_icon, shown_title};
 use crate::components::{EmptyState, Icon, ListItem, TopBar};
 use crate::state::{AppState, use_app};
@@ -22,6 +23,7 @@ use crate::state::{AppState, use_app};
 pub fn RelationsScreen() -> impl IntoView {
     let app = use_app();
     let groups = RwSignal::new(None::<Vec<RelationGroup>>);
+    let calendar = calendar(app);
     Effect::new(move |_| {
         changes::track_relations();
         changes::track();
@@ -36,7 +38,10 @@ pub fn RelationsScreen() -> impl IntoView {
                 body="Open a character, then Details › Relationships › Add."
             />
         }),
-        Some(list) => EitherOf3::C(list.into_iter().map(group).collect_view()),
+        Some(list) => EitherOf3::C(calendar.with(|named| {
+            let shown = list.into_iter().map(|it| group(it, named));
+            shown.collect_view()
+        })),
     };
     view! {
         <TopBar title="Relationships" back="/wiki" />
@@ -47,7 +52,7 @@ pub fn RelationsScreen() -> impl IntoView {
 }
 
 /// One page and what the others are to it.
-fn group(group: RelationGroup) -> impl IntoView {
+fn group(group: RelationGroup, calendar: &StoryCalendar) -> impl IntoView + use<> {
     let title = shown_title(&group.title);
     let face = if group.kind.as_str() == builtin::CHARACTER {
         view! { <span class="wa-avatar wa-relations__avatar" aria-hidden="true">{initials(&title)}</span> }
@@ -62,13 +67,13 @@ fn group(group: RelationGroup) -> impl IntoView {
                 <h2 class="wa-relations-group__title">{title}</h2>
             </a>
             <div class="wa-list wa-list--inset">
-                {group.rows.into_iter().map(row).collect_view()}
+                {group.rows.into_iter().map(|it| row(it, calendar)).collect_view()}
             </div>
         </section>
     }
 }
 
-fn row(row: RelationRow) -> impl IntoView {
+fn row(row: RelationRow, calendar: &StoryCalendar) -> impl IntoView + use<> {
     let headline = if row.title.is_empty() {
         "Missing page".to_owned()
     } else {
@@ -76,7 +81,7 @@ fn row(row: RelationRow) -> impl IntoView {
     };
     let face = headline.clone();
     let href = format!("/page/{}", row.other);
-    let text = supporting(&row);
+    let text = supporting(&row, calendar);
     view! {
         <ListItem headline=headline supporting=text href=href leading=move || leading(&row, &face) />
     }

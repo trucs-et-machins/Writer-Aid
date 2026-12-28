@@ -1,22 +1,28 @@
-//! The scene lens: what is around a dated page in story time. The scenes just before and
-//! after it on the timeline, and the age then of the dated characters it links to.
+//! The scene lens: what is around a dated page in story time.
+//!
+//! The scenes just before and
+//! after it on the timeline, the age then of the dated characters it links to, and what is true
+//! then of the sheets it names (ADR 0038).
 
 use leptos::prelude::{
-    ClassAttribute, CollectView, Effect, ElementChild, Get, IntoView, Memo, RwSignal, Set, With,
-    component, view,
+    ClassAttribute, CollectView, Effect, ElementChild, Get, IntoView, Memo, RwSignal, Set, Track,
+    With, component, view,
 };
 use leptos::task::spawn_local;
-use wa_api::{GetLens, Lens, Neighbor};
+use wa_api::{AgeAt, GetLens, Lens, Neighbor, SheetThen};
+use wa_domain::PageId;
 
 use super::super::changes;
 use super::super::session::PageState;
+use super::super::sheet::as_of;
+use super::super::sheet::then::ThenLines;
 use super::super::text::shown_title;
 use crate::components::ListItem;
 use crate::screens::search::kit::page_href;
 use crate::screens::timeline::text::distance;
 use crate::state::use_app;
 
-/// The lens, for a page with a date; nothing otherwise.
+/// The lens: for a page with a date, and a line for a scene that wants one.
 #[component]
 pub fn SceneLens(
     /// The page on screen.
@@ -27,8 +33,8 @@ pub fn SceneLens(
     let date = Memo::new(move |_| state.meta.with(|meta| meta.story_date.clone()));
     Effect::new(move |_| {
         changes::track();
-        let dated = date.get();
-        let Some(id) = state.id.get().filter(|_| dated.is_some()) else {
+        date.track();
+        let Some(id) = state.id.get() else {
             lens.set(Lens::default());
             return;
         };
@@ -40,9 +46,15 @@ pub fn SceneLens(
     });
     move || {
         let found = lens.get();
-        let (previous, next, ages) = (found.previous, found.next, found.ages);
-        let empty = previous.is_none() && next.is_none() && ages.is_empty();
-        (!empty).then(|| {
+        let (previous, next, then) = (found.previous, found.next, found.then);
+        let ages = found.ages;
+        let alone = ages
+            .iter()
+            .filter(|age| !then.iter().any(|sheet| sheet.page.id == age.page.id))
+            .cloned()
+            .collect::<Vec<_>>();
+        let empty = previous.is_none() && next.is_none() && ages.is_empty() && then.is_empty();
+        let shown = (!empty).then(|| {
             view! {
                 <section class="wa-details__section wa-lens">
                     <h3 class="wa-details__title">"Around it in story time"</h3>
@@ -50,20 +62,54 @@ pub fn SceneLens(
                         {previous.map(|near| neighbor(&near, true))}
                         {next.map(|near| neighbor(&near, false))}
                     </div>
-                    {(!ages.is_empty()).then(|| view! {
-                        <p class="wa-details__empty">"Ages then"</p>
-                        <ul class="wa-lens__ages">
-                            {ages.into_iter().map(|age| view! {
-                                <li>
-                                    <a class="wa-lens__who" href=page_href(age.page.id)>{shown_title(&age.page.title)}</a>
-                                    <span class="wa-lens__age">{age.age}</span>
-                                </li>
-                            }).collect_view()}
-                        </ul>
-                    })}
+                    {(!alone.is_empty()).then(|| ages_then(alone))}
+                    {(!then.is_empty()).then(|| true_then(then, &ages, state.id.get()))}
                 </section>
             }
-        })
+        });
+        let wants = found.wants_date.then(|| {
+            view! {
+                <p class="wa-details__empty">"Give this scene a date to see what is true then in the sheets it names."</p>
+            }
+        });
+        view! { {shown}{wants} }
+    }
+}
+
+fn ages_then(ages: Vec<AgeAt>) -> impl IntoView {
+    view! {
+        <p class="wa-details__empty">"Ages then"</p>
+        <ul class="wa-lens__ages">
+            {ages.into_iter().map(|age| view! {
+                <li>
+                    <a class="wa-lens__who" href=page_href(age.page.id)>{shown_title(&age.page.title)}</a>
+                    <span class="wa-lens__age">{age.age}</span>
+                </li>
+            }).collect_view()}
+        </ul>
+    }
+}
+
+/// Each sheet by name, opening it as of the scene on screen, its age and what holds then.
+fn true_then(then: Vec<SheetThen>, ages: &[AgeAt], scene: Option<PageId>) -> impl IntoView + use<> {
+    let sheets = then.into_iter().map(|sheet| {
+        let id = sheet.page.id;
+        let age = ages.iter().find(|age| age.page.id == id);
+        let age = age.map(|age| age.age.clone());
+        let to = scene.map_or_else(|| page_href(id), |scene| as_of::href(id, scene));
+        view! {
+            <li class="wa-lens__sheet">
+                <p class="wa-lens__head">
+                    <a class="wa-lens__who" href=to>{shown_title(&sheet.page.title)}</a>
+                    <span class="wa-lens__age">{age}</span>
+                </p>
+                <ThenLines facts=sheet.facts relations=sheet.relations />
+            </li>
+        }
+    });
+    view! {
+        <p class="wa-details__empty">"True then"</p>
+        <ul class="wa-lens__then">{sheets.collect_view()}</ul>
     }
 }
 

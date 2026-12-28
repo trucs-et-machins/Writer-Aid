@@ -3,6 +3,7 @@
 //! The template's fields sit above the text, edited in place and saved with the metadata.
 //! The sheet folds down to its header, and stays folded from page to page until unfolded.
 
+pub mod as_of;
 pub mod changes;
 pub mod fact;
 pub mod field;
@@ -10,7 +11,9 @@ pub mod find;
 pub mod history;
 pub mod links;
 pub mod place;
+pub mod then;
 
+use leptos::either::Either;
 use leptos::prelude::{
     AddAnyAttr, ArcRwSignal, AriaAttributes, ClassAttribute, CollectView, Effect, ElementChild,
     Get, GlobalAttributes, IntoAny, IntoView, Memo, Set, StoredValue, Update, UpdateValue, With,
@@ -19,6 +22,7 @@ use leptos::prelude::{
 use leptos_router::hooks::use_location;
 use wa_domain::{Behavior, FieldDef, TemplateSpec, builtin};
 
+use self::as_of::AsOf;
 use self::changes::first_choice;
 use self::fact::FactField;
 use self::history::{History, HistoryDialog, asked, asked_form};
@@ -52,9 +56,18 @@ pub fn Sheet(
                 .filter(|spec| spec.behavior == Behavior::Bible && !spec.fields.is_empty())
         })
     });
-    move || {
-        spec.get()
-            .map(|spec| view! { <Card state=state spec=spec /> })
+    let asked = as_of::asked();
+    let bible = Memo::new(move |_| {
+        let behavior = |view: &wa_api::PageView| view.template.as_ref().map(|it| it.behavior);
+        state
+            .view
+            .with(|view| view.as_ref().and_then(behavior) == Some(Behavior::Bible))
+    });
+    move || match asked.get().filter(|_| bible.get()) {
+        Some(scene) => Some(Either::Left(view! { <AsOf state=state scene=scene /> })),
+        None => spec
+            .get()
+            .map(|spec| Either::Right(view! { <Card state=state spec=spec /> })),
     }
 }
 

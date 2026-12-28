@@ -178,3 +178,61 @@
   position: static;
   margin-top: var(--wa-space-1);
 }
+
+/* What is true in a scene: beside the scene, and the sheet as of it. */
+.wa-then {
+  display: grid;
+  gap: var(--wa-space-2);
+  margin: 0;
+}
+
+.wa-then__row {
+  display: grid;
+  grid-template-columns: minmax(5rem, 30%) minmax(0, 1fr);
+  column-gap: var(--wa-space-3);
+}
+
+.wa-then__label {
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--wa-type-body-medium);
+}
+
+.wa-then__value {
+  grid-column: 2;
+  margin: 0;
+  color: var(--md-sys-color-on-surface);
+  font: var(--wa-type-body-medium);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.wa-then__value[data-change] {
+  color: var(--md-sys-color-primary);
+}
+
+.wa-as-of__head {
+  display: flex;
+  align-items: start;
+  gap: var(--wa-space-3);
+}
+
+.wa-as-of__scene {
+  color: var(--md-sys-color-primary);
+}
+
+.wa-lens__then {
+  display: grid;
+  gap: var(--wa-space-4);
+}
+
+.wa-lens__sheet {
+  display: grid;
+  gap: var(--wa-space-1);
+}
+
+.wa-lens__head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--wa-space-3);
+  font: var(--wa-type-title-small);
+}

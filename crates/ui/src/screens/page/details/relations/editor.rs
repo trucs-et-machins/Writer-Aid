@@ -12,6 +12,8 @@ use wa_domain::PageId;
 use super::super::super::changes;
 use super::super::super::sheet::links::Picker;
 use super::super::super::text::shown_title;
+use super::super::when::calendar;
+use super::days::Days;
 use super::form::{Form, choices};
 use crate::components::{Button, ButtonStyle, Chip, ChipStyle, Dialog, Icon};
 use crate::state::{AppState, lock, use_app};
@@ -30,6 +32,7 @@ pub fn Editor(
             .filter(|_| open.get_untracked())
     });
     let removing = RwSignal::new(false);
+    let calendar = calendar(app);
     let name = move |id: Option<PageId>| title_of(app, id);
     let this = move || name(form.with(|form| form.page));
     let other = move || {
@@ -57,6 +60,7 @@ pub fn Editor(
                 <TextLine form=form label=Memo::new(move |_| format!("What {} is to {}", other(), this())) part=Part::Role />
                 <TextLine form=form label=Memo::new(move |_| format!("What {} is to {}", this(), other())) part=Part::Reverse />
                 <TextLine form=form label=Memo::new(|_| "Note".to_owned()) part=Part::Note />
+                <Days form=form calendar=calendar />
                 <p class="wa-relation-form__hint">{move || problem().unwrap_or("")}</p>
             </div>
             <div class="wa-dialog__actions">
