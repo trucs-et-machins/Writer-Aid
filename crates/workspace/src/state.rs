@@ -8,8 +8,8 @@ use std::collections::BTreeMap;
 use wa_api::{ApiError, PageSummary};
 use wa_domain::{
     Behavior, DeviceId, DeviceState, Id, IdError, KindKey, MarkId, MarkRecord, Page, PageId,
-    PageRecord, Relation, RelationId, Snapshot, SnapshotId, TemplateSpec, Timestamp, Tombstone,
-    builtin, is_hidden_kind,
+    PageRecord, Relation, RelationId, Snapshot, SnapshotId, TemplateSpec, Tombstone, builtin,
+    is_hidden_kind,
 };
 use wa_search::{Index, SearchDoc};
 
