@@ -66,6 +66,7 @@ flowchart TD
 | `calls/scenes.rs` + `scenes/` | `scene.split`, `scene.merge`, `scene.undo` ([ADR 0033](../../docs/adr/0033-split-and-merge-scenes.md)): `journal` (writes, noted in order), `back` (undo, and after a failed write), `carry` (marks follow their passage), `relink` (links), `details` |
 | `calls/replace.rs` + `replace/` | `replace.*` ([ADR 0039](../../docs/adr/0039-replace-across-the-book.md)): `list` (scope, places), `around` (excerpts), `page` (the parts searched, the changed page), `run` (snapshot, page, marks through `scenes::journal::Work`), `undo` (page by page) |
 | `calls/trash.rs` + `trash/` | `trash.*` ([ADR 0036](../../docs/adr/0036-trash-screen.md)): `heap` (groups, what a deletion takes, `seen`), `read` (plain text) |
+| `calls/compare.rs` | `snapshot.compare`, `snapshot.bring_back` and its undo, both through `pages::save_body` ([ADR 0040](../../docs/adr/0040-comparing-a-snapshot.md)) |
 | `cuts.rs`, `cuts/watch.rs`, `calls/cuts.rs` | The darlings jar ([ADR 0037](../../docs/adr/0037-darlings-jar.md)): `Workspace::cuts()` (`open`, `set_keep`, `tick`); `before_save` keeps what `page.save_text` takes out, before the page is written; `after_save` drops a cut once a stored live page holds all of it; the `cut.*` calls |
 | `calls/ledger.rs` | `ledger.list`; `check` (a setup's label, a payoff's live setup); `Places` (binder order, chapter numbers) ([ADR 0025](../../docs/adr/0025-setup-payoff-ledger.md)) |
 | `relations.rs`, `calls/relations.rs` | `Relations` for the app around sync; the `relation.*` calls |
@@ -133,8 +134,7 @@ flowchart TD
   pages last under the parent (manuscript) or at the top level, templates for kinds the vault
   has are skipped and named, sheet links to unknown pages dropped, parents written first
   ([guide](../../docs/guides/plaintext-backup.md)). A missing, damaged or newer manifest is
-  refused whole; a second template for one kind is skipped. `backup_meta_props.rs` round-trips
-  every kind of metadata.
+  refused whole; a second template for one kind is skipped. `backup_meta_props.rs` round-trips every kind of metadata.
 - Pins (ADR 0029): a save or removal reaches memory only after the store accepted it. Trash hides a pin without writing. A purge of a page or map marks its pins, a `conflict` copy only with its map; a pin whose page or map has not arrived is kept.
 
 ## Tests

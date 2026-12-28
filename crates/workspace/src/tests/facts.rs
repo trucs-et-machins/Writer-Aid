@@ -182,3 +182,22 @@ fn a_merged_scene_passes_on_only_a_day_it_covers() {
     );
     assert_eq!(dropped["value"], text("grey"));
 }
+
+#[test]
+fn a_comparison_says_when_only_a_later_value_differs() {
+    let mut ws = fresh();
+    let who = mira(&mut ws, &Value::Null);
+    let taken = ok(
+        &mut ws,
+        "snapshot.take",
+        json!({"id": who, "label": "Then"}),
+    );
+    let call = json!({"page": who, "snapshot": taken, "with": null});
+    let same = ok(&mut ws, "snapshot.compare", call.clone());
+    assert_eq!(same["details_differ"], false);
+    save(&mut ws, &who, |meta| {
+        meta["field_changes"]["eyes"][0]["value"] = text("green");
+    });
+    let differs = ok(&mut ws, "snapshot.compare", call);
+    assert_eq!(differs["details_differ"], true);
+}

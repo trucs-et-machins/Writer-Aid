@@ -32,15 +32,17 @@ pub(crate) fn list(state: &State, id: PageId) -> Result<Vec<SnapshotInfo>, ApiEr
         .filter(|snapshot| snapshot.page == id)
         .collect();
     found.sort_by(|a, b| b.taken.cmp(&a.taken).then_with(|| b.id.cmp(&a.id)));
-    Ok(found
-        .into_iter()
-        .map(|snapshot| SnapshotInfo {
-            id: snapshot.id,
-            label: snapshot.label.clone(),
-            taken: snapshot.taken,
-            words: count_words(&snapshot.body),
-        })
-        .collect())
+    Ok(found.into_iter().map(info).collect())
+}
+
+/// A snapshot as listed.
+pub(crate) fn info(snapshot: &Snapshot) -> SnapshotInfo {
+    SnapshotInfo {
+        id: snapshot.id,
+        label: snapshot.label.clone(),
+        taken: snapshot.taken,
+        words: count_words(&snapshot.body),
+    }
 }
 
 /// Puts back a snapshot's title, body, fields, status and synopsis, snapshotting first.

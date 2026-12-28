@@ -83,6 +83,14 @@
   padding-inline-end: var(--wa-space-2);
 }
 
+/* A snapshot's name leads to what changed since. */
+.wa-details__since {
+  color: var(--md-sys-color-on-surface);
+  text-decoration: none;
+
+  &:hover .wa-list-item__headline { text-decoration: underline; text-decoration-thickness: 1px; }
+}
+
 .wa-details__fact {
   display: flex;
   align-items: center;

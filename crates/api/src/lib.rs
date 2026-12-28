@@ -9,6 +9,7 @@
 mod biometric;
 mod board;
 mod clipboard;
+mod compare;
 mod continuity;
 mod cuts;
 mod devices;
@@ -55,6 +56,7 @@ pub use board::{
     BoardCharacter, BoardFinding, BoardGroup, BoardRelation, BoardScene, GetStoryBoard, StoryBoard,
 };
 pub use clipboard::WriteClipboard;
+pub use compare::{BringBack, BroughtBack, CompareSnapshot, SnapshotCompared, UndoBringBack};
 pub use continuity::{Continuity, Finding, FindingKind, Severity, Why};
 pub use cuts::{
     CutEntry, CutList, CutNews, CutPage, CutSpot, CutToNote, DeleteCut, EmptyCuts, ListCuts,

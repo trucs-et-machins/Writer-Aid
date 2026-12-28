@@ -18,7 +18,7 @@
 
 mod compile;
 mod data;
-mod docx;
+pub(crate) mod docx;
 mod facts;
 mod front;
 #[cfg(test)]
