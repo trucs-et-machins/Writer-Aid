@@ -15,7 +15,9 @@
   another time is its own entry, even inside a trashed chapter. **Every trashed page is an entry
   or counted in one**, whatever sync left (a missing parent, a cycle), so none is out of reach.
   The one exception is the hidden spelling dictionary.
-- Reading shows everything written, as plain text: synopsis, sheet, comments and symbols too.
+- Reading shows everything written, as plain text: text with comments and symbols, synopsis,
+  sheet, story date, a calendar's months, a template's fields, and the notes on its marks,
+  relationships and pins. Not shown: a map's picture, and keys only a newer version knows.
   There is no editor, because a text save to a trashed page restores it (ADR 0033).
 
 ## Restoring
@@ -27,27 +29,33 @@
 - Undo puts back exactly the pages that came back, with the time they had. It is not
   `page.trash`, which would also take pages that were live before, or were added since.
 
+- Because of that, trashing a book leaves alone a page that already stands on its own (its
+  chapter is in the trash): it is not in the book any more. Before, it went along unseen.
+
 ## Deleting for good
 
 - Only `page.purge` deletes. It takes every trashed page below, also those trashed at another
   time: the question counts them, and the snapshots.
 - **A deletion takes only what the writer saw.** Each entry has a `seen` value, made from the
-  text, title, times and snapshots of every page the deletion would take. `page.purge` compares
-  it under the same lock as the deletion. If sync brought an edit, a restore, another page or
-  another snapshot while the question was open, it answers `Conflict` and nothing is deleted.
-- "Delete all" is one `page.purge` per outermost entry. Stopped by a lock, a crash or a full
-  disk, what is left is still in the trash. No timer ever empties it.
+  whole of every page the deletion would take, its snapshots, marks, relationships and pins. `page.purge` compares
+  it under the same lock as the deletion. If sync brought an edit, a restore, another page,
+  snapshot or note while the question was open, it answers `Conflict` and nothing is deleted.
+- The only template of a kind is refused while any other page has that kind: a sheet without its
+  template cannot be shown.
+- "Delete all" is one `page.purge` per outermost entry. Closing the question stops it before the
+  next page. Whatever stops it, what is left is still in the trash. No timer ever empties it.
 
 ## What two devices do
 
 | Here | Meanwhile elsewhere | Result |
 |---|---|---|
-| Deleted | Restored or edited, not synced yet | The deletion holds; that version comes back as a conflict copy (ADR 0012, 0013). Its snapshots are deleted |
+| Deleted | Restored or edited, not synced yet | The deletion holds; that version comes back as a conflict copy (ADR 0012, 0013). Its snapshots, and a map's picture, are deleted |
 | Deleted | Nothing | Deleted there too |
 | Question open | Restored or edited, synced | Refused; the list shows the page as it is now |
 
 - **Known limits**, all when one device deletes a page while another, not synced yet, restores
-  it: its snapshots go (its text is always kept); a chapter and its scenes come back as separate
+  it: its snapshots go, and its marks, pins, relationships and picture can (its text is always
+  kept); a chapter and its scenes come back as separate
   copies, the scenes on their own in the binder; a restore already undone there counts as a
   change too, so the pages come back as copies.
 - **Alternatives:** opening trashed pages in the editor, read-only (one slip of a flag restores

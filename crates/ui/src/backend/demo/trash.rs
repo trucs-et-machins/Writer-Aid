@@ -2,7 +2,9 @@
 //! its chapter; a conflict copy; a character; a capture. `?trash=one|all` also opens the
 //! question before a deletion.
 
-use wa_api::{Capture, CreatePage, Request, SaveBody, TakeSnapshot, TrashPage};
+use wa_api::{
+    Capture, CreatePage, PurgePage, Request, RestorePage, SaveBody, TakeSnapshot, TrashPage,
+};
 use wa_domain::{KindKey, PageId, Timestamp};
 use wa_workspace::{MemoryStore, Workspace, demo_page_id};
 
@@ -11,12 +13,25 @@ const COPY: &str = "Fog Market (conflict copy)";
 const COPIED: &str = "The market opened at the turn of the tide, and *nobody* sold fish. \
     %%check: was it Thursday?%% Corvin bought a lantern he could not afford.";
 
-/// Fills the trash. What cannot be done is left out: this is only a picture.
-pub fn fill(world: &mut Workspace<MemoryStore>, now: Timestamp) {
+/// With `?trash`, fills the trash, or empties it (`?trash=empty`; the demo starts with one page in it).
+/// What cannot be done is left out: this is only a picture.
+pub fn fill(world: Option<&mut Workspace<MemoryStore>>, now: Timestamp) {
+    let search = crate::start::search();
+    let Some(world) = world.filter(|_| crate::start::pairs(&search).any(|pair| pair.0 == "trash"))
+    else {
+        return;
+    };
+    if crate::start::pairs(&search).any(|pair| pair == ("trash", "empty")) {
+        let id = demo_page_id("pell");
+        let _gone = ask(world, &PurgePage { id, seen: None }, now);
+        return;
+    }
     let _shown_as_far_as_it_goes = staged(world, now);
 }
 
 fn staged(world: &mut Workspace<MemoryStore>, now: Timestamp) -> Option<()> {
+    let pell = demo_page_id("pell");
+    ask(world, &RestorePage { id: pell }, now)?;
     let ago = |days: i64| Timestamp::from_millis(now.millis().saturating_sub(days * DAY_MS));
     for (key, label, days) in [
         ("s_light", "Before the storm", 30),
@@ -53,7 +68,7 @@ fn staged(world: &mut Workspace<MemoryStore>, now: Timestamp) -> Option<()> {
         (line, 8),
         (demo_page_id("s_light"), 6),
         (copy, 4),
-        (demo_page_id("pell"), 2),
+        (pell, 2),
         (demo_page_id("ch4"), 1),
     ] {
         ask(world, &TrashPage { id: page }, ago(days))?;

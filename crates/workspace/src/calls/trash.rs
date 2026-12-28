@@ -2,8 +2,10 @@
 //! Restoring and deleting are those of `organize`: this only shows what they would do.
 
 mod heap;
+mod notes;
 mod read;
 
+use wa_api::saving::CONFLICT_TAG;
 use wa_api::{ApiError, ParentNow, Restored, TrashEntry};
 use wa_domain::{PageId, is_hidden_kind};
 
@@ -47,10 +49,14 @@ pub(crate) fn restore(cx: &mut Ctx<'_>, id: PageId) -> Result<Restored, ApiError
         return Err(ApiError::NotFound);
     };
     let pages = organize::restored_with(cx.state, id, trashed);
+    let mut demoted = pages.clone();
+    demoted.retain(|it| !is_copy(cx.state, *it));
     organize::restore(cx, id)?;
+    demoted.retain(|it| is_copy(cx.state, *it));
     Ok(Restored {
         pages,
         trashed,
+        demoted,
         parent: parent_now(cx.state, id),
     })
 }
@@ -59,11 +65,24 @@ pub(crate) fn restore(cx: &mut Ctx<'_>, id: PageId) -> Result<Restored, ApiError
 /// since stay as they are.
 pub(crate) fn undo(cx: &mut Ctx<'_>, restored: &Restored) -> Result<(), ApiError> {
     for &id in &restored.pages {
-        if cx.state.live(id).is_ok() {
-            organize::set_trashed(cx, id, Some(restored.trashed))?;
+        let Ok(page) = cx.state.live(id) else {
+            continue;
+        };
+        let mut page = page.clone();
+        page.meta.trashed = Some(restored.trashed);
+        page.meta.updated = cx.now;
+        if restored.demoted.contains(&id) {
+            page.meta.tags.retain(|tag| tag != CONFLICT_TAG);
         }
+        cx.put_page(page)?;
     }
     Ok(())
+}
+
+/// Whether `id` is tagged as a conflict copy.
+fn is_copy(state: &State, id: PageId) -> bool {
+    let page = state.pages.get(&id);
+    page.is_some_and(|page| page.meta.tags.iter().any(|tag| tag == CONFLICT_TAG))
 }
 
 /// Where the page above `id` is.

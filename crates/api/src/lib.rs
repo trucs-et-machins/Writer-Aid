@@ -128,8 +128,8 @@ pub use sync::{
 };
 pub use table::{KindTable, TableRow, WikiTable};
 pub use trash::{
-    ListTrash, ParentNow, ReadTrash, RestoreTrash, Restored, TrashEntry, TrashReading, TrashText,
-    TrashedBelow, UndoRestore,
+    Goes, ListTrash, ParentNow, ReadTrash, RestoreTrash, Restored, TrashEntry, TrashReading,
+    TrashText, TrashedBelow, UndoRestore,
 };
 
 /// A typed request from the UI to the backend.

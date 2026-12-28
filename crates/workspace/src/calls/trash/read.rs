@@ -4,6 +4,7 @@ use wa_api::{ApiError, TrashReading, TrashText, TrashedBelow};
 use wa_domain::{FieldValue, PageId, PageMeta, SnapshotId, is_hidden_kind};
 
 use super::heap::Heap;
+use super::notes::{about, facts};
 use crate::backlinks;
 use crate::calls::history;
 use crate::state::State;
@@ -50,6 +51,7 @@ pub(crate) fn read(
     Ok(TrashReading {
         entry,
         text: shown,
+        notes: about(state, id),
         snapshots: history::list(state, id)?,
         below,
     })
@@ -62,7 +64,11 @@ fn text(state: &State, meta: &PageMeta, body: &str) -> TrashText {
         synopsis: meta.synopsis.clone(),
         aliases: meta.aliases.clone(),
         tags: meta.tags.clone(),
-        fields: fields(state, meta),
+        fields: facts(state, meta)
+            .into_iter()
+            .chain(fields(state, meta))
+            .filter(|(_, value)| !value.trim().is_empty())
+            .collect(),
         body: replace_links(body, |link| match backlinks::visible(state, link) {
             shown if shown.is_empty() => "(missing page)".to_owned(),
             shown => shown,
@@ -84,7 +90,6 @@ fn fields(state: &State, meta: &PageMeta) -> Vec<(String, String)> {
     known
         .chain(other)
         .map(|(label, value)| (label, shown(state, value)))
-        .filter(|(_, value)| !value.trim().is_empty())
         .collect()
 }
 

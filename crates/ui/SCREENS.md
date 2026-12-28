@@ -88,7 +88,7 @@ page shows how the pieces fit.
 | `/sync` | `screens/desk/sync.rs` | `SyncScreen`: status, Sync now, conflict copies, files sync could not reach (also a dialog from the desk, `/?sync`; the sync chip links here) |
 | `/search` | `screens/search.rs` | Titles, Text and Loose ends tabs over one field (`?q=`, `?tab=`) |
 | `/inbox` | `screens/inbox.rs` | Captures newest first; "File into…" (`inbox/file.rs`); a note with Remove… while damaged sealed captures are kept (`inbox/damaged.rs`) |
-| `/trash`, `/trash/:id` | `screens/trash.rs` | Trashed pages (`row`, words in `text`), one to read (`read`), Restore with Undo and deletion (`actions`), the question first (`ask`: holds what was shown; ADR 0036); from the Desk menu, the Inbox bar and the end of the binder and wiki (`TrashLink`); demo `?trash[=one\|all]` |
+| `/trash`, `/trash/:id` | `screens/trash.rs` | Trashed pages (`row`, words in `text`), one to read (`read`), Restore with Undo and deletion (`actions`), the question first (`ask`: holds what was shown; ADR 0036); from the Desk menu, the Inbox bar and the end of the binder and wiki (`TrashLink`); demo `?trash[=one\|all\|empty]` |
 | `/capture` | `screens/capture.rs` | One box; after saving goes back (or to the desk) |
 | `/relationships` | `screens/relations.rs` | Every page with relationships, characters first (from the wiki pane and board, which stay current: `Place::Relationships`); read-only |
 | `/timeline` | `screens/timeline.rs` | Dated pages in story order with gaps, then undated scenes; from the binder bar, which opens the view last used (`memory.rs`, `switch.rs`: List \| Visual) |

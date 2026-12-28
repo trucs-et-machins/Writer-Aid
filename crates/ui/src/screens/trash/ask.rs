@@ -5,7 +5,7 @@ use leptos::prelude::{
     AddAnyAttr, Callable, Callback, ClassAttribute, CollectView, Effect, ElementChild, Get,
     GetUntracked, IntoView, RwSignal, Set, With, component, view,
 };
-use wa_api::TrashEntry;
+use wa_api::{Goes, TrashEntry};
 
 use super::actions::delete;
 use super::text::{Outcome, headline, taken};
@@ -22,16 +22,22 @@ pub enum Asked {
 }
 
 impl Asked {
-    /// The entries to delete: of all, those no other one takes along.
+    /// The entries to delete: of all, those no other one takes along
+    /// and no other page needs.
     pub fn entries(&self) -> Vec<TrashEntry> {
         match self {
             Self::One(entry) => vec![entry.as_ref().clone()],
-            Self::All(list) => list.iter().filter(|it| it.outermost).cloned().collect(),
+            Self::All(list) => list
+                .iter()
+                .filter(|it| it.goes == Goes::Itself)
+                .cloned()
+                .collect(),
         }
     }
 }
 
-/// The dialog, open while `asked` holds something.
+/// The dialog, open while `asked` holds something. Closing it in any way during a deletion
+/// stops that before the next page.
 #[component]
 pub fn DeleteDialog(
     /// What to delete.
@@ -56,14 +62,15 @@ pub fn DeleteDialog(
             return;
         };
         busy.set(true);
-        delete(app, wanted.entries(), move |done: Outcome| {
+        let go_on = move || open.try_get_untracked() == Some(true);
+        delete(app, wanted.entries(), go_on, move |done: Outcome| {
             if busy.try_get_untracked().is_none() {
                 return;
             }
             busy.set(false);
             asked.set(None);
             open.set(false);
-            if done.kept == 0 && !done.stopped {
+            if done.all() {
                 on_done.run(());
             }
         });
@@ -76,7 +83,9 @@ pub fn DeleteDialog(
                 .collect_view()}
             <p class="wa-dialog__body"><strong>"This cannot be undone, and it applies to every device."</strong></p>
             <div class="wa-dialog__actions">
-                <Button variant=ButtonStyle::Text on:click=move |_| open.set(false)>"Keep"</Button>
+                <Button variant=ButtonStyle::Text on:click=move |_| open.set(false)>
+                    {move || if busy.get() { "Stop" } else { "Keep" }}
+                </Button>
                 <Button variant=ButtonStyle::Text class="wa-btn--danger" attr:disabled=move || busy.get() on:click=remove>
                     {move || if busy.get() { "Deleting…" } else { "Delete for good" }}
                 </Button>

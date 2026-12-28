@@ -1,10 +1,10 @@
 //! The words of the trash screens.
 
-use wa_api::{Crumb, ParentNow, Restored, TrashEntry};
+use wa_api::{Crumb, Goes, ParentNow, Restored, TrashEntry};
 use wa_domain::{Behavior, KindKey, PageId, Timestamp};
 
 use super::super::ask::Asked;
-use super::{Outcome, also, headline, meta, outcome, place, restored_line, summary, taken};
+use super::{Outcome, also, headline, meta, needed, outcome, place, restored_line, summary, taken};
 
 fn entry(with: u32, purges: u32, parent: ParentNow) -> TrashEntry {
     let id = PageId::from_bytes([1; 16]);
@@ -25,7 +25,7 @@ fn entry(with: u32, purges: u32, parent: ParentNow) -> TrashEntry {
         with,
         purges,
         snapshots: 0,
-        outermost: true,
+        goes: Goes::Itself,
         seen: String::new(),
     }
 }
@@ -52,7 +52,7 @@ fn an_entry_says_what_it_was_and_where() {
 #[test]
 fn pages_another_entry_takes_along_count_once() {
     let inner = TrashEntry {
-        outermost: false,
+        goes: Goes::WithAnother,
         ..entry(0, 1, ParentNow::Trashed)
     };
     let list = [entry(1, 3, ParentNow::Here), inner];
@@ -68,7 +68,7 @@ fn the_question_names_everything_that_goes() {
     assert_eq!(headline(&plain), "Delete “Tide” for good?");
     assert_eq!(
         taken(&plain),
-        ["1 page goes, with its marks, pins, relationships and pictures."]
+        ["1 page goes, with its marks, pins, relationships, notes and pictures."]
     );
     let more = TrashEntry {
         snapshots: 4,
@@ -84,6 +84,7 @@ fn a_restore_says_where_the_page_went() {
     let back = |parent, pages| Restored {
         pages: vec![PageId::from_bytes([1; 16]); pages],
         trashed: Timestamp::from_millis(0),
+        demoted: Vec::new(),
         parent,
     };
     let page = entry(1, 2, ParentNow::Here);
@@ -96,13 +97,44 @@ fn a_restore_says_where_the_page_went() {
 }
 
 #[test]
-fn a_deletion_says_what_was_kept() {
-    let done = |deleted, kept| Outcome {
-        deleted,
-        kept,
-        stopped: false,
+fn a_deletion_says_what_really_happened() {
+    let done = Outcome {
+        deleted: 3,
+        ..Outcome::default()
     };
-    assert_eq!(outcome(done(3, 0)), "3 pages deleted for good.");
-    assert!(outcome(done(0, 1)).starts_with("Not deleted: it changed"));
-    assert!(outcome(done(2, 1)).ends_with("1 other changed since you looked, and was kept."));
+    assert!(done.all());
+    assert_eq!(outcome(done), "3 pages deleted for good.");
+    let mixed = Outcome {
+        deleted: 0,
+        changed: 1,
+        elsewhere: 2,
+        failed: 0,
+        stopped: true,
+    };
+    assert!(!mixed.all());
+    let line = outcome(mixed);
+    assert!(
+        line.starts_with("Nothing deleted. One changed since you looked"),
+        "{line}"
+    );
+    assert!(
+        line.contains("2 were already deleted on another device."),
+        "{line}"
+    );
+    assert!(
+        line.ends_with("Stopped: the rest is still in the trash."),
+        "{line}"
+    );
+}
+
+#[test]
+fn a_template_in_use_says_why_it_stays() {
+    let held = TrashEntry {
+        goes: Goes::NotYet,
+        ..entry(0, 1, ParentNow::Top)
+    };
+    assert!(needed(&held).is_some());
+    let all = Asked::All(vec![held, entry(0, 1, ParentNow::Top)]);
+    assert_eq!(all.entries().len(), 1);
+    assert!(taken(&all)[1].starts_with("Templates that other pages still use stay"));
 }

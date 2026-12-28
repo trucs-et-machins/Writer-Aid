@@ -1,7 +1,5 @@
 //! `trash.list`, `trash.read`, `trash.restore`, `trash.undo_restore` and a purge's `seen`.
 
-use proptest::prelude::{Strategy, any, prop};
-use proptest::{prop_assert, prop_assert_eq, proptest};
 use serde_json::{Value, json};
 use wa_api::ApiError;
 use wa_domain::{Page, PageId, PageRecord};
@@ -56,10 +54,10 @@ fn the_list_shows_groups_newest_first_and_where_they_were() {
     assert_eq!(first["words"], 6, "with the words of Two");
     assert_eq!(first["parent"], "here");
     assert_eq!(first["crumbs"][0]["title"], "My Book");
-    assert_eq!(first["outermost"], true);
+    assert_eq!(first["goes"], "itself");
     let second = &list[1];
     assert_eq!(second["parent"], "trashed", "its chapter is here too");
-    assert_eq!(second["outermost"], false, "it goes with its chapter");
+    assert_eq!(second["goes"], "with_another", "it goes with its chapter");
 }
 
 #[test]
@@ -221,59 +219,4 @@ fn captures_copies_and_the_hidden_dictionary() {
     assert_eq!(listed(&mut ws).len(), 1, "not the dictionary");
     let read = call(&mut ws, "trash.read", json!({"id": hidden[0]}));
     assert_eq!(read, Err(ApiError::NotFound));
-}
-
-/// Pages under one another at random (cycles included), some trashed at one of three times.
-fn vaults() -> impl Strategy<Value = Vec<(Option<usize>, Option<i64>)>> {
-    let page = (
-        prop::option::of(0..9_usize),
-        prop::option::weighted(0.8, 0..3_i64),
-    );
-    prop::collection::vec(page, 1..9)
-}
-
-proptest! {
-    #[test]
-    fn every_trashed_page_is_in_one_group_and_all_empties_the_trash(
-        shape in vaults(), pick in any::<prop::sample::Index>()
-    ) {
-        let mut ws = fresh();
-        let sample = ws.state.page(pid(&ws, "Scene 1")).unwrap().clone();
-        let id = |at: usize| PageId::from_bytes([u8::try_from(at + 1).unwrap(); 16]);
-        for (at_index, (parent, trashed)) in shape.iter().enumerate() {
-            let mut page = sample.clone();
-            page.id = id(at_index);
-            page.meta.parent = parent.map(id);
-            page.meta.trashed = trashed.map(|days| at(-days * DAY));
-            ws.apply_page(PageRecord::Live(Box::new(page)));
-        }
-        let trashed = shape.iter().filter(|(_, when)| when.is_some()).count();
-        let list = listed(&mut ws);
-        let sum = |key: &str, some: &[&Value]| -> u64 {
-            some.iter().map(|entry| entry[key].as_u64().unwrap()).sum()
-        };
-        let all: Vec<&Value> = list.iter().collect();
-        let count = u64::try_from(trashed).unwrap();
-        prop_assert_eq!(sum("with", &all) + sum_len(&all), count, "each in one group");
-        let outer: Vec<&Value> = all.iter().copied().filter(|it| it["outermost"] == true).collect();
-        prop_assert_eq!(sum("purges", &outer), count, "each deleted once");
-        if !list.is_empty() {
-            let one = pick.get(&list);
-            let args = json!({"id": one["id"]});
-            let restored = ok(&mut ws, "trash.restore", args);
-            let back = u64::try_from(restored["pages"].as_array().unwrap().len()).unwrap();
-            prop_assert_eq!(back, one["with"].as_u64().unwrap() + 1);
-            ok(&mut ws, "trash.undo_restore", json!({"restored": restored}));
-        }
-        for entry in listed(&mut ws).iter().filter(|it| it["outermost"] == true) {
-            ok(&mut ws, "page.purge", json!({"id": entry["id"], "seen": entry["seen"]}));
-        }
-        prop_assert!(listed(&mut ws).is_empty());
-        let live = ws.state.pages.values().filter(|page| page.meta.trashed.is_some());
-        prop_assert_eq!(live.count(), 0, "nothing left behind");
-    }
-}
-
-fn sum_len(list: &[&Value]) -> u64 {
-    u64::try_from(list.len()).unwrap()
 }

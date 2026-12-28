@@ -1,6 +1,7 @@
 # Screens captured by `cargo xtask shots` (demo build; `?theme=` is appended to the route).
 # `/unlock?locked` starts the demo vault locked, `/unlock?novault` with no vault.
-# `/trash?trash` shows a filled trash, `?trash=one|all` the question before a deletion.
+# `/trash?trash` shows a filled trash, `?trash=one|all` the question before a deletion,
+# `?trash=empty` an empty one.
 # `/unlock?join=form|empty|cut|found`: joining, a remote without a vault, a join cut short, found.
 # `?join=code` waits for the Dropbox code. `?join=lost` starts unlocked with Dropbox needing a
 # new sign-in, `?join=paused` with sync stopped at an empty location (`?join=gone`: during a join).
@@ -2959,12 +2960,12 @@ viewport = "desktop"
 
 [[shot]]
 name = "trash-empty-light-phone"
-route = "/trash"
+route = "/trash?trash=empty"
 theme = "light"
 viewport = "phone"
 
 [[shot]]
 name = "trash-empty-dark-desktop"
-route = "/trash"
+route = "/trash?trash=empty"
 theme = "dark"
 viewport = "desktop"

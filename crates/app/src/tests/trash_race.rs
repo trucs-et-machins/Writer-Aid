@@ -3,8 +3,8 @@
 
 use std::collections::BTreeMap;
 
-use wa_api::{ApiError, ListSnapshots, SyncNow};
-use wa_domain::PageId;
+use wa_api::{AddMark, ApiError, EditMark, ListMarks, ListSnapshots, ReadTrash, SyncNow};
+use wa_domain::{MarkKind, PageId};
 use wa_workspace::demo_page_id;
 
 use super::Device;
@@ -98,4 +98,51 @@ fn agreeing_again_deletes_only_what_is_still_in_the_trash() {
         }
         assert!(listed(device).iter().all(|entry| entry.id != again.id));
     }
+}
+
+#[test]
+fn a_note_added_elsewhere_stops_the_deletion_and_is_shown() {
+    let cloud = Cloud::default();
+    let (laptop, phone) = pair(&cloud);
+    let page = demo_page_id(SCENE);
+    trash(&laptop, page);
+    let agreed = entry(&laptop, page);
+    let text = body(&phone, SCENE);
+    let to = u32::try_from(text.char_indices().nth(12).unwrap().0).unwrap();
+    let kind = MarkKind::Fix;
+    let from = 0;
+    phone
+        .ask(&AddMark {
+            page,
+            from,
+            to,
+            kind,
+            note: String::new(),
+            pays_off: None,
+        })
+        .unwrap();
+    let marks = phone.ask(&ListMarks).unwrap();
+    let id = marks
+        .iter()
+        .find(|mark| mark.page == page && mark.at == Some(0))
+        .unwrap()
+        .id;
+    let note = "Synthetic note about the ending.".to_owned();
+    phone
+        .ask(&EditMark {
+            id,
+            kind,
+            note: note.clone(),
+            pays_off: None,
+        })
+        .unwrap();
+    settle(&[&phone, &laptop]);
+    assert_eq!(purge(&laptop, &agreed), Err(ApiError::Conflict));
+    let read = laptop
+        .ask(&ReadTrash {
+            id: page,
+            snapshot: None,
+        })
+        .unwrap();
+    assert!(read.notes.iter().any(|(_, held)| *held == note), "shown");
 }

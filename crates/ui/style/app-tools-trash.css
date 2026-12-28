@@ -90,7 +90,16 @@
   margin-inline-start: auto;
 }
 
-/* Reading one page. */
+/* Reading one page. Wide windows have no back arrow, so the way up is in the text. */
+.wa-trash__up {
+  justify-self: start;
+  padding-inline: var(--wa-space-2);
+  color: var(--md-sys-color-primary);
+  font: var(--wa-type-label-large);
+
+  @media (width < 600px) { display: none; }
+}
+
 .wa-trash__about { display: grid; gap: var(--wa-space-1); padding-inline: var(--wa-space-2); }
 
 .wa-trash__choices { display: flex; flex-wrap: wrap; gap: var(--wa-space-2); margin-block-start: var(--wa-space-2); }

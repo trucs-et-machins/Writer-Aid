@@ -4,11 +4,14 @@ use core::hash::{Hash as _, Hasher as _};
 use std::collections::{BTreeMap, BTreeSet};
 use std::hash::DefaultHasher;
 
+use serde::Serialize;
 use wa_api::saving::CONFLICT_TAG;
-use wa_api::{Crumb, TrashEntry};
-use wa_domain::{Page, PageId, SnapshotId, is_hidden_kind};
+use wa_api::{Crumb, Goes, TrashEntry};
+use wa_domain::{MarkRecord, Page, PageId, SnapshotId, is_hidden_kind};
 
+use super::notes::months;
 use super::parent_now;
+use crate::calls::organize::holds_needed_template;
 use crate::calls::peek;
 use crate::state::State;
 use crate::tree::{self, Children};
@@ -18,6 +21,8 @@ pub(super) struct Heap<'a> {
     state: &'a State,
     children: Children<'a>,
     snapshots: BTreeMap<PageId, Vec<SnapshotId>>,
+    /// The marks, relationships and pins of each page, as JSON.
+    attached: BTreeMap<PageId, Vec<String>>,
 }
 
 impl<'a> Heap<'a> {
@@ -33,6 +38,7 @@ impl<'a> Heap<'a> {
             state,
             children: tree::children(state),
             snapshots,
+            attached: attached(state),
         }
     }
 
@@ -95,21 +101,14 @@ impl<'a> Heap<'a> {
         self.snapshots.get(&id).map_or(&[], Vec::as_slice)
     }
 
-    /// Names the versions of `pages` and their snapshots: another text, title, trash time or
-    /// snapshot gives another name. Compared only while the vault is open, never stored.
+    /// Names all a deletion of `pages` takes: anything changed on them, or on a snapshot,
+    /// mark, relationship or pin of theirs, gives another name. Never stored.
     pub(super) fn seen(&self, pages: &[PageId]) -> String {
         let mut hasher = DefaultHasher::new();
         for page in pages.iter().filter_map(|id| self.state.pages.get(id)) {
-            page.id.as_bytes().hash(&mut hasher);
-            page.meta.updated.millis().hash(&mut hasher);
-            if let Some(trashed) = page.meta.trashed {
-                trashed.millis().hash(&mut hasher);
-            }
-            page.meta.title.hash(&mut hasher);
-            page.body.hash(&mut hasher);
-            for snapshot in self.snapshots(page.id) {
-                snapshot.as_bytes().hash(&mut hasher);
-            }
+            json(page).hash(&mut hasher);
+            self.snapshots(page.id).hash(&mut hasher);
+            self.attached.get(&page.id).hash(&mut hasher);
         }
         format!("{:016x}", hasher.finish())
     }
@@ -122,7 +121,11 @@ impl<'a> Heap<'a> {
         let purged = self.purged(id);
         let words = together.iter().map(|it| self.state.derived.words(*it));
         let snapshots = purged.iter().map(|it| self.snapshots(*it).len()).sum();
-        let mut excerpt = peek::excerpt(self.state, &page.body);
+        let mut excerpt = page
+            .meta
+            .calendar
+            .as_ref()
+            .map_or_else(|| peek::excerpt(self.state, &page.body), months);
         if excerpt.is_empty() {
             excerpt = peek::summary(page);
         }
@@ -146,10 +149,37 @@ impl<'a> Heap<'a> {
             with: number(together.len().saturating_sub(1)),
             purges: number(purged.len()),
             snapshots: number(snapshots),
-            outermost,
+            goes: if holds_needed_template(self.state, &purged) {
+                Goes::NotYet
+            } else if outermost {
+                Goes::Itself
+            } else {
+                Goes::WithAnother
+            },
             seen: self.seen(&purged),
         })
     }
+}
+
+/// The live marks, the relationships and the pins of every page.
+fn attached(state: &State) -> BTreeMap<PageId, Vec<String>> {
+    let marks = state.marks.values().filter_map(|record| match record {
+        MarkRecord::Live(mark) => Some((mark.page, json(mark))),
+        MarkRecord::Gone(_) => None,
+    });
+    let relations = state.relations.values();
+    let relations = relations.flat_map(|it| [it.from, it.to].map(|end| (end, json(it))));
+    let pins = state.pins.all();
+    let pins = pins.flat_map(|it| [it.map, it.page].map(|end| (end, json(it))));
+    let mut found: BTreeMap<PageId, Vec<String>> = BTreeMap::new();
+    for (page, record) in marks.chain(relations).chain(pins) {
+        found.entry(page).or_default().push(record);
+    }
+    found
+}
+
+fn json(record: &impl Serialize) -> String {
+    serde_json::to_string(record).unwrap_or_default()
 }
 
 fn number(count: usize) -> u32 {

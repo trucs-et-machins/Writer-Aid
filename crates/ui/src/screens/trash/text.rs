@@ -1,22 +1,33 @@
 //! What the trash says: where a page was, what comes back, what a deletion takes.
 
-use wa_api::{ParentNow, Restored, TrashEntry};
-use wa_domain::{Behavior, Timestamp};
+use wa_api::{Goes, ParentNow, Restored, TrashEntry};
+use wa_domain::{Behavior, Timestamp, builtin};
 
 use super::ask::Asked;
 use crate::clock;
 use crate::screens::page::text::shown_title;
 use crate::screens::search::kit::{count, kind_name};
 
-/// What a deletion of several entries did.
+/// What a deletion of one or several entries did.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Outcome {
     /// Pages deleted.
     pub deleted: u32,
     /// Entries kept because they changed since the writer agreed.
-    pub kept: u32,
-    /// Whether an error or a lock stopped it.
+    pub changed: u32,
+    /// Entries that were already deleted on another device.
+    pub elsewhere: u32,
+    /// Entries that could not be deleted.
+    pub failed: u32,
+    /// Whether the writer stopped it.
     pub stopped: bool,
+}
+
+impl Outcome {
+    /// Whether everything asked for was deleted here.
+    pub const fn all(self) -> bool {
+        self.changed == 0 && self.elsewhere == 0 && self.failed == 0 && !self.stopped
+    }
 }
 
 fn some(number: u32, one: &str, many: &str) -> String {
@@ -29,15 +40,19 @@ fn pages(number: u32) -> String {
 
 /// The line above the list. Pages, not entries: a chapter counts with its scenes.
 pub fn summary(list: &[TrashEntry]) -> String {
-    let all = list.iter().filter(|entry| entry.outermost);
-    let total = all.fold(0_u32, |sum, entry| sum.saturating_add(entry.purges));
+    let total = list.iter().fold(0_u32, |sum, entry| {
+        sum.saturating_add(entry.with).saturating_add(1)
+    });
+    if total == 1 {
+        return "1 page. It stays until you delete it.".to_owned();
+    }
     format!(
         "{}, newest first. They stay until you delete them.",
         pages(total)
     )
 }
 
-/// "Scene · in the trash since yesterday · 312 words".
+/// "Scene · trashed yesterday · 312 words".
 pub fn meta(entry: &TrashEntry, now: Timestamp) -> String {
     let kind = kind_name(entry.kind.as_str());
     let when = clock::ago(now, entry.trashed);
@@ -52,6 +67,9 @@ pub fn place(entry: &TrashEntry) -> String {
         Behavior::Manuscript => "the binder",
         Behavior::Bible | Behavior::Note | Behavior::Template => "the wiki",
     };
+    if entry.kind.as_str() == builtin::CALENDAR {
+        return "Was with the story calendar".to_owned();
+    }
     let titles: Vec<String> = entry
         .crumbs
         .iter()
@@ -70,6 +88,13 @@ pub fn also(entry: &TrashEntry) -> Option<String> {
     (entry.with > 0).then(|| format!("With {} below it", pages(entry.with)))
 }
 
+/// Why an entry cannot be deleted for now.
+pub fn needed(entry: &TrashEntry) -> Option<&'static str> {
+    (entry.goes == Goes::NotYet).then_some(
+        "Kept for now: other pages still use this template, some maybe in the trash. Without it their sheets could not be shown.",
+    )
+}
+
 /// What the writer reads after a restore.
 pub fn restored_line(entry: &TrashEntry, restored: &Restored) -> String {
     let more = u32::try_from(restored.pages.len().saturating_sub(1)).unwrap_or(u32::MAX);
@@ -78,6 +103,9 @@ pub fn restored_line(entry: &TrashEntry, restored: &Restored) -> String {
     } else {
         String::new()
     };
+    if entry.kind.as_str() == builtin::CALENDAR {
+        return "Restored. It is with the calendars, under Timeline › Story calendar.".to_owned();
+    }
     match (entry.behavior, restored.parent) {
         (Behavior::Capture, _) => format!("Back in the Inbox{with}."),
         (Behavior::Manuscript, ParentNow::Trashed) => format!(
@@ -120,9 +148,14 @@ pub fn taken(asked: &Asked) -> Vec<String> {
         ("go", "their")
     };
     let mut lines = vec![format!(
-        "{}{kept} {go}, with {their} marks, pins, relationships and pictures.",
+        "{}{kept} {go}, with {their} marks, pins, relationships, notes and pictures.",
         pages(total)
     )];
+    if let Asked::All(list) = asked
+        && list.iter().any(|entry| entry.goes == Goes::NotYet)
+    {
+        lines.push("Templates that other pages still use stay.".to_owned());
+    }
     if let Asked::One(entry) = asked {
         let others = entry.purges.saturating_sub(entry.with.saturating_add(1));
         if others > 0 {
@@ -140,20 +173,35 @@ pub fn taken(asked: &Asked) -> Vec<String> {
     lines
 }
 
-/// What the writer reads after a deletion that was not stopped.
+/// What the writer reads after a deletion.
 pub fn outcome(done: Outcome) -> String {
-    match (done.deleted, done.kept) {
-        (0, 1) => "Not deleted: it changed since you looked. See what it says now, then decide."
-            .to_owned(),
-        (0, _) => "Nothing was deleted: the pages changed since you looked.".to_owned(),
-        (deleted, 0) => format!("{} deleted for good.", pages(deleted)),
-        (deleted, kept) => format!(
-            "{} deleted for good. {} changed since you looked, and {} kept.",
-            pages(deleted),
-            some(kept, "other", "others"),
-            if kept == 1 { "was" } else { "were" }
+    let line = |number: u32, one: &str, many: &str| match number {
+        0 => None,
+        1 => Some(one.to_owned()),
+        _ => Some(format!("{number} {many}")),
+    };
+    let deleted = (done.deleted > 0).then(|| format!("{} deleted for good.", pages(done.deleted)));
+    let lines = [
+        deleted.or_else(|| Some("Nothing deleted.".to_owned())),
+        line(
+            done.changed,
+            "One changed since you looked, so it is still in the trash or restored.",
+            "changed since you looked, so they are still in the trash or restored.",
         ),
-    }
+        line(
+            done.elsewhere,
+            "One was already deleted on another device.",
+            "were already deleted on another device.",
+        ),
+        line(
+            done.failed,
+            "One could not be deleted and is still in the trash.",
+            "could not be deleted and are still in the trash.",
+        ),
+        done.stopped
+            .then(|| "Stopped: the rest is still in the trash.".to_owned()),
+    ];
+    lines.into_iter().flatten().collect::<Vec<_>>().join(" ")
 }
 
 #[cfg(test)]

@@ -2,6 +2,8 @@
 //! as plain text, symbols and comments included. Typing is not possible, so nothing restores
 //! it by accident.
 
+pub mod parts;
+
 use leptos::either::EitherOf3;
 use leptos::prelude::{
     AddAnyAttr, ClassAttribute, CollectView, ElementChild, Get, IntoView, Memo, RwSignal, Set,
@@ -10,22 +12,20 @@ use leptos::prelude::{
 use leptos::task::spawn_local;
 use leptos_router::NavigateOptions;
 use leptos_router::hooks::{use_navigate, use_params_map};
-use wa_api::{
-    ApiError, ReadTrash, SnapshotInfo, TrashEntry, TrashReading, TrashText, TrashedBelow,
-};
+use wa_api::{ApiError, ReadTrash, SnapshotInfo, TrashEntry, TrashReading};
 use wa_domain::{PageId, SnapshotId};
 
+use self::parts::{noted, under, written};
 use super::actions::restore;
 use super::ask::{Asked, DeleteDialog};
 use super::row::badge;
-use super::text::{also, meta, place};
+use super::text::{also, meta, needed, place};
 use super::{HREF, follow, is_latest, next};
 use crate::clock;
-use crate::components::{Button, ButtonStyle, Chip, ChipStyle, EmptyState, ListItem, TopBar};
+use crate::components::{Button, ButtonStyle, Chip, ChipStyle, EmptyState, TopBar};
 use crate::screens::PaneBody;
 use crate::screens::page::page_id;
-use crate::screens::page::text::{shown_title, words};
-use crate::screens::search::kit::kind_icon;
+use crate::screens::page::text::shown_title;
 use crate::state::{AppState, use_app};
 
 /// What the screen holds.
@@ -81,12 +81,14 @@ pub fn TrashPageScreen() -> impl IntoView {
                 text,
                 snapshots,
                 below,
+                notes,
             } = *found;
             let versions = versions(entry.id, snapshots, snapshot);
             EitherOf3::C(view! {
                 {head(app, entry, asked, gone)}
                 {versions}
                 {written(text)}
+                {noted(notes)}
                 {under(below)}
             })
         },
@@ -168,80 +170,27 @@ fn head(
     gone: impl Fn(()) + Copy + 'static,
 ) -> impl IntoView {
     let to_restore = entry.clone();
+    let held = needed(&entry);
     let facts = view! {
         <p class="wa-trash__place">{meta(&entry, clock::now())}{badge(&entry)}</p>
         <p class="wa-trash__place">{place(&entry)}</p>
         {also(&entry).map(|line| view! { <p class="wa-trash__place">{line}</p> })}
+        {held.map(|line| view! { <p class="wa-trash__place">{line}</p> })}
     };
     view! {
+        <a class="wa-trash__up" href=HREF>"All of the trash"</a>
         <header class="wa-trash__about">
             {facts}
             <div class="wa-trash__choices">
                 <Button variant=ButtonStyle::Tonal icon="restore_from_trash" on:click=move |_| restore(app, to_restore.clone(), move || gone(()))>
                     "Restore"
                 </Button>
-                <Button variant=ButtonStyle::Text icon="delete" class="wa-btn--danger" on:click=move |_| asked.set(Some(Asked::One(Box::new(entry.clone()))))>
-                    "Delete for good…"
-                </Button>
+                {held.is_none().then(|| view! {
+                    <Button variant=ButtonStyle::Text icon="delete" class="wa-btn--danger" on:click=move |_| asked.set(Some(Asked::One(Box::new(entry.clone()))))>
+                        "Delete for good…"
+                    </Button>
+                })}
             </div>
         </header>
     }
-}
-
-/// Everything written: title, sheet and text.
-fn written(text: TrashText) -> impl IntoView {
-    let line = |label: &'static str, value: String| {
-        (!value.trim().is_empty()).then(|| (label.to_owned(), value))
-    };
-    let known = [
-        line("Synopsis", text.synopsis),
-        line("Also called", text.aliases.join(", ")),
-        line("Tags", text.tags.join(", ")),
-    ];
-    let rows: Vec<(String, String)> = known.into_iter().flatten().chain(text.fields).collect();
-    let sheet = (!rows.is_empty()).then(|| {
-        let rows = rows
-            .into_iter()
-            .map(|(label, value)| view! { <div><dt>{label}</dt><dd>{value}</dd></div> });
-        view! { <dl class="wa-trash__sheet">{rows.collect_view()}</dl> }
-    });
-    let body = if text.body.trim().is_empty() {
-        leptos::either::Either::Left(
-            view! { <p class="wa-trash__place">"No text on this page."</p> },
-        )
-    } else {
-        leptos::either::Either::Right(view! { <div class="wa-trash__body">{text.body}</div> })
-    };
-    view! {
-        <article class="wa-trash__paper">
-            <h2 class="wa-trash__heading">{shown_title(&text.title)}</h2>
-            {sheet}
-            {body}
-        </article>
-    }
-}
-
-/// The trashed pages below, each to read or restore on its own.
-fn under(below: Vec<TrashedBelow>) -> Option<impl IntoView> {
-    (!below.is_empty()).then(|| {
-        let rows = below.into_iter().map(|page| {
-            let line = if page.together {
-                words(page.words)
-            } else {
-                format!("{} · trashed at another time", words(page.words))
-            };
-            view! {
-                <ListItem
-                    headline=shown_title(&page.title)
-                    supporting=line
-                    icon=kind_icon(page.kind.as_str())
-                    href=format!("{HREF}/{}", page.id)
-                />
-            }
-        });
-        view! {
-            <h2 class="wa-trash__heading">"Below it, also in the trash"</h2>
-            <div class="wa-list wa-list--inset">{rows.collect_view()}</div>
-        }
-    })
 }

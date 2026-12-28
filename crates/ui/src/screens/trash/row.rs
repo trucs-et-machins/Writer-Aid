@@ -7,7 +7,7 @@ use wa_api::TrashEntry;
 
 use super::actions::restore;
 use super::ask::Asked;
-use super::text::{also, meta, place};
+use super::text::{also, meta, needed, place};
 use crate::clock;
 use crate::components::{Button, ButtonStyle, Icon, IconButton, ListItem};
 use crate::screens::page::text::shown_title;
@@ -30,6 +30,7 @@ pub fn Row(
     let about = meta(&entry, clock::now());
     let icon = kind_icon(entry.kind.as_str());
     let (was, mark, more) = (place(&entry), badge(&entry), also(&entry));
+    let held = needed(&entry);
     let (to_restore, to_delete) = (entry.clone(), Box::new(entry));
     view! {
         <li class="wa-trash__item">
@@ -42,12 +43,15 @@ pub fn Row(
                 {excerpt}
                 <span class="wa-trash__place">{was}</span>
                 {more.map(|line| view! { <span class="wa-trash__place">{line}</span> })}
+                {held.map(|line| view! { <span class="wa-trash__place">{line}</span> })}
             </a>
             <div class="wa-trash__actions">
                 <Button variant=ButtonStyle::Tonal icon="restore_from_trash" on:click=move |_| restore(app, to_restore.clone(), || {})>
                     "Restore"
                 </Button>
-                <IconButton icon="delete" label="Delete for good…" on:click=move |_| asked.set(Some(Asked::One(to_delete.clone()))) />
+                {held.is_none().then(|| view! {
+                    <IconButton icon="delete" label="Delete for good…" on:click=move |_| asked.set(Some(Asked::One(to_delete.clone()))) />
+                })}
             </div>
         </li>
     }

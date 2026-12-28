@@ -51,7 +51,7 @@ fn deleting_everything_goes_on_after_a_restart_with_what_was_agreed() {
     }
     let agreed: Vec<_> = listed(&device)
         .into_iter()
-        .filter(|entry| entry.outermost)
+        .filter(|entry| entry.goes == wa_api::Goes::Itself)
         .collect();
     assert!(agreed.len() >= 3, "the chapter takes its older scene along");
     for entry in &agreed {

@@ -137,11 +137,7 @@ impl Demo {
         {
             let _shown_anyway = world.devices().demo_asked(now);
         }
-        if flag("trash")
-            && let Some(world) = workspace.as_mut()
-        {
-            trash::fill(world, now);
-        }
+        trash::fill(workspace.as_mut(), now);
         if rekey::after()
             && let Some(world) = workspace.as_mut()
         {

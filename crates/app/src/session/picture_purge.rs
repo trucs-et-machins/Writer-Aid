@@ -18,7 +18,8 @@ use super::{Inner, SessionManager};
 use crate::attachments;
 use crate::paths::Paths;
 
-/// Answers a call that can end a picture's use, then purges or queues the pictures it released.
+/// Answers a call that can end a picture's use, then purges or queues the pictures it released:
+/// also when a page purge failed part-way, for the pages it did take.
 ///
 /// # Errors
 /// [`ApiError::Locked`] with no open vault, or the call's own refusals; a purge never fails
@@ -34,7 +35,11 @@ pub(crate) fn answer(manager: &SessionManager, request: &Request) -> Result<Valu
         let reply = if request.name == DiscardImage::NAME {
             Value::Null
         } else {
-            open.workspace.handle(request, now)?
+            let answered = open.workspace.handle(request, now);
+            if answered.is_err() && request.name == PurgePage::NAME {
+                release(open, now, &offered, ready);
+            }
+            answered?
         };
         if let Some(image) = taken {
             open.purges.taken(*image.as_bytes());

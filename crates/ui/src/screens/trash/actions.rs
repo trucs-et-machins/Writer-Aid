@@ -36,29 +36,33 @@ fn take_back(app: AppState, restored: Restored) {
     });
 }
 
-/// Deletes the entries for good, one after the other, then runs `then`. A page that changed
-/// since the writer agreed is kept; an error (a lock too) stops there. What is left stays in
-/// the trash.
-pub fn delete(app: AppState, entries: Vec<TrashEntry>, then: impl FnOnce(Outcome) + 'static) {
+/// Deletes the entries for good, one by one while `go_on` says so, then runs `then`.
+///
+/// A page that changed since the writer agreed is kept, and so is one that cannot be deleted;
+/// a lock ends it. What is left stays in the trash.
+pub fn delete(
+    app: AppState,
+    entries: Vec<TrashEntry>,
+    go_on: impl Fn() -> bool + 'static,
+    then: impl FnOnce(Outcome) + 'static,
+) {
     spawn_local(async move {
         let mut done = Outcome::default();
         for entry in entries {
+            if !go_on() {
+                done.stopped = true;
+                break;
+            }
             let seen = Some(entry.seen);
             match app.call(&PurgePage { id: entry.id, seen }).await {
-                Ok(()) | Err(ApiError::NotFound) => {
-                    done.deleted = done.deleted.saturating_add(entry.purges);
-                },
-                Err(ApiError::Conflict) => done.kept = done.kept.saturating_add(1),
-                Err(error) => {
-                    done.stopped = true;
-                    app.toasts.error(&error);
-                    break;
-                },
+                Ok(()) => done.deleted = done.deleted.saturating_add(entry.purges),
+                Err(ApiError::NotFound) => done.elsewhere = done.elsewhere.saturating_add(1),
+                Err(ApiError::Conflict) => done.changed = done.changed.saturating_add(1),
+                Err(ApiError::Locked) => return,
+                Err(_failed) => done.failed = done.failed.saturating_add(1),
             }
         }
-        if !done.stopped {
-            app.toasts.show(outcome(done));
-        }
+        app.toasts.show(outcome(done));
         changed(app);
         then(done);
     });

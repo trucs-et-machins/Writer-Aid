@@ -19,6 +19,19 @@ pub enum ParentNow {
     Gone,
 }
 
+/// What deleting everything does with an entry.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Goes {
+    /// It is deleted by its own [`crate::PurgePage`].
+    Itself,
+    /// It lies below another trashed page, whose deletion takes it along.
+    WithAnother,
+    /// It stays: it holds the only template of a kind other pages still have, and their
+    /// sheets would go with it.
+    NotYet,
+}
+
 /// A page in the trash, with the pages trashed together with it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TrashEntry {
@@ -49,8 +62,8 @@ pub struct TrashEntry {
     pub purges: u32,
     /// How many snapshots a deletion takes.
     pub snapshots: u32,
-    /// Whether no other trashed page takes it along when deleted: "all" is these.
-    pub outermost: bool,
+    /// Whether "all" deletes it, and how.
+    pub goes: Goes,
     /// Names exactly what a deletion would take now, for [`crate::PurgePage`].
     pub seen: String,
 }
@@ -90,7 +103,8 @@ pub struct TrashText {
     pub aliases: Vec<String>,
     /// Tags.
     pub tags: Vec<String>,
-    /// The sheet: each filled field's label and value, in the sheet's order.
+    /// Status, story date and the sheet: each filled field's label and value, in order.
+    /// For a calendar its months and weekdays, for a template its fields.
     pub fields: Vec<(String, String)>,
     /// The text as typed, symbols and comments included.
     pub body: String,
@@ -103,6 +117,9 @@ pub struct TrashReading {
     pub entry: TrashEntry,
     /// The page now, or the snapshot asked for.
     pub text: TrashText,
+    /// What was noted about it elsewhere, each with what the note is on: reading marks,
+    /// relationships, pins. Always the page's as it is now.
+    pub notes: Vec<(String, String)>,
     /// Its snapshots, newest first.
     pub snapshots: Vec<SnapshotInfo>,
     /// The trashed pages below it, nearest first.
@@ -132,6 +149,8 @@ pub struct Restored {
     pub pages: Vec<PageId>,
     /// When they had been trashed.
     pub trashed: Timestamp,
+    /// Calendars among them that came back as another version of the one in use.
+    pub demoted: Vec<PageId>,
     /// Where the page above the first one is.
     pub parent: ParentNow,
 }
