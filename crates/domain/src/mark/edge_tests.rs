@@ -10,7 +10,7 @@ fn gate() -> Anchor {
 fn surroundings_on_one_side_beat_a_copy_at_the_old_offset() {
     for (edited, kept) in [
         ("Now, a (gate); old oak gate;", "old oak gate"),
-        ("Now, a (gate); gate by the river", "gate by the river"),
+        ("Now, a (gate);gate by the river", "gate by the river"),
     ] {
         assert_eq!(edited.get(8..12), Some("gate"), "a copy where it was");
         let start = edited.find(kept).unwrap() + kept.find("gate").unwrap();
