@@ -7,6 +7,7 @@
 pub mod answer;
 pub mod finish;
 pub mod flow;
+pub mod later;
 pub mod prompts;
 
 use leptos::either::EitherOf5;
@@ -16,13 +17,15 @@ use leptos::prelude::{
     WithUntracked, component, on_cleanup, view,
 };
 use leptos_router::hooks::{use_location, use_params_map};
-use wa_domain::PageId;
+use wa_domain::{PageId, StoryCalendar};
 
 use self::answer::Answer;
 use self::finish::finish;
 use self::flow::{Question, Step, Walk, can_interview, questions};
+use self::later::LaterChanges;
 use self::prompts::language;
 use super::PaneBody;
+use super::page::details::when::calendar;
 use super::page::editor::EditorRef;
 use super::page::session::PageState;
 use super::page::text::shown_title;
@@ -38,6 +41,7 @@ pub fn InterviewScreen() -> impl IntoView {
     let editor = EditorRef::new();
     let id = follow_address(app, state, editor);
     let asked = Memo::new(move |_| asked(app, state));
+    let calendar = calendar(app);
     let walk = RwSignal::new(Walk::new(0));
     let wanted = crate::start::pairs(&crate::start::search())
         .find(|(key, _)| *key == "step")
@@ -72,7 +76,7 @@ pub fn InterviewScreen() -> impl IntoView {
             </EmptyState>
         }),
         (false, Some(id), true) => match walk.with(Walk::step) {
-            Step::Asking(at) => EitherOf5::D(ask(state, walk, asked, at)),
+            Step::Asking(at) => EitherOf5::D(ask((state, calendar), walk, asked, at)),
             Step::Done => EitherOf5::E(finish(state, walk, asked, id)),
         },
     };
@@ -143,7 +147,7 @@ fn asked(app: AppState, state: PageState) -> Vec<Question> {
 
 /// One question: its progress, prompt, answer and the buttons.
 fn ask(
-    state: PageState,
+    (state, calendar): (PageState, RwSignal<StoryCalendar>),
     walk: RwSignal<Walk>,
     asked: Memo<Vec<Question>>,
     at: usize,
@@ -154,6 +158,7 @@ fn ask(
     question.map(|question| {
         let label = question.label.clone();
         let prompt = question.prompt.clone();
+        let key = question.key.clone();
         view! {
             <div class="wa-interview">
                 <Progress walk=walk />
@@ -162,6 +167,7 @@ fn ask(
                 <div class="wa-interview__answer">
                     <Answer state=state question=question next=next />
                 </div>
+                <LaterChanges state=state key=key calendar=calendar />
                 <div class="wa-interview__nav">
                     <Button variant=ButtonStyle::Text icon="arrow_back" attr:disabled=at == 0 on:click=move |_| walk.update(Walk::back)>"Back"</Button>
                     <span class="wa-interview__gap"></span>

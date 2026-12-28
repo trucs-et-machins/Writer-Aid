@@ -52,8 +52,7 @@ page shows how the pieces fit.
 - Reading marks in the editor (`page/highlights.rs`): `mark.page` after each load or newer version, each sync round and each time they are turned on, once saves settle, sent only if the editor still holds the stored text; the page menu's "Reading marks" toggles
   `EditorPrefs.marks` (per device). Kind inks and line styles
   are shared with `/read` (`style/app-read.css`, `editor/src/readmarks.ts`).
-- `?at=<byte offset>` places the cursor (`setCursor`) on open, and again when only `?at`
-  changes on the same page.
+- `?at=<byte offset>` places the cursor (`setCursor`) on open, and when only `?at` changes.
 - The thumb bar (`.wa-thumbbar.wa-page-thumbs`) shows while the editor has focus on compact
   windows, and on any window while the keyboard is up; it sits on `--wa-keyboard-inset` +
   `--wa-inset-bottom` and hides the bottom bar. With the keyboard up only the text and the bar
@@ -66,7 +65,8 @@ page shows how the pieces fit.
 - `details/relations/`: the Relationships section (both ways: "Iris — sister of" on Maren's
   page), its dialog (`editor.rs`, the sheet's `Picker` finds the other page) and the pure
   form (`form.rs`: direction kept, ready-made pairs).
-- Details: `details/when.rs` (+ `when/moment.rs`) picks a story date through the calendar
+- Facts that change (ADR 0038): each sheet field (`sheet/fact.rs`) has a ⋮ and a line per change; both open `sheet/history.rs` (list in `rows`, form in `form`, a scene or a date in `since`, pure `draft`). Words and the path "blue → grey": pure `sheet/changes.rs`; actions: `changes/act.rs`, always on the sheet as it is at Save. `place.rs` says where an input writes: the sheet or a form. `/page/<id>?facts=<field key>` opens a history (table cells link there); demo `&change=add\|start\|n` its form. Views without a scene show the path (`wiki/text.rs` `fact`).
+- Details: `details/when.rs` (+ `when/moment.rs`; `when/field.rs` `MomentField` edits any signal) picks a story date through the calendar
   (day, month, year selects, or a day number; time of day with suggestions);
   `details/lens.rs` shows the scenes before and after it and ages of linked characters.
 - Wide windows show the details in the inspector (`InspectorPane`), whose top bar folds it to
@@ -75,7 +75,7 @@ page shows how the pieces fit.
   answers save as typed, and what waits is saved as soon as the address changes (the next
   screen is up before this one goes). Questions are asked in the edit lens language
   (`EditorPrefs.lens_language`; Auto guesses from the page's synopsis and text); the rest of
-  the screen stays English, like the app. Enter is Next in a text or number answer
+  the screen stays English, like the app. `later.rs` says which later changes stay. Enter is Next in a text or number answer
   (Shift+Enter: new line). Built-in fields have their own wording, others a fallback.
 - `page/changes.rs` counters tell the binder, wiki, snapshot and relationship lists to reload. Styles: `style/app-writing.css` (imports `app-writing-*.css`), linked by `index.html`.
 

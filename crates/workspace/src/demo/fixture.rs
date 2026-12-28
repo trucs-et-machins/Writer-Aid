@@ -3,15 +3,18 @@
 //! Keys become [`demo_page_id`]s, `[[#key]]` and `[[#key|label]]` become id links,
 //! link fields `#key` become ids and `days_ago` becomes a day of `now`.
 
+mod fields;
+
 use std::collections::BTreeMap;
 
 use serde::Deserialize;
 use wa_api::ApiError;
 use wa_domain::{
-    BridgeNote, DeviceState, FieldKey, FieldValue, KindKey, Page, PageId, PageMeta, Rank, Status,
+    BridgeNote, DeviceState, FieldKey, KindKey, Page, PageId, PageMeta, Rank, Status,
     StoryCalendar, StoryDate, Timestamp, builtin, link_markup, starter_templates,
 };
 
+use self::fields::{Change, Field, changes, value};
 use super::{Demo, demo_page_id, stable_id};
 use crate::state::{blank_meta, kind_key, random_error};
 use crate::text::capture_title;
@@ -38,6 +41,8 @@ struct Entry {
     tags: Vec<String>,
     aliases: Vec<String>,
     fields: BTreeMap<FieldKey, Field>,
+    #[serde(default)]
+    field_changes: BTreeMap<FieldKey, Vec<Change>>,
     body: String,
     #[serde(default)]
     story_date: Option<StoryDate>,
@@ -46,16 +51,6 @@ struct Entry {
     /// In the trash since `now`.
     #[serde(default)]
     trashed: bool,
-}
-
-#[derive(Deserialize)]
-#[serde(tag = "type", content = "value", rename_all = "snake_case")]
-enum Field {
-    Text(String),
-    Number(i64),
-    Choice(String),
-    Link(String),
-    Links(Vec<String>),
 }
 
 #[derive(Deserialize)]
@@ -121,6 +116,7 @@ fn page(entry: Entry, ranks: &mut Ranks, now: Timestamp) -> Result<Page, ApiErro
         .map(|(key, field)| Ok((key, value(field)?)))
         .collect::<Result<_, ApiError>>()?;
     let meta = PageMeta {
+        field_changes: changes(entry.field_changes)?,
         parent,
         rank: next_rank(ranks, parent),
         status: entry.status,
@@ -203,27 +199,6 @@ fn next_rank(ranks: &mut Ranks, parent: Option<PageId>) -> Rank {
     let rank = Rank::between(ranks.get(&parent), None);
     ranks.insert(parent, rank.clone());
     rank
-}
-
-fn value(field: Field) -> Result<FieldValue, ApiError> {
-    Ok(match field {
-        Field::Text(text) => FieldValue::Text(text),
-        Field::Number(number) => FieldValue::Number(number),
-        Field::Choice(choice) => FieldValue::Choice(choice),
-        Field::Link(key) => FieldValue::Link(reference(&key)?),
-        Field::Links(keys) => FieldValue::Links(
-            keys.iter()
-                .map(|key| reference(key))
-                .collect::<Result<_, _>>()?,
-        ),
-    })
-}
-
-fn reference(value: &str) -> Result<PageId, ApiError> {
-    value
-        .strip_prefix('#')
-        .map(demo_page_id)
-        .ok_or_else(|| bad("a link field value must start with #"))
 }
 
 /// `[[#key]]` and `[[#key|label]]` rewritten as id links.

@@ -8,14 +8,15 @@ use leptos::prelude::{
     NodeRefAttribute, OnAttribute, PropAttribute, WithUntracked, component, event_target_value,
     view,
 };
-use wa_domain::{FieldKey, FieldType, FieldValue};
+use wa_domain::{FieldType, FieldValue};
 use wasm_bindgen::JsValue;
 use web_sys::KeyboardEvent;
 
 use super::flow::Question;
 use crate::screens::page::session::PageState;
-use crate::screens::page::sheet::field::{ChoiceValue, number_value, put, text_value};
+use crate::screens::page::sheet::field::{ChoiceValue, number_value, text_value};
 use crate::screens::page::sheet::links::LinkValues;
+use crate::screens::page::sheet::place::Place;
 use crate::state::use_app;
 
 /// The field for `question`; Enter in a text or number field runs `next`.
@@ -28,23 +29,24 @@ pub fn Answer(
     /// Moves on to the next question.
     next: Callback<()>,
 ) -> impl IntoView {
-    let (key, label, help) = (question.key, question.label, question.help);
+    let place = Place::of(use_app(), state, question.key);
+    let (label, help) = (question.label, question.help);
     match question.ty {
         FieldType::Text => EitherOf5::A(
-            view! { <TypedAnswer state=state key=key label=label help=help number=false next=next /> },
+            view! { <TypedAnswer place=place label=label help=help number=false next=next /> },
         ),
         FieldType::Number => EitherOf5::B(
-            view! { <TypedAnswer state=state key=key label=label help=help number=true next=next /> },
+            view! { <TypedAnswer place=place label=label help=help number=true next=next /> },
         ),
         FieldType::Choice { options } => {
-            EitherOf5::C(view! { <ChoiceValue state=state key=key label=label options=options /> })
+            EitherOf5::C(view! { <ChoiceValue place=place label=label options=options /> })
         },
-        FieldType::Link { kind } => EitherOf5::D(
-            view! { <LinkValues state=state key=key label=label kind=kind many=false /> },
-        ),
-        FieldType::Links { kind } => EitherOf5::E(
-            view! { <LinkValues state=state key=key label=label kind=kind many=true /> },
-        ),
+        FieldType::Link { kind } => {
+            EitherOf5::D(view! { <LinkValues place=place label=label kind=kind many=false /> })
+        },
+        FieldType::Links { kind } => {
+            EitherOf5::E(view! { <LinkValues place=place label=label kind=kind many=true /> })
+        },
     }
 }
 
@@ -54,27 +56,23 @@ pub fn moves_on(key: &str, shift: bool) -> bool {
 }
 
 /// The stored value as typed text.
-fn shown(state: PageState, key: &FieldKey) -> String {
-    state
-        .meta
-        .with_untracked(|meta| match meta.fields.get(key) {
-            Some(FieldValue::Text(text)) => text.clone(),
-            Some(FieldValue::Number(number)) => number.to_string(),
-            _ => String::new(),
-        })
+fn shown(place: Place) -> String {
+    place.value().with_untracked(|value| match value {
+        Some(FieldValue::Text(text)) => text.clone(),
+        Some(FieldValue::Number(number)) => number.to_string(),
+        _ => String::new(),
+    })
 }
 
 /// A text (several lines, Shift+Enter for a new one) or a whole number, focused on arrival.
 #[component]
 fn TypedAnswer(
-    state: PageState,
-    key: FieldKey,
+    place: Place,
     label: String,
     help: String,
     number: bool,
     next: Callback<()>,
 ) -> impl IntoView {
-    let app = use_app();
     let field = NodeRef::<html::Textarea>::new();
     field.on_load(|el| {
         let _focused: Result<(), JsValue> = el.focus();
@@ -82,7 +80,7 @@ fn TypedAnswer(
         let end = u32::try_from(end).unwrap_or(u32::MAX);
         let _placed: Result<(), JsValue> = el.set_selection_range(end, end);
     });
-    let start = shown(state, &key);
+    let start = shown(place);
     let input = move |event| {
         let text = event_target_value(&event);
         let value = if number {
@@ -93,8 +91,7 @@ fn TypedAnswer(
         } else {
             text_value(&text)
         };
-        let key = key.clone();
-        state.edit(app, true, move |meta| put(meta, key, value));
+        place.put(value, true);
     };
     let keys = move |event: KeyboardEvent| {
         if !event.is_composing() && moves_on(&event.key(), event.shift_key()) {

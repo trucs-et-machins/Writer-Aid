@@ -3,22 +3,29 @@
 //! The template's fields sit above the text, edited in place and saved with the metadata.
 //! The sheet folds down to its header, and stays folded from page to page until unfolded.
 
+pub mod changes;
+pub mod fact;
 pub mod field;
 pub mod find;
+pub mod history;
 pub mod links;
+pub mod place;
 
-use leptos::either::EitherOf5;
 use leptos::prelude::{
-    AddAnyAttr, ArcRwSignal, AriaAttributes, ClassAttribute, CollectView, ElementChild, Get,
-    GlobalAttributes, IntoAny, IntoView, Memo, Update, With, component, view,
+    AddAnyAttr, ArcRwSignal, AriaAttributes, ClassAttribute, CollectView, Effect, ElementChild,
+    Get, GlobalAttributes, IntoAny, IntoView, Memo, Set, StoredValue, Update, UpdateValue, With,
+    component, view,
 };
-use wa_domain::{Behavior, FieldDef, FieldType, FieldValue, TemplateSpec, builtin};
+use leptos_router::hooks::use_location;
+use wa_domain::{Behavior, FieldDef, TemplateSpec, builtin};
 
-use self::field::{ChoiceValue, NumberValue, TextValue};
-use self::links::LinkValues;
+use self::changes::first_choice;
+use self::fact::FactField;
+use self::history::{History, HistoryDialog, asked, asked_form};
 use super::session::PageState;
 use super::text::{initials, shown_title};
 use crate::components::{Icon, IconButton, aria_bool};
+use crate::state::{AppState, use_app};
 
 thread_local! {
     static OPEN: ArcRwSignal<bool> = ArcRwSignal::new(true);
@@ -55,10 +62,13 @@ pub fn Sheet(
 fn Card(state: PageState, spec: TemplateSpec) -> impl IntoView {
     let person = spec.kind.as_str() == builtin::CHARACTER;
     let icon = spec.icon.clone();
+    let app = use_app();
+    let history = History::new(app, state);
+    follow_address(app, history, spec.fields.clone());
     let fields = spec
         .fields
         .into_iter()
-        .map(|def| view! { <Field state=state def=def /> })
+        .map(|def| view! { <FactField def=def history=history /> })
         .collect_view();
     view! {
         <section class="wa-card wa-card--outlined wa-sheet-card" aria-label="Sheet">
@@ -74,7 +84,7 @@ fn Card(state: PageState, spec: TemplateSpec) -> impl IntoView {
                 </span>
                 <div class="wa-sheet-card__heading">
                     <h2 class="wa-card__title">{move || state.meta.with(|meta| shown_title(&meta.title))}</h2>
-                    <p class="wa-card__subtitle">{move || subtitle(state)}</p>
+                    <p class="wa-card__subtitle">{move || subtitle(app, state)}</p>
                 </div>
                 <IconButton
                     icon="expand_more"
@@ -85,20 +95,16 @@ fn Card(state: PageState, spec: TemplateSpec) -> impl IntoView {
                 />
             </header>
             <div class="wa-sheet-card__fields" hidden=move || !open()>{fields}</div>
+            <HistoryDialog history=history />
         </section>
     }
 }
 
-/// The first chosen option and the synopsis: "Protagonist · Junior archivist".
-fn subtitle(state: PageState) -> String {
+/// The first chosen option, with what it becomes, and the synopsis: "Protagonist · Junior
+/// archivist".
+fn subtitle(app: AppState, state: PageState) -> String {
     state.meta.with(|meta| {
-        let choice = meta.fields.values().find_map(|value| {
-            if let FieldValue::Choice(option) = value {
-                Some(option.clone())
-            } else {
-                None
-            }
-        });
+        let choice = app.titles.with(|titles| first_choice(meta, titles));
         let synopsis = Some(meta.synopsis.trim().to_owned()).filter(|text| !text.is_empty());
         [choice, synopsis]
             .into_iter()
@@ -108,25 +114,26 @@ fn subtitle(state: PageState) -> String {
     })
 }
 
-/// One field, by its type.
-#[component]
-fn Field(state: PageState, def: FieldDef) -> impl IntoView {
-    let (key, label, help) = (def.key, def.label, def.help);
-    match def.ty {
-        FieldType::Text => {
-            EitherOf5::A(view! { <TextValue state=state key=key label=label help=help /> })
-        },
-        FieldType::Number => {
-            EitherOf5::B(view! { <NumberValue state=state key=key label=label help=help /> })
-        },
-        FieldType::Choice { options } => {
-            EitherOf5::C(view! { <ChoiceValue state=state key=key label=label options=options /> })
-        },
-        FieldType::Link { kind } => EitherOf5::D(
-            view! { <LinkValues state=state key=key label=label kind=kind many=false /> },
-        ),
-        FieldType::Links { kind } => EitherOf5::E(
-            view! { <LinkValues state=state key=key label=label kind=kind many=true /> },
-        ),
-    }
+/// Opens the history the address asks for (`?facts=<field key>`) once its page is on screen,
+/// and closes the one of a page that is left.
+fn follow_address(app: AppState, history: History, fields: Vec<FieldDef>) {
+    let location = use_location();
+    Effect::new(move |_| {
+        let (path, search) = (location.pathname.get(), location.search.get());
+        let id = history.state.id.get();
+        let key = id.and_then(|id| asked(&path, &search, id));
+        let def = key.and_then(|key| fields.iter().find(|def| def.key.as_str() == key));
+        match def {
+            Some(def) => history.show(app, def.clone()),
+            None => history.open.set(false),
+        }
+    });
+    let waiting = StoredValue::new(asked_form(&crate::start::search()));
+    Effect::new(move |_| {
+        let ready = history.open.get() && history.timeline.with(Option::is_some);
+        let form = ready.then(|| waiting.try_update_value(Option::take).flatten());
+        if let Some(purpose) = form.flatten() {
+            history.ask(purpose);
+        }
+    });
 }

@@ -4,7 +4,11 @@
 use std::collections::BTreeMap;
 
 use wa_api::TitleEntry;
-use wa_domain::{FieldKey, FieldValue, LinkTarget, TemplateSpec, find_links, strip_comments};
+use wa_domain::{
+    FieldChanges, FieldKey, FieldValue, LinkTarget, TemplateSpec, find_links, strip_comments,
+};
+
+use crate::screens::page::sheet::changes::path;
 
 /// How long a card's snippet may get, in characters.
 const SNIPPET: usize = 160;
@@ -41,18 +45,40 @@ pub fn shown(value: &FieldValue, titles: &[TitleEntry]) -> Option<String> {
     (!text.is_empty()).then_some(text)
 }
 
+/// A field as words: its value, or every value in story order when it changes ("blue → grey").
+pub fn fact(
+    key: &FieldKey,
+    fields: &BTreeMap<FieldKey, FieldValue>,
+    changes: &FieldChanges,
+    titles: &[TitleEntry],
+) -> Option<String> {
+    let start = fields.get(key);
+    match changes.get(key).filter(|changes| !changes.is_empty()) {
+        Some(changes) => path(start, changes, titles),
+        None => shown(start?, titles),
+    }
+}
+
 /// The first two filled fields that read as words (numbers are left out), in the template's
 /// order, joined by " · ".
 pub fn facts(
     spec: &TemplateSpec,
     fields: &BTreeMap<FieldKey, FieldValue>,
+    changes: &FieldChanges,
     titles: &[TitleEntry],
 ) -> String {
     spec.fields
         .iter()
-        .filter_map(|def| fields.get(&def.key))
-        .filter(|value| !matches!(value, FieldValue::Number(_)))
-        .filter_map(|value| shown(value, titles))
+        .filter(|def| {
+            let later = changes.get(&def.key).into_iter().flatten();
+            let later = later.filter_map(|change| change.value.as_ref());
+            !fields
+                .get(&def.key)
+                .into_iter()
+                .chain(later)
+                .any(|value| matches!(value, FieldValue::Number(_)))
+        })
+        .filter_map(|def| fact(&def.key, fields, changes, titles))
         .take(2)
         .collect::<Vec<_>>()
         .join(" · ")

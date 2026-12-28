@@ -1,6 +1,7 @@
 /* Writing screens: the page (bar, editor column, details), the sheet, the binder, the wiki.
    Owned by the writing-screens builder. Linked by index.html. */
 @import url("app-writing-sheet.css");
+@import url("app-writing-facts.css");
 @import url("app-writing-details.css");
 @import url("app-writing-appear.css");
 @import url("app-writing-names.css");

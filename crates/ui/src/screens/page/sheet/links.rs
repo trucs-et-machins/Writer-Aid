@@ -9,14 +9,13 @@ use leptos::prelude::{
     OnAttribute, RwSignal, Set, Show, With, WithUntracked, component, view,
 };
 use wa_api::TitleEntry;
-use wa_domain::{FieldKey, FieldValue, KindKey, PageId};
+use wa_domain::{FieldValue, KindKey, PageId};
 use wasm_bindgen::{JsCast as _, JsValue};
 use web_sys::Node;
 
-use super::super::session::PageState;
 use super::super::text::{kind_icon, kind_name, shown_title};
-use super::field::{put, value_of};
 use super::find::suggestions;
+use super::place::Place;
 use crate::components::Icon;
 use crate::state::use_app;
 
@@ -49,10 +48,8 @@ fn noun(kind: Option<&KindKey>) -> String {
 /// A link field: one page, or several with `many`.
 #[component]
 pub fn LinkValues(
-    /// The page on screen.
-    state: PageState,
-    /// Where the value is stored.
-    key: FieldKey,
+    /// Where the value is.
+    place: Place,
     /// The field's name.
     label: String,
     /// The kind linked pages must have, if any.
@@ -60,15 +57,9 @@ pub fn LinkValues(
     /// Several pages instead of one.
     many: bool,
 ) -> impl IntoView {
-    let app = use_app();
     let picking = RwSignal::new(false);
-    let shown_key = key.clone();
-    let ids = Memo::new(move |_| linked(value_of(state, &shown_key)));
-    let set = Callback::new(move |next: Vec<PageId>| {
-        let value = stored(next, many);
-        let key = key.clone();
-        state.edit(app, false, move |meta| put(meta, key, value));
-    });
+    let ids = Memo::new(move |_| linked(place.value().get()));
+    let set = Callback::new(move |next: Vec<PageId>| place.put(stored(next, many), false));
     let pick = Callback::new(move |id: PageId| {
         let mut next = if many {
             ids.get_untracked()
@@ -103,7 +94,7 @@ pub fn LinkValues(
                     </button>
                 </Show>
                 <Show when=move || picking.get()>
-                    <Picker kind=kind.clone() skip=ids noun=noun.clone() pick=pick open=picking />
+                    <Picker kind=kind.clone() skip=ids noun=noun.clone() pick=pick open=picking stay=place.in_form() />
                 </Show>
             </div>
         </div>

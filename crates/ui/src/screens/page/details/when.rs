@@ -1,16 +1,18 @@
 //! The page's place in story time: a date, or a range (a character's life), picked through
 //! the story calendar. Saved like every other detail.
 
+pub mod field;
 pub mod moment;
 
 use leptos::prelude::{
-    AddAnyAttr, ClassAttribute, CollectView, ElementChild, Get, GlobalAttributes, IntoView, Memo,
-    RwSignal, Set, Show, With, component, view,
+    AddAnyAttr, ClassAttribute, ElementChild, Get, IntoView, Memo, RwSignal, Set, Show, With,
+    component, view,
 };
 use leptos::task::spawn_local;
 use wa_api::GetCalendar;
-use wa_domain::{DAY_PARTS, PageId, StoryCalendar, StoryDate, StoryMoment, builtin};
+use wa_domain::{PageId, StoryCalendar, StoryDate, StoryMoment, builtin};
 
+use self::field::DayParts;
 use self::moment::{End, MomentPicker};
 use super::super::session::PageState;
 use crate::components::{Button, ButtonStyle, IconButton};
@@ -144,9 +146,7 @@ fn Dated(state: PageState, calendar: RwSignal<StoryCalendar>, shown: Memo<Words>
             <MomentPicker state=state calendar=calendar end=End::End label=Memo::new(move |_| shown.get().end) />
         </Show>
         <a class="wa-when__link" href=move || on_timeline(state.id.get())>"Show on the timeline"</a>
-        <datalist id=moment::DAY_PARTS_LIST>
-            {DAY_PARTS.iter().map(|(part, _)| view! { <option value=*part></option> }).collect_view()}
-        </datalist>
+        <DayParts id=moment::DAY_PARTS_LIST.to_owned() />
     }
 }
 

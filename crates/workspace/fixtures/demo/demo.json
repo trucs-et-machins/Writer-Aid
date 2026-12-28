@@ -355,6 +355,21 @@
           "value": "Being the one who looks too long."
         }
       },
+      "field_changes": {
+        "fear": [
+          {
+            "from": {
+              "day": 3061,
+              "time": "dawn"
+            },
+            "value": {
+              "type": "text",
+              "value": "That she has already given something away."
+            },
+            "scene": "#s_pane"
+          }
+        ]
+      },
       "body": "## Appearance\nSmall and weathered for her age, with ink-stained cuffs and a habit of tucking her hair behind one ear when she counts.\n\n## Voice\nDry, careful, understated. She asks short questions and lets the silence do the rest.\n\n## Arc\nFrom an outsider who watches to someone who chooses what to record, and what to leave unwritten. Her bond with [[#maren|Maren]] is the spine of the book.\n\n## Secrets\nShe came to [[#archive|the Archive]] looking for the pane her mother left behind. She has told no one.",
       "story_date": {
         "start": {
@@ -473,10 +488,6 @@
           "type": "number",
           "value": 68
         },
-        "home": {
-          "type": "link",
-          "value": "#tidewrack"
-        },
         "groups": {
           "type": "links",
           "value": [
@@ -491,6 +502,21 @@
           "type": "text",
           "value": "Being proven right too late."
         }
+      },
+      "field_changes": {
+        "home": [
+          {
+            "from": {
+              "day": 3087,
+              "time": "night"
+            },
+            "value": {
+              "type": "link",
+              "value": "#tidewrack"
+            },
+            "scene": "#s_light"
+          }
+        ]
       },
       "body": "## Appearance\nSpare, ink-grey hair in a tight knot; a face that has stopped being surprised.\n\n## Voice\nSlanted, patient, a lecturer's cadence. Speaks as if recording.\n\n## Arc\nRevealed in Part Two to have crossed to the [[#tidewrack|Tidewrack]] by choice, to answer the glass before it answers someone worse.\n\n## Secrets\nShe knows who first wrote the fifth rule, and she wrote it down. Someone cut out the page.",
       "story_date": {

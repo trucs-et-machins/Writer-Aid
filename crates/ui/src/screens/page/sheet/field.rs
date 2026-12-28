@@ -10,9 +10,8 @@ use leptos::prelude::{
 use wa_api::EditableMeta;
 use wa_domain::{FieldKey, FieldValue};
 
-use super::super::session::PageState;
+use super::place::Place;
 use crate::components::{Chip, ChipStyle};
-use crate::state::use_app;
 
 /// Sets or removes (`None`) one sheet value.
 pub fn put(meta: &mut EditableMeta, key: FieldKey, value: Option<FieldValue>) {
@@ -46,34 +45,22 @@ pub fn number_value(text: &str) -> Result<Option<FieldValue>, ParseIntError> {
     }
 }
 
-/// The value stored under `key` (tracked).
-pub fn value_of(state: PageState, key: &FieldKey) -> Option<FieldValue> {
-    state.meta.with(|meta| meta.fields.get(key).cloned())
-}
-
 /// Free text, on as many lines as it needs.
 #[component]
 pub fn TextValue(
-    /// The page on screen.
-    state: PageState,
-    /// Where the value is stored.
-    key: FieldKey,
+    /// Where the value is.
+    place: Place,
     /// The field's name.
     label: String,
     /// A hint shown while it is empty.
     help: String,
 ) -> impl IntoView {
-    let app = use_app();
-    let shown_key = key.clone();
-    let shown = Memo::new(move |_| match value_of(state, &shown_key) {
+    let shown = Memo::new(move |_| match place.value().get() {
         Some(FieldValue::Text(text)) => text,
         _ => String::new(),
     });
     let input = move |event| {
-        let text = event_target_value(&event);
-        let key = key.clone();
-        let value = text_value(&text);
-        state.edit(app, true, move |meta| put(meta, key, value));
+        place.put(text_value(&event_target_value(&event)), true);
     };
     view! {
         <label class="wa-sheet-field wa-sheet-field--wide">
@@ -92,28 +79,20 @@ pub fn TextValue(
 /// A whole number; anything else is left unsaved.
 #[component]
 pub fn NumberValue(
-    /// The page on screen.
-    state: PageState,
-    /// Where the value is stored.
-    key: FieldKey,
+    /// Where the value is.
+    place: Place,
     /// The field's name.
     label: String,
     /// A hint shown while it is empty.
     help: String,
 ) -> impl IntoView {
-    let app = use_app();
-    let shown_key = key.clone();
-    let shown = Memo::new(move |_| match value_of(state, &shown_key) {
+    let shown = Memo::new(move |_| match place.value().get() {
         Some(FieldValue::Number(number)) => number.to_string(),
         _ => String::new(),
     });
-    let input = move |event| {
-        let text = event_target_value(&event);
-        let key = key.clone();
-        let Ok(value) = number_value(&text) else {
-            return;
-        };
-        state.edit(app, true, move |meta| put(meta, key, value));
+    let input = move |event| match number_value(&event_target_value(&event)) {
+        Ok(value) => place.put(value, true),
+        Err(_not_a_number) => place.refuse(),
     };
     view! {
         <label class="wa-sheet-field">
@@ -133,32 +112,26 @@ pub fn NumberValue(
 /// One option out of a few, as filter chips; tapping the chosen one clears it.
 #[component]
 pub fn ChoiceValue(
-    /// The page on screen.
-    state: PageState,
-    /// Where the value is stored.
-    key: FieldKey,
+    /// Where the value is.
+    place: Place,
     /// The field's name.
     label: String,
     /// The options, in order.
     options: Vec<String>,
 ) -> impl IntoView {
-    let app = use_app();
-    let shown_key = key.clone();
-    let chosen = Memo::new(move |_| match value_of(state, &shown_key) {
+    let chosen = Memo::new(move |_| match place.value().get() {
         Some(FieldValue::Choice(option)) => Some(option),
         _ => None,
     });
     let chips = options
         .into_iter()
         .map(move |option| {
-            let key = key.clone();
             let mine = option.clone();
             let text = option.clone();
             let on = Signal::derive(move || chosen.with(|chosen| chosen.as_ref() == Some(&mine)));
             let pick = move |_| {
                 let value = (!on.get()).then(|| FieldValue::Choice(option.clone()));
-                let key = key.clone();
-                state.edit(app, false, move |meta| put(meta, key, value));
+                place.put(value, false);
             };
             view! { <Chip variant=ChipStyle::Filter selected=on on:click=pick>{text}</Chip> }
         })
