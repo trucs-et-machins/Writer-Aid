@@ -9,7 +9,7 @@ open the newest release, then **Assets**, and pick your file (`X.Y.Z` is the ver
 | Your system | File to download |
 |---|---|
 | Windows 10 or 11 | `writer-aid_X.Y.Z_x64-setup.exe` |
-| macOS 10.13 or newer (Intel or Apple) | `writer-aid_X.Y.Z_universal.dmg` |
+| macOS 10.13 or newer (Intel or Apple) | `writer-aid_X.Y.Z_universal.dmg` (may appear later than the others) |
 | Fedora, Nobara | `writer-aid-X.Y.Z.x86_64.rpm` (`.aarch64.rpm` on an ARM computer) |
 | Debian, Ubuntu, Mint | `writer-aid_X.Y.Z_amd64.deb` (`_arm64.deb` on ARM) |
 | Any other Linux (2024 or newer) | None: [build your own AppImage](build-appimage.md) with one command |

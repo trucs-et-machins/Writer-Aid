@@ -49,7 +49,7 @@ Debug builds cannot open a real vault. For your phone, use `cargo xtask android 
 ## Windows and macOS (desktop)
 
 Development happens on Linux; these builds are checked by `ci.yml` (Windows clippy, on every pull request and push)
-and `cross-platform.yml` (the Windows tests and macOS clippy and tests, on every push to `main`, by hand, or on pull
+and `cross-platform.yml` (the Windows tests, on every push to `main`; those and macOS clippy and tests, by hand or on pull
 requests labelled `cross-platform`). All use the same `cargo` commands.
 Installable packages for every system, without a release: Actions → **Package check**
 ([releases](releases.md)).
