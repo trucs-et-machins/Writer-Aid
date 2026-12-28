@@ -14,7 +14,7 @@ pub enum Filter {
     All,
     /// Dangling links.
     Links,
-    /// Undated scenes and scenes out of order.
+    /// Undated scenes, scenes out of order, and scenes that moved away from a fact.
     Dates,
     /// Characters named outside their lives.
     Lives,
@@ -40,7 +40,10 @@ impl Filter {
         match self {
             Self::All => true,
             Self::Links => matches!(kind, FindingKind::DanglingLink),
-            Self::Dates => matches!(kind, FindingKind::Undated | FindingKind::OutOfOrder),
+            Self::Dates => matches!(
+                kind,
+                FindingKind::Undated | FindingKind::OutOfOrder | FindingKind::FactMoved
+            ),
             Self::Lives => matches!(kind, FindingKind::AfterDeath | FindingKind::BeforeBirth),
             Self::Relationships => matches!(kind, FindingKind::Relationship),
             Self::Promises => matches!(kind, FindingKind::OpenSetup | FindingKind::OrphanPayoff),
@@ -68,6 +71,7 @@ pub const fn kind_label(kind: FindingKind) -> (&'static str, &'static str) {
         FindingKind::Relationship => ("Relationship", "account_tree"),
         FindingKind::OpenSetup => ("Open setup", "link"),
         FindingKind::OrphanPayoff => ("Payoff", "link"),
+        FindingKind::FactMoved => ("Scene moved", "history"),
     }
 }
 
@@ -119,6 +123,10 @@ pub fn explain(found: &Finding) -> String {
         FindingKind::OrphanPayoff => {
             "Pays off a setup that was deleted or is in the trash.".to_owned()
         },
+        FindingKind::FactMoved => format!(
+            "{} changes on {when}, but {who} is now {then}. The scene moved, its fact did not.",
+            found.name
+        ),
     }
 }
 

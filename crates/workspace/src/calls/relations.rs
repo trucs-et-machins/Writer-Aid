@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use wa_api::{ApiError, RelationDraft, RelationGroup, RelationRow, SaveRelation};
-use wa_domain::{Extra, PageId, Relation, RelationId, builtin};
+use wa_domain::{Extra, MAX_DAY, PageId, Relation, RelationId, builtin};
 
 use crate::ctx::Ctx;
 use crate::state::{State, fresh, invalid};
@@ -125,7 +125,22 @@ fn checked(
     if draft.note.chars().count() > NOTE_MAX {
         return Err(invalid("a note is too long"));
     }
+    if kept.is_none_or(|kept| (kept.start, kept.end) != (draft.start, draft.end)) {
+        checked_days(draft)?;
+    }
     Ok((from, to))
+}
+
+/// Refuses days the calendar cannot name, and an end before the start.
+fn checked_days(draft: &RelationDraft) -> Result<(), ApiError> {
+    let mut days = [draft.start, draft.end].into_iter().flatten();
+    if days.any(|day| !(-MAX_DAY..=MAX_DAY).contains(&day)) {
+        return Err(invalid("a relationship's day is out of range"));
+    }
+    if matches!((draft.start, draft.end), (Some(start), Some(end)) if end < start) {
+        return Err(invalid("a relationship cannot end before it begins"));
+    }
+    Ok(())
 }
 
 /// The editable part of `relation`.

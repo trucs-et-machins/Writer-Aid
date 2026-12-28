@@ -110,7 +110,8 @@ fn findings(board: &StoryBoard, blocks: &[Block]) -> Vec<Marker> {
             | FindingKind::OutOfOrder
             | FindingKind::Relationship
             | FindingKind::OpenSetup
-            | FindingKind::OrphanPayoff => ("Named after their death", "died"),
+            | FindingKind::OrphanPayoff
+            | FindingKind::FactMoved => ("Named after their death", "died"),
         };
         found.push(Marker {
             person,

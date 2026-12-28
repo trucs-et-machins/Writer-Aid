@@ -5,19 +5,19 @@ use wa_api::{
     AddMark, AddWord, AllRelations, AllTitles, ApiError, Appearances, Binder, Call, Capture,
     ClearDictionary, CompileManuscript, Continuity, CreatePage, CutToNote, DeleteCut, DeleteMark,
     EditMark, EmptyCuts, ExportBackup, ExportCheck, ExportMarkdown, FileCapture, FreezeDraft,
-    GetBridge, GetCalendar, GetDictionary, GetGraph, GetLens, GetPage, GetStoryBoard, GetTimeline,
-    HarvestNames, ImportFiles, LinkMentions, ListCuts, ListDevices, ListInbox, ListLedger,
-    ListMarks, ListRelations, ListSnapshots, ListTrash, LockOthers, LooseEnds, ManuscriptDocx,
-    MapGet, MapList, MapRemoveImage, MapSetImage, MergeScenes, MovePage, PageMarks, PeekPage,
-    PinOnPage, PinRemove, PinSave, PlaceCut, PurgePage, ReadPages, ReadTrash, RefreshPage,
-    RemoveRelation, RemoveWord, Request, RestorePage, RestoreSnapshot, RestoreTrash, SaveBody,
-    SaveMeta, SaveRelation, SearchText, SearchTitles, SetBridge, SetCalendar, SetLastOpen,
-    SetMarkDone, SplitScene, TakeSnapshot, TrashPage, UndoRestore, UndoScene, UseCalendar,
-    WeekStats, Wiki, WikiTable, WordTotal, decode_args, encode_reply,
+    GetBridge, GetCalendar, GetDictionary, GetGraph, GetLens, GetPage, GetSheetAsOf, GetStoryBoard,
+    GetTimeline, HarvestNames, ImportFiles, LinkMentions, ListCuts, ListDevices, ListInbox,
+    ListLedger, ListMarks, ListRelations, ListSnapshots, ListTrash, LockOthers, LooseEnds,
+    ManuscriptDocx, MapGet, MapList, MapRemoveImage, MapSetImage, MergeScenes, MovePage, PageMarks,
+    PeekPage, PinOnPage, PinRemove, PinSave, PlaceCut, PurgePage, ReadPages, ReadTrash,
+    RefreshPage, RemoveRelation, RemoveWord, Request, RestorePage, RestoreSnapshot, RestoreTrash,
+    SaveBody, SaveMeta, SaveRelation, SearchText, SearchTitles, SetBridge, SetCalendar,
+    SetLastOpen, SetMarkDone, SplitScene, TakeSnapshot, TrashPage, UndoRestore, UndoScene,
+    UseCalendar, WeekStats, Wiki, WikiTable, WordTotal, decode_args, encode_reply,
 };
 
 use crate::calls::{
-    backup, continuity, cuts, dictionary, find, graph, history, inbox, ledger, maps, marks,
+    backup, continuity, cuts, dictionary, facts, find, graph, history, inbox, ledger, maps, marks,
     mentions, names, organize, pages, peek, pins, progress, reading, relations, scenes, story,
     trash,
 };
@@ -87,6 +87,9 @@ fn story_call(cx: &mut Ctx<'_>, request: &Request) -> Result<Value, ApiError> {
         UseCalendar::NAME => run(request, |c: UseCalendar| story::use_version(cx, c.page)),
         GetTimeline::NAME => run(request, |GetTimeline| Ok(story::timeline(cx.state))),
         GetLens::NAME => run(request, |c: GetLens| story::lens(cx.state, c.id)),
+        GetSheetAsOf::NAME => run(request, |c: GetSheetAsOf| {
+            facts::as_of(cx.state, c.page, c.scene)
+        }),
         GetStoryBoard::NAME => run(request, |GetStoryBoard| Ok(story::board(cx.state))),
         ManuscriptDocx::NAME => run(request, |c: ManuscriptDocx| {
             progress::docx(cx.state, c.root, &c.style)

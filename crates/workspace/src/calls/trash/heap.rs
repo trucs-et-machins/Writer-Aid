@@ -138,7 +138,7 @@ impl<'a> Heap<'a> {
             .as_ref()
             .map_or_else(|| peek::excerpt(self.state, &page.body), months);
         if excerpt.is_empty() {
-            excerpt = peek::summary(page);
+            excerpt = peek::summary(self.state, page);
         }
         Some(TrashEntry {
             id,

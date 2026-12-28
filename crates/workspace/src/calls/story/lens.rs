@@ -5,16 +5,20 @@ use wa_domain::{Behavior, PageId, StoryCalendar, StoryDate};
 
 use super::{calendar, timeline};
 use crate::backlinks::names;
+use crate::calls::facts;
 use crate::state::State;
 use crate::text::title_key;
 
-/// The page's date, its neighbours on the timeline, and the ages of the dated story-bible
-/// pages it links to. Only the date for a page off the timeline (a character); empty for a
-/// page without a date.
+/// The page's date, its neighbours on the timeline, the ages of the dated story-bible pages it
+/// links to, and what is true then of the sheets it names. Only the date for a page off the
+/// timeline (a character); for a page without a date, only whether a scene wants one.
 pub(crate) fn lens(state: &State, id: PageId) -> Result<Lens, ApiError> {
     let page = state.page(id)?;
     let Some(date) = &page.meta.story_date else {
-        return Ok(Lens::default());
+        return Ok(Lens {
+            wants_date: facts::wants_date(state, page),
+            ..Lens::default()
+        });
     };
     let calendar = calendar(state);
     let line = timeline(state).dated;
@@ -34,7 +38,8 @@ pub(crate) fn lens(state: &State, id: PageId) -> Result<Lens, ApiError> {
         previous: near(-1),
         next: near(1),
         ages: ages(state, id, date.start.day, &calendar),
-        ..Lens::default()
+        then: facts::then(state, page, date, &calendar),
+        wants_date: false,
     })
 }
 
