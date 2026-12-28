@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use proptest::prelude::{ProptestConfig, Strategy};
 use proptest::{collection, prop_oneof, proptest};
-use serde_json::json;
+use serde_json::{Value, json};
 use wa_domain::PageId;
 
 use super::{Ws, at, call_at, fresh, ok, seen};
@@ -38,6 +38,15 @@ fn nth(ws: &Ws, at: usize) -> PageId {
     all[at % all.len()]
 }
 
+/// The save of changed details of page `n` by a writer who has seen it.
+fn details(ws: &Ws, n: usize, change: impl FnOnce(&mut Value)) -> Value {
+    let id = nth(ws, n);
+    let form = wa_api::EditableMeta::of(&ws.state.pages[&id].meta);
+    let mut meta = serde_json::to_value(form).unwrap();
+    change(&mut meta);
+    seen(ws, json!({"id": id, "meta": meta}))
+}
+
 fn apply(ws: &mut Ws, op: &Op, count: usize) {
     let now = at(i64::try_from(count).unwrap() * 1000);
     let call = |on: &mut Ws, name: &str, args| call_at(on, name, args, now);
@@ -61,19 +70,18 @@ fn apply(ws: &mut Ws, op: &Op, count: usize) {
             );
             call(ws, "page.save_text", args)
         },
-        Op::Groups { page, to } | Op::Fact { page, to } => {
-            let id = nth(ws, page);
-            let mut meta =
-                serde_json::to_value(wa_api::EditableMeta::of(&ws.state.pages[&id].meta)).unwrap();
+        Op::Groups { page, to } => {
+            let value = json!({"type": "links", "value": [nth(ws, to)]});
+            let args = details(ws, page, |meta| meta["fields"]["groups"] = value);
+            call(ws, "page.save_details", args)
+        },
+        Op::Fact { page, to } => {
             let to = nth(ws, to);
             let value = json!({"type": "links", "value": [to]});
-            if matches!(op, Op::Fact { page: _, to: _ }) {
-                let change = json!({"from": {"day": count}, "value": value, "scene": to});
+            let change = json!({"from": {"day": count}, "value": value, "scene": to});
+            let args = details(ws, page, |meta| {
                 meta["field_changes"]["groups"] = json!([change]);
-            } else {
-                meta["fields"]["groups"] = value;
-            }
-            let args = seen(ws, json!({"id": id, "meta": meta}));
+            });
             call(ws, "page.save_details", args)
         },
         Op::Snapshot { page } => call(

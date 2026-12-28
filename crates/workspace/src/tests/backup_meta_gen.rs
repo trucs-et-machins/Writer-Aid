@@ -1,13 +1,17 @@
 //! Random pages for `backup_meta_props`: every kind of metadata a page can hold.
 
+mod value;
+
 use proptest::prelude::{Just, Strategy, any};
 use proptest::{collection, option, prop_oneof};
 use serde_json::json;
 use wa_domain::{
-    Behavior, Extra, FieldChange, FieldChanges, FieldDef, FieldKey, FieldType, FieldValue, KindKey,
-    Page, PageId, PageMeta, Rank, Snapshot, SnapshotId, Status, StoryMoment, TemplateSpec,
-    Timestamp, link_markup, starter_templates,
+    Behavior, Extra, FieldChange, FieldChanges, FieldDef, FieldKey, FieldType, KindKey, Page,
+    PageId, PageMeta, Rank, Snapshot, SnapshotId, Status, StoryMoment, TemplateSpec, Timestamp,
+    link_markup, starter_templates,
 };
+
+use self::value::{Val, val, value};
 
 const KINDS: [&str; 6] = ["scene", "chapter", "character", "note", "place", "ship"];
 const KEYS: [&str; 9] = [
@@ -27,15 +31,6 @@ type Piece = (String, Option<(usize, bool)>);
 
 /// A fact by story date: its field, day, value, and the scene it was taken from.
 type Change = (usize, i64, Option<Val>, Option<usize>);
-
-#[derive(Clone, Debug)]
-enum Val {
-    Text(String),
-    Number(i64),
-    Choice(String),
-    Link(usize),
-    Links(Vec<usize>),
-}
 
 #[derive(Clone, Debug)]
 pub(super) struct Gen {
@@ -61,16 +56,6 @@ fn time() -> impl Strategy<Value = i64> {
         Just(253_402_300_799_999_i64),
         any::<i64>(),
         -100_000_000_000_000..100_000_000_000_000_i64,
-    ]
-}
-
-fn val() -> impl Strategy<Value = Val> {
-    prop_oneof![
-        "(?s).{0,8}".prop_map(Val::Text),
-        any::<i64>().prop_map(Val::Number),
-        ".{0,6}".prop_map(Val::Choice),
-        any::<usize>().prop_map(Val::Link),
-        collection::vec(any::<usize>(), 0..3).prop_map(Val::Links),
     ]
 }
 
@@ -189,17 +174,6 @@ pub(super) fn build(gens: &[Gen]) -> (Vec<Page>, Vec<Snapshot>) {
 
 fn name(key: usize) -> FieldKey {
     FieldKey::new(KEYS[key]).unwrap()
-}
-
-fn value(val: &Val, ids: &[PageId]) -> FieldValue {
-    let pick = |n: &usize| ids[n % ids.len()];
-    match val {
-        Val::Text(text) => FieldValue::Text(text.clone()),
-        Val::Number(number) => FieldValue::Number(*number),
-        Val::Choice(text) => FieldValue::Choice(text.clone()),
-        Val::Link(to) => FieldValue::Link(pick(to)),
-        Val::Links(to) => FieldValue::Links(to.iter().map(pick).collect()),
-    }
 }
 
 fn changes(g: &Gen, ids: &[PageId]) -> FieldChanges {
