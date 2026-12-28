@@ -206,8 +206,14 @@
   white-space: pre-line;
 }
 
-.wa-then__value[data-change] {
+.wa-then__value + .wa-then__value {
+  margin-top: var(--wa-space-1);
+}
+
+.wa-then__when {
+  display: block;
   color: var(--md-sys-color-primary);
+  font: var(--wa-type-body-small);
 }
 
 .wa-as-of__head {

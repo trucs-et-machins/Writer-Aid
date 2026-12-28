@@ -8,6 +8,9 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 
 ### Added
 
+- **Facts that change in the story.** "Blue eyes until the accident": a sheet field's ⋮ menu → "Changes in the story…" says what it becomes and from which scene or date. A dated scene's details list what is true then, and open a sheet as of that scene. If a scene moves, its facts keep their dates, and Continuity tells you. Facts that never change look as before.
+- **Dates on relationships.** A relationship can have a first and a last story day.
+- Version 0.6.1 shows only the first value of such a fact, and restoring a snapshot there does not bring its changes back: update every device. A plain-text backup with such facts cannot be imported by older versions.
 - **Darlings jar.** Cut boldly: a passage of more than 40 words that you delete, cut or paste over is kept on this device for 90 days on which you open the app. Trash → Cuts shows them: read, put back where it was, copy, keep as a note, or delete. Undo, or pasting the text somewhere else, takes it out again. Cuts never sync and are not in the backup, so a cut made on the phone is only on the phone. Settings → Writing turns it off.
 - **Corkboard.** The binder's new Corkboard button shows your scenes as cards under their chapters (on a wide window it replaces the outline). Type a title or synopsis on a card, add scenes without leaving the board, and move cards by dragging, with Alt and the arrow keys, or from their menu. On a touch screen, drag a card by its handle.
 - **Split and merge scenes.** In a page's menu: "Split at the cursor" (Ctrl+Shift+Enter) makes a new scene of the text after it, and "Merge with the next" joins two scenes. Marks, setups, payoffs, pins, relationships and links follow the text. Undo is offered, and the text before is kept in the scene's snapshots.

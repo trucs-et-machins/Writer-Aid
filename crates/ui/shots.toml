@@ -3264,3 +3264,54 @@ name = "facts-interview-dark-desktop"
 route = "/page/demo:iris/interview?step=6"
 theme = "dark"
 viewport = "desktop"
+
+# `/page/<sheet>?as-of=<scene>` shows the sheet as of that scene (`demo:<key>` works for both);
+# a dated scene lists what is true then in its details.
+
+[[shot]]
+name = "facts-then-light-desktop"
+route = "/page/demo:s_pane?details"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "facts-then-light-phone"
+route = "/page/demo:s_pane?details"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "facts-then-dark-desktop"
+route = "/page/demo:s_pane?details"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "facts-then-dark-phone"
+route = "/page/demo:s_pane?details"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "facts-asof-light-desktop"
+route = "/page/demo:iris?as-of=demo:s_pane"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "facts-asof-light-phone"
+route = "/page/demo:iris?as-of=demo:s_pane"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "facts-asof-dark-desktop"
+route = "/page/demo:iris?as-of=demo:s_pane"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "facts-asof-dark-phone"
+route = "/page/demo:iris?as-of=demo:s_pane"
+theme = "dark"
+viewport = "phone"

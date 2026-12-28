@@ -1,22 +1,21 @@
 //! What is true in a scene, as lines (ADR 0038): each fact with the changes on the scene's
 //! days beside it, and the dated relationships. Used beside a scene and by a sheet seen from one.
 
-use leptos::prelude::{
-    ClassAttribute, CollectView, CustomAttribute, ElementChild, IntoView, component, view,
-};
+use leptos::prelude::{ClassAttribute, CollectView, ElementChild, IntoView, component, view};
 use wa_api::{FactThen, RelationThen};
 
 use super::super::text::shown_title;
 use super::changes::NOTHING;
 
-/// The lines of one fact: what held when the scene's days began, then each change on them.
-pub fn fact_lines(fact: &FactThen) -> Vec<String> {
+/// The values of one fact: what held when the scene's days began, then each change on them
+/// with its date.
+pub fn values(fact: &FactThen) -> Vec<(String, Option<String>)> {
     let words = |value: &Option<String>| value.clone().unwrap_or_else(|| NOTHING.to_owned());
     let changes = fact
         .during
         .iter()
-        .map(|change| format!("{} from {}", words(&change.value), change.when));
-    core::iter::once(words(&fact.before))
+        .map(|change| (words(&change.value), Some(format!("from {}", change.when))));
+    core::iter::once((words(&fact.before), None))
         .chain(changes)
         .collect()
 }
@@ -41,10 +40,11 @@ pub fn ThenLines(
     relations: Vec<RelationThen>,
 ) -> impl IntoView {
     let facts = facts.into_iter().map(|fact| {
-        let lines = fact_lines(&fact).into_iter().enumerate();
-        let values = lines
-            .map(|(at, line)| {
-                view! { <dd class="wa-then__value" data-change=(at > 0).then_some("")>{line}</dd> }
+        let values = values(&fact)
+            .into_iter()
+            .map(|(value, when)| {
+                let when = when.map(|when| view! { <span class="wa-then__when">{when}</span> });
+                view! { <dd class="wa-then__value">{value}{when}</dd> }
             })
             .collect_view();
         view! { <div class="wa-then__row"><dt class="wa-then__label">{fact.label}</dt>{values}</div> }
@@ -66,7 +66,7 @@ mod tests {
     use wa_api::{ChangeThen, FactThen, RelationThen};
     use wa_domain::{FieldKey, PageId, RelationId};
 
-    use super::{fact_lines, relation_line};
+    use super::{relation_line, values};
 
     #[test]
     fn a_change_on_the_scenes_day_stands_beside_the_value_before_it() {
@@ -79,12 +79,14 @@ mod tests {
                 value: Some("grey".to_owned()),
             }],
         };
-        assert_eq!(fact_lines(&fact), ["blue", "grey from 14 Thaw · evening"]);
+        let read = |value: &str, when: Option<&str>| (value.to_owned(), when.map(str::to_owned));
+        let evening = Some("from 14 Thaw · evening");
+        assert_eq!(values(&fact), [read("blue", None), read("grey", evening)]);
         fact.before = None;
         fact.during[0].value = None;
         assert_eq!(
-            fact_lines(&fact),
-            ["nothing known", "nothing known from 14 Thaw · evening"]
+            values(&fact),
+            [read("nothing known", None), read("nothing known", evening)]
         );
     }
 

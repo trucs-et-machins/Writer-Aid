@@ -12,6 +12,7 @@ use wa_api::{GetSheetAsOf, SheetAsOf};
 use wa_domain::PageId;
 
 use super::super::changes;
+use super::super::page_id;
 use super::super::session::PageState;
 use super::super::text::shown_title;
 use super::then::ThenLines;
@@ -30,7 +31,7 @@ pub fn href(page: PageId, scene: PageId) -> String {
 /// The scene a query string asks for.
 pub fn scene_of(search: &str) -> Option<PageId> {
     let (_key, id) = crate::start::pairs(search).find(|(key, _value)| *key == KEY)?;
-    PageId::parse(id).ok()
+    page_id(id)
 }
 
 /// The scene the address on screen asks for.

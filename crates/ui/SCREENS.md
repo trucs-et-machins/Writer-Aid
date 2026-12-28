@@ -64,11 +64,11 @@ page shows how the pieces fit.
 - Ignored harvester names live in memory (`names::ignore`); `SessionGuard` forgets them on lock.
 - `details/relations/`: the Relationships section (both ways: "Iris — sister of" on Maren's
   page), its dialog (`editor.rs`, the sheet's `Picker` finds the other page) and the pure
-  form (`form.rs`: direction kept, ready-made pairs).
+  form (`form.rs`: direction kept, ready-made pairs; `days.rs`: first and last story day).
 - Facts that change (ADR 0038): each sheet field (`sheet/fact.rs`) has a ⋮ and a line per change; both open `sheet/history.rs` (list in `rows`, form in `form`, a scene or a date in `since`, pure `draft`). Words and the path "blue → grey": pure `sheet/changes.rs`; actions: `changes/act.rs`, always on the sheet as it is at Save. `place.rs` says where an input writes: the sheet or a form. `/page/<id>?facts=<field key>` opens a history (table cells link there); demo `&change=add\|start\|n` its form. Views without a scene show the path (`wiki/text.rs` `fact`).
 - Details: `details/when.rs` (+ `when/moment.rs`; `when/field.rs` `MomentField` edits any signal) picks a story date through the calendar
   (day, month, year selects, or a day number; time of day with suggestions);
-  `details/lens.rs` shows the scenes before and after it and ages of linked characters.
+  `details/lens.rs` shows the scenes before and after it, ages of linked characters, and "True then" (`sheet/then.rs`), whose names open `/page/<id>?as-of=<scene>`: the sheet as of the scene, read-only (`sheet/as_of.rs`).
 - Wide windows show the details in the inspector (`InspectorPane`), whose top bar folds it to
   a strip (`layout/fold.rs`, Ctrl/Cmd+Shift+D); phones keep the bottom sheet.
 - Interview mode reuses `PageState` and the sheet's fields (`sheet/field.rs`, `links.rs`):
