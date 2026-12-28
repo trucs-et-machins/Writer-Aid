@@ -177,3 +177,35 @@ fn versions_that_say_the_same_share_their_content_whatever_they_are_built_on() {
     assert_eq!(content(&first), content(&plain("same")), "or none");
     assert_ne!(content(&first), content(&other), "another text");
 }
+
+#[test]
+fn only_the_very_same_record_gets_its_old_stamp_back() {
+    let second = built("two", Some(&built("one", None)));
+    let lineage = Lineage::of(&second);
+    let mut same = plain("two");
+    assert!(lineage.restore(&mut same).unwrap(), "says the same");
+    assert_eq!(same, second, "the same version again, not a new one");
+    let mut edited = plain("two, edited");
+    assert!(!lineage.restore(&mut edited).unwrap(), "says something new");
+    assert_eq!(edited, plain("two, edited"), "left without a stamp");
+    let mut unproven = plain("two");
+    let without = Lineage::of(&unproven);
+    assert!(!without.restore(&mut unproven).unwrap(), "had no stamp");
+    assert_eq!(unproven, plain("two"), "and gets none");
+}
+
+#[test]
+fn a_stamp_of_a_thousand_dots_is_read_and_a_longer_one_proves_nothing() {
+    let first = built("one", None);
+    let own = first[KEY]["dots"][0].clone();
+    for (count, relation) in [
+        (1000, Relation::TheirsBuildsOnOurs),
+        (1001, Relation::Unproven),
+    ] {
+        let mut later = built("two", Some(&first));
+        let mut dots: Vec<Value> = (1..count).map(|n| json!([format!("c{n}"), 1])).collect();
+        dots.insert(0, own.clone());
+        later[KEY]["dots"] = json!(dots);
+        assert_eq!(compare(&first, &later), relation, "{count} dots");
+    }
+}

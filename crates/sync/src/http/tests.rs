@@ -34,10 +34,12 @@ fn posts_headers_and_body_and_returns_any_status() {
         "header"
     );
     assert_eq!(response.body, b"pong", "body read");
+    let shown = format!("{response:?}");
     assert!(
-        !format!("{response:?}").contains("pong"),
-        "debug hides the body"
+        shown.contains("409") && shown.contains("body_len: 4"),
+        "{shown}"
     );
+    assert!(!shown.contains("pong"), "debug hides the body");
     let request = server.join().unwrap();
     assert!(request.contains("x-arg: 1"), "custom header sent");
     assert!(

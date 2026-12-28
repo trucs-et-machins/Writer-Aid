@@ -78,10 +78,9 @@ fn refreshes_an_expired_token_once() {
         matches!(remote.list(), Err(SyncError::Auth)),
         "revoked refresh token is auth"
     );
-    assert!(
-        !format!("{remote:?}").contains("access-"),
-        "debug hides tokens"
-    );
+    let shown = format!("{remote:?}");
+    assert!(shown.contains("has_access_token: true"), "{shown}");
+    assert!(!shown.contains("access-"), "debug hides tokens");
 }
 
 #[test]
