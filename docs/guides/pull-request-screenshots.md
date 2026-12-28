@@ -10,6 +10,13 @@ judged without building the app.
 - **No visible change:** write "No visible change" instead.
 - **Cannot be shown** (a system dialog, dragging, a real phone): say so, and how to try it.
 
+## Agents: show them in the conversation first
+
+Before asking about a pull request, look at the pictures yourself, then send them to the writer in
+the conversation (in Claude Code: `SendUserFile`, shown inline): each new or changed screen, phone
+and desktop, light and dark, before and after, with a short caption. Put phone pictures side by
+side at one scale, so there are few files.
+
 ## Take them
 
 `cargo xtask shots --only board` takes the shots whose name starts with `board` (names in
@@ -35,7 +42,13 @@ git push origin pr-shots && git rev-parse HEAD
 If the push is refused because someone else pushed first: `git pull --rebase origin pr-shots`,
 then push again and take the new commit id.
 
-Link each picture by that **commit id**, not the branch name, so a later push cannot change it:
+Use that **commit id** in links, not the branch name, so a later push cannot change the pictures.
+
+**From a Claude cloud session**, link the folder; embedded pictures come out as text there, on
+purpose, so do not work around it:
+`https://github.com/trucs-et-machins/Writer-Aid/tree/COMMIT/corkboard`
+
+**Writing on GitHub yourself**, embed them:
 
 ```html
 <img width="720" alt="Corkboard, desktop, dark"

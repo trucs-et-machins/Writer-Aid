@@ -5,6 +5,7 @@
 ## Screenshots
 
 <!-- UI change: each changed screen, phone + desktop, before and after. Demo book only, never a real vault.
+Agents: show them in the conversation first, and link their folder here.
 How: docs/guides/pull-request-screenshots.md. Otherwise write "No visible change". -->
 
 ## Definition of done
