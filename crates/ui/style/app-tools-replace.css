@@ -69,6 +69,12 @@
 
 .wa-replace__left a { color: inherit; }
 
+.wa-replace__all {
+  padding-inline: var(--wa-space-4);
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--wa-type-label-large);
+}
+
 .wa-replace__pages { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--wa-space-3); }
 
 .wa-replace__page {

@@ -1,7 +1,7 @@
 //! Replacing what is ticked, and taking it back: what waits to be saved is saved first, or
 //! nothing happens, and nothing can be typed meanwhile.
 
-use leptos::prelude::{Callback, GetValue, Set, SetValue, WithUntracked};
+use leptos::prelude::{Callback, GetValue, SetValue, WithUntracked};
 use leptos::task::spawn_local;
 use wa_api::{ApiError, ReplaceTicked, UndoReplace};
 
@@ -46,7 +46,7 @@ pub fn run(app: AppState, state: Replacing) {
                         let toast = app.toasts.undoable(replaced(&done), "Undo", again);
                         let _left = state.toast.try_set_value(Some(toast));
                     }
-                    let _left = state.done.try_set(Some(Done::Replaced(done)));
+                    state.tell(Done::Replaced(done));
                     changed(app);
                 },
                 Err(error) => app.toasts.error(&error),
@@ -71,7 +71,7 @@ pub fn undo(app: AppState, name: u64, state: Replacing) {
                         line.push(' ');
                         line.push_str(&super::text::left(done.left.len(), true));
                     }
-                    let _left = state.done.try_set(Some(Done::Undone(done)));
+                    state.tell(Done::Undone(done));
                     if let Some(toast) = state.toast.try_get_value().flatten() {
                         app.toasts.dismiss(toast);
                     }

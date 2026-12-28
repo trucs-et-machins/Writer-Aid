@@ -15,7 +15,8 @@ pub mod ticks;
 use leptos::either::EitherOf4;
 use leptos::prelude::{
     AddAnyAttr, ClassAttribute, CollectView, Effect, ElementChild, Get, GetUntracked, IntoView,
-    RwSignal, Set, Show, With, component, view,
+    OnAttribute, PropAttribute, RwSignal, Set, Show, StoredValue, Update, With, WithValue,
+    component, event_target_checked, view,
 };
 use leptos_router::hooks::use_location;
 use wa_api::ReplaceList;
@@ -92,13 +93,33 @@ fn Places(state: Replacing, list: ReplaceList) -> impl IntoView {
     let total: usize = list.pages.iter().map(|page| page.spots.len()).sum();
     let pages = list.pages.clone();
     let count = summary(total, pages.len(), list.more);
+    let all = StoredValue::new(list.pages.clone());
+    let ticked = move || {
+        state
+            .flipped
+            .with(|flipped| all.with_value(|all| ticks::count(all, flipped).0))
+    };
+    let turn = move |on: bool| {
+        state
+            .flipped
+            .update(|flipped| all.with_value(|all| ticks::set_all(all, flipped, on)));
+    };
     let wrong = {
         let pages = pages.clone();
         move || wrong_line(state.flipped.with(|flipped| ticks::hinted(&pages, flipped)))
     };
     view! {
         <Notes list=list />
-        <p class="wa-find__count">{count}</p>
+        <label class="wa-check wa-replace__all">
+            <input
+                type="checkbox"
+                class="wa-check__box"
+                prop:checked=move || ticked() == total
+                prop:indeterminate=move || (1..total).contains(&ticked())
+                on:change=move |event| turn(event_target_checked(&event))
+            />
+            {count}
+        </label>
         {move || wrong().map(|line| view! { <p class="wa-replace__note">{line}</p> })}
         <div class="wa-replace__pages">
             {pages

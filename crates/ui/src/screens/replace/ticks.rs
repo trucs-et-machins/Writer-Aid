@@ -63,6 +63,21 @@ pub fn set_page(page: &ReplacePage, flipped: &mut BTreeSet<Key>, on: bool) {
     }
 }
 
+/// Ticks or unticks every place of the list.
+pub fn set_all(pages: &[ReplacePage], flipped: &mut BTreeSet<Key>, on: bool) {
+    for page in pages {
+        set_page(page, flipped, on);
+    }
+}
+
+/// What is turned on a list made right after a replacement: nothing is ticked, so a second
+/// press never replaces inside the new words.
+pub fn rested(pages: &[ReplacePage]) -> BTreeSet<Key> {
+    let mut flipped = BTreeSet::new();
+    set_all(pages, &mut flipped, false);
+    flipped
+}
+
 /// Ticks or unticks one place.
 pub fn set(page: &ReplacePage, spot: &ReplaceSpot, flipped: &mut BTreeSet<Key>, on: bool) {
     let key = key(page, spot);
@@ -98,7 +113,7 @@ mod tests {
     use wa_api::{Excerpt, PageSummary, ReplacePage, ReplaceSpot, SpotAt, SpotDoubt, SpotPlace};
     use wa_domain::{KindKey, PageId, Timestamp};
 
-    use super::{carried, count, is_ticked, on_page, set, set_page, ticked};
+    use super::{carried, count, is_ticked, on_page, rested, set, set_all, set_page, ticked};
 
     fn spot(offset: u32, doubt: Option<SpotDoubt>) -> ReplaceSpot {
         ReplaceSpot {
@@ -149,6 +164,19 @@ mod tests {
         set(&pages[0], &pages[0].spots[1], &mut flipped, false);
         set_page(&pages[1], &mut flipped, true);
         assert_eq!(count(&pages, &flipped), (5, 2), "every place of the second");
+    }
+
+    #[test]
+    fn nothing_is_ticked_after_a_replacement() {
+        let pages = [page(1, "a"), page(2, "a")];
+        let mut flipped = rested(&pages);
+        assert_eq!(
+            count(&pages, &flipped),
+            (0, 0),
+            "a second press does nothing"
+        );
+        set_all(&pages, &mut flipped, true);
+        assert_eq!(count(&pages, &flipped), (6, 2), "one tick for all");
     }
 
     #[test]

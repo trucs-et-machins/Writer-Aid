@@ -53,12 +53,12 @@ pub struct Toasts {
 impl Toasts {
     /// Shows `text`.
     pub fn show(self, text: impl Into<String>) {
-        let _id: u64 = self.push(text.into(), None);
+        let _id = self.push(text.into(), None);
     }
 
     /// Shows `text` with a button, such as "Moved to trash" with Undo.
     pub fn with_action(self, text: impl Into<String>, label: &'static str, run: Callback<()>) {
-        let _id: u64 = self.undoable(text, label, run);
+        let _id = self.undoable(text, label, run);
     }
 
     /// [`Toasts::with_action`] answering its id, to take it away once the button is out of date.

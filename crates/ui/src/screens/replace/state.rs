@@ -4,7 +4,7 @@ use core::time::Duration;
 use std::collections::BTreeSet;
 
 use leptos::prelude::{
-    Effect, Get, GetUntracked, Memo, RwSignal, Set, SetValue, StoredValue, TimeoutHandle,
+    Effect, Get, GetUntracked, GetValue, Memo, RwSignal, Set, SetValue, StoredValue, TimeoutHandle,
     UpdateValue, With, WithUntracked, set_timeout_with_handle,
 };
 use leptos::task::spawn_local;
@@ -12,7 +12,7 @@ use wa_api::{FindToReplace, ReplaceList, ReplaceWhat};
 use wa_domain::{Match, PageId, usable};
 
 use super::done::Done;
-use super::ticks::{Key, carried};
+use super::ticks::{Key, carried, rested};
 use crate::screens::page::{page_id, saver};
 use crate::screens::search::kit::{param, raw_param};
 use crate::screens::trash::{follow, is_latest, next};
@@ -49,6 +49,8 @@ pub struct Replacing {
     pub flipped: RwSignal<BTreeSet<Key>>,
     /// What the last replacement did.
     pub done: RwSignal<Option<Done>>,
+    /// Whether the words on the form were replaced just now: the next list starts unticked.
+    pub rests: StoredValue<bool>,
     /// The message about it, taken away once undone.
     pub toast: StoredValue<Option<u64>>,
     /// Requests on their way.
@@ -79,6 +81,7 @@ impl Replacing {
             shown: RwSignal::new(None),
             flipped: RwSignal::new(BTreeSet::new()),
             done: RwSignal::new(None),
+            rests: StoredValue::new(false),
             toast: StoredValue::new(None),
             asked: Asked {
                 latest: StoredValue::new(0),
@@ -175,7 +178,14 @@ impl Replacing {
                 (&old.find, old.how) == (&new.what.find, new.what.how)
             })
         });
-        let kept = if same_places {
+        let same = self
+            .shown
+            .with_untracked(|old| old.as_ref().is_some_and(|old| old.what == new.what));
+        let rests = self.rests.get_value();
+        self.rests.set_value(false);
+        let kept = if rests && same {
+            rested(&new.list.pages)
+        } else if same_places && !rests {
             self.flipped
                 .with_untracked(|old| carried(old, &new.list.pages))
         } else {
@@ -186,6 +196,18 @@ impl Replacing {
         }
         if self.shown.with_untracked(|old| old.as_ref() != Some(&new)) {
             self.shown.set(Some(new));
+        }
+    }
+    /// Takes in what happened: after a replacement the next list starts unticked, after an
+    /// undo as at first. Does nothing once the screen is gone.
+    pub fn tell(self, done: Done) {
+        let replaced = matches!(done, Done::Replaced(_));
+        if self.done.try_set(Some(done)).is_some() {
+            return;
+        }
+        self.rests.set_value(replaced);
+        if !replaced {
+            self.flipped.set(BTreeSet::new());
         }
     }
 }

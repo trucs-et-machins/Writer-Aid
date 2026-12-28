@@ -33,12 +33,11 @@ pub(crate) struct State {
     pub(crate) relations: BTreeMap<RelationId, Relation>,
     /// Live pins with their indexes; removed ones are not kept.
     pub(crate) pins: HeldPins,
-    /// What the app knows of each picture: state and size.
+    /// State and size of each picture.
     pub(crate) pictures: Pictures,
     pub(crate) me: DeviceId,
     pub(crate) device_name: String,
-    /// The writer's UTC offset, fixed by the first `stats.week` after unlock (the desk
-    /// sends it at once); word counts use UTC before that.
+    /// The writer's UTC offset, fixed by the first `stats.week` after unlock; UTC before that.
     pub(crate) utc_offset: Option<i32>,
     /// Conflict copies made by saves, until the app asks for them.
     pub(crate) copies: Vec<PageId>,
@@ -50,9 +49,8 @@ pub(crate) struct State {
     pub(crate) vault: Option<(wa_domain::VaultId, bool)>,
     /// Files changed in the old folder since the re-key, as the app last counted them.
     pub(crate) old_waiting: Option<u32>,
-    /// How to take back the last split or merge.
+    /// How to take back the last split or merge, and the last replacement.
     pub(crate) scene_undo: SceneUndo,
-    /// How to take back the last replacement.
     pub(crate) replace_undo: ReplaceUndo,
     /// The darlings jar of this device (ADR 0037).
     pub(crate) jar: Jar,
@@ -231,7 +229,7 @@ pub(crate) fn blank_meta(kind: KindKey, title: String, now: Timestamp) -> PageMe
     }
 }
 
-/// An [`ApiError::Invalid`] with a fixed message (never the writer's text).
+/// An [`ApiError::Invalid`] with fixed words.
 pub(crate) fn invalid(reason: &str) -> ApiError {
     ApiError::Invalid(reason.to_owned())
 }
