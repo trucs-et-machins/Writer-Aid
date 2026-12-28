@@ -13,6 +13,7 @@ use wa_domain::{
 use wa_search::{Index, SearchDoc};
 
 use self::derived::Derived;
+use crate::calls::replace::ReplaceUndo;
 use crate::calls::scenes::SceneUndo;
 use crate::cuts::Jar;
 use crate::loaded::Loaded;
@@ -51,6 +52,8 @@ pub(crate) struct State {
     pub(crate) old_waiting: Option<u32>,
     /// How to take back the last split or merge.
     pub(crate) scene_undo: SceneUndo,
+    /// How to take back the last replacement.
+    pub(crate) replace_undo: ReplaceUndo,
     /// The darlings jar of this device (ADR 0037).
     pub(crate) jar: Jar,
 }
@@ -83,6 +86,7 @@ impl State {
             vault: None,
             old_waiting: None,
             scene_undo: SceneUndo::default(),
+            replace_undo: ReplaceUndo::default(),
             jar: Jar::default(),
         };
         for page in loaded.pages {

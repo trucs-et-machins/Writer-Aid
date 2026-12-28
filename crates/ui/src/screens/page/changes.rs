@@ -12,6 +12,7 @@ thread_local! {
     static SNAPSHOTS: ArcRwSignal<u64> = ArcRwSignal::new(0);
     static RELATIONS: ArcRwSignal<u64> = ArcRwSignal::new(0);
     static BUSY: ArcRwSignal<bool> = ArcRwSignal::new(false);
+    static REFRESH: ArcRwSignal<u64> = ArcRwSignal::new(0);
     static SHOW: ArcRwSignal<Option<Show>> = ArcRwSignal::new(None);
     static STATUS: ArcRwSignal<Option<(PageId, Status)>> = ArcRwSignal::new(None);
 }
@@ -74,7 +75,7 @@ pub fn take_status() -> Option<(PageId, Status)> {
     })
 }
 
-/// Says whether a split or merge is on its way: nothing can be typed meanwhile.
+/// Says whether a split, a merge or a replacement is on its way: nothing can be typed meanwhile.
 pub fn set_busy(busy: bool) {
     BUSY.with(|shown| shown.set(busy));
 }
@@ -93,6 +94,17 @@ pub fn is_busy() -> bool {
 /// on screen is looked up again: its links may have changed.
 pub fn ask_show(show: Show) {
     SHOW.with(|asked| asked.set(Some(show)));
+}
+
+/// Asks the page screen, if there is one, to look its page up again: something changed the
+/// text behind the editor.
+pub fn ask_refresh() {
+    REFRESH.with(|count| count.update(|count| *count = count.wrapping_add(1)));
+}
+
+/// How often that was asked (tracked).
+pub fn track_refresh() -> u64 {
+    REFRESH.with(Get::get)
 }
 
 /// The newest of these requests, taken (tracked).

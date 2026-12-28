@@ -12,6 +12,23 @@ use crate::tree;
 
 /// `root` and the manuscript pages under it in binder order, or the whole manuscript.
 pub(crate) fn pages(state: &State, root: Option<PageId>) -> Result<Vec<ReadPage>, ApiError> {
+    ids(state, root)?
+        .into_iter()
+        .map(|id| {
+            let page = state.page(id)?;
+            Ok(ReadPage {
+                id,
+                title: page.meta.title.clone(),
+                kind: page.meta.kind.clone(),
+                body: page.body.clone(),
+                marks: spans(state, id)?,
+            })
+        })
+        .collect()
+}
+
+/// The ids of [`pages`]; a page outside the manuscript stands alone.
+pub(crate) fn ids(state: &State, root: Option<PageId>) -> Result<Vec<PageId>, ApiError> {
     let binder = tree::binder(state);
     let mut ids = Vec::new();
     match root {
@@ -24,18 +41,7 @@ pub(crate) fn pages(state: &State, root: Option<PageId>) -> Result<Vec<ReadPage>
             }
         },
     }
-    ids.into_iter()
-        .map(|id| {
-            let page = state.page(id)?;
-            Ok(ReadPage {
-                id,
-                title: page.meta.title.clone(),
-                kind: page.meta.kind.clone(),
-                body: page.body.clone(),
-                marks: spans(state, id)?,
-            })
-        })
-        .collect()
+    Ok(ids)
 }
 
 fn find(nodes: &[TreeNode], id: PageId) -> Option<&TreeNode> {

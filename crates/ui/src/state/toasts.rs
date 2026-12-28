@@ -53,12 +53,17 @@ pub struct Toasts {
 impl Toasts {
     /// Shows `text`.
     pub fn show(self, text: impl Into<String>) {
-        self.push(text.into(), None);
+        let _id: u64 = self.push(text.into(), None);
     }
 
     /// Shows `text` with a button, such as "Moved to trash" with Undo.
     pub fn with_action(self, text: impl Into<String>, label: &'static str, run: Callback<()>) {
-        self.push(text.into(), Some(ToastAction { label, run }));
+        let _id: u64 = self.undoable(text, label, run);
+    }
+
+    /// [`Toasts::with_action`] answering its id, to take it away once the button is out of date.
+    pub fn undoable(self, text: impl Into<String>, label: &'static str, run: Callback<()>) -> u64 {
+        self.push(text.into(), Some(ToastAction { label, run }))
     }
 
     /// Shows what went wrong, in plain words.
@@ -76,13 +81,14 @@ impl Toasts {
         self.list.with(|list| list.last().cloned())
     }
 
-    fn push(self, text: String, action: Option<ToastAction>) {
+    fn push(self, text: String, action: Option<ToastAction>) -> u64 {
         let id = self.next.get_value();
         self.next.set_value(id.wrapping_add(1));
         let time = stay(&text, action.is_some());
         self.list
             .update(|list| list.push(Toast { id, text, action }));
         set_timeout(move || self.dismiss(id), time);
+        id
     }
 }
 

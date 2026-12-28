@@ -11,7 +11,7 @@ use crate::ctx::Ctx;
 use crate::state::fresh;
 
 /// One file written.
-pub(super) enum Change {
+pub(in crate::calls) enum Change {
     /// A page, new or changed.
     Page(Box<PageChange>),
     /// A mark that moved to another page or got a new anchor: before and after.
@@ -23,10 +23,10 @@ pub(super) enum Change {
 }
 
 /// A page written: what it held, and what it holds now.
-pub(super) struct PageChange {
+pub(in crate::calls) struct PageChange {
     /// `None` for a new page.
     pub(super) before: Option<Page>,
-    pub(super) after: Page,
+    pub(in crate::calls) after: Page,
     /// The undo needs it as it was left; another page that changed since is left alone.
     pub(super) needed: bool,
 }
@@ -41,15 +41,28 @@ pub(crate) struct SceneUndo {
     pub(super) attached: BTreeSet<[u8; 16]>,
 }
 
-/// Writes the changes of one split or merge and notes each.
-pub(super) struct Work<'a, 'b> {
-    pub(super) cx: &'a mut Ctx<'b>,
+/// Writes the changes of one split, merge or replacement and notes each.
+pub(in crate::calls) struct Work<'a, 'b> {
+    pub(in crate::calls) cx: &'a mut Ctx<'b>,
     done: Vec<Change>,
 }
 
-impl Work<'_, '_> {
+impl<'a, 'b> Work<'a, 'b> {
+    /// Nothing written yet.
+    pub(in crate::calls) const fn new(cx: &'a mut Ctx<'b>) -> Self {
+        Self {
+            cx,
+            done: Vec::new(),
+        }
+    }
+
+    /// What was written, in order.
+    pub(in crate::calls) fn done(self) -> Vec<Change> {
+        self.done
+    }
+
     /// Saves a new or changed page.
-    pub(super) fn page(&mut self, mut after: Page, needed: bool) -> Result<(), ApiError> {
+    pub(in crate::calls) fn page(&mut self, mut after: Page, needed: bool) -> Result<(), ApiError> {
         let before = self.cx.state.pages.get(&after.id).cloned();
         after.meta.updated = self.cx.now;
         self.cx.put_page(after.clone())?;
@@ -99,10 +112,7 @@ pub(super) fn run<T>(
     steps: impl FnOnce(&mut Work<'_, '_>) -> Result<T, ApiError>,
 ) -> Result<(T, u64), ApiError> {
     let name = random_name()?;
-    let mut work = Work {
-        cx,
-        done: Vec::new(),
-    };
+    let mut work = Work::new(cx);
     let outcome = steps(&mut work);
     let done = work.done;
     match outcome {
@@ -122,7 +132,7 @@ pub(super) fn run<T>(
 }
 
 /// A random name small enough for any JSON reader.
-fn random_name() -> Result<u64, ApiError> {
+pub(in crate::calls) fn random_name() -> Result<u64, ApiError> {
     let id: PageId = fresh()?;
     let bits = id.as_bytes().iter().take(6);
     Ok(bits.fold(0, |name, byte| (name << 8_u32) | u64::from(*byte)))

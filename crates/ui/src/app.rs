@@ -31,6 +31,7 @@ use crate::screens::marks::MarksScreen;
 use crate::screens::page::{PageScreen, saver};
 use crate::screens::read::ReadScreen;
 use crate::screens::relations::RelationsScreen;
+use crate::screens::replace::ReplaceScreen;
 use crate::screens::search::Search;
 use crate::screens::settings::SettingsScreen;
 use crate::screens::settings::licenses::LicensesScreen;
@@ -54,7 +55,6 @@ pub fn App() -> impl IntoView {
     let app = AppState::new(start::theme(&start::search()));
     provide_context(app);
     let _dictionary = use_dictionary();
-    theme::follow(app);
     let on_back = BackHook::default();
     provide_context(on_back);
     platform::start(app, on_back);
@@ -79,6 +79,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("graph") view=GraphScreen />
                     <Route path=path!("map/:id") view=MapScreen />
                     <Route path=path!("search") view=Search />
+                    <Route path=path!("replace") view=ReplaceScreen />
                     <Route path=path!("inbox") view=Inbox />
                     <Route path=path!("trash") view=TrashScreen />
                     <Route path=path!("trash/cuts") view=CutsScreen />
@@ -106,6 +107,7 @@ pub fn App() -> impl IntoView {
 /// Asks for the session and the settings, provides the linking, the writing sprint, the held
 /// count and the sealed counts, and keeps those in step with the session (ADR 0030, 0024).
 fn provide_shared_state(app: AppState) {
+    theme::follow(app);
     provide_context(Linking::default());
     app.refresh_session();
     app.load_settings();
