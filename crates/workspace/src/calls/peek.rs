@@ -4,6 +4,8 @@ use wa_api::{ApiError, PagePeek};
 use wa_domain::{FieldValue, Page, PageId};
 
 use crate::backlinks;
+use crate::calls::facts;
+use crate::calls::story::calendar;
 use crate::state::State;
 use crate::text::{head, replace_links};
 
@@ -17,7 +19,7 @@ const MAX: usize = 220;
 /// The peek card of page `id`, trashed or not; `NotFound` when there is no such page.
 pub(crate) fn peek(state: &State, id: PageId) -> Result<PagePeek, ApiError> {
     let page = state.page(id)?;
-    let summary = summary(page);
+    let summary = summary(state, page);
     let excerpt = if summary.is_empty() {
         excerpt(state, &page.body)
     } else {
@@ -33,21 +35,23 @@ pub(crate) fn peek(state: &State, id: PageId) -> Result<PagePeek, ApiError> {
     })
 }
 
-/// The synopsis, else the first non-empty summary field.
-pub(crate) fn summary(page: &Page) -> String {
+/// The synopsis, else the first non-empty summary field; one that changes in the story with
+/// its whole history.
+pub(crate) fn summary(state: &State, page: &Page) -> String {
     let synopsis = page.meta.synopsis.trim();
     if !synopsis.is_empty() {
         return head(synopsis, MAX);
     }
+    let filled = facts::fields(state, &page.meta);
     SUMMARY_FIELDS
         .iter()
         .find_map(|key| {
-            let (_, value) = page
-                .meta
-                .fields
-                .iter()
-                .find(|(at, _)| at.as_str() == *key)?;
-            let FieldValue::Text(text) = value else {
+            let field = filled.iter().find(|field| field.key.as_str() == *key)?;
+            if !field.changes.is_empty() {
+                let path = facts::path(state, field.start, field.changes, &calendar(state));
+                return Some(head(&path, MAX));
+            }
+            let FieldValue::Text(text) = field.start? else {
                 return None;
             };
             let text = text.trim();

@@ -7,7 +7,7 @@ use wa_api::{PageView, TitleEntry};
 use wa_domain::{FieldValue, LinkTarget, PageId, find_links};
 
 use crate::screens::page::text::kind_name;
-use crate::screens::wiki::text::{plain_lines, shown, snippet};
+use crate::screens::wiki::text::{fact, plain_lines, snippet};
 
 /// How much text the side panel shows, in characters.
 const TEXT: usize = 700;
@@ -45,7 +45,12 @@ pub fn preview(view: &PageView, titles: &[TitleEntry]) -> Preview {
         .iter()
         .flat_map(|spec| &spec.fields)
         .filter_map(|def| {
-            let value = shown(page.meta.fields.get(&def.key)?, titles)?;
+            let value = fact(
+                &def.key,
+                &page.meta.fields,
+                &page.meta.field_changes,
+                titles,
+            )?;
             Some((def.label.clone(), value))
         })
         .collect();
@@ -97,7 +102,10 @@ fn links(view: &PageView, titles: &[TitleEntry]) -> Vec<PageId> {
             LinkTarget::Page(id) => Some(id),
             LinkTarget::Title(title) => by_title(&title),
         });
-    let from_sheet = page.meta.fields.values().flat_map(|value| match value {
+    let later = page.meta.field_changes.values().flatten();
+    let later = later.filter_map(|change| change.value.as_ref());
+    let values = page.meta.fields.values().chain(later);
+    let from_sheet = values.flat_map(|value| match value {
         FieldValue::Link(id) => vec![*id],
         FieldValue::Links(ids) => ids.clone(),
         FieldValue::Text(_) | FieldValue::Number(_) | FieldValue::Choice(_) => Vec::new(),

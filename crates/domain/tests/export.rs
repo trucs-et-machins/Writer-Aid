@@ -45,6 +45,7 @@ mod tests {
             created: NOW,
             updated: NOW,
             trashed: None,
+            field_changes: BTreeMap::new(),
             story_date: None,
             calendar: None,
             map: None,

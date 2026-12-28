@@ -3,8 +3,10 @@
 use std::collections::BTreeMap;
 
 use super::data::{self, PageData};
+use super::facts;
 use super::paths::Place;
 use super::yaml::{json, list, quote, quote_all, scalar, time};
+use crate::calendar::StoryCalendar;
 use crate::ids::PageId;
 use crate::kind::TemplateSpec;
 use crate::links::{LinkTarget, find_links};
@@ -70,7 +72,7 @@ impl<'a> Links<'a> {
     }
 
     /// A link field value: an Obsidian link, else the plain title; `None` for unknown pages.
-    fn value(&self, id: PageId) -> Option<String> {
+    pub(super) fn value(&self, id: PageId) -> Option<String> {
         self.link(id, None)
             .or_else(|| self.title(id).map(str::to_owned))
     }
@@ -80,8 +82,14 @@ impl<'a> Links<'a> {
     }
 }
 
-/// The Markdown file for `page`: front matter (sheet fields in `spec` order), then the body.
-pub(super) fn render(page: &Page, spec: Option<&TemplateSpec>, links: &Links<'_>) -> String {
+/// The Markdown file for `page`: front matter (sheet fields in `spec` order, then what changes
+/// at a date of `calendar`), then the body.
+pub(super) fn render(
+    page: &Page,
+    spec: Option<&TemplateSpec>,
+    links: &Links<'_>,
+    calendar: &StoryCalendar,
+) -> String {
     let meta = &page.meta;
     let mut out = String::from("---\n");
     scalar(&mut out, "title", &quote(&meta.title));
@@ -97,6 +105,8 @@ pub(super) fn render(page: &Page, spec: Option<&TemplateSpec>, links: &Links<'_>
     for (key, value) in sheet(meta, spec) {
         field(&mut out, &key, value, links);
     }
+    let changes = facts::lines(meta, spec, links, calendar);
+    list(&mut out, facts::LIST_KEY, &quote_all(&changes));
     identity(&mut out, page);
     out.push_str("---\n");
     out.push_str(&rewrite(&page.body, links));
@@ -126,16 +136,8 @@ fn identity(out: &mut String, page: &Page) {
 
 /// Sheet fields in template order (unknown keys last), keyed for the front matter.
 fn sheet<'m>(meta: &'m PageMeta, spec: Option<&TemplateSpec>) -> Vec<(String, &'m FieldValue)> {
-    let order: Vec<&FieldKey> = spec.map_or_else(Vec::new, |spec| {
-        spec.fields.iter().map(|field| &field.key).collect()
-    });
     let mut fields: Vec<(&FieldKey, &FieldValue)> = meta.fields.iter().collect();
-    fields.sort_by_key(|(key, _)| {
-        order
-            .iter()
-            .position(|known| known == key)
-            .unwrap_or(order.len())
-    });
+    fields.sort_by_key(|(key, _)| position(spec, key));
     fields
         .into_iter()
         .map(|(key, value)| match key.as_str() {
@@ -145,6 +147,12 @@ fn sheet<'m>(meta: &'m PageMeta, spec: Option<&TemplateSpec>) -> Vec<(String, &'
             plain => (plain.to_owned(), value),
         })
         .collect()
+}
+
+/// Where `key` stands on the sheet; a field the template does not have comes last.
+pub(super) fn position(spec: Option<&TemplateSpec>, key: &FieldKey) -> usize {
+    spec.and_then(|spec| spec.fields.iter().position(|field| &field.key == key))
+        .unwrap_or(usize::MAX)
 }
 
 fn field(out: &mut String, key: &str, value: &FieldValue, links: &Links<'_>) {

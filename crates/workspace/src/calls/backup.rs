@@ -8,11 +8,11 @@ mod place;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use wa_api::saving::CONFLICT_TAG;
 use wa_api::{ApiError, ExportedFiles, ImportFiles, ImportReport};
 use wa_domain::{
-    BackupOptions, EXPORT_FORMAT, ExportScope, FieldValue, MANIFEST_FILE, Page, PageId, ReadBackup,
-    SkippedFile, Snapshot, Timestamp, export_backup_with, read_backup, rebind,
+    BackupOptions, CONFLICT_TAG, EXPORT_FORMAT, ExportScope, FieldValue, MANIFEST_FILE, Page,
+    PageId, ReadBackup, SkippedFile, Snapshot, Timestamp, export_backup_with, is_calendar,
+    is_version, read_backup, rebind,
 };
 
 pub(crate) use check::check;
@@ -78,10 +78,8 @@ pub(crate) fn import(cx: &mut Ctx<'_>, call: &ImportFiles) -> Result<ImportRepor
     drop_dangling(cx.state, &mut pages, &mut snapshots);
     let maps_without_image = check::pictureless(cx.state, &pages);
     let first = place(cx.state, &mut pages, call.parent);
-    let calendars = pages
-        .iter_mut()
-        .filter(|page| super::story::is_calendar(page));
-    for page in calendars.filter(|page| !page.meta.tags.iter().any(|tag| tag == CONFLICT_TAG)) {
+    let calendars = pages.iter_mut().filter(|page| is_calendar(page));
+    for page in calendars.filter(|page| !is_version(page)) {
         page.meta.tags.push(CONFLICT_TAG.to_owned());
     }
     let report = ImportReport {
@@ -156,7 +154,9 @@ fn orphans(read: &mut ReadBackup, ids: &BTreeMap<PageId, PageId>, skipped: &mut 
     });
 }
 
-/// Drops sheet links to pages that are neither imported nor in the vault.
+/// Drops sheet links to pages that are neither imported nor in the vault. A field that changes
+/// at a story date is kept whole, its value before any change too: such a link reads as a
+/// missing page, and only such a scene goes.
 fn drop_dangling(state: &State, pages: &mut [Page], snapshots: &mut [Snapshot]) {
     let known: BTreeSet<PageId> = pages
         .iter()
@@ -166,7 +166,9 @@ fn drop_dangling(state: &State, pages: &mut [Page], snapshots: &mut [Snapshot]) 
     let metas = pages.iter_mut().map(|page| &mut page.meta);
     let metas = metas.chain(snapshots.iter_mut().map(|snapshot| &mut snapshot.meta));
     for meta in metas {
-        meta.fields.retain(|_, value| match value {
+        let changing = &meta.field_changes;
+        meta.fields.retain(|key, value| match value {
+            _ if changing.get(key).is_some_and(|list| !list.is_empty()) => true,
             FieldValue::Link(id) => known.contains(id),
             FieldValue::Links(ids) => {
                 ids.retain(|id| known.contains(id));
@@ -174,6 +176,9 @@ fn drop_dangling(state: &State, pages: &mut [Page], snapshots: &mut [Snapshot]) 
             },
             FieldValue::Text(_) | FieldValue::Number(_) | FieldValue::Choice(_) => true,
         });
+        for change in meta.field_changes.values_mut().flatten() {
+            change.scene = change.scene.filter(|scene| known.contains(scene));
+        }
     }
 }
 

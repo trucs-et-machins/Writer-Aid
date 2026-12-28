@@ -61,6 +61,7 @@ pub(crate) fn restore(cx: &mut Ctx<'_>, id: SnapshotId) -> Result<(), ApiError> 
     page.meta.status = snapshot.meta.status;
     page.meta.synopsis = snapshot.meta.synopsis;
     page.meta.fields = snapshot.meta.fields;
+    page.meta.field_changes = snapshot.meta.field_changes;
     page.meta.updated = cx.now;
     page.body = snapshot.body;
     cx.put_page(page)

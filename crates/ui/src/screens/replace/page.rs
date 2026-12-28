@@ -92,7 +92,9 @@ fn Spots(state: Replacing, page: StoredValue<ReplacePage>) -> impl IntoView {
 fn SpotRow(state: Replacing, page: ReplacePage, spot: ReplaceSpot) -> impl IntoView {
     let href = match spot.at.place {
         SpotPlace::Text => page_at(page.page.id, spot.at.offset),
-        SpotPlace::Title | SpotPlace::Synopsis | SpotPlace::Field(_) => page_href(page.page.id),
+        SpotPlace::Title | SpotPlace::Synopsis | SpotPlace::Field(_) | SpotPlace::Change(..) => {
+            page_href(page.page.id)
+        },
     };
     let tags = [place(&spot), spot.doubt.map(|it| doubt(it).to_owned())]
         .into_iter()

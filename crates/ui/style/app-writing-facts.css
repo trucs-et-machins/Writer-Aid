@@ -1,0 +1,244 @@
+/* Facts that change in the story: the menu and the lines under a sheet field, and the
+   history dialog with its form. Imported by app-writing.css. */
+
+.wa-fact {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: var(--wa-space-1);
+  min-width: 0;
+}
+
+.wa-fact:has(> .wa-sheet-field--wide) {
+  grid-column: 1 / -1;
+}
+
+.wa-fact > .wa-sheet-field > .wa-sheet-field__label {
+  padding-inline-end: var(--wa-space-6);
+}
+
+/* Beside the field's name: small to look at, a whole touch target to hit. */
+.wa-fact__menu {
+  position: absolute;
+  inset: 0 0 auto auto;
+  display: grid;
+  grid-template-rows: 1rem;
+  place-items: center;
+}
+
+.wa-fact__menu .wa-icon-btn {
+  --wa-size-icon: 20px;
+  width: 28px;
+  height: 28px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wa-fact__menu {
+    opacity: 0;
+  }
+
+  .wa-fact:is(:hover, :focus-within) > .wa-fact__menu {
+    opacity: 1;
+  }
+}
+
+.wa-fact__lines {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wa-fact__line {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-2);
+  width: 100%;
+  min-height: var(--wa-size-target);
+  padding: var(--wa-space-1) var(--wa-space-3);
+  border-radius: var(--md-sys-shape-corner-small);
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--wa-type-body-medium);
+  text-align: start;
+}
+
+.wa-fact__line:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
+}
+
+.wa-fact__line > .wa-icon {
+  --wa-size-icon: 18px;
+  flex: none;
+}
+
+.wa-fact__words {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The dialog. */
+.wa-facts,
+.wa-facts > div:not(.wa-dialog__actions) {
+  display: grid;
+  gap: var(--wa-space-2);
+  min-width: 0;
+}
+
+.wa-facts {
+  gap: var(--wa-space-3);
+  --wa-field-bg: var(--md-sys-color-surface-container-high);
+}
+
+.wa-facts > [role="status"]:empty {
+  display: none;
+}
+
+.wa-facts__title {
+  font: var(--wa-type-title-medium);
+  letter-spacing: var(--md-sys-typescale-title-medium-tracking);
+}
+
+.wa-facts__stale {
+  padding: var(--wa-space-3);
+  border-radius: var(--md-sys-shape-corner-small);
+  background: var(--md-sys-color-tertiary-container);
+  color: var(--md-sys-color-on-tertiary-container);
+  font: var(--wa-type-body-medium);
+}
+
+.wa-facts__now {
+  padding-inline-start: var(--wa-space-5);
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--wa-type-body-medium);
+}
+
+.wa-facts__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wa-facts__row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--wa-space-2);
+  padding-block: var(--wa-space-2);
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.wa-facts__text {
+  display: grid;
+  flex: 1;
+  justify-items: start;
+  gap: var(--wa-space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.wa-facts__date {
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--wa-type-label-medium);
+  letter-spacing: var(--md-sys-typescale-label-medium-tracking);
+}
+
+.wa-facts__value {
+  color: var(--md-sys-color-on-surface);
+  font: var(--wa-type-body-large);
+}
+
+.wa-facts__note {
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--wa-type-body-small);
+}
+
+.wa-facts__note:empty {
+  display: none;
+}
+
+.wa-facts__removed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--wa-type-body-medium);
+}
+
+.wa-facts__more {
+  justify-items: start;
+}
+
+.wa-facts select.wa-sheet-field__input {
+  appearance: auto;
+  min-width: 0;
+  field-sizing: fixed;
+}
+
+.wa-facts .wa-picker__list {
+  position: static;
+  margin-top: var(--wa-space-1);
+}
+
+/* What is true in a scene: beside the scene, and the sheet as of it. */
+.wa-then {
+  display: grid;
+  gap: var(--wa-space-2);
+  margin: 0;
+}
+
+.wa-then__row {
+  display: grid;
+  grid-template-columns: minmax(5rem, 30%) minmax(0, 1fr);
+  column-gap: var(--wa-space-3);
+}
+
+.wa-then__label {
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--wa-type-body-medium);
+}
+
+.wa-then__value {
+  grid-column: 2;
+  margin: 0;
+  color: var(--md-sys-color-on-surface);
+  font: var(--wa-type-body-medium);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.wa-then__value + .wa-then__value {
+  margin-top: var(--wa-space-1);
+}
+
+.wa-then__when {
+  display: block;
+  color: var(--md-sys-color-primary);
+  font: var(--wa-type-body-small);
+}
+
+.wa-as-of__head {
+  display: flex;
+  align-items: start;
+  gap: var(--wa-space-3);
+}
+
+.wa-as-of__scene {
+  color: var(--md-sys-color-primary);
+}
+
+.wa-lens__then {
+  display: grid;
+  gap: var(--wa-space-4);
+}
+
+.wa-lens__sheet {
+  display: grid;
+  gap: var(--wa-space-1);
+}
+
+.wa-lens__head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--wa-space-3);
+  font: var(--wa-type-title-small);
+}

@@ -73,7 +73,8 @@ fn load(app: AppState, id: PageId, details: RwSignal<BTreeMap<PageId, Detail>>) 
         };
         let detail = app.titles.with_untracked(|titles| {
             let found = view.template.as_ref().map_or_else(String::new, |spec| {
-                facts(spec, &view.page.meta.fields, titles)
+                let meta = &view.page.meta;
+                facts(spec, &meta.fields, &meta.field_changes, titles)
             });
             Detail {
                 facts: if found.is_empty() {

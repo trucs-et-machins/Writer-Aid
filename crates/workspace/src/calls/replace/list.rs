@@ -13,7 +13,8 @@ use wa_domain::{
 use super::around::Around;
 use super::page::{becomes, offset, parts};
 use super::{finder, is_copy, seen};
-use crate::calls::reading;
+use crate::calls::story::calendar;
+use crate::calls::{facts, reading};
 use crate::state::State;
 use crate::text::{fold, title_key};
 
@@ -156,14 +157,19 @@ fn is_linked(state: &State, title: &str) -> bool {
     links.any(|(_, _, names)| names.contains(&title))
 }
 
-/// The label of the sheet field a place is in.
+/// The label of the sheet field a place is in, with the date for what it becomes then.
 fn label(state: &State, page: &Page, place: &SpotPlace) -> Option<String> {
-    let SpotPlace::Field(key) = place else {
-        return None;
-    };
-    let spec = state.spec(&page.meta.kind);
-    let field = spec.and_then(|spec| spec.fields.iter().find(|field| field.key == *key));
-    Some(field.map_or_else(|| key.to_string(), |field| field.label.clone()))
+    let name = |key| facts::label(state, &page.meta.kind, key);
+    match place {
+        SpotPlace::Field(key) => Some(name(key)),
+        SpotPlace::Change(key, at) => {
+            let changes = page.meta.field_changes.get(key)?;
+            let change = changes.get(usize::try_from(*at).ok()?)?;
+            let when = change.from.name(&calendar(state));
+            Some(format!("{}, from {when}", name(key)))
+        },
+        SpotPlace::Title | SpotPlace::Synopsis | SpotPlace::Text => None,
+    }
 }
 
 const fn doubt(doubt: Doubt) -> SpotDoubt {

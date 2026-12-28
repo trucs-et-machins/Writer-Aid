@@ -183,6 +183,62 @@ ddb80241e36261f7958176c52f31c2c3043e2c039dd3a53af7845317731f7e04  export-2-a/Tem
 0add71eeaabaecc3f0f5d9aa915592dcbe6a698c3b29d3344fd97122483846d4  export-2-a/map/Coast.md
 9e318ff42fe4575a8c4c4a6abc006913e68dee2ace9d597a54b6f44f7d6c80c7  export-2-a/writer-aid-export.json
 b88f6255ba5cf8f9b43b4d071c1b816cbddb03d740058338ccd0fabdaf99655f  export-2-a/writer-aid-pins.json
+a8846d67e07880db920cc10855126996ca53f06234d6b56778f322d404696999  export-3-a/.writer-aid-export
+641fb69604c8226c79e5313a55ff4e621c0b082f0c9538199eba8f63868a6601  export-3-a/Characters/Corvin Ashdown.md
+9012aa17c111a1dbabac6a6333029c6e4286e8eb693cc69ce1d19f1bcaca785e  export-3-a/Characters/Corvin Ashdown.snapshots/01 With facts.md
+df1588652bb41ab375f0aad96dcb8945fcd27581019e9d79a749a482839e76ae  export-3-a/Characters/Iris Vantongeren.md
+8bddd3a4f57e1b2a086c043d5dc22b95736bfa653e8d045a515ea3b97f3bb899  export-3-a/Characters/Maren Oyelaran.md
+5f48dfc4b5f4d351747f83e83d335717058073dde547610cd9067ffb2772835d  export-3-a/Characters/Thessaly Brandt.md
+ea55d9f1f488e834d5d2fa9019b77f73d8ac47aab4c184c212c717412619ce66  export-3-a/Inbox/Maren hums when she lies. use it.md
+1df44e6e4cbe099048d1b27aa6d479d299f755ad50aa14ccaac349c632dfd933  export-3-a/Inbox/a glass that remembers rain it hasn't seen yet.md
+876b832fb0ca07255bf64b9e5748fc3907cbfb854b10a8e23264b746455291d5  export-3-a/Inbox/fog as a form of memory loss.md
+f38d1b79c07d4dce9398b5e9dbdaf326f260ea705cca7513f331a2532d7eea52  export-3-a/Lore/Saltglass.md
+8116ed2cc7d19693b63e3aa0498ac8109260614b8650259346e49a19822df98d  export-3-a/Lore/The Great Silt.md
+e4f40d028fd3a8ffe2aa7e1418d501958bfac1f48ba9f06036c0a5a6ffc7dc77  export-3-a/Lore/The Tithe.md
+81051cfe3c8eea0aadc0f314701d670c57335ccf69406d04e1c29ad13c2c058f  export-3-a/Manuscript/01 The Saltglass Archive/01 Part One Low Water/01 Part One Low Water.md
+d6b1a62c9d10378d2b84d32db463c40e7fb0b7b7e714f1a5b7417d31b73dfb43  export-3-a/Manuscript/01 The Saltglass Archive/01 Part One Low Water/01 Part One Low Water.snapshots/01 Before the cut.md
+17885f852fd82f3a953357e817b13d9eae5a93370c1fbdee4854b9e8d14752ac  export-3-a/Manuscript/01 The Saltglass Archive/01 Part One Low Water/01 The Lamp Room/01 Arrival by Tide.md
+edab60ad0be11c70c4a70d940162bad070a2206ecf24ee73b07a9fdb2cea40fe  export-3-a/Manuscript/01 The Saltglass Archive/01 Part One Low Water/01 The Lamp Room/01 The Lamp Room.md
+bdebbd6d2b40b974e51d13f18f06c37f592d026be8cd95df3e90d0fd3624c906  export-3-a/Manuscript/01 The Saltglass Archive/01 Part One Low Water/01 The Lamp Room/02 The TK Lamp.md
+9303e4a269fd103059064ec11ad26167450a7ac9779b1c8bba03f01777528762  export-3-a/Manuscript/01 The Saltglass Archive/01 Part One Low Water/01 The Lamp Room/03 Supper in the Stacks.md
+031516f299d31a17b40d930b441ebd46484de613d84b3c166482af02ec421de8  export-3-a/Manuscript/01 The Saltglass Archive/01 Part One Low Water/02 Cataloguing/01 The Five Rules.md
+7bc4f77fd547b5154b430634b9a66fb9fd1f82957e90cef3fce9f01608f0c910  export-3-a/Manuscript/01 The Saltglass Archive/01 Part One Low Water/02 Cataloguing/02 Cataloguing.md
+8048a0f3891079adf1a7f617016827be190ea6abec74769d936d8b79a25fa292  export-3-a/Manuscript/01 The Saltglass Archive/01 Part One Low Water/02 Cataloguing/02 The Wrong Morning.md
+3cf76632717c972b679f561b067a802e13a6d6dc73c1874169e3df3b9293eeca  export-3-a/Manuscript/01 The Saltglass Archive/01 Part One Low Water/03 The Registrar's Chair/01 A Ledger with a Missing Page.md
+e1ca327a7678ee4e3f176eb3aa9c77ed07a0f2baa0e3cf178eedebe81f553577  export-3-a/Manuscript/01 The Saltglass Archive/01 Part One Low Water/03 The Registrar's Chair/02 Fog Market.md
+ea206c6697a2a5c4fb0faa8ec619d3302ec652b8b36f01d33782cbf47022e3e9  export-3-a/Manuscript/01 The Saltglass Archive/01 Part One Low Water/03 The Registrar's Chair/03 The Registrar's Chair.md
+ea703fab03078376a031bbd1f3ec4daf73a0d879ec17666c5e68a0f83fd67f5c  export-3-a/Manuscript/01 The Saltglass Archive/01 Part One Low Water/03 The Registrar's Chair/03 The Tithe Tide.md
+c4edc465e055ecd14d067347992786f70fd636225031e5f40912bb5c99dc7823  export-3-a/Manuscript/01 The Saltglass Archive/01 The Saltglass Archive.md
+6897c3674179a71186105b6a88bdbc7fd0e04ab13eab49729902d8aa4ae8fee9  export-3-a/Manuscript/01 The Saltglass Archive/01 The Saltglass Archive.snapshots/01 Draft 1.md
+34fed6fb3fd13cc453fa5e05dbb33a3d8f74fba35005561e20cb802cedee0fa8  export-3-a/Manuscript/01 The Saltglass Archive/02 Part Two The Turning Tide/01 The Tidewrack Light/01 Across the Flats.md
+4e979f1b1259966ad5d092430c78bbdf818a055170d1bced8bc8d1a7797ee830  export-3-a/Manuscript/01 The Saltglass Archive/02 Part Two The Turning Tide/01 The Tidewrack Light/01 The Tidewrack Light.md
+6df7443326efc7fb081f35a21cc671da9cd66b0718fcbc163f8e8a1dc75ef3ca  export-3-a/Manuscript/01 The Saltglass Archive/02 Part Two The Turning Tide/01 The Tidewrack Light/02 The Lit Lantern.md
+d53744c3828291ef4339028d7e79ff42a738a0dac3ff2a40e0205b5a9cf13a2e  export-3-a/Manuscript/01 The Saltglass Archive/02 Part Two The Turning Tide/02 Part Two The Turning Tide.md
+7c2a1dc8721379aadb5f76c427a76cf4fad571519d19d819e6fd5665ab9fb64b  export-3-a/Manuscript/01 The Saltglass Archive/02 Part Two The Turning Tide/02 What the Glass Wants/01 It Answers Back.md
+7fe993515041db37837f90755dcdba1b06fed827ce0970fa13127e804aaa6805  export-3-a/Manuscript/01 The Saltglass Archive/02 Part Two The Turning Tide/02 What the Glass Wants/02 The Fifth Rule.md
+271de4a8359416ed04f390ced3236c51935594fbe746a1f7f2fdd1734814c550  export-3-a/Manuscript/01 The Saltglass Archive/02 Part Two The Turning Tide/02 What the Glass Wants/02 What the Glass Wants.md
+7ebba3932f894c4f3ca6c300919b88bdc138c43550e4838a0e4b34aba36425ee  export-3-a/Notes/Essai en français.md
+4ffe40197196135a13cb089ba589d5cca46682e0a96dd5e773074796cb525ebe  export-3-a/Notes/Names to use.md
+c9daa83443d4d00960b23d8d2404c2c58089f616d12c897f731ed6e2da23bde7  export-3-a/Notes/Themes.md
+37e4fb4c20c37288ff94c76df2898222dcd7544ff01cf1c80e72b848785473e5  export-3-a/Places/Gullmere Archive.md
+1008f50453e84d59f3eec9d55cefb44f570098526627a4b68a380bcea09da034  export-3-a/Places/Saltwick Harbour.md
+231e54efb58f19fd109360bdb8d24af597b7682a9ef5551740e6c21299057559  export-3-a/Places/The Tidewrack Light.md
+85502dff1786c6bb4c43521da540fcf84462356cc0f4b401e4adf9f90bf0e5ab  export-3-a/Templates/Books.md
+c75c836ae6f8cc7df4def3ca3f168cb8c2d7b70365fefe2ffd3719cfb0c2231c  export-3-a/Templates/Chapters.md
+5a10ebbcb5094a7c736f650ae4e3880363342ffb25bb94c89fb78bc15d93291b  export-3-a/Templates/Characters.md
+61569834206fe60cb7f04334f403f3e13e844b1065e8bfb7bee27db7cc4013e2  export-3-a/Templates/Inbox.md
+72a9ba9fa51b5463b945eeeaab2f6f2327c5570ee47b69fa6dc17907f0916cb6  export-3-a/Templates/Lore.md
+5b56089b095cde3bf6fef6f982050424926b81655253e7b0f6c1805a7f7c7dcd  export-3-a/Templates/Notes.md
+8761f3274c358ad3bc3dab236d9f774e483a03cffb72a0efbb35d83f4b926757  export-3-a/Templates/Parts.md
+bc538f2490c27f006323410a1b2241e6c5691f6e8c702a92ce963e1c81969c62  export-3-a/Templates/Places.md
+77e31fe5d2fbb7ba11275ce27040679687ee71f9ce01927178b25005a41d2feb  export-3-a/Templates/Scenes.md
+e27c2a39ff960086faee09a650c951d8b3310627597fa33d524b177cff2c5d27  export-3-a/calendar/Story calendar.md
+b34a4c8fbf28b5b34858937d65ff6f997c83eedb1a685947b6cf5deeec578a76  export-3-a/dictionary/Spelling dictionary.md
+0307cceeb6c9860cc77ecc37046462b9a1bdafb53b3b01a4bbfb7311db686dab  export-3-a/map/Reed marsh map.md
+378a659f81451eb6d4d8cfa2a0853689779a5f392149e64590b9ba1b39952a91  export-3-a/map/Saltwick Harbour map.md
+41138ce8c251c7cc49c9a50a3ec674067ca4baa2b26c8bf4f80c49d25cba5cf3  export-3-a/writer-aid-export.json
+337e08e202d206e5ce28b7d2c7b750bd92dcf5492032d3865e68467d236c540d  export-3-a/writer-aid-marks.json
+34ac9c559a348ab9db4528a842354a501cf2261879c08bf65c6aa50050228a3b  export-3-a/writer-aid-pins.json
 54d0f286f0af078563e4f2b5ae6050c988eb20f9bd9f556a203292d3cf41f339  format-2-a/expected.json
 a44aef8e8f45e464bb17956addb19146101e5d56c98ccec40ee76afeeff12d7f  format-2-a/secret.sealed
 193f4c47abc365a27489c379642cfe0311ff21ef357d8e547ec6e6e4451786d6  format-2-a/v2/devices/0000000000000000000000000e.wa
@@ -494,6 +550,43 @@ dc52eaf2368d1c6b5ad4c08dda5f40139451e13d08e05bd3469e976669a2046c  format-2-j/v2/
 dd4046753e164579d7e1dd19a1f169b1a0cb97780ddc511542be37bc36ea1146  format-2-j/v2/snapshots/0000000000000000000000000d.wa
 79e7167e5c7fa6ba69faaf69044aa7dd3ca5fcc2ab350023b93e0f7e4533ab2a  format-2-j/v2/snapshots/0000000000000000000000000j.wa
 704ac26d5d8d9a3e448c36d76312f33bfa1a89415d9c4c1687ff36fd2ac44b0c  format-2-j/v2/vault.json
+1c55a9f044bb0467ad1049ab0f5f9c9216b1d1de605f09c580a20f217d77f9da  format-2-k/expected.json
+d03782e84493c28b4fdf1e3d4c986df500fc500db04362cd4fcb5007c6279a9d  format-2-k/secret.sealed
+01095cb0dbe799bcd538cbaba02333b15753a86a378c14f96625cad95b502a1d  format-2-k/v2/devices/0000000000000000000000000e.wa
+05b9ffd747e5d58debffd389d33abc2c2eeabccea6a672f296cf6c25a69966e0  format-2-k/v2/devices/0000000000000000000000000q.wa
+cafa52e518fb1854b02235af3eb15cfbf037728877c00469c48a3162a0ae586e  format-2-k/v2/marks/0000000000000000000000000k.wa
+c5ccd8d09bfe2ae7c03913c1f14837656c1dc9c1ed05e39c703296e74b37ef33  format-2-k/v2/marks/0000000000000000000000000m.wa
+60932e0e0b8922aeb54f5cd8da8ca5b2d9eced28787cb359dea295c8f88ad8c7  format-2-k/v2/marks/0000000000000000000000000n.wa
+80e7007137f5e72aa4b44ed902c5d9075c4c52bb06dda6473aecb9f529b6ae92  format-2-k/v2/marks/0000000000000000000000000p.wa
+d59755876853e0e83a1ec50c7d673efce7be8f553be956daf06b5a2db98c4e08  format-2-k/v2/marks/0000000000000000000000000r.wa
+90bdb24fe6b1bec137e8c0e027a899fa1de74b5bde766cf1f03d58064cda9045  format-2-k/v2/marks/0000000000000000000000000s.wa
+4abe52fb579f42fcac09ae32b3985281ab7495df92a7f9d861d8fbcce47cfe7a  format-2-k/v2/marks/0000000000000000000000000t.wa
+6ecf6cb640df0f3236245b1457e6efa101a308dd0447fe95dc362366b85447aa  format-2-k/v2/marks/0000000000000000000000000v.wa
+8e2de7db663c3e34fcc7788a335cb5520fa3102b5af2ea003850c900a488ec30  format-2-k/v2/marks/0000000000000000000000000w.wa
+e21f01633a4161c9c1f2478c65f8224aaa7347e2921f8a080a131040cee56ac2  format-2-k/v2/pages/00000000000000000000000001.wa
+6f2bae3f62256e28d56bef84d6ad0346e8c681f8040063ceb846662f22ae04fd  format-2-k/v2/pages/00000000000000000000000002.wa
+3cd68ba14a00b6a7f20100491cc91813976c074063ed0de6e8061ed194cba2dc  format-2-k/v2/pages/00000000000000000000000003.wa
+1aaf8343bc55f1bc9d25a4153a06ec558f14bd88d7bfeb1f91686c13ebe778fe  format-2-k/v2/pages/00000000000000000000000004.wa
+da06bc9528a677075d44701cc8cf18b281044d49fd1a76a52b01f78bb226698c  format-2-k/v2/pages/00000000000000000000000005.wa
+aa462260537a8911502224ce1a912c35345a68738bdae085265061f44a45a2f9  format-2-k/v2/pages/00000000000000000000000006.wa
+a8bcd64cdcbc0e40ee65d84ed03589a9defa0814eb4693dddc336b5872c1ee06  format-2-k/v2/pages/00000000000000000000000007.wa
+a617bd9d2a16a87fa4e3f9d5329e62e033dd31f2ed2428418d24d450936603ea  format-2-k/v2/pages/00000000000000000000000008.wa
+7d8ffdee9dc4db233ab5521fd59ca2ef88a127caef3ef37fe629887a78f79e74  format-2-k/v2/pages/00000000000000000000000009.wa
+4f1f001c4eccb6c5b83619abfdca453588bdcf5edba58de21c0e7487e2bcf08a  format-2-k/v2/pages/0000000000000000000000000a.wa
+1147386d3569cfbcf0ca2746e8eff25165c4f868488556ec7d0795fdbdeb64ec  format-2-k/v2/pages/0000000000000000000000000b.wa
+4649780eb9afb08d50030f9831356b3e968d05b8900b555c11f74b83e694d3d3  format-2-k/v2/pages/0000000000000000000000000c.wa
+0d798ac10f0a279624af7ec7b3a054483b56824ea45590caffa4359060b2c04f  format-2-k/v2/pages/0000000000000000000000000f.wa
+f6983514e1bef492ec8b8fc9a4bdc15c0f4d986d0d732edf60d625204703e123  format-2-k/v2/pages/0000000000000000000000000g.wa
+e327c967082aba137271c97f6e5d0a62354b82109852afd883dec64f87f0da4a  format-2-k/v2/pages/0000000000000000000000000h.wa
+94d400354b8db6d07abe4dc013981d3544a20a0763a1c7dde39b0a0a9d5ec136  format-2-k/v2/pages/0000000000000000000000000k.wa
+e45abf9272e418fe6e63ea4076fe16bf373f95c6930ecc3bd620e829406e935d  format-2-k/v2/pages/0000000000000000000000000m.wa
+a169f178da071843832f40374222e7f25d32cfd99217990a8410c2e8fa037e89  format-2-k/v2/pages/5gd5an5374f8g8190evz5925t0.wa
+b020c0b42f02f98204f3ab0b584bec505f197f8778ad941682767648e762c937  format-2-k/v2/relations/0000000000000000000000000k.wa
+14621f282e43e9ace3f1ebb2e082da59e73366017ec831b950ba7e4fc78557ba  format-2-k/v2/relations/0000000000000000000000000m.wa
+27cd6299fd5b5db8ec4189ee6f88cf38d96003426e0eaefb6607912e767a5053  format-2-k/v2/relations/7d33ggt2qqs8h4dez625fd9my2.wa
+15efae8068d6b64e157ab080a54de83dc3b7c50309f29cc4185f7b7448e189ac  format-2-k/v2/snapshots/0000000000000000000000000d.wa
+5d3e09a411b0a1fcde2f88b75b1d956677ea69a47ffc9f6deb8dc80a1f5717c7  format-2-k/v2/snapshots/0000000000000000000000000j.wa
+66a953eaf05c16e77370e7cdb77a44b302000785ce3796a6ca405978956ea677  format-2-k/v2/vault.json
 6a65c54c7679d1813384cb067265d1a02f737a8a4c76b2c4a83e32897c71be09  format-2-moved/expected.json
 fb23a89fd958a2c92fbaf31714e8d8752ea52caad117b3471c9ca3dd231d0084  format-2-moved/secret.sealed
 f73559747c7556d54c296e0a0b70c61b4759028d168c2725df4f68214a95edd0  format-2-moved/v2/devices/0000000000000000000000000e.wa

@@ -3,7 +3,7 @@
 
 use leptos::either::Either;
 use leptos::prelude::{ClassAttribute, CollectView, ElementChild, IntoView, view};
-use wa_domain::{PageId, Status, builtin};
+use wa_domain::{FieldKey, PageId, Status, builtin};
 
 use crate::components::{Icon, StatusDot};
 use crate::start;
@@ -16,6 +16,11 @@ pub fn page_href(id: PageId) -> String {
 /// The address of a page with the cursor at a byte offset of its body.
 pub fn page_at(id: PageId, offset: u32) -> String {
     format!("/page/{id}?at={offset}")
+}
+
+/// The address of a page with the history of its sheet field `key` open.
+pub fn facts_href(id: PageId, key: &FieldKey) -> String {
+    format!("/page/{id}?facts={key}")
 }
 
 /// The icon of a built-in kind; other kinds get the note icon.

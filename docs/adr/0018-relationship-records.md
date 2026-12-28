@@ -10,8 +10,8 @@
     `back` the other way. The app offers ready-made pairs (`RELATION_PAIRS`) or free text.
   - `start` and `end` are optional absolute story day numbers, **reserved**: nothing reads
     or edits them yet, and every rewrite keeps them. ADR 0017 (the story calendar) will
-    give them a meaning. *Since WB-49 the visual timeline reads them as markers (still not
-    edited in the app).*
+    give them a meaning. *Since WB-49 the visual timeline shows them; since WB-77 the dialog
+    edits them, as the first and the last day it holds ([ADR 0038](0038-facts-by-story-date.md)).*
   - **Many writers, like pages:** any device may edit or remove one. Lineage settles it
     ([ADR 0013](0013-page-lineage.md)); a version that lost is kept as a relationship
     flagged `conflict`, under an id every device derives alike. Never silent loss.

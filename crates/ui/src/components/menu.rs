@@ -6,7 +6,7 @@ use leptos::html;
 use leptos::prelude::{
     AddAnyAttr, AriaAttributes, ChildrenFn, ClassAttribute, Effect, ElementChild, Get,
     GetUntracked, GlobalAttributes, IntoView, NodeRef, NodeRefAttribute, OnAttribute, RwSignal,
-    Set, Show, Update, component, document, view,
+    Set, Show, StoredValue, TextProp, Update, WithValue, component, document, view,
 };
 use wasm_bindgen::{JsCast as _, JsValue};
 use web_sys::{Element, HtmlElement};
@@ -20,7 +20,8 @@ use crate::state::use_app;
 #[component]
 pub fn Menu(
     /// What the button is called, such as "More".
-    label: &'static str,
+    #[prop(into)]
+    label: TextProp,
     /// Icon of the button; three dots by default.
     #[prop(optional)]
     icon: Option<&'static str>,
@@ -30,6 +31,7 @@ pub fn Menu(
     let open = RwSignal::new(false);
     let list = NodeRef::<html::Div>::new();
     use_app().overlays.track(open);
+    let name = StoredValue::new(label.clone());
     Effect::new(move |_| {
         if let Some(menu) = list.get() {
             focus_item(&menu, |_count, _current| 0);
@@ -49,7 +51,7 @@ pub fn Menu(
                 <div
                     class="wa-menu"
                     role="menu"
-                    aria-label=label
+                    aria-label=move || name.with_value(TextProp::get)
                     node_ref=list
                     on:click=move |event: MouseEvent| close_on_item(&event, open)
                 >

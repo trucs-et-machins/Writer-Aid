@@ -33,7 +33,7 @@ pub(crate) fn merge(cx: &mut Ctx<'_>, call: &MergeScenes) -> Result<ScenesMerged
     let kept = scene(cx.state, call.id)?.clone();
     let gone = scene(cx.state, call.next)?.clone();
     check(cx.state, &kept, &gone)?;
-    let redirect = Redirect::new(cx.state, &gone, kept.id);
+    let redirect = Redirect::new(cx.state, &gone, &kept);
     let first = redirect.body(&kept.body);
     let joined = join(&first.body, redirect.body(&gone.body));
     let (meta, differing) = details::join(&kept, &gone, &redirect);
@@ -188,6 +188,7 @@ fn links(work: &mut Work<'_, '_>, redirect: &Redirect) -> Result<(), ApiError> {
         for value in page.meta.fields.values_mut() {
             *value = redirect.field(value);
         }
+        redirect.changes(&mut page.meta.field_changes);
         if page == old {
             continue;
         }

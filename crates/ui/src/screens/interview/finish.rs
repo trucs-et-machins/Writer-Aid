@@ -11,6 +11,7 @@ use super::Progress;
 use super::flow::{Question, Walk};
 use crate::components::{Button, ButtonStyle, Icon};
 use crate::screens::page::session::PageState;
+use crate::screens::page::sheet::changes::answered as holds;
 
 /// "5 of 6 questions answered", or a word for none and all.
 pub fn summary(answered: usize, asked: usize) -> String {
@@ -33,7 +34,7 @@ pub fn finish(
             state.meta.with(|meta| {
                 asked
                     .iter()
-                    .filter(|question| meta.fields.contains_key(&question.key))
+                    .filter(|question| holds(meta, &question.key))
                     .count()
             })
         });
@@ -71,7 +72,7 @@ fn still_empty(
             .filter(|(_, question)| {
                 state
                     .meta
-                    .with_untracked(|meta| !meta.fields.contains_key(&question.key))
+                    .with_untracked(|meta| !holds(meta, &question.key))
             })
             .map(|(at, question)| (at, question.label.clone()))
             .map(|(at, label)| {

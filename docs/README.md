@@ -82,6 +82,7 @@ flowchart LR
 | [0035](adr/0035-combining-two-versions.md) | Settling two versions of a page (proposed) |
 | [0036](adr/0036-trash-screen.md) | The trash screen: read, restore, delete for good |
 | [0037](adr/0037-darlings-jar.md) | The darlings jar: long cuts kept for a while |
+| [0038](adr/0038-facts-by-story-date.md) | Facts that change at a story date |
 | [0039](adr/0039-replace-across-the-book.md) | Replacing words across the book |
 | [0040](adr/0040-comparing-a-snapshot.md) | Seeing what changed since a snapshot |
 

@@ -7,9 +7,10 @@ mod board;
 mod lens;
 mod timeline;
 
-use wa_api::saving::CONFLICT_TAG;
 use wa_api::{ApiError, CalendarView, OtherCalendar, SetCalendar};
-use wa_domain::{Page, PageId, StoryCalendar, builtin};
+use wa_domain::{
+    CONFLICT_TAG, Page, PageId, StoryCalendar, builtin, calendar_in_use, is_calendar, is_version,
+};
 
 pub(crate) use self::board::board;
 pub(crate) use self::lens::lens;
@@ -24,42 +25,14 @@ const TITLE: &str = "Story calendar";
 const BODY: &str = "This page holds the story calendar. Change it from the timeline: \
 Timeline › Calendar. Please keep this page.";
 
-/// Whether `page` is kept as another version (a conflict copy, an import, a restore).
-fn is_version(page: &Page) -> bool {
-    page.meta.tags.iter().any(|tag| tag == CONFLICT_TAG)
-}
-
-/// Whether `page` is a live page holding a calendar.
-pub(crate) fn is_calendar(page: &Page) -> bool {
-    page.meta.trashed.is_none()
-        && page.meta.calendar.is_some()
-        && page.meta.kind.as_str() == builtin::CALENDAR
-}
-
-/// Live calendar pages: the one in use (the oldest that is not another version, then the
-/// lowest id), and the others. A page arriving later never takes over.
+/// The calendar page in use, and the other versions.
 fn calendar_pages(state: &State) -> (Option<&Page>, Vec<&Page>) {
-    let mut pages: Vec<&Page> = state
-        .pages
-        .values()
-        .filter(|page| is_calendar(page))
-        .collect();
-    pages.sort_by_key(|page| (is_version(page), page.meta.created, page.id));
-    match pages.first() {
-        Some(first) if !is_version(first) => {
-            let used = pages.remove(0);
-            (Some(used), pages)
-        },
-        _ => (None, pages),
-    }
+    wa_domain::calendar_pages(state.pages.values())
 }
 
 /// The calendar dates are shown in: the one in use, or plain days.
 pub(crate) fn calendar(state: &State) -> StoryCalendar {
-    calendar_pages(state)
-        .0
-        .and_then(|page| page.meta.calendar.clone())
-        .unwrap_or_default()
+    calendar_in_use(state.pages.values())
 }
 
 /// The calendar in use and the other versions, never promoted on their own.

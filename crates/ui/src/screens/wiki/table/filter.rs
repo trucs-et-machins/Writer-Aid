@@ -7,6 +7,7 @@ use wa_api::{Column, TableRow};
 use wa_domain::{FieldDef, FieldKey, FieldValue};
 
 use super::prefs::label;
+use crate::screens::page::sheet::changes::act::Fact;
 use crate::screens::wiki::text::matches;
 
 /// One chip.
@@ -77,9 +78,9 @@ impl Filters {
     }
 }
 
-/// Whether `row` has a value under `key`.
+/// Whether `row` has a value under `key`, at some time in the story.
 fn filled(row: &TableRow, key: &FieldKey) -> bool {
-    row.meta.fields.get(key).is_some_and(|value| match value {
+    Fact::of(&row.meta, key).values().any(|value| match value {
         FieldValue::Text(text) | FieldValue::Choice(text) => !text.trim().is_empty(),
         FieldValue::Links(ids) => !ids.is_empty(),
         FieldValue::Number(_) | FieldValue::Link(_) => true,

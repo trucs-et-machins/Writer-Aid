@@ -19,14 +19,14 @@ pub(super) fn id(number: u8) -> String {
     Id::<()>::from_bytes(bytes).to_string()
 }
 
-fn meta(kind: &str, status: Option<&str>) -> Value {
+pub(super) fn meta(kind: &str, status: Option<&str>) -> Value {
     json!({"kind": kind, "title": "A synthetic page", "parent": null, "rank": "V",
         "status": status, "synopsis": "Made up.", "tags": ["test"], "aliases": ["Other"],
         "fields": {}, "template": null, "created": 1, "updated": 2, "trashed": null,
         "later": {"deep": [1, {"deeper": true}]}})
 }
 
-fn page(number: u8, meta: &Value) -> Value {
+pub(super) fn page(number: u8, meta: &Value) -> Value {
     json!({"state": "live", "id": id(number), "meta": meta,
         "body": format!("Synthetic text {number}: é — “quotes” [[@{}]] TK", id(1)),
         "later": {"deep": [2]}})
@@ -75,24 +75,8 @@ fn pages() -> Vec<Value> {
     numbers["later"] = json!({"ratio": 0.5, "big": 1e300, "negative": -2.25,
         "max": u64::MAX, "min": i64::MIN, "tiny": 5e-324});
     all.push(numbers);
-    story_time(&mut all);
+    super::story_time::add(&mut all);
     all
-}
-
-/// Story time (from `format-2-c`): page 1 is dated, page 20 is a character with a life
-/// span, and page 19 holds the story calendar.
-fn story_time(all: &mut Vec<Value>) {
-    all[0]["meta"]["story_date"] = json!({"start": {"day": 4512, "time": "dawn", "later": 11},
-        "later": {"deep": [11]}});
-    let mut calendar = meta("calendar", None);
-    calendar["title"] = json!("Story calendar");
-    calendar["calendar"] = json!({"months": [{"name": "Thaw", "days": 30, "later": 12},
-        {"name": "", "days": 1}], "weekdays": ["Moonday", "Tideday"], "first_year": -3,
-        "year_format": "Year # of the Tide", "later": 12});
-    let mut character = meta("character", None);
-    character["story_date"] = json!({"start": {"day": -9000},
-        "end": {"day": 9000, "time": "23:59"}});
-    all.extend([page(19, &calendar), page(20, &character)]);
 }
 
 /// Fills a new vault: the pages, a snapshot, a snapshot of the purged page 12 replaced by
@@ -107,8 +91,10 @@ pub(super) fn fill(vault: &Arc<Vault>) {
             PageRecord::Gone(gone) => store.put_tombstone(&gone).unwrap(),
         }
     }
+    let mut older = meta("scene", Some("draft"));
+    older["field_changes"] = super::story_time::changes();
     let snapshot = json!({"id": id(13), "page": id(1), "label": "Draft 1", "taken": 6,
-        "meta": meta("scene", Some("draft")), "body": "An older synthetic text.", "later": 6});
+        "meta": older, "body": "An older synthetic text.", "later": 6});
     let snapshot: Snapshot = serde_json::from_value(snapshot).unwrap();
     store.put_snapshot(&snapshot).unwrap();
     gone_snapshot(&mut store);

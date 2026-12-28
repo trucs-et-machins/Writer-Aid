@@ -59,7 +59,7 @@ pub struct ReadBackup {
     /// The manifest's `writer-aid-export` number, read on its own; `None` if the manifest is
     /// missing or has no readable number.
     pub format: Option<u32>,
-    /// The manifest, if it is a valid format 1 manifest.
+    /// The manifest, if it is a valid one.
     pub manifest: Option<ExportManifest>,
     /// Page files, in path order; ids are unique.
     pub pages: Vec<ReadPage>,
@@ -117,7 +117,8 @@ pub fn read_backup(files: &[(String, String)], now: Timestamp) -> ReadBackup {
 /// The pages of `backup` that `ids` maps and their snapshots that `snapshot_ids` maps, with new ids.
 ///
 /// Parents, sheet links and body links between them follow. A parent not mapped is dropped
-/// (the page becomes a root), and so is the parent of the first page of each parent cycle; sheet links to pages not mapped keep their old id, for the
+/// (the page becomes a root), and so is the parent of the first page of each parent cycle; sheet
+/// links, facts by story date and their scenes to pages not mapped keep their old id, for the
 /// caller to keep or drop; body links to them stay as written.
 pub fn rebind(
     backup: ReadBackup,

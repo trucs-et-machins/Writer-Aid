@@ -22,6 +22,7 @@ pub(super) fn note_page(object: Object, body: String, now: Timestamp) -> Result<
         created: now,
         updated: now,
         trashed: None,
+        field_changes: std::collections::BTreeMap::new(),
         story_date: None,
         calendar: None,
         map: None,

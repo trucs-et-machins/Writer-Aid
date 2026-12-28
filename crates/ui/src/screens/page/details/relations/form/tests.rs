@@ -47,6 +47,19 @@ fn a_new_relationship_goes_from_the_other_page_to_this_one() {
 }
 
 #[test]
+fn an_end_before_the_start_is_refused_unless_it_was_so() {
+    let mut row = stored();
+    row.draft.end = Some(3);
+    let mut form = Form::edit(page(2), &row);
+    assert_eq!(form.problem(), None, "old data stays editable");
+    form.end = Some(1199);
+    assert_eq!(form.problem(), Some("It cannot end before it begins."));
+    form.end = Some(1200);
+    assert_eq!(form.problem(), None, "one day is enough");
+    assert_eq!(form.draft().end, Some(1200));
+}
+
+#[test]
 fn an_edit_keeps_the_stored_direction_from_either_end() {
     let row = stored();
     let on_maren = Form::edit(page(2), &row);

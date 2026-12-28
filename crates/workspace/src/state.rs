@@ -1,5 +1,6 @@
 //! In-memory state: pages, snapshots, devices, the search index and derived data.
 
+mod blank;
 mod derived;
 
 use std::collections::BTreeMap;
@@ -7,11 +8,12 @@ use std::collections::BTreeMap;
 use wa_api::{ApiError, PageSummary};
 use wa_domain::{
     Behavior, DeviceId, DeviceState, Id, IdError, KindKey, MarkId, MarkRecord, Page, PageId,
-    PageMeta, PageRecord, Rank, Relation, RelationId, Snapshot, SnapshotId, TemplateSpec,
-    Timestamp, Tombstone, builtin, is_hidden_kind,
+    PageRecord, Relation, RelationId, Snapshot, SnapshotId, TemplateSpec, Tombstone, builtin,
+    is_hidden_kind,
 };
 use wa_search::{Index, SearchDoc};
 
+pub(crate) use self::blank::blank_meta;
 use self::derived::Derived;
 use crate::calls::replace::ReplaceUndo;
 use crate::calls::scenes::SceneUndo;
@@ -203,29 +205,6 @@ fn search_doc(page: &Page) -> SearchDoc {
         aliases: page.meta.aliases.clone(),
         kind: page.meta.kind.clone(),
         body: plain(&page.body),
-    }
-}
-
-/// Metadata of a new top-level page with nothing filled in yet.
-pub(crate) fn blank_meta(kind: KindKey, title: String, now: Timestamp) -> PageMeta {
-    PageMeta {
-        kind,
-        title,
-        parent: None,
-        rank: Rank::initial(),
-        status: None,
-        synopsis: String::new(),
-        tags: Vec::new(),
-        aliases: Vec::new(),
-        fields: BTreeMap::new(),
-        template: None,
-        created: now,
-        updated: now,
-        trashed: None,
-        story_date: None,
-        calendar: None,
-        map: None,
-        extra: BTreeMap::new(),
     }
 }
 

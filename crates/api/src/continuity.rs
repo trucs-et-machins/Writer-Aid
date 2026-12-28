@@ -35,6 +35,8 @@ pub enum FindingKind {
     OpenSetup,
     /// A payoff whose setup is gone or in the trash.
     OrphanPayoff,
+    /// A fact dated by a scene that is now on other days (ADR 0038).
+    FactMoved,
 }
 
 /// Why a link or a relationship end does not lead to a usable page.
@@ -58,17 +60,20 @@ pub struct Finding {
     pub kind: FindingKind,
     /// Info or check.
     pub severity: Severity,
-    /// The page to open: the scene, the page holding the link, or a relationship's live end.
+    /// The page to open: the scene, the page holding the link, a relationship's live end, or
+    /// the sheet with the fact.
     pub page: PageSummary,
     /// Byte offset in that page's text to open it at, when there is a spot.
     pub at: Option<u32>,
-    /// The other page involved: the character, the scene before, the linked or trashed page.
+    /// The other page involved: the character, the scene before, the linked or trashed page,
+    /// or the scene a fact was dated by.
     pub other: Option<PageSummary>,
     /// For links and relationships: why the target does not lead anywhere useful.
     pub why: Option<Why>,
-    /// The link's target as written, the relationship's label, or the setup's; else empty.
+    /// The link's target as written, the label of the relationship or setup, or the fact's
+    /// field; else empty.
     pub name: String,
-    /// The page's story date as it reads; else empty.
+    /// The page's story date, or the fact's, as it reads; else empty.
     pub when: String,
     /// The other date as it reads (a death, a birth, the scene before); else empty.
     pub other_when: String,
@@ -96,7 +101,8 @@ impl FindingKind {
             | Self::AfterDeath
             | Self::BeforeBirth
             | Self::Relationship
-            | Self::OpenSetup => Severity::Check,
+            | Self::OpenSetup
+            | Self::FactMoved => Severity::Check,
         }
     }
 }

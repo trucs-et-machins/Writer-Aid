@@ -36,11 +36,10 @@ pub struct Relation {
     /// A free note about the relationship.
     #[serde(default)]
     pub note: String,
-    /// The story day it begins on, as an absolute day number. Shown on the visual
-    /// timeline; not edited in the app yet.
+    /// The first story day it holds on, as an absolute day number.
     #[serde(default)]
     pub start: Option<i64>,
-    /// The story day it ends on; like `start`.
+    /// The last story day it holds on.
     #[serde(default)]
     pub end: Option<i64>,
     /// Whether sync made this record from a version that lost a conflict.

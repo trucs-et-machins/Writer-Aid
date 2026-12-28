@@ -18,9 +18,9 @@ pub struct RelationDraft {
     pub back: String,
     /// A free note.
     pub note: String,
-    /// The story day it begins on, reserved for the story calendar; kept as it is.
+    /// The first story day it holds on, if known.
     pub start: Option<i64>,
-    /// The story day it ends on, reserved like `start`.
+    /// The last story day it holds on; never before `start`.
     pub end: Option<i64>,
 }
 

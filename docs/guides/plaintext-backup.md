@@ -2,7 +2,7 @@
 
 The writer's escape hatch ([ADR 0015](../adr/0015-plaintext-backup-format.md)): every page
 and snapshot as Markdown, readable in any editor, and importable back into a vault.
-**The files are not encrypted.** The app writes them only where the writer chooses.
+**The files are not encrypted**, and written only where the writer chooses.
 
 ## For the writer
 
@@ -18,20 +18,18 @@ Restoring a whole vault: a new vault, then the backup imported at the top level;
 templates win (named). Desktop only; Android needs folder access (below).
 
 An export goes into a new or empty folder, or replaces an earlier export **of the same
-scope** (whole vault over whole vault, the same part over itself). A part is never written
-over a whole backup, nor the other way round: "this folder holds a different backup".
+scope**, never a whole backup by a part or the reverse: "this folder holds a different backup".
 
-The `.docx` (Shunn format, `wa_domain::manuscript_docx`) is not a backup: one file, never
-imported, written outside the app's data and the sync folder. Name, contact and font stay in
-this device's settings file (plain JSON).
+The `.docx` (Shunn format, `wa_domain::manuscript_docx`) is no backup: never imported, written outside the
+app's data and the sync folder. Name, contact and font stay in this device's settings file (plain JSON).
 
-## Layout (format 1)
+## Layout
 
 ```text
 backup/
-├── writer-aid-export.json            manifest: "writer-aid-export": 1, version, date, scope, counts
+├── writer-aid-export.json            manifest: "writer-aid-export": format, version, date, scope, counts
 ├── writer-aid-marks.json             reading marks of the exported pages (only when there are any)
-├── writer-aid-pins.json              pins of the exported maps (format 2 only, see below)
+├── writer-aid-pins.json              pins of the exported maps (only when there are any)
 ├── .writer-aid-export                files the app wrote (so a new export may replace them)
 ├── Manuscript/
 │   └── 01 The Salt Road/
@@ -52,6 +50,8 @@ kind: "character"
 tags:
   - "crew"
 home: "[[Port Haven]]"        readable sheet values (Obsidian shows these)
+field-changes:                readable facts by story date, in story order
+  - "Eyes, from 14 Thaw, Year 312 · evening: grey"
 id: "0z3wfhy7rz3wfhy7rz3wfhy7rz"
 parent: "…"                   only when the page has one
 rank: "V"                     order among siblings
@@ -66,25 +66,25 @@ Values are JSON, which YAML reads the same way. A snapshot file has `snapshot-of
 id), `label`, `taken`, `id`, and `writer-aid: {"meta": …}` with the page's metadata then; it
 has no `kind`, which is how it is told from a page. A sheet field whose key the export uses
 (`title`, `id`, `snapshot-of`, … or anything starting `field-`) is shown as `field-<key>`.
-A story date and the story calendar travel in that line's `meta`, where 0.3.0 kept unknown
-keys, under `story_date` and `calendar` ([ADR 0017](../adr/0017-story-dates-and-calendar.md)).
+That line's `meta`, where 0.3.0 kept unknown keys, holds `story_date`, `calendar` ([ADR 0017](../adr/0017-story-dates-and-calendar.md))
+and `field_changes`, the facts by story date ([ADR 0038](../adr/0038-facts-by-story-date.md)).
+
+**The format** is 3 if a page or snapshot holds facts by story date, else 2 if there are pins
+(versions before 0.7 refuse both), else 1, byte for byte as before. Only the pins file says whether there are pins.
 
 Reading marks (0.5 and later) sit in `writer-aid-marks.json`: `{"marks": [...]}`, each with
 its old `id` and `page`, `kind`, `note`, `anchor` (`quote`, `prefix`, `suffix`, `offset`),
 `created`, `updated`, `done` (ISO 8601 UTC) and `conflict`. Import gives them new ids on the
 new pages and drops those of pages left out; a mark it cannot read is named once.
-Setups and payoffs are marks of kinds `setup` and `payoff`; a payoff also has `pays_off`, its
-setup's old id, which import maps to the setup's new id, or drops (an orphan) when the setup
-is not imported ([ADR 0025](../adr/0025-setup-payoff-ledger.md)).
+A `payoff` mark also has `pays_off`, its `setup` mark's old id, which import maps to the new id, or
+drops (an orphan) when the setup is not imported ([ADR 0025](../adr/0025-setup-payoff-ledger.md)).
 
 **Maps and pins (0.7).** Pictures are not in the backup, so keep your image files. Pins sit in
-`writer-aid-pins.json`; with pins it is **format 2**, refused before 0.7, else format 1, byte for byte. Import
-takes 1 000 a map and needs page and map.
+`writer-aid-pins.json`. Import takes 1 000 a map and needs page and map.
 
 **Editing a backup by hand:** edit title, tags, aliases, synopsis, status and body freely
-(a byte order mark, CRLF lines and one-line lists like `tags: [a, "b, c"]` are fine). Sheet
-field values come from the `writer-aid` line: the readable `home: "[[Port Haven]]"` lines
-are for other apps and are ignored on import.
+(a byte order mark, CRLF lines and one-line lists like `tags: [a, "b, c"]` are fine). Sheet values
+come from the `writer-aid` line: the readable lines (`home:`, `field-changes:`) are ignored on import.
 
 ## What import does
 
@@ -92,7 +92,7 @@ are for other apps and are ignored on import.
 flowchart TD
     F["folder: *.md + manifest"] --> R["app: read (hidden, links, non-.md passed over)"]
     R --> P["domain: read_backup — one record per file, or skipped with a reason"]
-    P --> T{"manifest missing, damaged or newer than 1?"}
+    P --> T{"manifest missing, damaged or newer than 3?"}
     T -- yes --> X["refused, nothing written"]
     T -- no --> W["workspace: drop templates the vault has, new ids, rebind links"]
     W --> S["write parents first, then snapshots; one encrypted file per page"]
@@ -111,11 +111,11 @@ hand edit) is cut at its first file, which becomes a top page. Of two templates 
 kind, the first file by path is kept and the other named.
 
 Known losses: trashed pages are not exported; body links to pages outside an exported part
-become plain text; sheet links to pages the vault does not hold are dropped on import.
+become plain text; sheet links to pages the vault does not hold are dropped on import. A field
+that changes at a story date is kept whole: such a link reads "(missing page)"; only such a `scene` goes.
 
-**An import cut short** (a failed write, the app closed) keeps the whole pages it wrote,
-parents first. Importing again adds everything again, beside them: look for the report's
-first page and the pages after it, and delete the partial copy before retrying.
+**An import cut short** (a failed write, the app closed) keeps the whole pages it wrote, parents
+first. Importing again adds everything again beside them: delete the partial copy first.
 
 ## Change the export format
 
@@ -123,8 +123,9 @@ Like the vault format ([guide](change-the-vault-format.md)), with smaller stakes
 
 - **Additive** (keeps format 1): a new optional front matter key or manifest key that older
   readers may ignore. Readers must keep ignoring keys they do not know.
-- **Format 2**: renaming or removing a key, changing a value's meaning, another layout, or pins.
-  Raise `EXPORT_FORMAT`, keep reading format 1, and write an ADR.
+- **A new format**: renaming or removing a key, changing a value's meaning, another layout, or
+  what older readers would misread (links they leave on old ids). Raise `EXPORT_FORMAT`, write
+  the lowest format that fits, keep reading the earlier ones, and write an ADR.
 - After either: update `crates/domain/tests/snapshots/` (`INSTA_UPDATE=always cargo test -p
   wa-domain --test export`, review the diff) and add a fixture.
 
@@ -133,18 +134,17 @@ Like the vault format ([guide](change-the-vault-format.md)), with smaller stakes
 Fixtures are only ever added, never changed or removed.
 
 ```sh
-WA_NEW_GOLDEN=export-1-b cargo test -p wa-app --lib golden::export::add -- --ignored
+WA_NEW_GOLDEN=export-3-b cargo test -p wa-app --lib golden::export::add -- --ignored
 cargo test -p wa-app --lib golden   # tells the pin to add to RELEASED in tests/golden.rs
 cargo xtask fixtures                # after the commit that adds files, manifest lines and pin
 ```
 
-The fixture is the demo world (made-up text) with two snapshots. Names start with `export-`;
-vault fixtures start with `format-`, and only those are opened as vaults.
+The fixture is the demo world (made-up text) with marks, snapshots and facts by story date. Names
+start with `export-`; vault fixtures start with `format-`, and only those are opened as vaults.
 
 ## Android
 
-`export.to_folder` and `import.from_folder` answer `Unsupported` on Android: the app has
-no folder paths there. It would need the Storage Access Framework: a Kotlin plugin calling
-`ACTION_OPEN_DOCUMENT_TREE`, keeping the tree URI permission, and walking or writing
-`DocumentFile`s for Rust (content URIs, not paths). The Rust side would then pass files to
-`export.backup` / `import.files`, which already work in memory.
+`export.to_folder` and `import.from_folder` answer `Unsupported` on Android: the app has no folder
+paths there. It would need the Storage Access Framework: a Kotlin plugin calling `ACTION_OPEN_DOCUMENT_TREE`,
+keeping the tree URI permission, and walking or writing `DocumentFile`s (content URIs, not paths)
+for Rust's `export.backup` / `import.files`, which already work in memory.

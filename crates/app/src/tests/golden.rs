@@ -20,6 +20,7 @@ mod rekey;
 mod relations;
 mod released;
 mod story;
+mod story_time;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -36,7 +37,7 @@ use crate::sync::rekeyed::generation;
 
 /// Every released fixture, and the SHA-256 of its lines of `MANIFEST.sha256` (each line
 /// with its newline, in order). Changing a fixture and its lines needs a change here too.
-const RELEASED: [(&str, &str); 19] = [
+const RELEASED: [(&str, &str); 21] = [
     (
         "export-1-a",
         "ea55be56baed732301784920c1afaf611d5f0f63f8d34cf7ee163cc7c8406b59",
@@ -90,6 +91,10 @@ const RELEASED: [(&str, &str); 19] = [
         "f76e98d1e77e011b2e9fb6eacaebdde90d7860970a34111bcb8d9c01d41f5e9b",
     ),
     (
+        "format-2-k",
+        "f6caade79197c654fc08b99054b13368656b04bb7554345e00214946494cd60a",
+    ),
+    (
         "format-2-moved",
         "ff9aac3b903f662b5b9836cd8d435d61cac0c4fe9b94b31ea8a1c47f4d448b15",
     ),
@@ -112,6 +117,10 @@ const RELEASED: [(&str, &str); 19] = [
     (
         "export-2-a",
         "dd9ddc89e4a1425fe29630c5c1b0d21914f5156bd54de71e5acbc2a39b061b74",
+    ),
+    (
+        "export-3-a",
+        "87772030d5401df38f4762d3759f90233ba1f06472bdb1776b1d9d2ffda1e9b4",
     ),
 ];
 

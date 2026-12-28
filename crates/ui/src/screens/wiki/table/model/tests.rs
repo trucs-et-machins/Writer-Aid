@@ -1,7 +1,9 @@
 //! Sorting: numbers as numbers, empty cells last both ways, ties by title; link cells read titles.
 
 use wa_api::{Column, EditableMeta, TableRow, TableSort, TitleEntry};
-use wa_domain::{FieldKey, FieldValue, KindKey, PageId, Timestamp};
+use wa_domain::{
+    Extra, FieldChange, FieldKey, FieldValue, KindKey, PageId, StoryMoment, Timestamp,
+};
 
 use super::{Context, lines};
 
@@ -134,4 +136,45 @@ fn a_thousand_rows_are_filtered_and_sorted_quickly() {
     }
     let took = started.elapsed() / 10;
     assert!(took < Duration::from_millis(250), "one pass in {took:?}");
+}
+
+#[test]
+fn a_field_that_changes_shows_its_path_and_sorts_by_its_start() {
+    let key = FieldKey::new("age").unwrap();
+    let mut rows = [
+        row(1, "Maren", Some(41)),
+        row(2, "Iris", None),
+        row(3, "Odalys", Some(9)),
+    ];
+    for row in &mut rows[..2] {
+        let grown = FieldChange {
+            from: StoryMoment::on(5),
+            value: Some(FieldValue::Number(1)),
+            scene: None,
+            extra: Extra::new(),
+        };
+        row.meta.field_changes.insert(key.clone(), vec![grown]);
+    }
+    let refs: Vec<&TableRow> = rows.iter().collect();
+    let cx = Context {
+        titles: &[],
+        now: Timestamp::from_millis(10_000),
+    };
+    let up = TableSort {
+        column: age(),
+        descending: false,
+    };
+    let shown: Vec<(String, bool)> = lines(&refs, &[age()], Some(&up), &cx)
+        .into_iter()
+        .map(|line| (line.cells[0].clone(), line.changing == [key.clone()]))
+        .collect();
+    let expected = [
+        ("9", false),
+        ("41 \u{2192} 1", true),
+        ("nothing known \u{2192} 1", true),
+    ];
+    assert_eq!(
+        shown,
+        expected.map(|(words, changes)| (words.to_owned(), changes))
+    );
 }

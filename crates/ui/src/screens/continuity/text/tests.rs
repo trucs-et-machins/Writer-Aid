@@ -78,3 +78,17 @@ fn sentences_say_check_never_error() {
     );
     assert!(open_href(&odd).ends_with("?details"), "the relationships");
 }
+
+#[test]
+fn a_fact_whose_scene_moved_names_both_dates_and_opens_the_sheet() {
+    let mut moved = finding(FindingKind::FactMoved, "f");
+    moved.name = "Eyes".to_owned();
+    assert_eq!(
+        explain(&moved),
+        "Eyes changes on Day 151, but “Thessaly” is now Day 101. The scene moved, its fact did not."
+    );
+    let sheet = finding(FindingKind::Undated, "u");
+    assert_eq!(open_href(&moved), open_href(&sheet), "the sheet itself");
+    assert!(Filter::Dates.keeps(FindingKind::FactMoved), "among dates");
+    assert!(!Filter::Lives.keeps(FindingKind::FactMoved));
+}

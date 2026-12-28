@@ -2,6 +2,7 @@
 //! their story dates, the relationships and the setup/payoff ledger. One rule per module; nothing is stored.
 
 mod dates;
+mod facts;
 mod links;
 mod lives;
 mod relations;
@@ -35,6 +36,7 @@ pub(crate) fn list(state: &State) -> Vec<Finding> {
     found.extend(dates::out_of_order(&scan));
     found.extend(relations::odd(&scan));
     found.extend(setups::promises(&scan));
+    found.extend(facts::moved(&scan));
     found
 }
 

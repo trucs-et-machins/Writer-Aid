@@ -3,8 +3,12 @@
 use std::collections::BTreeSet;
 
 use wa_api::{Backlink, Excerpt};
-use wa_domain::{FieldValue, Link, LinkTarget, Page, PageId, find_links};
+use wa_domain::{
+    FieldChange, FieldKey, Link, LinkTarget, Page, PageId, StoryCalendar, find_links, in_order,
+};
 
+use crate::calls::facts::{label, links_to};
+use crate::calls::story::calendar;
 use crate::state::State;
 use crate::text::{fold, head, replace_links, tail, title_key};
 
@@ -16,6 +20,7 @@ const AFTER: usize = 100;
 /// Pages not in the trash linking to `target` by body link or link field, in title order.
 pub(crate) fn of(state: &State, target: &Page) -> Vec<Backlink> {
     let names = names(target);
+    let calendar = calendar(state);
     let mut sources: Vec<&Page> = state
         .derived
         .sources(target.id, &names)
@@ -29,7 +34,7 @@ pub(crate) fn of(state: &State, target: &Page) -> Vec<Backlink> {
         .into_iter()
         .map(|source| Backlink {
             from: state.summary(source),
-            context: context(state, source, target.id, &names),
+            context: context(state, source, target.id, &names, &calendar),
         })
         .collect()
 }
@@ -51,14 +56,20 @@ pub(crate) fn points_at(link: &Link, target: PageId, names: &BTreeSet<String>) -
     }
 }
 
-fn context(state: &State, source: &Page, target: PageId, names: &BTreeSet<String>) -> String {
+fn context(
+    state: &State,
+    source: &Page,
+    target: PageId,
+    names: &BTreeSet<String>,
+    calendar: &StoryCalendar,
+) -> String {
     let body = source.body.as_str();
     match find_links(body)
         .into_iter()
         .find(|link| points_at(link, target, names))
     {
         Some(link) => around(state, body, &link),
-        None => field_label(state, source, target),
+        None => field_label(state, source, target, calendar),
     }
 }
 
@@ -109,27 +120,26 @@ pub(crate) fn visible(state: &State, link: &Link) -> String {
     }
 }
 
-/// Label of the first sheet field of `source` linking to `target`.
-fn field_label(state: &State, source: &Page, target: PageId) -> String {
-    let Some(key) = source
-        .meta
-        .fields
-        .iter()
-        .find(|(_, value)| links_to(value, target))
-        .map(|(key, _)| key)
-    else {
-        return String::new();
-    };
-    state
-        .spec(&source.meta.kind)
-        .and_then(|spec| spec.fields.iter().find(|field| field.key == *key))
-        .map_or_else(|| key.to_string(), |field| field.label.clone())
-}
-
-fn links_to(value: &FieldValue, target: PageId) -> bool {
-    match value {
-        FieldValue::Link(id) => *id == target,
-        FieldValue::Links(ids) => ids.contains(&target),
-        FieldValue::Text(_) | FieldValue::Number(_) | FieldValue::Choice(_) => false,
+/// The first sheet field of `source` linking to `target`: by its start value, else by a
+/// change ("Home, from 14 Thaw 312"), else as the scene of one ("Eyes, changes here").
+fn field_label(state: &State, source: &Page, target: PageId, calendar: &StoryCalendar) -> String {
+    let meta = &source.meta;
+    let name = |key: &FieldKey| label(state, &meta.kind, key);
+    let start = meta.fields.iter().find(|(_, it)| links_to(it, target));
+    if let Some((key, _)) = start {
+        return name(key);
     }
+    let changes = || {
+        let all = meta.field_changes.iter();
+        all.flat_map(|(key, list)| in_order(list).into_iter().map(move |it| (key, it)))
+    };
+    let linked = |it: &FieldChange| it.value.as_ref().is_some_and(|it| links_to(it, target));
+    if let Some((key, change)) = changes().find(|(_, change)| linked(change)) {
+        return format!("{}, from {}", name(key), change.from.name(calendar));
+    }
+    changes()
+        .find(|(_, change)| change.scene == Some(target))
+        .map_or_else(String::new, |(key, _)| {
+            format!("{}, changes here", name(key))
+        })
 }

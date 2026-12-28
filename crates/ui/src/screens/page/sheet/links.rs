@@ -9,14 +9,13 @@ use leptos::prelude::{
     OnAttribute, RwSignal, Set, Show, With, WithUntracked, component, view,
 };
 use wa_api::TitleEntry;
-use wa_domain::{FieldKey, FieldValue, KindKey, PageId};
+use wa_domain::{FieldValue, KindKey, PageId};
 use wasm_bindgen::{JsCast as _, JsValue};
 use web_sys::Node;
 
-use super::super::session::PageState;
 use super::super::text::{kind_icon, kind_name, shown_title};
-use super::field::{put, value_of};
 use super::find::suggestions;
+use super::place::Place;
 use crate::components::Icon;
 use crate::state::use_app;
 
@@ -49,10 +48,8 @@ fn noun(kind: Option<&KindKey>) -> String {
 /// A link field: one page, or several with `many`.
 #[component]
 pub fn LinkValues(
-    /// The page on screen.
-    state: PageState,
-    /// Where the value is stored.
-    key: FieldKey,
+    /// Where the value is.
+    place: Place,
     /// The field's name.
     label: String,
     /// The kind linked pages must have, if any.
@@ -60,15 +57,9 @@ pub fn LinkValues(
     /// Several pages instead of one.
     many: bool,
 ) -> impl IntoView {
-    let app = use_app();
     let picking = RwSignal::new(false);
-    let shown_key = key.clone();
-    let ids = Memo::new(move |_| linked(value_of(state, &shown_key)));
-    let set = Callback::new(move |next: Vec<PageId>| {
-        let value = stored(next, many);
-        let key = key.clone();
-        state.edit(app, false, move |meta| put(meta, key, value));
-    });
+    let ids = Memo::new(move |_| linked(place.value().get()));
+    let set = Callback::new(move |next: Vec<PageId>| place.put(stored(next, many), false));
     let pick = Callback::new(move |id: PageId| {
         let mut next = if many {
             ids.get_untracked()
@@ -95,7 +86,7 @@ pub fn LinkValues(
         <div class="wa-sheet-field" class:wa-sheet-field--wide=many>
             <span class="wa-sheet-field__label">{label}</span>
             <div class="wa-sheet-pills">
-                <For each=move || ids.get() key=|id| *id children=move |id| view! { <Pill id=id remove=remove /> } />
+                <For each=move || ids.get() key=|id| *id children=move |id| view! { <Pill id=id remove=remove in_form=place.in_form() /> } />
                 <Show when=can_add>
                     <button type="button" class="wa-chip wa-chip--assist wa-sheet-add" on:click=move |_| picking.set(true)>
                         <Icon name="add_link" />
@@ -103,16 +94,16 @@ pub fn LinkValues(
                     </button>
                 </Show>
                 <Show when=move || picking.get()>
-                    <Picker kind=kind.clone() skip=ids noun=noun.clone() pick=pick open=picking />
+                    <Picker kind=kind.clone() skip=ids noun=noun.clone() pick=pick open=picking stay=place.in_form() />
                 </Show>
             </div>
         </div>
     }
 }
 
-/// One linked page: tap to open it, × to remove the link.
+/// One linked page: tap to open it (not in a form, which would be lost), × to remove the link.
 #[component]
-fn Pill(id: PageId, remove: Callback<PageId>) -> impl IntoView {
+fn Pill(id: PageId, remove: Callback<PageId>, in_form: bool) -> impl IntoView {
     let app = use_app();
     let entry = Memo::new(move |_| {
         app.titles.with(|titles| {
@@ -128,7 +119,7 @@ fn Pill(id: PageId, remove: Callback<PageId>) -> impl IntoView {
     let icon = move || entry.get().map_or("sticky_note_2", |(_, icon)| icon);
     view! {
         <span class="wa-chip wa-chip--assist wa-sheet-pill" class:wa-sheet-pill--missing=move || entry.with(Option::is_none)>
-            <a class="wa-sheet-pill__link" href=format!("/page/{id}")>
+            <a class="wa-sheet-pill__link" href=(!in_form).then(|| format!("/page/{id}"))>
                 <Icon name=icon />
                 <span class="wa-sheet-pill__title">{title}</span>
             </a>

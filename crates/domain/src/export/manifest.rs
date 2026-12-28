@@ -5,12 +5,16 @@ use serde::{Deserialize, Serialize};
 use crate::ids::PageId;
 use crate::page::Extra;
 
-/// Format of a backup without pins (ADR 0015); also what backups before 0.7 read.
+/// Format of a backup with neither pins nor facts by story date (ADR 0015): the only one
+/// versions before 0.7 read.
 pub(crate) const PLAIN_FORMAT: u32 = 1;
-/// Format of a backup with pins (ADR 0015, F-BK2); readers before 0.7 refuse it whole.
+/// Format of a backup with pins and no facts by story date (ADR 0015, F-BK2).
 pub(crate) const PINS_FORMAT: u32 = 2;
+/// Format of a backup with facts by story date (ADR 0038), with or without pins: a reader that
+/// does not know them would leave their links on the old ids.
+pub(crate) const FACTS_FORMAT: u32 = 3;
 /// The newest export format this app reads (ADR 0015).
-pub const EXPORT_FORMAT: u32 = PINS_FORMAT;
+pub const EXPORT_FORMAT: u32 = FACTS_FORMAT;
 
 /// File name of the manifest, at the root of the export folder.
 pub const MANIFEST_FILE: &str = "writer-aid-export.json";
@@ -39,7 +43,8 @@ pub enum ExportScope {
 /// The manifest: format marker, who wrote the export, when, and what it covers.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExportManifest {
-    /// The export format, [`EXPORT_FORMAT`] when written by this app.
+    /// The export format: the lowest whose readers understand all it holds, at most
+    /// [`EXPORT_FORMAT`] when written by this app.
     #[serde(rename = "writer-aid-export")]
     pub format: u32,
     /// Version of the app that wrote it.

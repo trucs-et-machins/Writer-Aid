@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use wa_domain::{PageId, StoryCalendar, StoryDate};
 
 use crate::Call;
+use crate::facts::SheetThen;
 use crate::pages::PageSummary;
 
 /// The story calendar and any other versions of it kept by sync.
@@ -127,9 +128,14 @@ pub struct Lens {
     pub next: Option<Neighbor>,
     /// Ages of the dated pages it links to, at its start.
     pub ages: Vec<AgeAt>,
+    /// What is true then of the sheets it links to or names: facts that change, and dated
+    /// relationships. Sheets with neither are left out.
+    pub then: Vec<SheetThen>,
+    /// The page has no date, but links to or names a sheet with facts that change.
+    pub wants_date: bool,
 }
 
-/// Asks for the lens around a page.
+/// Asks for the lens around a page. Sent by the UI on its own, so it does not count as activity.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GetLens {
     /// The page.

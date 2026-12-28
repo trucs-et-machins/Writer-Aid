@@ -100,3 +100,18 @@
 .wa-wiki__relations {
   margin-block: var(--wa-space-1) var(--wa-space-2);
 }
+
+/* Story days: each with a button to take it away. */
+.wa-relation-form__days {
+  display: grid;
+  justify-items: start;
+  gap: var(--wa-space-2);
+}
+
+.wa-relation-form__day {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  justify-self: stretch;
+  gap: var(--wa-space-1);
+}

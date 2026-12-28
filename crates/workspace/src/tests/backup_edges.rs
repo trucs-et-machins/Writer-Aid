@@ -2,9 +2,10 @@
 
 use serde_json::{Value, json};
 use wa_api::ApiError;
-use wa_domain::{MANIFEST_FILE, PageId};
+use wa_domain::{FieldKey, MANIFEST_FILE, PageId};
 
-use super::{Ws, call, fresh, id_of, ok, pid};
+use super::facts::{mira, page, save};
+use super::{Ws, call, create, fresh, id_of, ok, pid};
 
 fn backup(ws: &mut Ws, scope: &Value) -> Vec<(String, String)> {
     let files = ok(ws, "export.backup", json!({ "scope": scope }))["files"].clone();
@@ -34,7 +35,7 @@ fn refused(ws: &mut Ws, files: &[(String, String)], words: &str) {
 }
 
 #[test]
-fn a_backup_without_a_sound_format_1_manifest_is_refused_whole() {
+fn a_backup_without_a_sound_manifest_is_refused_whole() {
     let mut ws = fresh();
     let files = backup(&mut ws, &json!({"type": "vault"}));
     let without: Vec<(String, String)> = files
@@ -50,7 +51,7 @@ fn a_backup_without_a_sound_format_1_manifest_is_refused_whole() {
     };
     refused(&mut ws, &with("{"), "damaged");
     refused(&mut ws, &with(r#"{"writer-aid-export": "one"}"#), "damaged");
-    let newer = r#"{"writer-aid-export": 3, "scope": {"type": "kind", "kind": "x"}}"#;
+    let newer = r#"{"writer-aid-export": 4, "scope": {"type": "kind", "kind": "x"}}"#;
     refused(&mut ws, &with(newer), "newer");
 }
 
@@ -119,4 +120,60 @@ fn of_two_templates_for_one_kind_the_first_file_wins() {
         json!([{"file": "Templates/B.md", "reason": "the backup has another template for this kind"}]),
         "the second is named"
     );
+}
+
+/// Mira alone in a backup, imported where neither Port Vale nor the scene is; answers the
+/// vault, Port Vale's old id, and the facts of the new Mira and of her snapshot.
+fn mira_elsewhere() -> (Ws, Value, [Value; 2]) {
+    let mut ws = fresh();
+    let vale = create(&mut ws, "place", "Port Vale", &Value::Null);
+    let scene = id_of(&ws, "Scene 1");
+    let who = mira(&mut ws, &scene);
+    save(&mut ws, &who, |meta| {
+        let link = json!({"type": "link", "value": vale});
+        let links = json!({"type": "links", "value": [vale, who]});
+        meta["fields"]["home"] = link.clone();
+        meta["fields"]["groups"] = link.clone();
+        meta["field_changes"]["home"] = json!([{"from": {"day": 9}, "value": link, "scene": who},
+            {"from": {"day": 10}, "value": links}]);
+    });
+    ok(
+        &mut ws,
+        "snapshot.take",
+        json!({"id": who, "label": "Then"}),
+    );
+    let files = backup(&mut ws, &json!({"type": "pages", "ids": [who]}));
+    let mut other = fresh();
+    import(&mut other, &files, None).unwrap();
+    let new = id_of(&other, "Mira");
+    let meta = page(&other, &new).meta;
+    let then = other.state.snapshots.values().next().unwrap().meta.clone();
+    let kept: Vec<&str> = meta.fields.keys().map(FieldKey::as_str).collect();
+    assert_eq!(
+        kept,
+        ["eyes", "home"],
+        "only a value that never changes goes"
+    );
+    let facts = [json!(meta.field_changes), json!(then.field_changes)];
+    (other, vale, facts)
+}
+
+#[test]
+fn a_fact_that_links_to_a_missing_page_is_never_dropped() {
+    let (ws, vale, facts) = mira_elsewhere();
+    let new = id_of(&ws, "Mira");
+    let want = json!({
+        "eyes": [{"from": {"day": 14, "time": "evening"},
+            "value": {"type": "text", "value": "grey"}}],
+        "home": [{"from": {"day": 9}, "value": {"type": "link", "value": vale}, "scene": new},
+            {"from": {"day": 10}, "value": {"type": "links", "value": [vale, new]}}],
+    });
+    for got in facts {
+        assert_eq!(got, want, "links kept, only the missing scene removed");
+    }
+}
+
+#[test]
+fn the_conflict_tag_is_one_word_everywhere() {
+    assert_eq!(wa_api::saving::CONFLICT_TAG, wa_domain::CONFLICT_TAG);
 }

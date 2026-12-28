@@ -61,7 +61,8 @@ flowchart TD
 | `tree.rs`, `backlinks.rs`, `text.rs` | Ranks and the binder; backlink context and `excerpt`; text helpers |
 | `calls/mentions.rs`, `calls/names.rs` | Appearances and linking mentions; the name harvester (manuscript bodies only, names of live pages known) |
 | `seed.rs`, `demo.rs`, `demo/fixture.rs`, `demo/relations.rs`, `demo/marks.rs`, `demo/ledger.rs`, `demo/maps.rs`, `hooks.rs` | New vault, demo world (with relationships, marks, setups, payoffs and one map with three pins), conflict copies |
-| `calls/continuity.rs` + `continuity/` | `continuity.list`: `links`, `dates` (undated, out of order), `lives` (after death, before birth), `relations`, `setups` (open in the last fifth, orphan payoffs) |
+| `calls/continuity.rs` + `continuity/` | `continuity.list`: `links`, `dates` (undated, out of order), `lives` (after death, before birth), `relations`, `setups` (open in the last fifth, orphan payoffs), `facts` (a change whose scene moved off its day) |
+| `calls/facts.rs` + `facts/` | `sheet.as_of` and the lens's `then` ([ADR 0038](../../docs/adr/0038-facts-by-story-date.md)): `named` (sheets a scene names), `ties` (dated relationships), `words` (`fields` in sheet order, a value or a whole history as words; the trash, peek card, backlinks and lint use it too) |
 | `calls/scenes.rs` + `scenes/` | `scene.split`, `scene.merge`, `scene.undo` ([ADR 0033](../../docs/adr/0033-split-and-merge-scenes.md)): `journal` (writes, noted in order), `back` (undo, and after a failed write), `carry` (marks follow their passage), `relink` (links), `details` |
 | `calls/replace.rs` + `replace/` | `replace.*` ([ADR 0039](../../docs/adr/0039-replace-across-the-book.md)): `list` (scope, places), `around` (excerpts), `page` (the parts searched, the changed page), `run` (snapshot, page, marks through `scenes::journal::Work`), `undo` (page by page) |
 | `calls/trash.rs` + `trash/` | `trash.*` ([ADR 0036](../../docs/adr/0036-trash-screen.md)): `heap` (groups, what a deletion takes, `seen`), `read` (plain text) |
@@ -109,9 +110,8 @@ flowchart TD
   `calendar.set` makes that page on first save and keeps a calendar it was not edited from
   as a copy. Timeline: binder pages with a date by start, untimed first, then binder order;
   undated scenes after. The lens ages only bible pages the page links to. `timeline.board`
-  (`story/board.rs`, `board/cast.rs`): nearest chapter and part, characters (live, no copies)
-  matched once per scene as `page.appearances` does, lanes by first appearance; relationships
-  with a day touching a lane; `continuity::lives` findings.
+  (`story/board.rs`, `board/cast.rs`): nearest chapter and part, characters (live, no copies) matched once per scene as `page.appearances` does, lanes by first appearance; relationships with a day touching a lane; `continuity::lives` findings.
+- Facts by story date (`calls/facts.rs`): only days are compared (`fact_at`); no change is ever left out. The lens reads only the scene's own text, for live bible pages (no copies) with changes or a relationship that holds. Without a scene (trash, peek card) a field shows its path. `relation.save` checks days only when the save changes them.
 - Spelling dictionary (`calls/dictionary.rs`): words on live pages of kind `dictionary`, read
   as a union of all of them less words older than the newest Clear stamp or than their newest
   removal line (`dictionary/list.rs`); `add` and `remove` write the oldest non-copy, made on
@@ -146,5 +146,5 @@ snapshots the demo binder with insta; `perf.rs` is ignored: run
 `cargo test -p wa-workspace --release --locked -- --ignored --nocapture`
 (1,000 pages: `page.get` about 30 µs, a hub with 999 backlinks about 6 ms);
 `continuity_perf.rs`: 150,000 words, 750 after-death findings, about 16 ms in release;
-`graph_perf.rs`: 1,000 pages and 5,000 links, `graph.get` about 60 ms and a layout of all
+`facts_perf.rs`: 200 changing sheets and a 5,200-word scene, `timeline.lens` about 13 ms in release; `graph_perf.rs`: 1,000 pages and 5,000 links, `graph.get` about 60 ms and a layout of all
 1,000 dots about 1 s in release (loose bounds so debug builds pass); `board.rs`: 500 dated scenes and 40 characters, `timeline.board` about 40 ms in debug. Snapshot changes: `INSTA_UPDATE=always cargo test -p wa-workspace --all-features --locked`, then review the diff.

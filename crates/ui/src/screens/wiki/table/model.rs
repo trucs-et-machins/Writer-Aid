@@ -3,11 +3,12 @@
 use core::cmp::Ordering;
 
 use wa_api::{Column, TableRow, TableSort, TitleEntry};
-use wa_domain::{FieldValue, PageId, Timestamp};
+use wa_domain::{FieldKey, FieldValue, PageId, Timestamp};
 
 use crate::clock::ago;
+use crate::screens::page::sheet::changes::changes_in_story;
 use crate::screens::page::text::shown_title;
-use crate::screens::wiki::text::shown;
+use crate::screens::wiki::text::{fact, shown};
 
 /// What a cell sorts by. Empty cells go last whichever way the column is sorted.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -29,6 +30,8 @@ pub struct Line {
     pub title: String,
     /// The words of each shown column, in order.
     pub cells: Vec<String>,
+    /// The shown fields that change in the story: their cells open the history.
+    pub changing: Vec<FieldKey>,
     /// In the trash.
     pub trashed: bool,
 }
@@ -50,10 +53,13 @@ pub fn cell(row: &TableRow, column: &Column, cx: &Context<'_>) -> (String, SortK
             let key = SortKey::Text(title.to_lowercase());
             (title, key)
         },
-        Column::Field(key) => row.meta.fields.get(key).map_or_else(
-            || (String::new(), SortKey::Empty),
-            |value| field_cell(value, cx.titles),
-        ),
+        Column::Field(key) => {
+            let (fields, changes) = (&row.meta.fields, &row.meta.field_changes);
+            let words = fact(key, fields, changes, cx.titles).unwrap_or_default();
+            let start = fields.get(key);
+            let by = start.map_or(SortKey::Empty, |value| field_key(value, cx.titles));
+            (words, by)
+        },
         Column::Tags => {
             let tags = row.meta.tags.join(", ");
             let key = text_key(&tags);
@@ -74,16 +80,27 @@ pub fn cell(row: &TableRow, column: &Column, cx: &Context<'_>) -> (String, SortK
     }
 }
 
-fn field_cell(value: &FieldValue, titles: &[TitleEntry]) -> (String, SortKey) {
-    let words = shown(value, titles).unwrap_or_default();
-    let key = match value {
+/// What a value sorts by; a field that changes sorts by its value before any change.
+fn field_key(value: &FieldValue, titles: &[TitleEntry]) -> SortKey {
+    match value {
         FieldValue::Number(number) => SortKey::Number(*number),
         FieldValue::Text(_)
         | FieldValue::Choice(_)
         | FieldValue::Link(_)
-        | FieldValue::Links(_) => text_key(&words),
-    };
-    (words, key)
+        | FieldValue::Links(_) => text_key(&shown(value, titles).unwrap_or_default()),
+    }
+}
+
+/// The shown fields of `row` that change in the story.
+fn changing(row: &TableRow, shown: &[Column]) -> Vec<FieldKey> {
+    let fields = shown.iter().filter_map(|column| match column {
+        Column::Field(key) => Some(key),
+        Column::Title | Column::Tags | Column::Scenes | Column::Edited => None,
+    });
+    fields
+        .filter(|key| changes_in_story(&row.meta, key))
+        .cloned()
+        .collect()
 }
 
 fn text_key(words: &str) -> SortKey {
@@ -124,6 +141,7 @@ pub fn lines(
                 id: row.id,
                 title,
                 cells,
+                changing: changing(row, shown),
                 trashed: row.trashed,
             };
             (key, title_key, line)

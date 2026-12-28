@@ -133,3 +133,8 @@
 
   .wa-interview__nav .wa-btn--filled { flex: 1 0 8rem; }
 }
+
+.wa-interview__later {
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--wa-type-body-medium);
+}

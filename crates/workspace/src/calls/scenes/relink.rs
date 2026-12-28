@@ -3,7 +3,9 @@
 
 use core::ops::Range;
 
-use wa_domain::{FieldValue, Link, LinkTarget, Page, PageId, find_links, link_markup, moved_to};
+use wa_domain::{
+    FieldChanges, FieldValue, Link, LinkTarget, Page, PageId, find_links, link_markup, moved_to,
+};
 
 use super::is_copy;
 use crate::backlinks::names;
@@ -17,6 +19,8 @@ pub(super) struct Redirect {
     title: String,
     /// Its folded title, if `[[Title]]` links reach it and no other page.
     name: Option<String>,
+    /// The first and last day of the page that stays, once merged.
+    days: Option<(i64, i64)>,
 }
 
 /// A text with its links changed, and where: each old byte range with its new length.
@@ -27,7 +31,7 @@ pub(super) struct Relinked {
 
 impl Redirect {
     /// Links to `from` will lead to `to`.
-    pub(super) fn new(state: &State, from: &Page, to: PageId) -> Self {
+    pub(super) fn new(state: &State, from: &Page, to: &Page) -> Self {
         let title = fold(&from.meta.title);
         let shared = state
             .pages
@@ -36,9 +40,12 @@ impl Redirect {
             .any(|page| names(page).contains(&title));
         Self {
             from: from.id,
-            to,
+            to: to.id,
             title: from.meta.title.clone(),
             name: Some(title).filter(|title| !title.is_empty() && !shared),
+            days: (to.meta.story_date.as_ref())
+                .or(from.meta.story_date.as_ref())
+                .map(|date| (date.start.day, date.last_day())),
         }
     }
 
@@ -100,6 +107,21 @@ impl Redirect {
                 FieldValue::Links(kept)
             },
             FieldValue::Text(_) | FieldValue::Number(_) | FieldValue::Choice(_) => value.clone(),
+        }
+    }
+
+    /// Facts by story date with their links changed. A change that names the page that goes
+    /// as its scene names the other one only if that covers its day; its date stays.
+    pub(super) fn changes(&self, fields: &mut FieldChanges) {
+        for change in fields.values_mut().flatten() {
+            change.value = change.value.as_ref().map(|value| self.field(value));
+            if change.scene == Some(self.from) {
+                let day = change.from.day;
+                let covered = self
+                    .days
+                    .is_some_and(|(first, last)| (first..=last).contains(&day));
+                change.scene = covered.then_some(self.to);
+            }
         }
     }
 

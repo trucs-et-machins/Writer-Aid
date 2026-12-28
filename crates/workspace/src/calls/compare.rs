@@ -65,7 +65,8 @@ fn compared(state: &State, old: &str, new: &str) -> Comparison {
 
 /// Whether what a restore puts back besides title and text differs.
 fn details_differ(was: &PageMeta, now: &PageMeta) -> bool {
-    (was.status, &was.synopsis, &was.fields) != (now.status, &now.synopsis, &now.fields)
+    (was.status, &was.synopsis, &was.fields, &was.field_changes)
+        != (now.status, &now.synopsis, &now.fields, &now.field_changes)
 }
 
 /// Names two texts and how they were compared: a page renamed since shows other words in a

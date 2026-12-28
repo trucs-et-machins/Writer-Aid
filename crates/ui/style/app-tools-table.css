@@ -186,3 +186,7 @@
   .wa-wtable__kinds > *,
   .wa-wtable__filters > * { flex: none; }
 }
+
+/* A value that changes in the story: its cell opens the history. */
+.wa-wtable__path { color: var(--md-sys-color-primary); text-decoration: none; }
+.wa-wtable__path:hover { text-decoration: underline; }

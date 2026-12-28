@@ -6,7 +6,7 @@
 use leptos::ev::MouseEvent;
 use leptos::prelude::{
     AriaAttributes, ClassAttribute, CollectView, CustomAttribute, ElementChild, For, Get,
-    GetUntracked, IntoAny, IntoView, OnAttribute, With, component, view,
+    GetUntracked, GlobalAttributes, IntoAny, IntoView, OnAttribute, With, component, view,
 };
 use leptos_router::NavigateOptions;
 use leptos_router::hooks::use_navigate;
@@ -19,7 +19,7 @@ use super::model::Line;
 use super::{Table, prefs};
 use crate::components::{EmptyState, Icon};
 use crate::screens::page::page_id;
-use crate::screens::search::kit::page_href;
+use crate::screens::search::kit::{facts_href, page_href};
 use crate::state::use_app;
 
 /// The table.
@@ -147,6 +147,10 @@ fn Row(table: Table, line: Line, editing: bool, shown: Vec<Column>) -> impl Into
                 "wa-wtable__td"
             };
             let inner = match column {
+                Column::Field(key) if line.changing.contains(&key) => {
+                    let href = facts_href(id, &key);
+                    view! { <a class="wa-wtable__path" href=href title="Changes in the story">{words}</a> }.into_any()
+                },
                 Column::Field(key) if editing => {
                     view! { <EditCell table=table id=id key=key words=words /> }.into_any()
                 },

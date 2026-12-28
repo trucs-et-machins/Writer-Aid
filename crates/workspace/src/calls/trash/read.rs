@@ -1,12 +1,13 @@
 //! `trash.read`: everything written on a trashed page or one of its snapshots. Read-only.
 
 use wa_api::{ApiError, TrashReading, TrashText, TrashedBelow};
-use wa_domain::{FieldValue, PageId, PageMeta, SnapshotId, is_hidden_kind};
+use wa_domain::{PageId, PageMeta, SnapshotId, is_hidden_kind};
 
 use super::heap::Heap;
 use super::notes::{about, facts};
 use crate::backlinks;
-use crate::calls::history;
+use crate::calls::story::calendar;
+use crate::calls::{facts as sheet, history};
 use crate::state::State;
 use crate::text::replace_links;
 
@@ -76,33 +77,18 @@ fn text(state: &State, meta: &PageMeta, body: &str) -> TrashText {
     }
 }
 
-/// The filled fields: those of the kind's sheet in its order, then any other by key.
+/// The filled fields, a changing one with its whole history: those of the kind's sheet in
+/// its order, then any other by key.
 fn fields(state: &State, meta: &PageMeta) -> Vec<(String, String)> {
-    let sheet = state.spec(&meta.kind).map_or(&[][..], |spec| &spec.fields);
-    let known = sheet
-        .iter()
-        .filter_map(|field| Some((field.label.clone(), meta.fields.get(&field.key)?)));
-    let other = meta
-        .fields
-        .iter()
-        .filter(|(key, _)| !sheet.iter().any(|field| field.key == **key))
-        .map(|(key, value)| (key.as_str().to_owned(), value));
-    known
-        .chain(other)
-        .map(|(label, value)| (label, shown(state, value)))
+    let calendar = calendar(state);
+    sheet::fields(state, meta)
+        .into_iter()
+        .map(|field| {
+            let value = match field.start {
+                Some(value) if field.changes.is_empty() => sheet::plain(state, value),
+                start => sheet::path(state, start, field.changes, &calendar),
+            };
+            (field.label, value)
+        })
         .collect()
-}
-
-/// A field's value as words.
-fn shown(state: &State, value: &FieldValue) -> String {
-    let title = |id: &PageId| match state.pages.get(id) {
-        Some(page) => page.meta.title.clone(),
-        None => "(missing page)".to_owned(),
-    };
-    match value {
-        FieldValue::Text(text) | FieldValue::Choice(text) => text.clone(),
-        FieldValue::Number(number) => number.to_string(),
-        FieldValue::Link(id) => title(id),
-        FieldValue::Links(ids) => ids.iter().map(title).collect::<Vec<_>>().join(", "),
-    }
 }

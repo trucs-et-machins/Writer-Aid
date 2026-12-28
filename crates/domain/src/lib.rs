@@ -10,6 +10,7 @@ mod compare;
 mod cut;
 mod device;
 mod export;
+mod fact;
 mod ids;
 mod import;
 mod kind;
@@ -37,8 +38,9 @@ pub use attachment::{
     OtherRecord, PictureState, SIDE_MAX, STORED_MAX, picture_state, read_name,
 };
 pub use calendar::{
-    CalendarDate, MAX_DAY, MAX_MONTH_DAYS, MAX_MONTHS, MAX_WEEKDAYS, Month, StoryCalendar,
-    from_plain_day, plain_day,
+    CONFLICT_TAG, CalendarDate, MAX_DAY, MAX_MONTH_DAYS, MAX_MONTHS, MAX_WEEKDAYS, Month,
+    StoryCalendar, calendar_in_use, calendar_pages, from_plain_day, is_calendar, is_version,
+    plain_day,
 };
 pub use compare::{
     Change, Comparison, Passage, PassageKind, Run, Side, Span, Style, bring_back, can_come_back,
@@ -58,6 +60,7 @@ pub use export::{
     export_backup_with, export_markdown, manuscript_docx, manuscript_file_name, rebind_pins,
     select_pins,
 };
+pub use fact::{FactAt, FieldChange, FieldChanges, add_change, fact_at, in_order};
 pub use ids::{
     DeviceId, DeviceTag, ID_TEXT_LEN, Id, IdError, ImageId, MarkId, MarkTag, PageId, PageTag,
     PinId, PinTag, RelationId, RelationTag, SnapshotId, SnapshotTag, VaultId, VaultTag,

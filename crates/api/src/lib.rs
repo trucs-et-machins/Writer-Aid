@@ -16,6 +16,7 @@ mod devices;
 mod dictionary;
 mod error;
 mod export;
+mod facts;
 mod find;
 mod folder;
 mod graph;
@@ -70,6 +71,7 @@ pub use export::{
     BackupCheck, CompileManuscript, ExportBackup, ExportCheck, ExportMarkdown, ExportToFolder,
     ExportedFiles, ManuscriptDocx, SaveManuscript,
 };
+pub use facts::{ChangeThen, FactThen, GetSheetAsOf, RelationThen, SheetAsOf, SheetThen};
 pub use find::{LooseEndRow, LooseEnds, SearchText, SearchTitles, TextHit, TitleHit};
 pub use folder::{OpenLink, PickFolder};
 pub use graph::{GetGraph, Graph, GraphEdge, GraphKind, GraphNode};

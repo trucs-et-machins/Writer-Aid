@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
+use serde_json::to_value;
 
 use crate::kind::TemplateSpec;
 use crate::page::{Extra, FieldValue, PageMeta};
@@ -39,10 +40,16 @@ impl PageData {
 /// 0.4 do not know (story date, calendar), so their import keeps them as unknown keys.
 pub(crate) fn later_keys(meta: &PageMeta) -> Extra {
     let mut keys = meta.extra.clone();
-    let date = meta.story_date.as_ref().map(serde_json::to_value);
-    let calendar = meta.calendar.as_ref().map(serde_json::to_value);
-    let map = meta.map.as_ref().map(serde_json::to_value);
-    for (key, value) in [(STORY_DATE, date), (CALENDAR, calendar), (MAP, map)] {
+    let date = meta.story_date.as_ref().map(to_value);
+    let calendar = meta.calendar.as_ref().map(to_value);
+    let map = meta.map.as_ref().map(to_value);
+    let changes = (!meta.field_changes.is_empty()).then(|| to_value(&meta.field_changes));
+    for (key, value) in [
+        (STORY_DATE, date),
+        (CALENDAR, calendar),
+        (MAP, map),
+        (FIELD_CHANGES, changes),
+    ] {
         if let Some(Ok(value)) = value {
             keys.insert(key.to_owned(), value);
         }
@@ -50,6 +57,8 @@ pub(crate) fn later_keys(meta: &PageMeta) -> Extra {
     keys
 }
 
+/// Where `later_keys` puts the facts by story date (added in 0.7, ADR 0038).
+pub(crate) const FIELD_CHANGES: &str = "field_changes";
 /// Where `later_keys` puts a map spec (added in 0.7, ADR 0029).
 pub(crate) const MAP: &str = "map";
 /// Where `later_keys` puts a story date and a calendar.

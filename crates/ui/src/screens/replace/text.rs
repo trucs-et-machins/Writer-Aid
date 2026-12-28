@@ -39,7 +39,7 @@ pub fn place(spot: &ReplaceSpot) -> Option<String> {
         SpotPlace::Text => None,
         SpotPlace::Title => Some("Title".to_owned()),
         SpotPlace::Synopsis => Some("Synopsis".to_owned()),
-        SpotPlace::Field(key) => Some(
+        SpotPlace::Field(key) | SpotPlace::Change(key, _) => Some(
             spot.label
                 .clone()
                 .unwrap_or_else(|| key.as_str().to_owned()),

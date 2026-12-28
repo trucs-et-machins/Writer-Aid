@@ -102,6 +102,9 @@ pub enum SpotPlace {
     Synopsis,
     /// A text field of the sheet.
     Field(FieldKey),
+    /// What a text field becomes at a story date: the change at this place in its list
+    /// (ADR 0038).
+    Change(FieldKey, u32),
     /// The text.
     Text,
 }

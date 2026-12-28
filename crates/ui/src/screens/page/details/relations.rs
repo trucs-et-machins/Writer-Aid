@@ -1,8 +1,10 @@
 //! The page's relationships, both ways: "Iris — sister of" on Maren's page. Add, change
 //! or remove one in a dialog (`editor`); the form's rules live in `form`.
 
+pub mod days;
 pub mod editor;
 pub mod form;
+pub mod line;
 
 use leptos::prelude::{
     AddAnyAttr, AriaAttributes, ClassAttribute, CollectView, Effect, ElementChild, Get,
@@ -10,13 +12,15 @@ use leptos::prelude::{
 };
 use leptos::task::spawn_local;
 use wa_api::{ListRelations, RelationRow};
-use wa_domain::{PageId, builtin};
+use wa_domain::{PageId, StoryCalendar, builtin};
 
+use self::days::span;
 use self::editor::Editor;
 use self::form::Form;
 use super::super::changes;
 use super::super::session::PageState;
 use super::super::text::{initials, kind_icon, shown_title};
+use super::when::calendar;
 use crate::components::{Button, ButtonStyle, Icon, IconButton};
 use crate::state::{AppState, use_app};
 
@@ -30,6 +34,7 @@ pub fn Relationships(
     let list = RwSignal::new(Vec::<RelationRow>::new());
     let form = RwSignal::new(Form::default());
     let open = RwSignal::new(false);
+    let calendar = calendar(app);
     Effect::new(move |_| {
         changes::track_relations();
         load(app, state.id.get(), list);
@@ -44,7 +49,7 @@ pub fn Relationships(
         let page = state.id.get()?;
         let rows = list.get().into_iter();
         Some(
-            rows.map(|row| relation_row(page, row, form, open))
+            rows.map(|row| calendar.with(|named| relation_row(page, row, named, (form, open))))
                 .collect_view(),
         )
     };
@@ -69,15 +74,15 @@ pub fn Relationships(
 pub fn relation_row(
     page: PageId,
     row: RelationRow,
-    form: RwSignal<Form>,
-    open: RwSignal<bool>,
-) -> impl IntoView {
+    calendar: &StoryCalendar,
+    (form, open): (RwSignal<Form>, RwSignal<bool>),
+) -> impl IntoView + use<> {
     let headline = if row.title.is_empty() {
         "Missing page".to_owned()
     } else {
         shown_title(&row.title)
     };
-    let supporting = supporting(&row);
+    let supporting = supporting(&row, calendar);
     let leading = leading(&row, &headline);
     let href = format!("/page/{}", row.other);
     let edit = move |_| {
@@ -98,9 +103,12 @@ pub fn relation_row(
     }
 }
 
-/// What the other page is, the note, and whether sync kept it from a conflict.
-pub fn supporting(row: &RelationRow) -> String {
+/// What the other page is, its story days, the note, and whether sync kept it from a conflict.
+pub fn supporting(row: &RelationRow, calendar: &StoryCalendar) -> String {
     let mut text = row.role.clone();
+    if let Some(days) = span(row.draft.start, row.draft.end, calendar) {
+        text = format!("{text} · {days}");
+    }
     if !row.draft.note.trim().is_empty() {
         text = format!("{text} · {}", row.draft.note.trim());
     }

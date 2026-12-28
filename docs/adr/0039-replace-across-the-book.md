@@ -31,7 +31,7 @@ Vane`). After a replacement nothing is ticked, nor is a page that changed since 
 | Text, comments | Changed; a place in a comment says so |
 | `[[links]]` | Only the words shown. `[[@id\|Iris]]` → `[[@id\|Maeve]]`; `[[Iris]]` → `[[@id\|Maeve]]`, or `[[Iris\|Maeve]]` if it leads to no page or to several. The target never changes, so no link breaks. A link left with nothing to show goes whole. `[[@id]]` shows its page's title and follows a rename |
 | Titles | Of manuscript pages: changed. Of wiki pages and notes: never, nor any page's other names. That is renaming the page, which exists: the screen names those pages and opens them |
-| Synopses, text fields of sheets | Changed. Choices, numbers, linked pages, tags: never |
+| Synopses, text fields of sheets, also what they become at a story date ([ADR 0038](0038-facts-by-story-date.md)) | Changed. Choices, numbers, linked pages, tags: never |
 | Marks, setups, payoffs | Follow their passage onto the new words (as in [ADR 0033](0033-split-and-merge-scenes.md)). Their notes and labels stay |
 | `TK` | Plain text like the rest: it can be replaced |
 | Markdown, size tags, addresses | `*` and `#` are text; size tags, `%%`, brackets, web and mail addresses are never matched |

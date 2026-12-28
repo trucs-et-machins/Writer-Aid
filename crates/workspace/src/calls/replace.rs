@@ -39,6 +39,6 @@ fn is_copy(page: &Page) -> bool {
 fn seen(page: &Page) -> String {
     let mut hasher = DefaultHasher::new();
     (&page.body, &page.meta.title, &page.meta.synopsis).hash(&mut hasher);
-    format!("{:?}", page.meta.fields).hash(&mut hasher);
+    format!("{:?}{:?}", page.meta.fields, page.meta.field_changes).hash(&mut hasher);
     format!("{:016x}", hasher.finish())
 }

@@ -1,7 +1,9 @@
 //! Filter chips: AND across families, counts, offered chips.
 
 use wa_api::{EditableMeta, TableRow};
-use wa_domain::{Extra, FieldDef, FieldKey, FieldType, FieldValue, PageId, Timestamp};
+use wa_domain::{
+    Extra, FieldChange, FieldDef, FieldKey, FieldType, FieldValue, PageId, StoryMoment, Timestamp,
+};
 
 use super::{Chip, Filters, count, found, kept, offered};
 
@@ -118,4 +120,26 @@ fn offered_chips_follow_what_rows_hold() {
             Chip::NotTrashed,
         ]
     );
+}
+
+#[test]
+fn a_value_known_only_later_counts_as_filled() {
+    let mut later = row(1, "Maren", &[], None, 0);
+    let change = |value| FieldChange {
+        from: StoryMoment::on(5),
+        value,
+        scene: None,
+        extra: Extra::new(),
+    };
+    let grey = change(Some(FieldValue::Text("grey".to_owned())));
+    later.meta.field_changes.insert(key("eyes"), vec![grey]);
+    later
+        .meta
+        .field_changes
+        .insert(key("home"), vec![change(None)]);
+    let mut filters = Filters::default();
+    filters.toggle(&Chip::Has(key("eyes")));
+    assert!(filters.keeps(&later));
+    filters.toggle(&Chip::Has(key("home")));
+    assert!(!filters.keeps(&later), "nothing known is no value");
 }

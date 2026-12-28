@@ -3252,3 +3252,166 @@ name = "compare-dark-phone"
 route = "/page/demo:s_arrival/compare/demo:0?revised"
 theme = "dark"
 viewport = "phone"
+
+# `/page/<id>?facts=<field key>` opens the history of that field; in the demo `&change=add`,
+# `&change=start` or `&change=<n>` (from 0) opens the form in it. Iris's Fear changes in the
+# story, Thessaly's Home is known only from a later date.
+
+[[shot]]
+name = "facts-sheet-light-desktop"
+route = "/page/demo:iris"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "facts-sheet-light-phone"
+route = "/page/demo:iris"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "facts-sheet-dark-desktop"
+route = "/page/demo:iris"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "facts-sheet-dark-phone"
+route = "/page/demo:iris"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "facts-later-light-phone"
+route = "/page/demo:thessaly"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "facts-later-dark-desktop"
+route = "/page/demo:thessaly"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "facts-add-light-desktop"
+route = "/page/demo:maren?facts=want&change=add"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "facts-add-light-phone"
+route = "/page/demo:maren?facts=want&change=add"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "facts-add-dark-desktop"
+route = "/page/demo:maren?facts=want&change=add"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "facts-add-dark-phone"
+route = "/page/demo:maren?facts=want&change=add"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "facts-edit-light-phone"
+route = "/page/demo:iris?facts=fear&change=0"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "facts-edit-dark-desktop"
+route = "/page/demo:iris?facts=fear&change=0"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "facts-history-light-desktop"
+route = "/page/demo:iris?facts=fear"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "facts-history-light-phone"
+route = "/page/demo:iris?facts=fear"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "facts-history-dark-desktop"
+route = "/page/demo:iris?facts=fear"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "facts-history-dark-phone"
+route = "/page/demo:iris?facts=fear"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "facts-interview-light-phone"
+route = "/page/demo:iris/interview?step=6"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "facts-interview-dark-desktop"
+route = "/page/demo:iris/interview?step=6"
+theme = "dark"
+viewport = "desktop"
+
+# `/page/<sheet>?as-of=<scene>` shows the sheet as of that scene (`demo:<key>` works for both);
+# a dated scene lists what is true then in its details.
+
+[[shot]]
+name = "facts-then-light-desktop"
+route = "/page/demo:s_pane?details"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "facts-then-light-phone"
+route = "/page/demo:s_pane?details"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "facts-then-dark-desktop"
+route = "/page/demo:s_pane?details"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "facts-then-dark-phone"
+route = "/page/demo:s_pane?details"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "facts-asof-light-desktop"
+route = "/page/demo:iris?as-of=demo:s_pane"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "facts-asof-light-phone"
+route = "/page/demo:iris?as-of=demo:s_pane"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "facts-asof-dark-desktop"
+route = "/page/demo:iris?as-of=demo:s_pane"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "facts-asof-dark-phone"
+route = "/page/demo:iris?as-of=demo:s_pane"
+theme = "dark"
+viewport = "phone"

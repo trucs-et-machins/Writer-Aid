@@ -4,8 +4,10 @@
 //!
 //! They live outside every component: the binder pane and the page screen are siblings.
 
-use leptos::prelude::{ArcRwSignal, Get, GetUntracked, Set, Update};
+use leptos::prelude::{ArcRwSignal, Get, GetUntracked, Memo, Set, Track, Update, With};
 use wa_domain::{PageId, Status};
+
+use crate::state::AppState;
 
 thread_local! {
     static PAGES: ArcRwSignal<u64> = ArcRwSignal::new(0);
@@ -56,6 +58,18 @@ pub fn bump_relations() {
 /// The relationship change count (tracked).
 pub fn track_relations() -> u64 {
     RELATIONS.with(Get::get)
+}
+
+/// Follows everything a view of story time shows: pages, relationships and, through the
+/// answered effect, what a sync round brought. Call it in the component, the answer in an
+/// effect.
+pub fn story(app: AppState) -> impl Fn() + Copy + 'static {
+    let synced = Memo::new(move |_| app.sync.with(|sync| sync.as_ref()?.last_success));
+    move || {
+        track();
+        track_relations();
+        synced.track();
+    }
 }
 
 /// Asks the page screen to set the status of the page it shows (so its own copy of the

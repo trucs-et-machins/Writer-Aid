@@ -19,9 +19,16 @@ pub(super) fn parts<'a>(state: &State, page: &'a Page) -> Vec<(SpotPlace, &'a st
         parts.push((SpotPlace::Title, page.meta.title.as_str()));
     }
     parts.push((SpotPlace::Synopsis, page.meta.synopsis.as_str()));
-    for (key, value) in &page.meta.fields {
-        if let FieldValue::Text(text) = value {
+    let (start, later) = (&page.meta.fields, &page.meta.field_changes);
+    let keys: BTreeSet<_> = start.keys().chain(later.keys()).collect();
+    for key in keys {
+        if let Some(FieldValue::Text(text)) = start.get(key) {
             parts.push((SpotPlace::Field(key.clone()), text.as_str()));
+        }
+        for (at, change) in later.get(key).into_iter().flatten().enumerate() {
+            if let Some(FieldValue::Text(text)) = &change.value {
+                parts.push((SpotPlace::Change(key.clone(), offset(at)), text.as_str()));
+            }
         }
     }
     parts.push((SpotPlace::Text, page.body.as_str()));
@@ -104,6 +111,12 @@ pub(super) fn changed(
             SpotPlace::Synopsis => after.meta.synopsis = new.text,
             SpotPlace::Field(key) => {
                 after.meta.fields.insert(key, FieldValue::Text(new.text));
+            },
+            SpotPlace::Change(key, at) => {
+                let changes = after.meta.field_changes.get_mut(&key).into_iter().flatten();
+                let change = changes.zip(0_u32..).find(|(_, n)| *n == at);
+                let (change, _) = change.ok_or(SkipReason::Changed)?;
+                change.value = Some(FieldValue::Text(new.text));
             },
             SpotPlace::Text => body = new,
         }

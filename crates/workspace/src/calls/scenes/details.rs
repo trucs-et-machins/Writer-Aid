@@ -1,6 +1,8 @@
 //! What a merge makes of two pages' details, and the title of the second half of a split.
 
-use wa_domain::{FieldValue, Page, PageId, PageMeta};
+use std::collections::BTreeSet;
+
+use wa_domain::{FieldChange, FieldValue, Page, PageId, PageMeta};
 
 use super::relink::Redirect;
 use crate::backlinks::names;
@@ -22,26 +24,7 @@ pub(super) fn join(kept: &Page, gone: &Page, redirect: &Redirect) -> (PageMeta, 
     meta.synopsis = synopsis(&meta.synopsis, &other.synopsis);
     add(&mut meta.tags, &other.tags);
     add(&mut meta.aliases, &other.aliases);
-    let mut differing = false;
-    for value in meta.fields.values_mut() {
-        *value = redirect.field(value);
-    }
-    for (key, theirs) in &other.fields {
-        let theirs = redirect.field(theirs);
-        match meta.fields.get_mut(key) {
-            Some(FieldValue::Links(ours)) if matches!(theirs, FieldValue::Links(_)) => {
-                if let FieldValue::Links(more) = &theirs {
-                    add(ours, more);
-                }
-            },
-            Some(ours) if !is_blank(ours) => {
-                differing |= !is_blank(&theirs) && *ours != theirs;
-            },
-            _ => {
-                meta.fields.insert(key.clone(), theirs);
-            },
-        }
-    }
+    let mut differing = facts(&mut meta, other, redirect);
     meta.fields.retain(|_, value| keep_others(value, kept.id));
     match (&meta.story_date, &other.story_date) {
         (Some(ours), Some(theirs)) => differing |= ours != theirs,
@@ -49,6 +32,53 @@ pub(super) fn join(kept: &Page, gone: &Page, redirect: &Redirect) -> (PageMeta, 
         (_, None) => {},
     }
     (meta, differing)
+}
+
+/// Adds the sheet of `other`, links changed. A field with changes by story date stays whole:
+/// it is taken only where this sheet has none. Answers whether some of `other` was left out.
+fn facts(meta: &mut PageMeta, other: &PageMeta, redirect: &Redirect) -> bool {
+    let mut differing = false;
+    for value in meta.fields.values_mut() {
+        *value = redirect.field(value);
+    }
+    redirect.changes(&mut meta.field_changes);
+    let mut added = other.field_changes.clone();
+    redirect.changes(&mut added);
+    let keys: BTreeSet<_> = other.fields.keys().chain(added.keys()).collect();
+    for key in keys {
+        let theirs = other.fields.get(key).map(|value| redirect.field(value));
+        let theirs = theirs.filter(|value| !is_blank(value));
+        let (ours, later) = (meta.fields.get_mut(key), added.get(key));
+        let held = meta.field_changes.get(key);
+        match (ours, theirs) {
+            (Some(FieldValue::Links(ours)), Some(FieldValue::Links(more)))
+                if held.is_none() && later.is_none() =>
+            {
+                add(ours, &more);
+            },
+            (Some(ours), theirs) if held.is_some() || !is_blank(ours) => {
+                differing |=
+                    theirs.is_some_and(|theirs| *ours != theirs) || later_differs(held, later);
+            },
+            (None, theirs) if held.is_some() => {
+                differing |= theirs.is_some() || later_differs(held, later);
+            },
+            (_, theirs) => {
+                if let Some(theirs) = theirs {
+                    meta.fields.insert(key.clone(), theirs);
+                }
+                if let Some(later) = later {
+                    meta.field_changes.insert(key.clone(), later.clone());
+                }
+            },
+        }
+    }
+    differing
+}
+
+/// Whether the other sheet has changes this one does not.
+fn later_differs(ours: Option<&Vec<FieldChange>>, theirs: Option<&Vec<FieldChange>>) -> bool {
+    theirs.is_some_and(|theirs| ours != Some(theirs))
 }
 
 /// Takes links to `page` itself out of its sheet; false if nothing is left of the value.

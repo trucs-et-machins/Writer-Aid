@@ -40,6 +40,7 @@ mod tests {
             created: NOW,
             updated: Timestamp::from_millis(NOW.millis() + i64::from(number)),
             trashed: None,
+            field_changes: BTreeMap::new(),
             story_date: None,
             calendar: None,
             map: None,

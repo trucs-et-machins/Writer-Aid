@@ -21,6 +21,7 @@ classDiagram
         +Vec~String~ tags
         +Vec~String~ aliases
         +fields : FieldKey to FieldValue
+        +field_changes : FieldKey to FieldChanges
         +Option~TemplateSpec~ template
         +Timestamp created
         +Timestamp updated
@@ -92,6 +93,7 @@ The template title is the plural label shown in lists; its body is the skeleton 
 | `calendar` | none: not a starter kind | note | none | none (`meta.calendar`) |
 | `dictionary` | none: hidden everywhere | note | none | none (added spelling words in the body, [ADR 0022](../adr/0022-offline-spelling.md)) |
 | `map` | none: not a starter kind | note | none | none (`meta.map`: the picture, [ADR 0029](../adr/0029-maps-and-pins.md)) |
+A sheet value can change at a story date (`meta.field_changes`; `fields` holds what is true before, [ADR 0038](../adr/0038-facts-by-story-date.md)).
 Story dates (`meta.story_date`, a day number) read through the story calendar, itself a page of kind `calendar` ([ADR 0017](../adr/0017-story-dates-and-calendar.md)).
 
 ## One writer per file
@@ -104,7 +106,7 @@ different reasons ([ADR 0004](../adr/0004-one-file-per-page.md)).
 | One per page, named by its id | `PageRecord`: the page, or its tombstone | Whoever edits that page; a move rewrites only the moved page |
 | One per snapshot | `SnapshotRecord`: the snapshot, or its marker | The device that took it, once. The one exception: once its page is purged, any device may replace it by a marker built on it ([ADR 0016](../adr/0016-snapshot-tombstones.md)) |
 | One per device | `DeviceState`: words per day, bridge note, last position, build, last seen, the key generation it writes in, its request to lock the others and its answer to one ([ADR 0020](../adr/0020-passphrase-change-and-rekey.md)) | That device only |
-| One per relationship | `RelationRecord`: two page ids, a label each way ("mentor of" / "student of"), note, reserved start and end story days; or its marker | Whoever edits or removes it, settled like pages: lineage, then a copy flagged `conflict` ([ADR 0018](../adr/0018-relationship-records.md)) |
+| One per relationship | `RelationRecord`: two page ids, a label each way ("mentor of" / "student of"), note, first and last story day; or its marker | Whoever edits or removes it, settled like pages: lineage, then a copy flagged `conflict` ([ADR 0018](../adr/0018-relationship-records.md)) |
 | One per mark, in `marks/` | `MarkRecord`: a reading mark (kind, note, anchor, done), a setup (label in `note`) or a payoff (`pays_off`: its setup's id, [ADR 0025](../adr/0025-setup-payoff-ledger.md)), or its marker | Any device, like a page: an edit not built on the other is kept as another mark ([ADR 0019](../adr/0019-reading-marks.md)) |
 | One per image, in `attachments/` (kind 7) | Image metadata (name, size, sha256), or its marker once deleted; synced | The device that imports the image ([attachments](attachments.md)) |
 | One per image blob, in `blobs/` (kind 8) | The image's bytes, written once and never replaced; synced | The device that imports it ([attachments](attachments.md), [ADR 0027](../adr/0027-encrypted-images.md)) |
