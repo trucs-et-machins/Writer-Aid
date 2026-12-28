@@ -79,6 +79,9 @@ pub fn answer(
     let reply = match request.name.as_str() {
         GetSettings::NAME => encode_reply::<GetSettings>(&demo.settings),
         SetSettings::NAME => decode_args::<SetSettings>(request).and_then(|call| {
+            if let Some(world) = demo.workspace.as_mut() {
+                world.cuts().set_keep(call.settings.cuts.keep);
+            }
             demo.settings = call.settings;
             encode_reply::<SetSettings>(&())
         }),

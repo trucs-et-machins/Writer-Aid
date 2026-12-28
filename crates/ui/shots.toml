@@ -2,6 +2,9 @@
 # `/unlock?locked` starts the demo vault locked, `/unlock?novault` with no vault.
 # `/trash?trash` shows a filled trash, `?trash=one|all` the question before a deletion,
 # `?trash=empty` an empty one.
+# `/trash/cuts?cuts` shows the darlings jar with a few cuts, `?cuts=ask` the question before it is
+# emptied, `?cuts=unreadable` two unreadable ones; `/trash/cuts/demo:n` reads the nth cut and
+# `/page/<id>?cuts&putback=n` puts it back into its page.
 # `/unlock?join=form|empty|cut|found`: joining, a remote without a vault, a join cut short, found.
 # `?join=code` waits for the Dropbox code. `?join=lost` starts unlocked with Dropbox needing a
 # new sign-in, `?join=paused` with sync stopped at an empty location (`?join=gone`: during a join).
@@ -2967,5 +2970,185 @@ viewport = "phone"
 [[shot]]
 name = "trash-empty-dark-desktop"
 route = "/trash?trash=empty"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "cuts-light-phone"
+route = "/trash/cuts?cuts"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "cuts-light-desktop"
+route = "/trash/cuts?cuts"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "cuts-dark-phone"
+route = "/trash/cuts?cuts"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "cuts-dark-desktop"
+route = "/trash/cuts?cuts"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "cuts-read-light-phone"
+route = "/trash/cuts/demo:2?cuts"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "cuts-read-light-desktop"
+route = "/trash/cuts/demo:2?cuts"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "cuts-read-dark-phone"
+route = "/trash/cuts/demo:2?cuts"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "cuts-read-dark-desktop"
+route = "/trash/cuts/demo:2?cuts"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "cuts-ask-light-phone"
+route = "/trash/cuts?cuts=ask"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "cuts-ask-light-desktop"
+route = "/trash/cuts?cuts=ask"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "cuts-ask-dark-phone"
+route = "/trash/cuts?cuts=ask"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "cuts-ask-dark-desktop"
+route = "/trash/cuts?cuts=ask"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "cuts-changed-light-phone"
+route = "/page/demo:s_tide?cuts&putback=3"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "cuts-changed-light-desktop"
+route = "/page/demo:s_tide?cuts&putback=3"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "cuts-changed-dark-phone"
+route = "/page/demo:s_tide?cuts&putback=3"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "cuts-changed-dark-desktop"
+route = "/page/demo:s_tide?cuts&putback=3"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "cuts-back-light-phone"
+route = "/page/demo:s_harbor?cuts&putback=2"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "cuts-back-dark-desktop"
+route = "/page/demo:s_harbor?cuts&putback=2"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "cuts-page-light-phone"
+route = "/trash/cuts?cuts&page=demo:s_harbor"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "cuts-page-dark-desktop"
+route = "/trash/cuts?cuts&page=demo:s_harbor"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "cuts-trashed-light-phone"
+route = "/trash/cuts/demo:1?cuts"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "cuts-trashed-dark-desktop"
+route = "/trash/cuts/demo:1?cuts"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "cuts-unreadable-light-phone"
+route = "/trash/cuts?cuts=unreadable"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "cuts-unreadable-dark-desktop"
+route = "/trash/cuts?cuts=unreadable"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "cuts-empty-light-phone"
+route = "/trash/cuts"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "cuts-empty-dark-desktop"
+route = "/trash/cuts"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "cuts-setting-light-phone"
+route = "/settings?section=writing"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "cuts-setting-dark-desktop"
+route = "/settings?section=writing"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "cuts-forget-light-phone"
+route = "/settings?cuts&forget"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "cuts-forget-dark-desktop"
+route = "/settings?cuts&forget"
 theme = "dark"
 viewport = "desktop"

@@ -41,6 +41,8 @@ extern "C" {
     fn wa_set_cursor(handle: u32, offset: u32) -> Result<(), JsValue>;
     #[wasm_bindgen(js_namespace = WaEditor, js_name = getCursor, catch)]
     fn wa_get_cursor(handle: u32) -> Result<i32, JsValue>;
+    #[wasm_bindgen(js_namespace = WaEditor, js_name = insertAt, catch)]
+    fn wa_insert_at(handle: u32, offset: u32, text: &str) -> Result<(), JsValue>;
     #[wasm_bindgen(js_namespace = WaEditor, js_name = destroy, catch)]
     fn wa_destroy(handle: u32) -> Result<(), JsValue>;
 }
@@ -213,6 +215,13 @@ impl EditorRef {
     pub fn cursor(self) -> Option<u32> {
         let at = wa_get_cursor(self.handle()?).ok()?;
         u32::try_from(at).ok()
+    }
+
+    /// Inserts `text` at a UTF-8 byte offset as an edit with its own undo step; selects it.
+    pub fn insert(self, offset: u32, text: &str) {
+        if let Some(handle) = self.handle() {
+            let _inserted: Result<(), JsValue> = wa_insert_at(handle, offset, text);
+        }
     }
 
     /// Removes the editor and drops its callback.
