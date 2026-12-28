@@ -37,6 +37,8 @@ pub enum Loaded {
     Waiting,
     /// The page or the snapshot is gone.
     Missing,
+    /// It could not be read; the writer was told why.
+    Failed,
     /// Two versions compared.
     Found(Shown),
 }
@@ -86,7 +88,13 @@ pub fn load(app: AppState, address: Memo<Address>, loaded: RwSignal<Loaded>) {
             let now = match reply {
                 Ok(shown) => shown.map_or(Loaded::Missing, Loaded::Found),
                 Err(ApiError::NotFound) => Loaded::Missing,
-                Err(error) => return app.toasts.error(&error),
+                Err(error) => {
+                    app.toasts.error(&error);
+                    if loaded.with_untracked(|shown| *shown != Loaded::Waiting) {
+                        return;
+                    }
+                    Loaded::Failed
+                },
             };
             if loaded.with_untracked(|shown| *shown != now) {
                 loaded.set(now);

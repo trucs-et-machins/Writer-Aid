@@ -55,3 +55,21 @@ fn a_long_scene_is_compared_in_time_whatever_changed() {
         assert!(spent.as_secs() < 20, "{name}: {spent:?}");
     }
 }
+
+#[test]
+fn odd_texts_do_not_take_longer_and_longer() {
+    let cases = [
+        ("dots", ".".repeat(100_000)),
+        ("tags", "<big>a ".repeat(5_000)),
+        ("links", "[[Iris]] and ".repeat(20_000)),
+        ("comments", "%%a%% b\n".repeat(20_000)),
+        ("emphasis", "*a **b ".repeat(5_000)),
+    ];
+    for (name, text) in cases {
+        let start = Instant::now();
+        let _found = plain(&text, &format!("{text} end"));
+        let spent = start.elapsed();
+        println!("{name}: {spent:?}");
+        assert!(spent.as_secs() < 20, "{name}: {spent:?}");
+    }
+}

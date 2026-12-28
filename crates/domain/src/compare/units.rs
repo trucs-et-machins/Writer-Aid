@@ -21,6 +21,8 @@ pub(super) struct Unit {
     pub(super) name: u32,
     /// Its words' numbers, sorted, to see how much two passages share.
     pub(super) words: Vec<u32>,
+    /// The same in reading order.
+    pub(super) order: Vec<u32>,
 }
 
 /// The passages of `text`, in order.
@@ -105,7 +107,8 @@ fn unit(
     } else {
         tokens(content, &links, &notes, names)
     };
-    let mut words: Vec<u32> = tokens.iter().filter_map(|token| token.word).collect();
+    let order: Vec<u32> = tokens.iter().filter_map(|token| token.word).collect();
+    let mut words = order.clone();
     words.sort_unstable();
     Unit {
         kind,
@@ -113,6 +116,7 @@ fn unit(
         name: names.passage(kind_number(kind), &tokens),
         tokens,
         words,
+        order,
     }
 }
 

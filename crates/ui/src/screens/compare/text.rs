@@ -6,8 +6,8 @@ use core::time::Duration;
 use leptos::either::{Either, EitherOf3};
 use leptos::prelude::{
     AddAnyAttr, Callable, Callback, ClassAttribute, CollectView, ElementChild, GlobalAttributes,
-    IntoView, OnAttribute, RwSignal, Show, StoredValue, Update, With, WithUntracked, WithValue,
-    component, set_timeout, view,
+    IntoView, OnAttribute, RwSignal, Set, Show, StoredValue, Update, With, WithUntracked,
+    WithValue, component, set_timeout, view,
 };
 use wa_domain::{Change, Passage, Span};
 
@@ -43,12 +43,17 @@ pub fn Text(
     done: Done,
     /// The folds the reader opened, by their first passage.
     opened: RwSignal<Vec<usize>>,
+    /// The passage the reader went to last.
+    at: RwSignal<Option<usize>>,
+    /// How many parts are drawn: kept over a new comparison, so the page does not jump.
+    drawn: RwSignal<usize>,
 ) -> impl IntoView {
     let pinned = StoredValue::new(done.places());
     let all = pinned.with_value(|pinned| rows(&shown.found.text.passages, pinned));
     let place = done.take_shown();
     let stay = place.and_then(|place| shown_at(&shown.found.text.passages, place));
     if let Some(stay) = stay {
+        at.set(Some(stay));
         jump::go(stay);
     }
     let app = use_app();
@@ -63,15 +68,14 @@ pub fn Text(
         opened,
     };
     let parts: Vec<Vec<Row>> = all.chunks(PART).map(<[Row]>::to_vec).collect();
-    let ready = RwSignal::new(1_usize);
-    more(ready, parts.len());
+    more(drawn, parts.len());
     parts
         .into_iter()
         .enumerate()
         .map(|(number, part)| {
             let part = StoredValue::new(part);
             view! {
-                <Show when=move || { ready.with(|ready| *ready > number) }>
+                <Show when=move || { drawn.with(|drawn| *drawn > number) }>
                     {part.with_value(|part| part.iter().map(|row| line(draw, *row)).collect_view())}
                 </Show>
             }

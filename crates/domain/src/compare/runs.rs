@@ -29,16 +29,29 @@ pub(super) fn all(tokens: &[Token], side: Side) -> Vec<Run> {
 /// written as in `new`.
 pub(super) fn compared(old: &[Token], new: &[Token], budget: &mut Budget) -> Vec<Run> {
     let mut runs = Vec::new();
-    for piece in calm(old, new, pieces(old, new, budget)) {
+    let pieces = calm(old, new, pieces(old, new, budget));
+    let mut after = pieces.iter().skip(1);
+    for piece in pieces.iter().cloned() {
+        let went_next = after.next().is_some_and(|next| !next.old.is_empty());
         let came = new.get(piece.new).unwrap_or_default();
         if piece.same {
             extend(&mut runs, came, Side::Both);
+            let last = old.get(piece.old).and_then(<[Token]>::last);
+            if let (true, Some(run), Some(last)) = (went_next, runs.last_mut(), last) {
+                spaced_as(&mut run.text, &last.text);
+            }
         } else {
             extend(&mut runs, old.get(piece.old).unwrap_or_default(), Side::Old);
             extend(&mut runs, came, Side::New);
         }
     }
     runs
+}
+
+/// Gives `text` the blank space at the end of `other`: the words after it are from there.
+fn spaced_as(text: &mut String, other: &str) {
+    text.truncate(text.trim_end().len());
+    text.push_str(other.get(other.trim_end().len()..).unwrap_or_default());
 }
 
 fn extend(runs: &mut Vec<Run>, tokens: &[Token], side: Side) {

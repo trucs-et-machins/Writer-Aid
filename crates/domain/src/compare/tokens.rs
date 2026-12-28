@@ -3,6 +3,7 @@
 use core::ops::Range;
 use std::collections::BTreeMap;
 
+use unicode_normalization::UnicodeNormalization as _;
 use unicode_segmentation::UnicodeSegmentation;
 
 use super::Style;
@@ -68,15 +69,19 @@ impl Names {
 }
 
 /// `text` without what typing habits change and reading does not: the space after it, the
-/// style of quote marks and apostrophes, three dots or one ellipsis.
+/// style of quote marks and apostrophes, three dots or one ellipsis, an accent as a character
+/// of its own.
 fn plain(text: &str) -> String {
     let same = |c: char| match c {
         '\u{2019}' | '\u{2018}' => '\'',
         '\u{201C}' | '\u{201D}' | '\u{201E}' | '\u{AB}' | '\u{BB}' => '"',
         other => other,
     };
-    let text: String = text.trim_end().chars().map(same).collect();
-    text.replace("...", "\u{2026}")
+    let text: String = text.trim_end().nfc().map(same).collect();
+    if text.starts_with(DOTS) {
+        return text.replace('\u{2026}', "...");
+    }
+    text
 }
 
 /// Text shown in place of some bytes of a passage: a link's words.
@@ -91,12 +96,7 @@ pub(super) fn tokens(
     names: &mut Names,
 ) -> Vec<Token> {
     let mut out: Vec<(String, Vec<Style>)> = Vec::new();
-    for (range, styles) in stretches(text, links, notes) {
-        let link = links.iter().find(|(at, _)| *at == range);
-        let part = link.map_or_else(
-            || text.get(range.clone()).unwrap_or_default(),
-            |(_, words)| words.as_str(),
-        );
+    for (part, styles) in stretches(text, links, notes) {
         for piece in part.split_word_bounds() {
             push(&mut out, piece, &styles);
         }
@@ -106,6 +106,9 @@ pub(super) fn tokens(
         .collect()
 }
 
+/// What a row of dots is typed with.
+const DOTS: [char; 2] = ['.', '\u{2026}'];
+
 /// Adds a piece of text: blank space goes to the word before it, dots in a row stay together.
 fn push(out: &mut Vec<(String, Vec<Style>)>, piece: &str, styles: &[Style]) {
     let blank = piece.chars().all(char::is_whitespace);
@@ -113,7 +116,10 @@ fn push(out: &mut Vec<(String, Vec<Style>)>, piece: &str, styles: &[Style]) {
         Some((last, _)) if blank => last.push_str(piece),
         None if blank => {},
         Some((last, look))
-            if piece == "." && last.chars().all(|c| c == '.') && look.as_slice() == styles =>
+            if piece == "."
+                && last.ends_with(DOTS)
+                && last.starts_with(DOTS)
+                && look.as_slice() == styles =>
         {
             last.push('.');
         },
@@ -121,12 +127,8 @@ fn push(out: &mut Vec<(String, Vec<Style>)>, piece: &str, styles: &[Style]) {
     }
 }
 
-/// The parts of `text` that are shown, each with its look; a link is a part of its own.
-fn stretches(
-    text: &str,
-    links: &[Shown],
-    notes: &[Range<usize>],
-) -> Vec<(Range<usize>, Vec<Style>)> {
+/// The text shown, in stretches of one look: a word next to a link reads as one with it.
+fn stretches(text: &str, links: &[Shown], notes: &[Range<usize>]) -> Vec<(String, Vec<Style>)> {
     let mut cuts: Vec<(Range<usize>, Cut)> = edges(&masked(text, links))
         .into_iter()
         .map(|edge| (edge.start..edge.end, Cut::Look(edge.switch)))
@@ -138,21 +140,26 @@ fn stretches(
     }
     cuts.sort_by_key(|(range, _)| (range.start, range.end));
     let mut look = Look::default();
-    let mut out = Vec::new();
+    let mut out: Vec<(String, Vec<Style>)> = Vec::new();
+    let mut show = |part: &str, now: &Look| match out.last_mut() {
+        Some((last, styles)) if now.is(styles) => last.push_str(part),
+        _ => out.push((part.to_owned(), now.styles())),
+    };
+    let mut words = links.iter().map(|(_, words)| words.as_str());
     let mut from = 0;
     for (range, cut) in cuts {
         if range.start > from {
-            out.push((from..range.start, look.styles()));
+            show(text.get(from..range.start).unwrap_or_default(), &look);
         }
         match cut {
-            Cut::Link => out.push((range.clone(), look.styles())),
+            Cut::Link => show(words.next().unwrap_or_default(), &look),
             Cut::Note(open) => look.set(Style::Note, open),
             Cut::Look(switch) => look.switch(switch),
         }
         from = from.max(range.end);
     }
     if from < text.len() {
-        out.push((from..text.len(), look.styles()));
+        show(text.get(from..).unwrap_or_default(), &look);
     }
     out
 }
@@ -176,34 +183,36 @@ enum Cut {
     Look(Switch),
     /// A comment opens (`true`) or closes.
     Note(bool),
-    /// A link.
+    /// The next link.
     Link,
 }
 
 /// The look at one point of a passage.
 #[derive(Default)]
 struct Look {
-    on: Vec<Style>,
+    /// How many marks of each style are open; none is left out.
+    on: BTreeMap<Style, usize>,
 }
 
 impl Look {
     fn styles(&self) -> Vec<Style> {
-        let mut styles = self.on.clone();
-        styles.sort_unstable();
-        styles.dedup();
-        styles
+        self.on.keys().copied().collect()
+    }
+
+    fn is(&self, styles: &[Style]) -> bool {
+        self.on.keys().eq(styles)
     }
 
     fn set(&mut self, style: Style, on: bool) {
-        if on {
-            self.on.push(style);
-        } else if let Some(at) = self.on.iter().rposition(|it| *it == style) {
-            self.on.remove(at);
+        let open = self.on.remove(&style).unwrap_or(0);
+        let open = if on { open + 1 } else { open.saturating_sub(1) };
+        if open > 0 {
+            self.on.insert(style, open);
         }
     }
 
     fn flip(&mut self, style: Style) {
-        self.set(style, !self.on.contains(&style));
+        self.set(style, !self.on.contains_key(&style));
     }
 
     fn switch(&mut self, switch: Switch) {

@@ -7,7 +7,7 @@ use wa_api::{
     ApiError, BringBack, BroughtBack, CompareSnapshot, SaveBody, Saved, SnapshotCompared,
     UndoBringBack,
 };
-use wa_domain::{Comparison, PageId, PageMeta, Snapshot, SnapshotId, can_bring_back, count_words};
+use wa_domain::{Comparison, PageId, PageMeta, Snapshot, SnapshotId, can_come_back, count_words};
 
 use super::history::info;
 use super::pages;
@@ -34,11 +34,7 @@ pub(crate) fn read(state: &State, call: &CompareSnapshot) -> Result<SnapshotComp
     let back = if trashed || later.is_some() {
         Vec::new()
     } else {
-        let passages = text.passages.iter().enumerate();
-        passages
-            .filter(|(_, passage)| can_bring_back(&earlier.body, body, passage))
-            .map(|(index, _)| index)
-            .collect()
+        can_come_back(&earlier.body, body, &text)
     };
     Ok(SnapshotCompared {
         title: page.meta.title.clone(),

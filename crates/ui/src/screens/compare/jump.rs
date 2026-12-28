@@ -1,6 +1,6 @@
 //! Going from change to change.
 
-use leptos::prelude::{RwSignal, Set, document, request_animation_frame};
+use leptos::prelude::{GetUntracked, RwSignal, Set, document, request_animation_frame};
 use wasm_bindgen::JsCast as _;
 use web_sys::HtmlElement;
 
@@ -8,14 +8,14 @@ use super::passage::anchor;
 use super::plan::{Place, jump};
 use crate::platform::focus;
 
-/// Goes to the next or the previous of the changes `stops`, seen from where the reader is.
-pub fn step(stops: &[usize], at: RwSignal<Option<usize>>, now: Option<usize>, forward: bool) {
+/// Goes to the next or the previous of the changes `stops`. `at` is the passage the reader went
+/// to last, by its place in the comparison.
+pub fn step(stops: &[usize], at: RwSignal<Option<usize>>, forward: bool) {
     let places: Vec<Place> = stops.iter().map(|index| place(*index)).collect();
-    if let Some(next) = jump(now, &places, forward) {
+    let here = at.get_untracked().filter(|at| place(*at) == Place::Seen);
+    if let Some(next) = jump(stops, &places, here, forward) {
         at.set(Some(next));
-        if let Some(index) = stops.get(next) {
-            go(*index);
-        }
+        go(next);
     }
 }
 

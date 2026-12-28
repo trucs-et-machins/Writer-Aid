@@ -56,7 +56,7 @@ fn versions() -> impl Strategy<Value = (String, String)> {
 }
 
 fn letters(text: &str) -> String {
-    let same = text.replace(['\u{ab}', '\u{bb}'], "\"").replace("...", "…");
+    let same = text.replace(['\u{ab}', '\u{bb}'], "\"").replace('…', "...");
     same.chars().filter(|c| !c.is_whitespace()).collect()
 }
 

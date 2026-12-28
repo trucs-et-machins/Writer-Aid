@@ -40,7 +40,7 @@ pub use calendar::{
     from_plain_day, plain_day,
 };
 pub use compare::{
-    Change, Comparison, Passage, PassageKind, Run, Side, Span, Style, bring_back, can_bring_back,
+    Change, Comparison, Passage, PassageKind, Run, Side, Span, Style, bring_back, can_come_back,
     compare,
 };
 pub use cut::notice::{CUT_WORDS, Gone, cut_words, passages_gone};

@@ -68,24 +68,25 @@ pub enum Place {
     Below,
 }
 
-/// The next stop: after (or before) stop `at` while that is still on screen, else the nearest
-/// one from where the reader scrolled to. The last and the first stop answer themselves.
-pub fn jump(at: Option<usize>, places: &[Place], forward: bool) -> Option<usize> {
-    let last = places.len().checked_sub(1)?;
-    if let Some(at) = at.filter(|at| places.get(*at) == Some(&Place::Seen)) {
-        return Some(if forward {
-            last.min(at + 1)
-        } else {
-            at.saturating_sub(1)
-        });
-    }
-    Some(if forward {
-        let next = places.iter().position(|it| *it != Place::Above);
-        next.unwrap_or(last)
-    } else {
-        let before = places.iter().rposition(|it| *it != Place::Below);
-        before.unwrap_or(0)
-    })
+/// Which of `stops` comes next; at the last or the first it stays there.
+///
+/// That is the one after (or before) the passage the reader went to last, if it is still `here`
+/// on screen, be it a change or not any more. Else it is the nearest one from where they
+/// scrolled to: `places` tells where each stop is.
+pub fn jump(
+    stops: &[usize],
+    places: &[Place],
+    here: Option<usize>,
+    forward: bool,
+) -> Option<usize> {
+    let next = match (here, forward) {
+        (Some(at), true) => stops.iter().position(|stop| *stop > at),
+        (Some(at), false) => stops.iter().rposition(|stop| *stop < at),
+        (None, true) => places.iter().position(|it| *it != Place::Above),
+        (None, false) => places.iter().rposition(|it| *it != Place::Below),
+    };
+    let end = if forward { stops.last() } else { stops.first() };
+    next.and_then(|next| stops.get(next)).or(end).copied()
 }
 
 #[cfg(test)]

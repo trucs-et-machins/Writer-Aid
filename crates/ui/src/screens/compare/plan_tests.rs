@@ -66,30 +66,26 @@ fn a_move_is_one_stop() {
 
 #[test]
 fn jumps_follow_the_reader() {
-    use Place::{Above, Below, Seen};
-    let start = [Below, Below, Below];
-    assert_eq!(jump(None, &start, true), Some(0), "the first below");
-    assert_eq!(jump(Some(0), &[Seen, Seen, Below], true), Some(1), "one on");
+    use Place::{Above, Below};
+    let stops = [2, 5, 9];
+    let from = |places: [Place; 3], forward| jump(&stops, &places, None, forward);
+    assert_eq!(from([Below; 3], true), Some(2), "the first below");
+    assert_eq!(from([Above, Above, Below], true), Some(9), "scrolled on");
+    assert_eq!(from([Above, Below, Below], false), Some(2), "scrolled up");
+    assert_eq!(from([Above; 3], true), Some(9), "past all");
+    assert_eq!(from([Below; 3], false), Some(2), "before all");
+    assert_eq!(jump(&[], &[], None, true), None, "no change");
+}
+
+#[test]
+fn jumps_go_on_from_a_passage_that_is_no_change_any_more() {
+    let (stops, places) = ([2, 5, 9], [Place::Seen; 3]);
+    let go = |at, forward| jump(&stops, &places, Some(at), forward);
+    assert_eq!(go(5, true), Some(9), "from a change");
     assert_eq!(
-        jump(Some(2), &[Above, Above, Seen], true),
-        Some(2),
-        "the end"
+        (go(4, true), go(4, false)),
+        (Some(5), Some(2)),
+        "brought back"
     );
-    assert_eq!(
-        jump(Some(0), &[Above, Above, Below], true),
-        Some(2),
-        "scrolled on"
-    );
-    assert_eq!(
-        jump(Some(2), &[Above, Below, Below], false),
-        Some(0),
-        "scrolled up"
-    );
-    assert_eq!(
-        jump(Some(0), &[Above, Above, Above], true),
-        Some(2),
-        "past all"
-    );
-    assert_eq!(jump(None, &start, false), Some(0));
-    assert_eq!(jump(None, &[], true), None, "no change");
+    assert_eq!((go(9, true), go(2, false)), (Some(9), Some(2)), "the ends");
 }

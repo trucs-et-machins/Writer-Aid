@@ -13,10 +13,10 @@ pub mod plan;
 pub mod text;
 pub mod words;
 
-use leptos::either::EitherOf3;
+use leptos::either::EitherOf4;
 use leptos::prelude::{
-    AddAnyAttr, Callback, ClassAttribute, CollectView, Effect, ElementChild, Get, GetUntracked,
-    GlobalAttributes, IntoView, RwSignal, Set, Show, StoredValue, With, WithValue, component, view,
+    AddAnyAttr, Callback, ClassAttribute, CollectView, Effect, ElementChild, Get, GlobalAttributes,
+    IntoView, RwSignal, Set, Show, StoredValue, With, WithValue, component, view,
 };
 use leptos_router::NavigateOptions;
 use leptos_router::hooks::use_navigate;
@@ -52,17 +52,19 @@ pub fn CompareScreen() -> impl IntoView {
     let done = Done::new();
     let opened = RwSignal::new(Vec::new());
     let at = RwSignal::new(None::<usize>);
+    let drawn = RwSignal::new(1_usize);
     Effect::new(move |_| {
         app.current_page.set(address.with(|it| it.page));
         done.clear();
         opened.set(Vec::new());
         at.set(None);
+        drawn.set(1);
     });
     load(app, address, loaded);
     let title = move || {
         loaded.with(|it| match it {
             Loaded::Found(shown) => shown_title(&shown.found.title),
-            Loaded::Waiting | Loaded::Missing => "Snapshot".to_owned(),
+            Loaded::Waiting | Loaded::Missing | Loaded::Failed => "Snapshot".to_owned(),
         })
     };
     let home = move || {
@@ -70,16 +72,19 @@ pub fn CompareScreen() -> impl IntoView {
         page.map_or_else(|| "/binder".to_owned(), page_href)
     };
     let body = move || match loaded.get() {
-        Loaded::Waiting => EitherOf3::A(view! { <p class="wa-compare__also">"Comparing…"</p> }),
-        Loaded::Missing => EitherOf3::B(view! {
+        Loaded::Waiting => EitherOf4::A(view! { <p class="wa-compare__also">"Comparing…"</p> }),
+        Loaded::Failed => EitherOf4::D(view! {
+            <p class="wa-compare__also">"This could not be compared just now. Go back to the page and try again."</p>
+        }),
+        Loaded::Missing => EitherOf4::B(view! {
             <EmptyState icon="history" title="Nothing to compare" body="This page or its snapshot is not here any more.">
                 <a class="wa-btn wa-btn--tonal" href="/binder">"Open the binder"</a>
             </EmptyState>
         }),
-        Loaded::Found(shown) => EitherOf3::C(view! {
+        Loaded::Found(shown) => EitherOf4::C(view! {
             <Head shown=shown.clone() />
             <Bar shown=shown.clone() done=done at=at />
-            <article class="wa-compare__page"><Text shown=shown done=done opened=opened /></article>
+            <article class="wa-compare__page"><Text shown=shown done=done opened=opened at=at drawn=drawn /></article>
         }),
     };
     view! {
@@ -129,16 +134,15 @@ fn Bar(
     shown: Shown,
     /// What was brought back.
     done: Done,
-    /// The change the reader went to last.
+    /// The passage the reader went to last.
     at: RwSignal<Option<usize>>,
 ) -> impl IntoView {
     let app = use_app();
     let stops = StoredValue::new(stops(&shown.found.text.passages));
     let count = stops.with_value(Vec::len);
-    let now = move || at.get().filter(|at| *at < count);
+    let now = move || stops.with_value(|stops| stops.binary_search(&at.get()?).ok());
     let step = move |forward| {
-        let from = at.get_untracked();
-        stops.with_value(|stops| jump::step(stops, at, from, forward));
+        stops.with_value(|stops| jump::step(stops, at, forward));
     };
     let steps = (count > 0).then(|| {
         view! {

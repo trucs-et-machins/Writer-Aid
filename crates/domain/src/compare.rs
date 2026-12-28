@@ -19,7 +19,7 @@ use core::ops::Range;
 
 use serde::{Deserialize, Serialize};
 
-pub use self::restore::{bring_back, can_bring_back};
+pub use self::restore::{bring_back, can_come_back};
 use crate::links::Link;
 
 /// Bytes `start..end` of one of the two texts.

@@ -65,7 +65,15 @@ impl Done {
         }
     }
 
-    fn forget(self, undone: &UndoBringBack) {
+    /// Takes `undone` off the list. One refused stays while newer ones wait on top of it: once
+    /// they are taken back, it fits again.
+    fn forget(self, undone: &UndoBringBack, worked: bool) {
+        let newest = self
+            .0
+            .try_with_untracked(|all| all.last().is_some_and(|it| it.1 == *undone));
+        if !worked && newest != Some(true) {
+            return;
+        }
         let _gone = self.0.try_with_untracked(|done| {
             let place = done
                 .iter()
@@ -118,7 +126,7 @@ fn undo(app: AppState, done: Done, last: UndoBringBack) {
     run(app, last.page, NOT_UNDONE, async move {
         let saved = app.call(&last).await;
         if matches!(saved, Ok(_) | Err(ApiError::Conflict)) {
-            done.forget(&last);
+            done.forget(&last, saved.is_ok());
         }
         let saved = saved?;
         app.toasts.show("Back as it was");

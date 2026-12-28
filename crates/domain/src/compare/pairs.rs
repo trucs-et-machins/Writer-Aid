@@ -12,6 +12,8 @@ mod likeness;
 
 /// The most words looked at while pairing reworded passages, over the whole text.
 const WORK: usize = 8_000_000;
+/// Words a passage needs to be told from others by itself.
+const TELLING: usize = 3;
 /// Words a passage needs to be recognised after it moved **and** changed.
 const MOVED_WORDS: usize = 8;
 
@@ -37,24 +39,76 @@ impl Pair {
 }
 
 /// Every pair: those that kept their place, by place, then the moved ones.
+///
+/// Passages with a few words are placed first. Lines of a word or two and then scene breaks
+/// stand anywhere, so they only fill what is left between the others, and never move.
 pub(super) fn pairs(old: &[Unit], new: &[Unit], budget: &mut Budget) -> Vec<Pair> {
-    let names = |units: &[Unit]| units.iter().map(|unit| unit.name).collect::<Vec<u32>>();
-    let same = align(&names(old), &names(new), budget);
-    let mut open = Open {
-        old: (0..old.len()).collect(),
-        new: (0..new.len()).collect(),
-    };
-    let mut kept: Vec<Pair> = same.iter().map(|(i, j)| Pair::one(*i, *j, false)).collect();
+    let mut open = Open::with(old, new, TELLING, &[]);
+    let mut kept = same_in_place(old, new, &[], &open, budget);
     open.close(&kept);
     let mut moved = same_words_elsewhere(old, new, &open);
-    open.close(&moved);
-    let reworded = reworded_in_place(old, new, &same, &open);
-    open.close(&reworded);
+    let mut used = kept.clone();
+    used.extend(moved.iter().cloned());
+    for least in [1, 0] {
+        open = Open::with(old, new, least, &used);
+        let found = if least == 0 {
+            same_in_place(old, new, &kept, &open, budget)
+        } else {
+            reworded_in_place(old, new, &kept, &open)
+        };
+        open.close(&found);
+        used.extend(found.iter().cloned());
+        settle(&mut kept, found);
+    }
     moved.extend(reworded_elsewhere(old, new, &open));
-    kept.extend(reworded);
-    kept.sort_by_key(|pair| pair.old.start);
     kept.extend(moved);
     kept
+}
+
+/// Adds pairs that stand between those `kept`.
+fn settle(kept: &mut Vec<Pair>, more: Vec<Pair>) {
+    kept.extend(more);
+    kept.sort_by_key(|pair| pair.old.start);
+}
+
+/// The open passages between each two of the pairs `kept`, where both texts have some.
+fn gaps(old: &[Unit], new: &[Unit], kept: &[Pair], open: &Open) -> Vec<(Vec<usize>, Vec<usize>)> {
+    let end = (old.len()..old.len(), new.len()..new.len());
+    let stops = kept.iter().map(|pair| (pair.old.clone(), pair.new.clone()));
+    let mut found = Vec::new();
+    let (mut i, mut j) = (0, 0);
+    for (x, y) in stops.chain([end]) {
+        let left: Vec<usize> = open.old.range(i..x.start).copied().collect();
+        let right: Vec<usize> = open.new.range(j..y.start).copied().collect();
+        if !left.is_empty() && !right.is_empty() {
+            found.push((left, right));
+        }
+        (i, j) = (x.end, y.end);
+    }
+    found
+}
+
+/// The open passages that read the same and stand in the same order between those `kept`.
+fn same_in_place(
+    old: &[Unit],
+    new: &[Unit],
+    kept: &[Pair],
+    open: &Open,
+    budget: &mut Budget,
+) -> Vec<Pair> {
+    let names = |units: &[Unit], list: &[usize]| -> Vec<u32> {
+        let named = list.iter().filter_map(|at| units.get(*at));
+        named.map(|unit| unit.name).collect()
+    };
+    let mut found = Vec::new();
+    for (left, right) in gaps(old, new, kept, open) {
+        for (i, j) in align(&names(old, &left), &names(new, &right), budget) {
+            if let (Some(from), Some(to)) = (left.get(i), right.get(j)) {
+                found.push(Pair::one(*from, *to, false));
+            }
+        }
+    }
+    found
 }
 
 /// The passages without a partner yet.
@@ -64,6 +118,22 @@ struct Open {
 }
 
 impl Open {
+    /// The passages of at least `least` words that are in none of the pairs `used`.
+    fn with(old: &[Unit], new: &[Unit], least: usize, used: &[Pair]) -> Self {
+        let of = |units: &[Unit]| -> BTreeSet<usize> {
+            let all = units.iter().enumerate();
+            all.filter(|(_, unit)| unit.words.len() >= least)
+                .map(|(at, _)| at)
+                .collect()
+        };
+        let mut open = Self {
+            old: of(old),
+            new: of(new),
+        };
+        open.close(used);
+        open
+    }
+
     fn close(&mut self, pairs: &[Pair]) {
         for pair in pairs {
             for at in pair.old.clone() {
@@ -76,11 +146,11 @@ impl Open {
     }
 }
 
-/// Passages that read the same at another place. A scene break has no words: it never moves.
+/// Passages that read the same at another place.
 fn same_words_elsewhere(old: &[Unit], new: &[Unit], open: &Open) -> Vec<Pair> {
     let mut places: BTreeMap<u32, Vec<usize>> = BTreeMap::new();
     for at in open.old.iter().rev() {
-        if let Some(unit) = old.get(*at).filter(|unit| !unit.words.is_empty()) {
+        if let Some(unit) = old.get(*at) {
             places.entry(unit.name).or_default().push(*at);
         }
     }
@@ -94,22 +164,8 @@ fn same_words_elsewhere(old: &[Unit], new: &[Unit], open: &Open) -> Vec<Pair> {
 }
 
 /// Between two passages that stayed, the ones that are a new wording of each other.
-fn reworded_in_place(
-    old: &[Unit],
-    new: &[Unit],
-    same: &[(usize, usize)],
-    open: &Open,
-) -> Vec<Pair> {
-    let mut gaps = Vec::new();
-    let (mut i, mut j) = (0, 0);
-    for (x, y) in same.iter().copied().chain([(old.len(), new.len())]) {
-        let left: Vec<usize> = open.old.range(i..x).copied().collect();
-        let right: Vec<usize> = open.new.range(j..y).copied().collect();
-        if !left.is_empty() && !right.is_empty() {
-            gaps.push((left, right));
-        }
-        (i, j) = (x + 1, y + 1);
-    }
+fn reworded_in_place(old: &[Unit], new: &[Unit], kept: &[Pair], open: &Open) -> Vec<Pair> {
+    let gaps = gaps(old, new, kept, open);
     let cost: usize = gaps
         .iter()
         .map(|(left, right)| gap::cost(old, new, left, right))

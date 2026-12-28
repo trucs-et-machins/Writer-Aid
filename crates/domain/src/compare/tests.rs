@@ -2,6 +2,7 @@
 
 mod props;
 mod restore;
+mod review;
 mod speed;
 
 use super::{Change, Comparison, Passage, PassageKind, Side, Style, compare};

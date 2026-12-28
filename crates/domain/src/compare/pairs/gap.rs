@@ -1,7 +1,7 @@
 //! Pairs the passages of one stretch by the words they share, keeping their order.
 
 use super::Pair;
-use super::likeness::{may_split, reworded, split};
+use super::likeness::{reworded, split};
 use crate::compare::units::Unit;
 
 /// What one table cell costs, in words looked at.
@@ -69,19 +69,21 @@ pub(super) fn pairs(
     found
 }
 
-/// A passage, and the one right after it if that has no partner either.
-type Place<'a> = (&'a Unit, Option<&'a Unit>);
+/// A passage without a partner, first in the row of those that follow one another.
+type Place<'a> = &'a [Unit];
 
 fn row<'a>(units: &'a [Unit], list: &[usize]) -> Vec<Place<'a>> {
-    let next = |at: usize| {
-        let after = at + 1;
-        list.binary_search(&after)
-            .is_ok()
-            .then(|| units.get(after))?
-    };
-    list.iter()
-        .filter_map(|at| Some((units.get(*at)?, next(*at))))
-        .collect()
+    let mut places = Vec::with_capacity(list.len());
+    let (mut end, mut above) = (0, None);
+    for at in list.iter().rev() {
+        if above != Some(at + 1) {
+            end = at + 1;
+        }
+        above = Some(*at);
+        places.push(units.get(*at..end).unwrap_or_default());
+    }
+    places.reverse();
+    places
 }
 
 /// For every pair of starting points, the words kept together from there on and the step that
@@ -114,18 +116,19 @@ impl Table {
         cell.copied().unwrap_or_default()
     }
 
-    fn best(&self, (i, j): (usize, usize), from: &Place<'_>, to: &Place<'_>) -> (usize, Step) {
-        let one = reworded(&from.0.words, &to.0.words);
-        let two = to.1.filter(|_| may_split(from.0, to.0));
-        let two = two.map_or(0, |second| split(from.0, to.0, second));
-        let joined = from.1.filter(|_| may_split(to.0, from.0));
-        let joined = joined.map_or(0, |second| split(to.0, from.0, second));
+    fn best(&self, (i, j): (usize, usize), from: Place<'_>, to: Place<'_>) -> (usize, Step) {
         let mut best = (self.at(i + 1, j).0, Step::SkipOld);
         let skip = self.at(i, j + 1).0;
         if skip > best.0 {
             best = (skip, Step::SkipNew);
         }
-        for (words, a, b) in [(one, 1, 1), (two, 1, 2), (joined, 2, 1)] {
+        let ([one, ..], [other, ..]) = (from, to) else {
+            return best;
+        };
+        let cut = split(one, to).map(|(parts, words)| (words, 1, parts));
+        let joined = split(other, from).map(|(parts, words)| (words, parts, 1));
+        let pair = (reworded(one, other), 1, 1);
+        for (words, a, b) in [Some(pair), cut, joined].into_iter().flatten() {
             let all = words + self.at(i + a, j + b).0;
             if words > 0 && all >= best.0 {
                 best = (all, Step::Take(a, b));

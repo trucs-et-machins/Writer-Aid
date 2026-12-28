@@ -2,12 +2,35 @@
 
 use super::{Change, Comparison, Passage, Side, Span};
 
-/// Whether [`bring_back`] can put `passage` of the comparison of `old` and `new` back: it was
-/// removed or reworded, and no open `%%` in it could turn the text after it into a comment.
-pub fn can_bring_back(old: &str, new: &str, passage: &Passage) -> bool {
+/// The passages of the comparison of `old` and `new` that [`bring_back`] can put back, rising:
+/// removed or reworded, and safe for the text around them.
+pub fn can_come_back(old: &str, new: &str, found: &Comparison) -> Vec<usize> {
+    let open = !closed(new);
+    let passages = found.passages.iter().enumerate();
+    passages
+        .filter(|(_, passage)| safe(old, new, passage, open))
+        .map(|(index, _)| index)
+        .collect()
+}
+
+/// Whether every comment that opens in `text` also closes there.
+fn closed(text: &str) -> bool {
+    text.matches("%%").count().is_multiple_of(2)
+}
+
+/// Whether `passage` can come back. A mark that opens a comment or a code block would change
+/// what the text after it is; so would any comment while another is `open` in the newer text.
+fn safe(old: &str, new: &str, passage: &Passage, open: bool) -> bool {
     let whole = |text: &str, span: Option<Span>| {
         let part = span.and_then(|span| text.get(span.start..span.end));
-        part.is_some_and(|it| it.matches("%%").count().is_multiple_of(2))
+        part.is_some_and(|it| {
+            let fence = |line: &str| {
+                ["```", "~~~"]
+                    .iter()
+                    .any(|mark| line.trim().starts_with(mark))
+            };
+            closed(it) && !(open && it.contains("%%")) && !it.lines().any(fence)
+        })
     };
     let reworded =
         passage.kind_was.is_some() || passage.runs.iter().any(|run| run.side != Side::Both);
@@ -18,10 +41,10 @@ pub fn can_bring_back(old: &str, new: &str, passage: &Passage) -> bool {
 /// `new` with passage `index` of the comparison as it stood in `old`.
 ///
 /// A removed one goes in again where it is shown, a reworded one gets its old words. `None`
-/// for any passage that [cannot](can_bring_back) come back.
+/// for any passage that is not in [`can_come_back`].
 pub fn bring_back(old: &str, new: &str, found: &Comparison, index: usize) -> Option<String> {
     let passage = found.passages.get(index)?;
-    if !can_bring_back(old, new, passage) {
+    if !safe(old, new, passage, !closed(new)) {
         return None;
     }
     let was = passage.was?;
