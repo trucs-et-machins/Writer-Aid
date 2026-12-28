@@ -6,7 +6,7 @@ use super::text::escape;
 
 /// What a line of scene text is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Line<'a> {
+pub(crate) enum Line<'a> {
     /// `* * *`, `---`, `___` or a lone `#`: a scene break.
     Rule,
     /// `# Heading`: a bold line.
@@ -56,7 +56,7 @@ fn list_item(xml: &mut String, marker: &str, text: &str, underline: bool) {
 }
 
 /// What `line` (trimmed, not empty) is, and its text without the marker.
-fn classify(line: &str) -> Line<'_> {
+pub(crate) fn classify(line: &str) -> Line<'_> {
     if is_rule(line) || line == "#" {
         return Line::Rule;
     }

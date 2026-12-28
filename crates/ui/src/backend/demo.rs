@@ -7,10 +7,8 @@
 //! must link Dropbox again, `?join=paused` shows sync stopped at an empty location (and
 //! `?join=gone` the same during a join). `?others` shows a place that also holds a vault of
 //! another version of the app, `?failed` a file the last sync could not read.
-//! `?fingerprint[=on]` offers fingerprint unlock (off, or on); `?shared` holds shared text;
-//! `?rekey=` previews a re-key (see [`rekey`]); `?sealed[=unreadable]` locks with captures
-//! sealed on the device (see [`sealed`]); `?trash` fills the trash (see [`trash`]), `?cuts` the jar (see [`cuts`]).
-//! Any non-empty passphrase unlocks. Nothing leaves the tab.
+//! `?fingerprint[=on]` offers fingerprint unlock; `?shared` holds shared text; [`rekey`],
+//! [`sealed`], [`trash`], [`cuts`] and [`revised`] have their own. Any passphrase unlocks.
 
 pub mod cuts;
 pub mod device;
@@ -18,6 +16,7 @@ pub mod export;
 pub mod fingerprint;
 pub mod picture;
 pub mod rekey;
+pub mod revised;
 pub mod sealed;
 pub mod shared;
 pub mod trash;
@@ -138,6 +137,7 @@ impl Demo {
         }
         trash::fill(workspace.as_mut(), now);
         cuts::fill(workspace.as_mut(), now);
+        revised::fill(workspace.as_mut(), now);
         if rekey::after()
             && let Some(world) = workspace.as_mut()
         {

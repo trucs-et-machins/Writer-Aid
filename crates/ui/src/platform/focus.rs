@@ -3,7 +3,7 @@
 
 use leptos::prelude::{document, request_animation_frame};
 use wasm_bindgen::{JsCast as _, JsValue};
-use web_sys::{Element, HtmlElement, ScrollIntoViewOptions, ScrollLogicalPosition};
+use web_sys::{Element, FocusOptions, HtmlElement, ScrollIntoViewOptions, ScrollLogicalPosition};
 
 /// The screens whose fields are kept in view (the editor and lists scroll by themselves).
 const FORMS: &str = ".wa-unlock, .wa-settings";
@@ -14,6 +14,16 @@ pub fn reveal(element: &Element) {
     options.set_block(ScrollLogicalPosition::Nearest);
     options.set_inline(ScrollLogicalPosition::Nearest);
     element.scroll_into_view_with_scroll_into_view_options(&options);
+}
+
+/// Scrolls `element` to the middle of its pane and focuses it, so it is read out and marked.
+pub fn go_to(element: &HtmlElement) {
+    let options = ScrollIntoViewOptions::new();
+    options.set_block(ScrollLogicalPosition::Center);
+    element.scroll_into_view_with_scroll_into_view_options(&options);
+    let still = FocusOptions::new();
+    still.set_prevent_scroll(true);
+    let _focused: Result<(), JsValue> = element.focus_with_options(&still);
 }
 
 /// Shows an error and the button it belongs to, once it is laid out. The error wins.

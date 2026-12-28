@@ -1,0 +1,168 @@
+/* What changed since a snapshot (/page/:id/compare/:snapshot), read as prose.
+   Never colour alone: what went is struck through, what came is underlined, and each
+   changed paragraph has a line at its side and, but for new wording, words above it. */
+.wa-compare {
+  --wa-went: var(--md-sys-color-error);
+  --wa-came: var(--wa-color-final);
+
+  display: grid;
+  align-content: start;
+  gap: var(--wa-space-3);
+  width: min(100%, 44rem);
+  margin-inline: auto;
+  padding: var(--wa-space-2) var(--wa-space-4) 40vh;
+
+  & del, & ins { text-decoration-thickness: 2px; text-decoration-skip-ink: none; }
+
+  & del {
+    color: var(--md-sys-color-on-surface-variant);
+    text-decoration-line: line-through;
+    text-decoration-color: var(--wa-went);
+  }
+
+  & ins {
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--wa-came) 14%, transparent);
+    text-decoration-line: underline;
+    text-decoration-color: var(--wa-came);
+    text-underline-offset: 0.2em;
+    box-decoration-break: clone;
+  }
+}
+
+.wa-compare__up {
+  justify-self: start;
+  color: var(--md-sys-color-primary);
+  font: var(--wa-type-label-large);
+
+  @media (width < 600px) { display: none; }
+}
+
+.wa-compare__head { display: grid; gap: var(--wa-space-2); }
+
+.wa-compare__pick { display: flex; flex-wrap: wrap; gap: var(--wa-space-2) var(--wa-space-3); }
+
+.wa-compare__version {
+  display: flex;
+  flex: 1 1 15rem;
+  align-items: center;
+  gap: var(--wa-space-2);
+  min-width: 0;
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--wa-type-label-large);
+
+  & > span { min-width: 2.5rem; }
+
+  & > .wa-select { flex: 1; min-width: 0; text-overflow: ellipsis; }
+}
+
+.wa-compare__summary { margin-block-start: var(--wa-space-2); font: var(--wa-type-title-medium); }
+
+.wa-compare__also { color: var(--md-sys-color-on-surface-variant); font: var(--wa-type-body-medium); }
+
+.wa-compare__bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-1);
+  min-height: 48px;
+  border-block-end: 1px solid var(--md-sys-color-outline-variant);
+  background: var(--wa-pane-bg, var(--md-sys-color-surface));
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--wa-type-label-large);
+}
+
+.wa-compare__position { flex: 1; font-variant-numeric: tabular-nums; }
+.wa-compare__previous .wa-icon { transform: scaleY(-1); }
+
+.wa-compare__page {
+  display: grid;
+  gap: var(--wa-space-3);
+  color: var(--md-sys-color-on-surface);
+  font-family: var(--wa-editor-font, var(--wa-font-prose));
+  font-size: var(--wa-editor-size, var(--wa-prose-size));
+  line-height: var(--wa-prose-line-height);
+  overflow-wrap: anywhere;
+}
+
+.wa-compare__passage {
+  min-width: 0;
+  padding-inline-start: var(--wa-space-3);
+  border-inline-start: 3px solid transparent;
+  border-radius: 2px;
+  scroll-margin-block: 64px;
+  user-select: text;
+
+  &:focus { outline: 2px solid var(--md-sys-color-outline-variant); outline-offset: 6px; }
+}
+
+.wa-compare__passage--reworded { border-inline-start: 3px solid var(--md-sys-color-outline); }
+.wa-compare__passage--added { border-inline-start: 3px solid var(--wa-came); }
+.wa-compare__passage--removed { border-inline-start: 3px dashed var(--wa-went); }
+.wa-compare__passage--moved { border-inline-start: 3px dotted var(--md-sys-color-primary); }
+.wa-compare__passage--back { border-inline-start: 3px double var(--md-sys-color-primary); }
+
+.wa-compare__label {
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--wa-type-label-medium);
+}
+
+.wa-compare__text { margin: 0; white-space: pre-line; }
+.wa-compare__text--h1 { font-size: 1.3em; font-weight: 600; }
+.wa-compare__text--h2 { font-size: 1.15em; font-weight: 600; }
+.wa-compare__text--h3 { font-size: 1.05em; font-weight: 600; }
+.wa-compare__text--quote { padding-inline-start: 1.2em; font-style: italic; }
+.wa-compare__text--item { padding-inline-start: 1.2em; text-indent: -1em; }
+.wa-compare__text--item::before { content: "• "; }
+.wa-compare__text--break { text-align: center; letter-spacing: 0.4em; }
+
+.wa-compare__i { font-style: italic; }
+.wa-compare__text--quote .wa-compare__i { font-style: normal; }
+.wa-compare__b { font-weight: 700; }
+.wa-compare__s { text-decoration: line-through double; }
+.wa-compare__big { font-size: 1.17em; }
+.wa-compare__small { font-size: 0.83em; }
+.wa-compare__note { color: var(--md-sys-color-on-surface-variant); font-family: var(--wa-font-ui, sans-serif); font-size: 0.85em; }
+
+.wa-compare__cut {
+  padding-inline: var(--wa-space-1);
+  border-radius: var(--md-sys-shape-corner-extra-small);
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--wa-type-label-small);
+}
+
+.wa-compare__away {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--wa-space-2);
+  margin: 0;
+  padding-inline-start: var(--wa-space-3);
+  border-inline-start: 3px dotted var(--md-sys-color-outline-variant);
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--wa-type-body-medium);
+}
+
+.wa-btn.wa-compare__back { margin-inline-start: calc(-1 * var(--wa-space-3)); color: var(--md-sys-color-on-surface-variant); }
+
+.wa-compare__fold {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wa-space-1);
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  border-block: 1px solid var(--md-sys-color-outline-variant);
+  background: none;
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--wa-type-label-large);
+  cursor: pointer;
+
+  & > .wa-icon { font-size: 1.25rem; }
+
+  &:hover { background: var(--md-sys-color-surface-container-low); }
+}

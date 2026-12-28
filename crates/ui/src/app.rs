@@ -15,10 +15,9 @@ use crate::screens::NotFound;
 use crate::screens::binder::BinderScreen;
 use crate::screens::board::{Corkboard, draft};
 use crate::screens::capture::CaptureScreen;
+use crate::screens::compare::CompareScreen;
 use crate::screens::continuity::{self, ContinuityScreen};
-use crate::screens::cuts::CutsScreen;
-use crate::screens::cuts::news::JarNews;
-use crate::screens::cuts::read::CutScreen;
+use crate::screens::cuts::{CutsScreen, news::JarNews, read::CutScreen};
 use crate::screens::desk::Desk;
 use crate::screens::desk::sync::SyncScreen;
 use crate::screens::gallery::Gallery;
@@ -54,7 +53,6 @@ use crate::{platform, start, theme};
 pub fn App() -> impl IntoView {
     let app = AppState::new(start::theme(&start::search()));
     provide_context(app);
-    let _dictionary = use_dictionary();
     let on_back = BackHook::default();
     provide_context(on_back);
     platform::start(app, on_back);
@@ -75,6 +73,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("wiki/table") view=WikiTableScreen />
                     <Route path=path!("page/:id") view=PageScreen />
                     <Route path=path!("page/:id/interview") view=InterviewScreen />
+                    <Route path=path!("page/:id/compare/:snapshot") view=CompareScreen />
                     <Route path=path!("relationships") view=RelationsScreen />
                     <Route path=path!("graph") view=GraphScreen />
                     <Route path=path!("map/:id") view=MapScreen />
@@ -107,6 +106,7 @@ pub fn App() -> impl IntoView {
 /// Asks for the session and the settings, provides the linking, the writing sprint, the held
 /// count and the sealed counts, and keeps those in step with the session (ADR 0030, 0024).
 fn provide_shared_state(app: AppState) {
+    let _dictionary = use_dictionary();
     theme::follow(app);
     provide_context(Linking::default());
     app.refresh_session();

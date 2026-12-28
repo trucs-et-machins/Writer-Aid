@@ -2,25 +2,25 @@
 
 use serde_json::Value;
 use wa_api::{
-    AddMark, AddWord, AllRelations, AllTitles, ApiError, Appearances, Binder, Call, Capture,
-    ClearDictionary, CompileManuscript, Continuity, CreatePage, CutToNote, DeleteCut, DeleteMark,
-    EditMark, EmptyCuts, ExportBackup, ExportCheck, ExportMarkdown, FileCapture, FindToReplace,
-    FreezeDraft, GetBridge, GetCalendar, GetDictionary, GetGraph, GetLens, GetPage, GetStoryBoard,
-    GetTimeline, HarvestNames, ImportFiles, LinkMentions, ListCuts, ListDevices, ListInbox,
-    ListLedger, ListMarks, ListRelations, ListSnapshots, ListTrash, LockOthers, LooseEnds,
-    ManuscriptDocx, MapGet, MapList, MapRemoveImage, MapSetImage, MergeScenes, MovePage, PageMarks,
-    PeekPage, PinOnPage, PinRemove, PinSave, PlaceCut, PurgePage, ReadPages, ReadTrash,
-    RefreshPage, RemoveRelation, RemoveWord, ReplaceTicked, Request, RestorePage, RestoreSnapshot,
-    RestoreTrash, SaveBody, SaveMeta, SaveRelation, SearchText, SearchTitles, SetBridge,
-    SetCalendar, SetLastOpen, SetMarkDone, SplitScene, TakeSnapshot, TrashPage, UndoReplace,
-    UndoRestore, UndoScene, UseCalendar, WeekStats, Wiki, WikiTable, WordTotal, decode_args,
-    encode_reply,
+    AddMark, AddWord, AllRelations, AllTitles, ApiError, Appearances, Binder, BringBack, Call,
+    Capture, ClearDictionary, CompareSnapshot, CompileManuscript, Continuity, CreatePage,
+    CutToNote, DeleteCut, DeleteMark, EditMark, EmptyCuts, ExportBackup, ExportCheck,
+    ExportMarkdown, FileCapture, FindToReplace, FreezeDraft, GetBridge, GetCalendar, GetDictionary,
+    GetGraph, GetLens, GetPage, GetStoryBoard, GetTimeline, HarvestNames, ImportFiles,
+    LinkMentions, ListCuts, ListDevices, ListInbox, ListLedger, ListMarks, ListRelations,
+    ListSnapshots, ListTrash, LockOthers, LooseEnds, ManuscriptDocx, MapGet, MapList,
+    MapRemoveImage, MapSetImage, MergeScenes, MovePage, PageMarks, PeekPage, PinOnPage, PinRemove,
+    PinSave, PlaceCut, PurgePage, ReadPages, ReadTrash, RefreshPage, RemoveRelation, RemoveWord,
+    ReplaceTicked, Request, RestorePage, RestoreSnapshot, RestoreTrash, SaveBody, SaveMeta,
+    SaveRelation, SearchText, SearchTitles, SetBridge, SetCalendar, SetLastOpen, SetMarkDone,
+    SplitScene, TakeSnapshot, TrashPage, UndoBringBack, UndoReplace, UndoRestore, UndoScene,
+    UseCalendar, WeekStats, Wiki, WikiTable, WordTotal, decode_args, encode_reply,
 };
 
 use crate::calls::{
-    backup, continuity, cuts, dictionary, find, graph, history, inbox, ledger, maps, marks,
-    mentions, names, organize, pages, peek, pins, progress, reading, relations, replace, scenes,
-    story, trash,
+    backup, compare, continuity, cuts, dictionary, find, graph, history, inbox, ledger, maps,
+    marks, mentions, names, organize, pages, peek, pins, progress, reading, relations, replace,
+    scenes, story, trash,
 };
 use crate::ctx::Ctx;
 use crate::devices;
@@ -56,6 +56,9 @@ pub(crate) fn handle(cx: &mut Ctx<'_>, request: &Request) -> Result<Value, ApiEr
         RestoreSnapshot::NAME => run(request, |c: RestoreSnapshot| {
             history::restore(cx, c.snapshot)
         }),
+        CompareSnapshot::NAME => run(request, |c: CompareSnapshot| compare::read(cx.state, &c)),
+        BringBack::NAME => run(request, |c: BringBack| compare::bring_back(cx, &c)),
+        UndoBringBack::NAME => run(request, |c: UndoBringBack| compare::undo(cx, &c)),
         FreezeDraft::NAME => run(request, |c: FreezeDraft| history::freeze(cx, &c.label)),
         WeekStats::NAME => run(request, |c: WeekStats| {
             Ok(progress::week(cx, c.utc_offset_minutes))

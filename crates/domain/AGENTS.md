@@ -31,6 +31,7 @@ has `extra`, and `tests/round_trip.rs` covers every type.
 | `attachment.rs`, `attachment/picture.rs`, `attachment/lenient.rs` (gone marker and name read leniently), `attachment/show.rs` (Debug without names) | `AttachmentRecord` (kind 7: live, `"state": "gone"`, or a state this version keeps as read: `Other`), `Attachment::check` (name ≤ 255, sides ≤ 4096, ≤ 8 MiB, JPEG/PNG, SHA-256), `picture_state` (pure: here, not yet, removed, damaged) ([ADR 0027](../../docs/adr/0027-encrypted-images.md)) |
 | `cut.rs`, `cut/notice.rs` | `Cut` (a long passage that left a page; `place` finds where it was, `fitted` adds the blank space it needs), `CutDays` (one day per date never seen before, so a wrong clock empties nothing), `passages_gone(base, after)` (runs of over 40 words a save took out) ([ADR 0037](../../docs/adr/0037-darlings-jar.md)). Device-local, never a vault record |
 | `pin.rs` | `Pin` (a page placed at integer 0..=10 000 on a map; `label` ≤ 80, `conflict` only when true), `PinRecord` (`state` live or gone, any other state fails to read), `PinTombstone`, `MapSpec` (the picture of a map page, `PageMeta.map`) ([ADR 0029](../../docs/adr/0029-maps-and-pins.md)). Read does not refuse out-of-range values |
+| `compare.rs`, `compare/` | `compare(old, new, shown)`: two texts as one page of prose ([ADR 0040](../../docs/adr/0040-comparing-a-snapshot.md)): `units` (passages), `tokens` (words as shown, and what counts as equal), `align` (longest common list within a `Budget`), `pairs` + `pairs/gap`, `likeness` (which passage became which: moved, reworded, split, joined), `runs` (words inside a pair), `assemble` (reading order), `restore` (`bring_back`, `can_come_back`) |
 | `relation.rs` | `Relation` (two pages, a label each way, note, reserved `start`/`end` story days), `RelationRecord` (`state` live or gone), `RelationTombstone`, `RELATION_PAIRS` ([ADR 0018](../../docs/adr/0018-relationship-records.md)) |
 | `snapshot.rs` | `Snapshot`; `SnapshotRecord` (live without `state`, or `"state": "gone"`), `SnapshotTombstone` ([ADR 0016](../../docs/adr/0016-snapshot-tombstones.md)) |
 | `starter.rs` | `starter_templates`: the nine built-in template pages (tests in `starter/tests.rs`) |
@@ -75,6 +76,10 @@ has `extra`, and `tests/round_trip.rs` covers every type.
   `<big>` 14 pt / `<small>` 10 pt (nesting), TK kept with a yellow highlight, `#` headings
   bold, `>` quotes indented, `-`/`1.` lists as "•"/"1." and a tab. Counts round to 100 below
   17,500 words, else 1,000.
+
+- `compare`: every passage of either text is in the answer once, in its order (a moved one also
+  marks its old place); `bring_back` changes only that passage (`compare/tests/props.rs`). The
+  work is bounded: raise `WORK` only after `cargo test -p wa-domain --release speed -- --nocapture`.
 
 ## Rules for editing
 

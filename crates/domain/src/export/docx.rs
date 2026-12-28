@@ -7,8 +7,8 @@
 mod body;
 mod emphasis;
 mod inline;
-mod lines;
-mod marks;
+pub(crate) mod lines;
+pub(crate) mod marks;
 mod parts;
 mod style;
 mod text;

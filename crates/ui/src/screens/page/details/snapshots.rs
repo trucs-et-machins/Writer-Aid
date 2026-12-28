@@ -1,4 +1,5 @@
-//! Snapshots of the page: take one, see them newest first, restore one after a confirm.
+//! Snapshots of the page: take one, see them newest first, see what changed since one,
+//! restore one after a confirm.
 //! A restore saves the open text first, and the backend keeps the replaced version too.
 
 use leptos::prelude::{
@@ -15,6 +16,7 @@ use super::super::text::words;
 use super::super::{changes, saver};
 use crate::clock;
 use crate::components::{Button, ButtonStyle, Dialog, IconButton};
+use crate::screens::compare::compare_href;
 use crate::state::{AppState, use_app};
 
 /// How many snapshots show before "Show all".
@@ -71,7 +73,7 @@ pub fn Snapshots(
                 when=move || list.with(|list| !list.is_empty())
                 fallback=|| view! { <p class="wa-details__empty">"None yet. Take one before a big change."</p> }
             >
-                <div class="wa-list">{move || rows(list, all.get(), asked, confirm)}</div>
+                <div class="wa-list">{move || rows(state.id.get(), list, all.get(), asked, confirm)}</div>
             </Show>
             <Show when=move || !all.get() && list.with(|list| list.len() > FEW)>
                 <Button variant=ButtonStyle::Text on:click=move |_| all.set(true)>
@@ -101,8 +103,10 @@ pub fn Snapshots(
     }
 }
 
-/// One row per snapshot (the first few unless `all`), each with a restore button.
+/// One row per snapshot of `page` (the first few unless `all`): it leads to what changed since,
+/// and has a restore button.
 fn rows(
+    page: Option<PageId>,
     list: RwSignal<Vec<SnapshotInfo>>,
     all: bool,
     asked: RwSignal<Option<SnapshotInfo>>,
@@ -116,12 +120,15 @@ fn rows(
             let when = clock::ago(clock::now(), snapshot.taken);
             let detail = format!("{when} · {}", words(snapshot.words));
             let label = snapshot.label.clone();
+            let compare = page.map(|page| compare_href(page, snapshot.id));
+            let icon_href = compare.clone().unwrap_or_default();
             view! {
                 <div class="wa-list-item wa-details__snapshot">
-                    <span class="wa-list-item__text">
+                    <a class="wa-list-item__text wa-details__since" href=compare>
                         <span class="wa-list-item__headline">{label}</span>
                         <span class="wa-list-item__supporting">{detail}</span>
-                    </span>
+                    </a>
+                    <IconButton icon="visibility" label="See what changed since" href=icon_href />
                     <IconButton
                         icon="restore_from_trash"
                         label="Restore this snapshot"

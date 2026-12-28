@@ -6,6 +6,7 @@
 pub mod binder;
 pub mod board;
 pub mod capture;
+pub mod compare;
 pub mod continuity;
 pub mod cuts;
 pub mod desk;

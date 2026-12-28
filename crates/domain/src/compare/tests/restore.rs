@@ -1,0 +1,74 @@
+use super::{A, B, C, plain};
+use crate::compare::{Change, bring_back};
+
+fn back(old: &str, new: &str, which: fn(&Change) -> bool) -> Option<String> {
+    let found = plain(old, new);
+    let index = found.passages.iter().position(|it| which(&it.change))?;
+    bring_back(old, new, &found, index)
+}
+
+const fn gone(change: &Change) -> bool {
+    matches!(change, Change::Removed)
+}
+
+const fn reworded(change: &Change) -> bool {
+    matches!(change, Change::Reworded)
+}
+
+#[test]
+fn a_removed_paragraph_goes_in_where_it_stood() {
+    let old = format!("{A}\n\n{B}\n\n{C}\n");
+    for part in [A, B, C] {
+        let new = old.replace(&format!("{part}\n\n"), "");
+        let new = new.replace(
+            &format!("\n\n{C}\n"),
+            if part == C { "\n" } else { "\n\n!\n" },
+        );
+        let new = new.replace('!', C);
+        let result = back(&old, &new, gone).unwrap();
+        assert_eq!(result.trim_end(), old.trim_end(), "without {part}");
+    }
+}
+
+#[test]
+fn single_line_breaks_and_indents_are_kept() {
+    let old = format!("{A}\n\u{2003}{B}\n{C}");
+    assert_eq!(back(&old, &format!("{A}\n{C}"), gone), Some(old));
+}
+
+#[test]
+fn into_an_empty_page() {
+    assert_eq!(back(A, " \n", gone).as_deref(), Some(A));
+}
+
+#[test]
+fn a_reworded_paragraph_gets_its_old_words_and_marks() {
+    let old = format!("{A}\n\n## The *old* [[Iris|captain]] sleeps tonight\n\n{C}");
+    let new = old.replace("## The *old*", "The young");
+    assert_eq!(back(&old, &new, reworded), Some(old));
+}
+
+#[test]
+fn a_split_paragraph_becomes_one_again() {
+    let old = format!("{A} {B}\n\n{C}");
+    let new = format!("{A}\n\n{B}\n\n{C}");
+    assert_eq!(back(&old, &new, reworded), Some(old));
+}
+
+#[test]
+fn an_open_comment_is_never_brought_back() {
+    let old = format!("{A}\n\n%%{B}\n\n{C}");
+    assert_eq!(back(&old, &format!("{A}\n\n{C}"), gone), None);
+    let open = format!("{A}\n\n{B} %%\n\n{C}");
+    let closed = format!("{A}\n\n{B}\n\n{C}");
+    assert_eq!(back(&closed, &open, reworded), None);
+}
+
+#[test]
+fn nothing_to_bring_back() {
+    let new = format!("{A}\n\n{B}");
+    let found = plain(A, &new);
+    assert_eq!(bring_back(A, &new, &found, 0), None, "the same");
+    assert_eq!(bring_back(A, &new, &found, 1), None, "added");
+    assert_eq!(bring_back(A, &new, &found, 2), None, "not there");
+}
