@@ -45,6 +45,9 @@ mod tests {
     #[test]
     fn known_sizes() {
         for (len, expected) in [
+            (0, 0),
+            (1, 1),
+            (2, 2),
             (9, 10),
             (100, 104),
             (1000, 1024),

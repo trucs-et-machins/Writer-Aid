@@ -188,6 +188,35 @@ mod tests {
     }
 
     #[test]
+    fn each_cost_is_accepted_up_to_its_documented_bound_and_refused_one_past_it() {
+        let two_gib = 2 * 1024 * 1024;
+        for (profile, memory_kib, iterations, lanes, accepted) in [
+            (Profile::Real, 65_536, 3, 1, true),
+            (Profile::Real, 65_535, 3, 4, false),
+            (Profile::Real, 65_536, 2, 4, false),
+            (Profile::Synthetic, 8, 1, 1, true),
+            (Profile::Synthetic, 7, 1, 1, false),
+            (Profile::Synthetic, 512, 1, 64, true),
+            (Profile::Synthetic, 511, 1, 64, false),
+            (Profile::Synthetic, 520, 1, 65, false),
+            (Profile::Synthetic, 256, 1, 0, false),
+            (Profile::Synthetic, 256, 0, 1, false),
+            (Profile::Synthetic, 256, 64, 1, true),
+            (Profile::Synthetic, 256, 65, 1, false),
+            (Profile::Synthetic, two_gib, 1, 1, true),
+            (Profile::Synthetic, two_gib + 1, 1, 1, false),
+        ] {
+            let costs = KdfParams {
+                memory_kib,
+                iterations,
+                lanes,
+            };
+            let checked = costs.check(profile).is_ok();
+            assert_eq!(checked, accepted, "{profile:?} {costs:?}");
+        }
+    }
+
+    #[test]
     fn calibration_raises_passes_up_to_the_cap() {
         let fast = KdfParams::fast_insecure();
         assert_eq!(

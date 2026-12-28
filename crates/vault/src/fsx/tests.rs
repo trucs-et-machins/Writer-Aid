@@ -60,6 +60,43 @@ fn private_files_and_folders_are_owner_only() {
     assert_eq!(mode(path.parent().unwrap()), 0o700, "folder");
 }
 
+#[cfg(unix)]
+#[test]
+fn a_private_write_is_owner_only_even_over_a_readable_leftover_of_a_crash() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("notes.md");
+    let leftover = dir.path().join("notes.md.tmp-write");
+    write_atomic(&leftover, b"half").unwrap();
+    fs::set_permissions(&leftover, fs::Permissions::from_mode(0o644)).unwrap();
+    super::write_private(&path, b"plain").unwrap();
+    let mode = fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode, 0o600, "nobody else may read it");
+    assert_eq!(fs::read(&path).unwrap(), b"plain");
+}
+
+/// The leftover temp file is what lets the write get as far as the rename. Fails as root,
+/// whom a read-only folder does not stop.
+#[cfg(unix)]
+#[test]
+fn a_write_refused_at_the_rename_says_so_and_keeps_the_old_file() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("file.wa");
+    write_atomic(&path, b"old").unwrap();
+    write_atomic(&dir.path().join("file.wa.tmp-write"), b"half").unwrap();
+    let allow = |mode| fs::set_permissions(dir.path(), fs::Permissions::from_mode(mode)).unwrap();
+    allow(0o555);
+    let refused = write_atomic(&path, b"new");
+    allow(0o755);
+    assert_eq!(
+        refused.unwrap_err().kind(),
+        io::ErrorKind::PermissionDenied,
+        "the reason"
+    );
+    assert_eq!(fs::read(&path).unwrap(), b"old", "untouched");
+}
+
 #[test]
 fn write_new_has_one_winner_and_never_a_partial_file() {
     one_winner(write_new);

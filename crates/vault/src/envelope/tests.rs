@@ -1,3 +1,5 @@
+mod formats;
+
 use proptest::collection::vec;
 use proptest::prelude::{ProptestConfig, any, proptest};
 use wa_domain::VaultId;
