@@ -202,7 +202,7 @@ fn new_words_do_not_count_as_written_today() {
     let mut ws = fresh();
     let scene = id_of(&ws, "Scene 1");
     write(&mut ws, &scene, "Iris came.");
-    let today = |ws: &mut Ws| ok(ws, "stats.week", json!({"utc_offset_minutes": 0}));
+    let today = |of: &mut Ws| ok(of, "stats.week", json!({"utc_offset_minutes": 0}));
     let before = today(&mut ws);
     replace(&mut ws, &what("Iris", "The keeper of the light"));
     assert_eq!(today(&mut ws), before);

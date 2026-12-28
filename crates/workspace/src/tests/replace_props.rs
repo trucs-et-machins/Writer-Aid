@@ -84,7 +84,7 @@ proptest! {
             let kept = ws.state.snapshots.values().any(|it| it.body == *old);
             prop_assert!(now == *old || kept, "changed without a snapshot");
         }
-        let mut expected = before.clone();
+        let mut expected = before;
         for (at, id) in ids.iter().enumerate() {
             if let Some(new) = &later[at] && page(&ws, id).body != *new {
                 write(&mut ws, id, new);
