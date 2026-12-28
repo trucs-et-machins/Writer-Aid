@@ -116,8 +116,8 @@ fn a_chapter_the_book_and_the_wiki_are_searched_as_asked() {
     let titles = |list: &Value| super::titles(&list["pages"], "page");
     let list = find(&mut ws, &what("iris", "Maeve"));
     assert_eq!(titles(&list), ["Scene 1", "Chapter 2"], "in binder order");
-    let list = find(&mut ws, &everywhere("iris", "Maeve"));
-    assert_eq!(titles(&list), ["Scene 1", "Chapter 2", "Plan"]);
+    let wide = find(&mut ws, &everywhere("iris", "Maeve"));
+    assert_eq!(titles(&wide), ["Scene 1", "Chapter 2", "Plan"]);
     let mut one = what("iris", "Maeve");
     one["root"] = id_of(&ws, "Chapter 1");
     assert_eq!(titles(&find(&mut ws, &one)), ["Scene 1"]);
@@ -147,11 +147,11 @@ fn titles_details_and_names_follow_their_own_rules() {
         (meta.tags, meta.aliases),
         (vec!["Iris".into()], vec!["Iris day".into()])
     );
-    let meta = page(&ws, &iris).meta;
-    assert_eq!(meta.title, "Iris", "renaming the page is the way");
-    assert_eq!(meta.aliases, ["Iris Vane"]);
-    let fields = serde_json::to_string(&meta.fields).unwrap();
-    assert!(fields.contains("Maeve keeps the light"), "{fields}");
+    let sheet = page(&ws, &iris).meta;
+    assert_eq!(sheet.title, "Iris", "renaming the page is the way");
+    assert_eq!(sheet.aliases, ["Iris Vane"]);
+    let held = serde_json::to_string(&sheet.fields).unwrap();
+    assert!(held.contains("Maeve keeps the light"), "{held}");
 }
 
 #[test]
