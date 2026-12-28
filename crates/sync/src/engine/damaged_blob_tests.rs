@@ -61,6 +61,8 @@ fn two_damaged_copies_of_one_blob_fail_and_neither_is_replaced() {
     phone.write(&path, b"damaged too");
     let report = phone.sync(&mut remote).unwrap();
     assert_eq!(report.failed, std::slice::from_ref(&path), "named failed");
+    assert!(report.conflicts.is_empty(), "no version gave way");
+    assert!(phone.kept.versions.is_empty(), "and no copy is made");
     assert_eq!(phone.read(&path).as_deref(), Some(&b"damaged too"[..]));
     let (on_remote, _rev) = remote.get(&path).unwrap();
     assert_eq!(on_remote, BROKEN, "the remote copy is not replaced");
