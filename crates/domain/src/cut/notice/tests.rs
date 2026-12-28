@@ -61,6 +61,14 @@ fn a_deleted_sentence_starts_where_the_sentence_did() {
 }
 
 #[test]
+fn two_paragraphs_keep_their_last_full_stop() {
+    let [a, b, c, _] = four();
+    let base = page(&[&a, "So.", &b, &c]);
+    assert_eq!(cuts(&base, &page(&[&a, &c])), [page(&["So.", &b])]);
+    assert_eq!(cuts(&page(&[&a, "So.", &b]), &a), [page(&["So.", &b])]);
+}
+
+#[test]
 fn more_than_forty_words_count() {
     let [a, _, c, _] = four();
     for (words, kept) in [(40, 0), (41, 1)] {
@@ -127,10 +135,34 @@ fn a_repeated_phrase_does_not_split_a_passage() {
     assert_eq!(cuts(&base, &format!("{rest} More.")), [long], "and typed");
 }
 
+/// `text` with one word in `step` changed.
+fn revised(text: &str, step: usize) -> String {
+    let words = text.split(' ').enumerate();
+    let new: Vec<&str> = words
+        .map(|(i, word)| {
+            if i % step == step / 2 {
+                "changed"
+            } else {
+                word
+            }
+        })
+        .collect();
+    new.join(" ")
+}
+
+#[test]
+fn comments_count_and_never_hide_the_prose_after_them() {
+    let [a, b, c, _] = four();
+    let base = format!("{a} %%ask Mara about it%% {b} %%check%% {c}");
+    let found = cuts(&base, &format!("{a} %%ask%% {c}"));
+    assert_eq!(found.len(), 1);
+    assert!(found[0].contains(&b), "{found:?}");
+}
+
 #[test]
 fn accents_and_curly_quotes_are_never_split() {
     let [a, _, c, _] = four();
-    let long = "« Été », dit-elle, l’œil fixé sur l’Île. ".repeat(12);
+    let long = "« Été », dit-elle, l’œil posé là, l’Île. ".repeat(12);
     let base = format!("{a}\n\né{long}\n\nè{c}");
     let after = format!("{a}\n\nè{c}");
     assert_eq!(cuts(&base, &after), [format!("é{}", long.trim_end())]);
@@ -156,5 +188,20 @@ proptest! {
         let end = if typed { "Typed." } else { "" };
         let after = format!("{}{end}", page(&[&a, &b, &c]));
         prop_assert_eq!(cuts(&base, &after), vec![long]);
+    }
+
+    #[test]
+    fn a_passage_taken_out_beside_revised_text_is_found(
+        words in 41_u32..200, seed in 10_u32..1000, step in 6_usize..30, before in any::<bool>(),
+    ) {
+        let long = passage(seed, words);
+        let rest = passage(3, 300);
+        let (base, after) = if before {
+            (page(&[&rest, &long, &passage(1, 70)]), page(&[&revised(&rest, step), &passage(1, 70)]))
+        } else {
+            (page(&[&passage(1, 70), &long, &rest]), page(&[&passage(1, 70), &revised(&rest, step)]))
+        };
+        let found = cuts(&base, &after);
+        prop_assert!(found.iter().any(|cut| cut.contains(&long)), "{:?}", found);
     }
 }

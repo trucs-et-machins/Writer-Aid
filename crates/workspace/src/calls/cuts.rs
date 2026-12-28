@@ -1,7 +1,7 @@
 //! `cut.list`, `cut.place`, `cut.to_note`, `cut.delete` and `cut.empty` (ADR 0037).
 
 use wa_api::{ApiError, CreatePage, CutEntry, CutList, CutPage, CutSpot, PlaceCut};
-use wa_domain::{Cut, CutId, PageId, builtin, count_words};
+use wa_domain::{Cut, CutId, PageId, builtin, cut_words};
 
 use super::{pages, peek};
 use crate::ctx::Ctx;
@@ -32,7 +32,7 @@ fn entry(state: &State, cut: &Cut) -> CutEntry {
         title: page.map_or_else(|| cut.title.clone(), |page| page.meta.title.clone()),
         under: parent.map(|parent| parent.meta.title.clone()),
         at: cut.at,
-        words: count_words(&cut.text),
+        words: cut_words(&cut.text),
         days_left: cut.days_left(state.jar.days.today()),
         excerpt: peek::excerpt(state, &cut.text),
         text: cut.text.clone(),
@@ -68,6 +68,7 @@ pub(crate) fn to_note(cx: &mut Ctx<'_>, id: CutId) -> Result<PageId, ApiError> {
     let note = page.id;
     cx.put_page(page)?;
     let _later = cx.drop_cut(id);
+    cx.state.jar.last = None;
     Ok(note)
 }
 

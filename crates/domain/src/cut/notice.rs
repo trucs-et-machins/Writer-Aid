@@ -31,7 +31,7 @@ pub fn passages_gone(base: &str, after: &str) -> Gone {
     let passages = if small {
         Vec::new()
     } else if only_removed {
-        let whole = trimmed(base, slide(base, gone));
+        let whole = whole_words(base, trimmed(base, slide(base, gone)));
         Some(whole)
             .filter(|it| is_long(base, it))
             .into_iter()
@@ -67,7 +67,13 @@ fn part<'a>(text: &'a str, range: &Range<usize>) -> &'a str {
 }
 
 fn is_long(text: &str, range: &Range<usize>) -> bool {
-    count_words(part(text, range)) > CUT_WORDS
+    cut_words(part(text, range)) > CUT_WORDS
+}
+
+/// Words of a passage. Those in `%%comments%%` count too: a cut may start or end inside one,
+/// and a note is writing as well.
+pub fn cut_words(passage: &str) -> u32 {
+    count_words(&passage.replace("%%", " "))
 }
 
 /// `range` without the blank space at its ends.
@@ -77,12 +83,21 @@ fn trimmed(text: &str, range: Range<usize>) -> Range<usize> {
     start..start + inner.trim().len()
 }
 
+/// `range` with the rest of the words it starts and ends in.
+fn whole_words(text: &str, range: Range<usize>) -> Range<usize> {
+    let head = part(text, &(0..range.start));
+    let tail = part(text, &(range.end..text.len()));
+    let start = head.trim_end_matches(|c: char| !c.is_whitespace()).len();
+    let more = tail.find(char::is_whitespace).unwrap_or(tail.len());
+    start..range.end + more
+}
+
 /// The same removal, moved to where a writer would say it was. Taking "The end. " out of
 /// "The end. The boat" also reads as taking "end. The ": of the equal choices, the one that
 /// starts a paragraph wins, else a sentence, else a word.
 fn slide(text: &str, gone: Range<usize>) -> Range<usize> {
     let mut at = gone.clone();
-    let mut best = (start_rank(text, at.start), gone);
+    let mut best = (rank(text, &at), gone);
     loop {
         let left = part(text, &(0..at.start)).chars().next_back();
         let last = part(text, &at).chars().next_back();
@@ -90,11 +105,19 @@ fn slide(text: &str, gone: Range<usize>) -> Range<usize> {
             return best.1;
         };
         at = at.start - moved..at.end - moved;
-        let rank = start_rank(text, at.start);
-        if rank > best.0 {
-            best = (rank, at.clone());
+        let better = rank(text, &at);
+        if better > best.0 {
+            best = (better, at.clone());
         }
     }
+}
+
+/// How well `range` reads as a passage: it ends with a word, and starts well.
+fn rank(text: &str, range: &Range<usize>) -> u8 {
+    let last = part(text, range).chars().next_back();
+    let next = part(text, &(range.end..text.len())).chars().next();
+    let blank = |c: Option<char>| c.is_none_or(char::is_whitespace);
+    start_rank(text, range.start) + if blank(last) || blank(next) { 2 } else { 0 }
 }
 
 /// How good a start `at` is: 3 a paragraph, 2 a sentence, 1 a word, 0 inside a word.
@@ -116,21 +139,20 @@ fn widened(text: &str, gone: Range<usize>) -> Range<usize> {
     let head = part(text, &(0..gone.start));
     let tail = part(text, &(gone.end..text.len()));
     let line = head.rfind('\n').map_or(0, |at| at + 1);
-    let word = head.trim_end_matches(|c: char| !c.is_whitespace()).len();
+    let word = whole_words(text, gone.clone());
     let near = |between: &str| between.split_whitespace().count() <= EDGE_WORDS;
     let start = if near(part(head, &(line..head.len()))) {
         line
     } else {
-        word
+        word.start
     };
     let line_end = tail.find('\n').unwrap_or(tail.len());
-    let word_end = tail.find(char::is_whitespace).unwrap_or(tail.len());
     let end = if near(part(tail, &(0..line_end))) {
-        line_end
+        gone.end + line_end
     } else {
-        word_end
+        word.end
     };
-    start..gone.end + end
+    start..end
 }
 
 /// The words of `text[range]`, each with its place in `text`.
@@ -147,32 +169,23 @@ fn words<'a>(text: &'a str, range: &Range<usize>) -> Vec<(Range<usize>, &'a str)
         .collect()
 }
 
-/// When text came in as well: the stretches of `gone` most of whose words are not in `after`.
+/// When text came in as well: the stretches of `gone` whose words are not in `after`.
 fn rewritten(base: &str, gone: &Range<usize>, after: &str) -> Vec<Range<usize>> {
     let old = words(base, gone);
-    let there = still_there(&old, after);
-    let mut found = Vec::new();
-    let mut stretch: Option<Stretch> = None;
-    for (index, stays) in there.into_iter().enumerate() {
-        if stays {
-            if stretch.as_ref().is_some_and(|it| index - it.last > BRIDGE) {
-                found.extend(stretch.take());
-            }
-        } else {
-            let open = stretch.get_or_insert(Stretch {
-                first: index,
-                last: index,
-                lost: 0,
-            });
-            open.last = index;
-            open.lost += 1;
+    let mut stretches: Vec<Stretch> = Vec::new();
+    for run in lost_runs(&still_there(&old, after)) {
+        match stretches.last_mut() {
+            Some(open) if open.goes_on_with(&run) => {
+                open.last = run.last;
+                open.lost += run.lost;
+            },
+            _ => stretches.push(run),
         }
     }
-    found.extend(stretch);
-    found
+    stretches
         .into_iter()
-        .filter(|it| it.lost * 2 > it.last - it.first + 1)
         .filter_map(|it| Some(old.get(it.first)?.0.start..old.get(it.last)?.0.end))
+        .map(|range| widened(base, range))
         .filter(|range| is_long(base, range))
         .collect()
 }
@@ -182,6 +195,34 @@ struct Stretch {
     first: usize,
     last: usize,
     lost: usize,
+}
+
+impl Stretch {
+    /// Whether `next` is the same passage: what stayed between them is a phrase, shorter than
+    /// what went on either side. So small changes nearby never join, or hide, a passage.
+    fn goes_on_with(&self, next: &Self) -> bool {
+        let gap = next.first - self.last - 1;
+        gap <= BRIDGE && gap <= self.lost.min(next.lost)
+    }
+}
+
+/// The unbroken runs of words that are not `there` any more.
+fn lost_runs(there: &[bool]) -> Vec<Stretch> {
+    let mut runs: Vec<Stretch> = Vec::new();
+    for (index, _) in there.iter().enumerate().filter(|(_, stays)| !**stays) {
+        match runs.last_mut() {
+            Some(run) if run.last + 1 == index => {
+                run.last = index;
+                run.lost += 1;
+            },
+            _ => runs.push(Stretch {
+                first: index,
+                last: index,
+                lost: 1,
+            }),
+        }
+    }
+    runs
 }
 
 /// For each of the `old` words, whether it stands in `after` inside the same row of words.

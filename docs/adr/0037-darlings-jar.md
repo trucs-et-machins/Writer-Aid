@@ -17,9 +17,9 @@ two is enough:
 
 - Skip what both texts share at the start and the end. If 40 words or fewer are gone, stop.
 - **If nothing came in**, all that is gone is the cut, word for word.
-- Else mark each gone word that still stands in the page inside the same five words in a row. A stretch
-  over 40 words (`count_words`) is a cut if more than half of it is unmarked; marked gaps of up to 20
-  words stay inside it, so a repeated phrase does not split a passage.
+- Else mark each gone word that still stands in the page inside the same five words in a row. An
+  unmarked run of over 40 words is a cut. A marked gap of up to 20 words, shorter than the runs on both
+  sides, stays inside it: a repeated phrase does not split a passage, small changes nearby do not join it.
 - A passage still whole in a **live page** (not trashed, not a conflict copy) is no cut: it moved.
 
 | What the writer does | Result |
@@ -29,16 +29,16 @@ two is enough:
 | Pastes over a selection | The old text is a cut; not if the paste is a light revision of it |
 | Undoes it | Before the save: never a cut. After: it leaves the jar |
 | Moves it by cut and paste, in the page or to another | In the jar until the paste is saved, then it leaves |
-| Find and replace | Not a cut, unless about every fourth word or more changes |
-| Rewrites sentence by sentence | Not a cut: snapshots are for that |
+| Find and replace, or rewrites sentence by sentence | Not a cut, unless about every fourth word or more changes at once |
 
 **Order:** the cut is written first, then the page. **One rule takes a cut out again:** its whole text
 stands in a live page, and only after that page is stored. A failed save sent again reuses its cut. A
-page purged elsewhere saves into a new page (`pages/rescue.rs`): noticed there too.
+page purged elsewhere saves into a new page (`pages/rescue.rs`): noticed there too. A run undone in part
+keeps its whole cut until the page is stored.
 
-**Not covered:** `%%comments%%` do not count as words; sheet fields and synopses; whole pages (the
-trash); split, merge and restore (they take snapshots); text that came and went between two saves; two
-short Backspace runs with typing or a lock between; cuts on a device with an older app.
+**Not covered** (words in `%%comments%%` do count): sheet fields and synopses; whole pages (the trash);
+split, merge and restore (they take snapshots); text that came and went between two saves; two short
+Backspace runs with typing or a lock between; cuts on a device with an older app.
 
 **Measured** with a throwaway prototype (this container; not kept), which gave the results above: in 5,000
 words a typing save costs 0.02 ms, one with a cut 2 ms at most, and searching 150,000 words, only then,
@@ -81,8 +81,8 @@ golden fixture. An unreadable file is kept and counted.
 - **New passphrase, or recovery:** the vault key stays, nothing to do.
 - **Re-key:** cuts are sealed again for the new key, then the old file goes: at each unlock from older
   slots, and before "Remove the old folder". **If this device's re-key lost** ([ADR
-  0026](0026-second-rekey.md)), the winner cannot open them: they move to the older slot both share
-  wherever `stash_open` runs (unlock, lock, before a refused round), and the device does not follow
+  0026](0026-second-rekey.md)), the winner cannot open them: from every losing slot they move to the one
+  both share, wherever `stash_open` runs (unlock, lock, before a refused round), and the device does not follow
   while one waits, as `refuse_stranded` does for captures.
 - **Older app on this device:** ignores the folder; if it removes a re-key's old folder, cuts there are lost.
 - **Forget this device, uninstall, a lost device:** the jar goes; the forget dialog says how many.

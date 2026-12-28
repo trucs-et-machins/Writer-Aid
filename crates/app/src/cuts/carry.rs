@@ -86,41 +86,67 @@ pub(crate) fn before_removal(vault: &Vault, paths: &Paths) -> Result<(), AppErro
     Ok(())
 }
 
+/// The slots a rival re-key leaves behind, oldest first: the one in use, and the older ones
+/// that came after `base`, where a move that failed can have left cuts. The winner holds no
+/// key of any of them.
+fn losing_slots(paths: &Paths, base: Option<&Paths>) -> Vec<Paths> {
+    let header = |slot: &Paths| Vault::read_header(&slot.vault()).ok();
+    let base = base.and_then(header);
+    let after_base = |slot: &Paths| {
+        let (Some(base), Some(this)) = (&base, header(slot)) else {
+            return false;
+        };
+        this.follows(base.vault_id(), base.key_check())
+    };
+    let mut slots: Vec<Paths> = paths.older().into_iter().filter(after_base).collect();
+    slots.reverse();
+    slots.push(paths.at(paths.slot()));
+    slots
+}
+
 /// While a rival re-key won over the generation open as `vault`: moves its cuts to the older
 /// slot whose key the winner holds. What cannot be moved stays, and holds the device back
 /// from following ([`refuse_stranded`]) until a later try works.
-pub(crate) fn to_base(vault: &Vault, paths: &Paths) {
+pub(crate) fn to_base(vault: &Arc<Vault>, paths: &Paths) {
     let Ok(Some(base)) = losing_base(paths) else {
         return;
     };
-    let from = Shelf::of(&paths.at(paths.slot()));
-    if from.files().is_ok_and(|files| files.is_empty()) {
-        return;
-    }
     let into = Shelf::of(&base);
-    match older_key(vault, &base) {
-        Ok(key) => {
-            if let Some(days) = from.days(vault)
-                && let Err(err) = into.write_days(&key, &days)
-            {
-                log::warn!("the days of the kept cuts could not be moved: {err}");
-            }
-            report(move_cuts((vault, &from), (&key, &into), true));
-        },
-        Err(err) => log::warn!("the kept cuts could not be moved for the winning re-key: {err}"),
+    let Ok(new) = older_key(vault, &base) else {
+        log::warn!("the kept cuts could not be moved for the winning re-key: no key for it");
+        return;
+    };
+    for slot in losing_slots(paths, Some(&base)) {
+        let from = Shelf::of(&slot);
+        if from.files().is_ok_and(|files| files.is_empty()) {
+            continue;
+        }
+        let Some(old) = key_of(vault, paths, &slot) else {
+            log::warn!("kept cuts of a losing generation stay: no key for them");
+            continue;
+        };
+        if let Some(days) = from.days(&old)
+            && let Err(err) = into.write_days(&new, &days)
+        {
+            log::warn!("the days of the kept cuts could not be moved: {err}");
+        }
+        report(move_cuts((&old, &from), (&new, &into), true));
     }
 }
 
-/// Refuses to leave the slot in use for a rival re-key while cuts wait in it: they open only
-/// with the key of that slot.
+/// Refuses to leave the slot in use for a rival re-key while cuts wait in it, or in another
+/// the winner has no key for.
 ///
 /// # Errors
 /// [`STRANDED`] if one waits there; the disk's errors.
 pub(crate) fn refuse_stranded(paths: &Paths) -> Result<(), AppError> {
-    if Shelf::of(&paths.at(paths.slot())).files()?.is_empty() {
-        return Ok(());
+    let base = losing_base(paths)?;
+    for slot in losing_slots(paths, base.as_ref()) {
+        if !Shelf::of(&slot).files()?.is_empty() {
+            return Err(AppError::invalid(STRANDED));
+        }
     }
-    Err(AppError::invalid(STRANDED))
+    Ok(())
 }
 
 /// Carries the count of days over, unless the new slot has one.

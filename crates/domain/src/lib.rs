@@ -38,7 +38,7 @@ pub use calendar::{
     CalendarDate, MAX_DAY, MAX_MONTH_DAYS, MAX_MONTHS, MAX_WEEKDAYS, Month, StoryCalendar,
     from_plain_day, plain_day,
 };
-pub use cut::notice::{CUT_WORDS, Gone, passages_gone};
+pub use cut::notice::{CUT_WORDS, Gone, cut_words, passages_gone};
 pub use cut::{CUT_DAYS, Cut, CutDays, CutId, CutTag};
 pub use device::lock::{
     FOR_PASSPHRASE, LockAck, LockDue, LockOrder, LockRequest, MAX_EPOCH_JUMP, ack_order, answered,

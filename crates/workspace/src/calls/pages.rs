@@ -89,11 +89,9 @@ pub(crate) fn save_body(cx: &mut Ctx<'_>, call: SaveBody) -> Result<Saved, ApiEr
     let noticed = watch::before_save(cx, id, &base, &body);
     let saved = store_body(cx, call)?;
     let to = saved.moved_to.unwrap_or(id);
-    watch::after_save(cx, (id, to), (&base, &body), &noticed);
-    Ok(Saved {
-        cut: noticed.news,
-        ..saved
-    })
+    let cut = noticed.news;
+    watch::after_save(cx, (id, to), (&base, &body), noticed);
+    Ok(Saved { cut, ..saved })
 }
 
 /// [`save_body`] without the jar.

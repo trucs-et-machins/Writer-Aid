@@ -1,6 +1,8 @@
 //! The darlings jar across a re-key (ADR 0037): made here, made elsewhere, one this device
 //! lost, and the removal of the old folder. A stop at any step loses no cut.
 
+mod chain;
+
 use std::fs;
 use std::path::PathBuf;
 

@@ -28,7 +28,7 @@ pub(crate) fn stash_open(inner: &mut Inner, paths: &Paths) {
     if let Err(err) = stash_lost(paths, open.vault()) {
         log::warn!("what this generation wrote could not be set aside yet: {err}");
     }
-    crate::cuts::carry::to_base(open.vault(), paths);
+    crate::cuts::carry::to_base(&open.workspace.store().shared(), paths);
 }
 
 /// While `vault`, the one in use, is open and a rival re-key is staged: sets aside every
