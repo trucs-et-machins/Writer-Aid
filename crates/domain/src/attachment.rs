@@ -6,6 +6,8 @@
 //! A gone marker whose fields do not read is unreadable, not gone, so its image stays listed.
 
 mod lenient;
+#[cfg(test)]
+mod limit_tests;
 mod picture;
 mod show;
 #[cfg(test)]

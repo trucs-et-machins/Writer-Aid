@@ -116,6 +116,8 @@ pub fn minutes(time: &str) -> Option<u32> {
 }
 
 #[cfg(test)]
+mod edge_tests;
+#[cfg(test)]
 mod tests {
     use super::{StoryDate, StoryMoment, minutes};
     use crate::calendar::StoryCalendar;

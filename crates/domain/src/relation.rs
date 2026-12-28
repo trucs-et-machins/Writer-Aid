@@ -119,6 +119,8 @@ impl RelationRecord {
 }
 
 #[cfg(test)]
+mod edge_tests;
+#[cfg(test)]
 mod tests {
     use super::RelationRecord;
 

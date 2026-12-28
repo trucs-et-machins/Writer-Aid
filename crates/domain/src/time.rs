@@ -83,6 +83,8 @@ impl DayKey {
 }
 
 #[cfg(test)]
+mod edge_tests;
+#[cfg(test)]
 mod tests {
     use super::{DayKey, Timestamp};
 

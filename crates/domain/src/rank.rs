@@ -153,4 +153,6 @@ impl From<Rank> for String {
 }
 
 #[cfg(test)]
+mod length_tests;
+#[cfg(test)]
 mod tests;
