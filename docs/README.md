@@ -82,6 +82,7 @@ flowchart LR
 | [0035](adr/0035-combining-two-versions.md) | Settling two versions of a page (proposed) |
 | [0036](adr/0036-trash-screen.md) | The trash screen: read, restore, delete for good |
 | [0037](adr/0037-darlings-jar.md) | The darlings jar: long cuts kept for a while |
+| [0038](adr/0038-facts-by-story-date.md) | Facts that change at a story date (proposed) |
 
 ## Doc rules
 

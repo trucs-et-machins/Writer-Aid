@@ -15,4 +15,4 @@ Set aside at planning time (2026-11-28) for their size, not their value.
 | Item | Note | Effort |
 |---|---|---|
 | Story maps | Moved to [v0.2](backlog-v0.2.md): WB-52 (encrypted images, done) and WB-53 (maps and pins) | XL |
-| Facts pinned to chapters | "Blue eyes until chapter 12". Planned as the biggest data-model change; cheaper now as facts pinned to story dates (ADR 0017) | L |
+| Facts pinned to chapters | Moved to [v0.2](backlog-v0.2.md): WB-77, facts tied to story dates | L |
