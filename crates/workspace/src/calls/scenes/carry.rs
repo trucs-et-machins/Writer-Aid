@@ -48,6 +48,17 @@ pub(in crate::calls) fn marks<'n>(
             MarkRecord::Live(_) | MarkRecord::Gone(_) => None,
         })
         .collect();
+    some(work, held, old, lost, place)
+}
+
+/// [`marks`] for `held` only.
+pub(in crate::calls) fn some<'n>(
+    work: &mut Work<'_, '_>,
+    held: Vec<Mark>,
+    old: Text<'_>,
+    lost: PageId,
+    place: impl Fn(&Range<usize>) -> Landed<'n>,
+) -> Result<(), ApiError> {
     for mark in held {
         let mut moved = mark.clone();
         match mark.anchor.locate(old.body) {

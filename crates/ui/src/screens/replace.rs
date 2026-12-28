@@ -191,10 +191,7 @@ fn preview(state: Replacing) {
     };
     let step = RwSignal::new(0_u8);
     Effect::new(move |_| {
-        let (ready, undo) = (
-            state.is_ready(),
-            state.done.with(|done| done::undo_name(done.as_ref())),
-        );
+        let (ready, undo) = (state.is_ready(), state.undo.get());
         match (step.get_untracked(), undo) {
             (0, _) if ready => {
                 step.set(1);

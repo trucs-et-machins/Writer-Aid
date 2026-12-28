@@ -1,8 +1,13 @@
 //! What the replace screen says.
 
-use wa_api::{ReplaceSpot, ReplaceUndone, Replaced, SkipReason, SpotDoubt, SpotHint, SpotPlace};
+use wa_api::{
+    ReplaceSpot, ReplaceUndone, Replaced, SkipReason, SkippedPage, SpotDoubt, SpotHint, SpotPlace,
+};
 
 use crate::screens::search::kit::count;
+
+/// Added when a mark did not follow its passage.
+const MARKS: &str = " Some reading marks could not follow: look at them in Marks.";
 
 /// "14 places on 6 pages".
 pub fn summary(places: usize, pages: usize, more: bool) -> String {
@@ -48,6 +53,7 @@ pub const fn doubt(doubt: SpotDoubt) -> &'static str {
         SpotDoubt::Compound => "Part of a longer word",
         SpotDoubt::Lowercase => "No capital",
         SpotDoubt::LinkedTitle => "Links use this title",
+        SpotDoubt::AlreadyNew => "Already the new words",
     }
 }
 
@@ -109,11 +115,7 @@ pub fn replaced(done: &Replaced) -> String {
     if done.pages == 0 {
         return "Nothing was changed.".to_owned();
     }
-    let marks = if done.marks_behind {
-        " Some reading marks could not follow: they are listed as detached."
-    } else {
-        ""
-    };
+    let marks = if done.marks_behind { MARKS } else { "" };
     format!(
         "Changed {} on {}.{marks}",
         some(done.spots, "place", "places"),
@@ -126,19 +128,29 @@ pub fn undone(done: &ReplaceUndone) -> String {
     if done.pages == 0 {
         return "Nothing was taken back.".to_owned();
     }
-    format!("{} back as before.", some(done.pages, "page", "pages"))
+    let marks = if done.marks_behind { MARKS } else { "" };
+    format!(
+        "{} back as before.{marks}",
+        some(done.pages, "page", "pages")
+    )
 }
 
 /// The line above the pages left as they are.
-pub fn left(pages: usize, undoing: bool) -> String {
-    match (undoing, pages) {
-        (false, _) => format!("{} left alone:", count(pages, "page was", "pages were")),
-        (true, 1) => {
-            "1 page stays as it is now: it changed since. Its snapshots have the text before."
-                .to_owned()
-        },
-        (true, _) => format!(
-            "{pages} pages stay as they are now: they changed since. Their snapshots have the text before."
+pub fn left(pages: &[SkippedPage], undoing: bool) -> String {
+    if !undoing {
+        return format!(
+            "{} left alone:",
+            count(pages.len(), "page was", "pages were")
+        );
+    }
+    if pages.iter().any(|page| page.why == SkipReason::NotSaved) {
+        return "Some pages could not be saved: check the free space, then undo again.".to_owned();
+    }
+    match pages.len() {
+        1 => "1 page stays as it is now: it changed since. Its snapshots have the text before."
+            .to_owned(),
+        many => format!(
+            "{many} pages stay as they are now: they changed since. Their snapshots have the text before."
         ),
     }
 }
@@ -165,7 +177,7 @@ mod tests {
         assert_eq!(button((12, 5), false), "Replace 12 on 5 pages");
         assert_eq!(button((1, 1), true), "Remove 1 on 1 page");
         assert_eq!(button((0, 0), false), "Nothing ticked");
-        assert_eq!(left(1, false), "1 page was left alone:");
+        assert_eq!(left(&[], false), "No pages were left alone:");
     }
 
     #[test]

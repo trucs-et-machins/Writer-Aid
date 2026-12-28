@@ -12,7 +12,8 @@
 `replace.find` changes nothing: it lists every place in its sentence, by page, with what will
 stand there. All start ticked but the doubtful ones: a part of a compound or another name
 (`Vane-Tempest`, `O’Neill`), a common word when a name was typed (`iris` for `Iris`), a title
-that `[[Title]]` links lead to. At most 5,000 places; past that it says so.
+that `[[Title]]` links lead to, words that already stand inside the new ones (`Iris` of `Iris
+Vane`). After a replacement nothing is ticked, nor is a page that changed since it was shown. At most 5,000 places; past that it says so.
 
 | Question | Rule |
 |---|---|
@@ -28,12 +29,12 @@ that `[[Title]]` links lead to. At most 5,000 places; past that it says so.
 | | |
 |---|---|
 | Text, comments | Changed; a place in a comment says so |
-| `[[links]]` | Only the words shown. `[[@id\|Iris]]` → `[[@id\|Maeve]]`; `[[Iris]]` → `[[@id\|Maeve]]`, or `[[Iris\|Maeve]]` if it leads to no page or to several. The target never changes, so no link breaks. `[[@id]]` shows its page's title and follows a rename |
+| `[[links]]` | Only the words shown. `[[@id\|Iris]]` → `[[@id\|Maeve]]`; `[[Iris]]` → `[[@id\|Maeve]]`, or `[[Iris\|Maeve]]` if it leads to no page or to several. The target never changes, so no link breaks. A link left with nothing to show goes whole. `[[@id]]` shows its page's title and follows a rename |
 | Titles | Of manuscript pages: changed. Of wiki pages and notes: never, nor any page's other names. That is renaming the page, which exists: the screen names those pages and opens them |
 | Synopses, text fields of sheets | Changed. Choices, numbers, linked pages, tags: never |
 | Marks, setups, payoffs | Follow their passage onto the new words (as in [ADR 0033](0033-split-and-merge-scenes.md)). Their notes and labels stay |
 | `TK` | Plain text like the rest: it can be replaced |
-| Markdown, size tags, web addresses | `*` and `#` are text; size tags, `%%`, brackets and addresses are never matched |
+| Markdown, size tags, addresses | `*` and `#` are text; size tags, `%%`, brackets, web and mail addresses are never matched |
 | Relationships, pins, inbox, trash, templates, calendar, dictionary, conflict copies | Never. Conflict copies holding the words are counted on the screen |
 
 New words with `[`, `]`, `|`, `%%` or a line break are refused. A page where the result would
@@ -41,8 +42,8 @@ still open, close or break a comment, link or size tag (`%` next to `%`) is skip
 
 ## Never losing text
 
-- The interface saves what waits first, and does nothing if that fails; nothing can be typed
-  until the reply is there.
+- The interface saves what waits first, and does nothing if that fails; the editor takes no
+  typing until the reply is there. Forms do, and their saves merge field by field as always.
 - Each listed page carries `seen`, a name for its exact text and details. If the page says
   anything else when the replacement comes, it is **skipped and named**, never written. Only its
   place in the binder, its status and its tags do not matter: they are kept as they are now.
@@ -50,7 +51,8 @@ still open, close or break a comment, link or size tag (`%` next to `%`) is skip
   together through the ordinary page write (with its lineage), then its marks.
 - **Stopped part-way** (the app is killed, the disk is full): every page is whole, old or new,
   and a new one has its snapshot. A page that cannot be saved is skipped and named, the others go
-  on. A mark that cannot be saved is listed as detached.
+  on. The other marks still follow when one cannot; the
+  reply says so.
 - **Lock and sync** cannot come in between: a call holds the session until it is answered. A
   sync cut short brings some pages now and the others later. An edit made elsewhere at the same
   time is settled as any conflict, with a copy.
@@ -59,14 +61,16 @@ still open, close or break a comment, link or size tag (`%` next to `%`) is skip
 ## Taking it back
 
 - **Undo**, until the next replacement or the lock: every page that still says what the
-  replacement left is put back with its marks, where it is now. A page that says anything else
-  is left as it is and named. If a write fails, the undo can be asked again.
+  replacement left is put back with its marks, also those made since, where it is now. A page
+  where anything else changed, even its status, is left as it is and named. What cannot be saved
+  does not stop the rest; the same undo can be asked again for it.
 - **Later**, the snapshot of each page. Restoring one does not move marks back: one on a
-  replaced word is listed as detached.
+  replaced word is detached, or sits on another place with the same words.
 
 - **Known limits:** words with formatting inside (`Iris *Vane*`) or partly in a link are not
   found as one phrase. The screen follows the app's language, English. Elisions are not
-  corrected.
+  corrected. Two accents on one letter only match in the same order. A removed word leaves the
+  spaces around it. A mark over a passage near the longest length (4,000 bytes) may detach.
 - **Alternatives:** a replacement record that other devices replay (a stored change, and it would
   touch pages the writer never looked at); all pages or none (one page edited elsewhere would
   block a whole book); correcting `d’` and `le` (needs to know French words; a wrong guess is

@@ -50,7 +50,10 @@ fn it_is_taken_back_whole_once() {
     assert_eq!(done["pages"], 3);
     assert_ne!(view(&ws), before);
     let undone = undo(&mut ws, &done).unwrap();
-    assert_eq!(undone, json!({"pages": 3, "left": []}));
+    assert_eq!(
+        undone,
+        json!({"pages": 3, "left": [], "marks_behind": false, "again": false})
+    );
     assert_eq!(view(&ws), before, "text, titles, marks");
     assert_eq!(view(&reopened(&ws)), before, "on disk too");
     assert_eq!(undo(&mut ws, &done), Err(ApiError::NotFound), "once");
@@ -120,4 +123,21 @@ fn a_newer_replacement_or_a_lock_ends_it() {
     assert_eq!(later.state.snapshots.len(), 3, "the snapshots are there");
     undo(&mut ws, &new).unwrap();
     assert_eq!(page(&ws, &first).body, "Iris ran. [[Iris]] left.");
+}
+
+#[test]
+fn a_mark_made_since_follows_its_passage_back() {
+    let mut ws = fresh();
+    let [first, _] = world(&mut ws);
+    let done = replace(&mut ws, &what("Iris", "Maeve"));
+    let new = mark(&mut ws, &first, "Maeve came", "good");
+    let undone = undo(&mut ws, &done).unwrap();
+    assert_eq!(undone["marks_behind"], false);
+    let spans = ok(&mut ws, "mark.page", json!({"id": first}));
+    let span = spans
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|it| it["id"] == json!(new));
+    assert_eq!(span.unwrap()["to"], 9, "on Iris came");
 }

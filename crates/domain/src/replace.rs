@@ -7,6 +7,7 @@ use core::ops::Range;
 
 use crate::ids::PageId;
 use crate::links::{LinkTarget, find_links, link_markup};
+use crate::sizes::strip_sizes;
 
 mod edge;
 mod fit;
@@ -14,7 +15,7 @@ mod guard;
 mod seek;
 
 pub use self::fit::{Hint, fit, hint};
-pub use self::guard::{EditedText, moved_to, usable};
+pub use self::guard::{EditedText, moved_to, reversed, usable};
 pub use self::seek::{Doubt, Finder, Hit, Match};
 
 /// One place to change: a hit's range, and what stands there afterwards.
@@ -29,7 +30,8 @@ pub struct Edit {
 /// `text` with `edits` made: in order, not overlapping, each on a hit of [`Finder::hits`].
 ///
 /// A `[[Title]]` link keeps leading where it led and only shows the new words: `page_of` names
-/// the page it reaches, else the title stays its target. `None` when an edit does not fit, or
+/// the page it reaches, else the title stays its target. A link left with nothing to show goes
+/// whole, or it would show its page's title. `None` when an edit does not fit, or
 /// when the result would open, close or break a link, a comment or a size tag.
 pub fn replace_hits(
     text: &str,
@@ -39,25 +41,28 @@ pub fn replace_hits(
     let mut whole: Vec<Edit> = Vec::with_capacity(edits.len());
     let mut rest = edits;
     for link in find_links(text) {
-        let LinkTarget::Title(title) = &link.target else {
-            continue;
-        };
         let start = rest.partition_point(|edit| edit.at.end <= link.start);
         let (before, others) = rest.split_at_checked(start)?;
         let (inside, after) =
             others.split_at_checked(others.partition_point(|edit| edit.at.start < link.end))?;
         whole.extend_from_slice(before);
         rest = after;
-        if inside.is_empty() || link.label.is_some() {
-            whole.extend_from_slice(inside);
+        if inside.is_empty() {
             continue;
         }
-        let from = link.start + 2;
+        let bar = text.get(link.start..link.end)?.find('|');
+        let from = link.start + bar.map_or(2, |bar| bar + 1);
         let shown = spliced(text, from..link.end - 2, inside)?;
-        let markup = match page_of(title) {
-            Some(page) => link_markup(page, Some(&shown)),
-            None if shown.trim().is_empty() => return None,
-            None => format!("[[{title}|{}]]", shown.trim()),
+        let markup = match &link.target {
+            _ if strip_sizes(&shown).trim().is_empty() => String::new(),
+            LinkTarget::Title(title) if bar.is_none() => page_of(title).map_or_else(
+                || format!("[[{title}|{}]]", shown.trim()),
+                |page| link_markup(page, Some(&shown)),
+            ),
+            LinkTarget::Title(_) | LinkTarget::Page(_) => {
+                whole.extend_from_slice(inside);
+                continue;
+            },
         };
         whole.push(Edit {
             at: link.start..link.end,

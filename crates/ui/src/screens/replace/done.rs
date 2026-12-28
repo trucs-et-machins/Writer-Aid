@@ -24,14 +24,6 @@ pub enum Done {
     Undone(ReplaceUndone),
 }
 
-/// The undo that is still on offer.
-pub const fn undo_name(done: Option<&Done>) -> Option<u64> {
-    match done {
-        Some(Done::Replaced(done)) => done.undo,
-        Some(Done::Undone(_)) | None => None,
-    }
-}
-
 /// The card; nothing before the first replacement.
 #[component]
 pub fn DoneCard(
@@ -41,12 +33,13 @@ pub fn DoneCard(
     let app = use_app();
     move || {
         state.done.get().map(|done| {
-            let undo = undo_name(Some(&done));
+            let undo = state.undo.get();
+            let older = matches!(&done, Done::Replaced(made) if made.undo.is_none());
             let (line, pages, undoing) = match done {
                 Done::Replaced(done) => (replaced(&done), done.skipped, false),
                 Done::Undone(done) => (undone(&done), done.left, true),
             };
-            let note = undo.map(|_| {
+            let note = undo.filter(|_| !older && !undoing).map(|_| {
                 view! { <p>"Each changed page has a snapshot from just before, for later."</p> }
             });
             let button = undo.map(|undo| {
@@ -57,7 +50,7 @@ pub fn DoneCard(
                         attr:disabled=changes::busy
                         on:click=move |_| act::undo(app, undo, state)
                     >
-                        "Undo"
+                        {if older { "Undo the one before" } else { "Undo" }}
                     </Button>
                 }
             });
@@ -79,7 +72,7 @@ pub fn DoneCard(
 /// The pages left as they are, each with its reason.
 #[component]
 fn Left(pages: Vec<SkippedPage>, undoing: bool) -> impl IntoView {
-    let line = left(pages.len(), undoing);
+    let line = left(&pages, undoing);
     let rows = pages.into_iter().map(|page| {
         view! {
             <li>

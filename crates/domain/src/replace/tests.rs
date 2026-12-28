@@ -2,7 +2,9 @@
 
 use proptest::prelude::*;
 
-use super::{Doubt, Edit, Finder, Hint, Hit, Match, fit, hint, moved_to, replace_hits, usable};
+use super::{
+    Doubt, Edit, Finder, Hint, Hit, Match, fit, hint, moved_to, replace_hits, reversed, usable,
+};
 use crate::ids::PageId;
 use crate::links::find_links;
 use crate::markers::{loose_ends, strip_comments};
@@ -106,6 +108,7 @@ fn capitals_are_kept() {
     );
     assert_eq!(fit("Iris", "Iris", "de Vries"), "de Vries", "as written");
     assert_eq!(fit("iris", "Iris", "Maeve"), "maeve");
+    assert_eq!(fit("Iris", "IRIS", "MAEVE"), "Maeve");
     assert_eq!(fit("élan", "élan", "Élan"), "Élan");
     let doubts: Vec<_> = found("Iris", "Iris, iris, IRIS")
         .into_iter()
@@ -155,10 +158,44 @@ fn links_keep_their_target_and_show_the_new_words() {
 }
 
 #[test]
+fn a_link_left_with_nothing_to_show_goes_whole() {
+    let text =
+        format!("Then [[@{ID}|Iris]] ran, [[Iris]], [[Mira|<big>Iris</big>]], [[Iris|Iris V]].");
+    assert_eq!(replaced("Iris", "", &text), "Then  ran, , , [[Iris| V]].");
+}
+
+#[test]
+fn words_already_replaced_are_known() {
+    let iris = Finder::new("Iris", WHOLE).unwrap();
+    let new = |text: &str| {
+        let hits = iris.hits(text);
+        hits.iter()
+            .map(|hit| iris.is_new(text, &hit.at, "Iris Vane"))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(new("Iris Vane saw Iris"), [true, false]);
+    assert!(!iris.is_new("IRIS", &(0..4), "Iris"), "capitals only");
+}
+
+#[test]
+fn edits_lead_back() {
+    let edits = [(5..9, 5), (20..24, 0)];
+    let back = reversed(&edits);
+    assert_eq!(back, [(5..10, 4), (21..21, 4)]);
+    assert_eq!(moved_to(&back, &(11..14)), 10..13);
+}
+
+#[test]
 fn markup_and_addresses_are_never_touched() {
     assert_eq!(replaced("big", "huge", "<big>big</big>"), "<big>huge</big>");
     let address = "(https://iris.example/iris) www.iris.example Iris";
     assert_eq!(hits("iris", address).len(), 1);
+    let places = "http://a.example/(x)/Iris iris@example.com ![Iris](img/Iris.png)";
+    assert_eq!(
+        hits("Iris", places).len(),
+        1,
+        "only the words of the picture"
+    );
     assert_eq!(
         replaced("Iris", "Maeve", "%%Iris%% %%Iris"),
         "%%Maeve%% %%Maeve"
@@ -222,7 +259,11 @@ proptest! {
         let Some(new) = all(&finder, words, with, &text) else {
             return Ok(());
         };
-        prop_assert_eq!(find_links(&new).len(), find_links(&text).len());
+        if with.is_empty() {
+            prop_assert!(find_links(&new).len() <= find_links(&text).len());
+        } else {
+            prop_assert_eq!(find_links(&new).len(), find_links(&text).len());
+        }
         let comments = |body: &str| loose_ends(body).iter().filter(|it| {
             it.kind == crate::markers::LooseEndKind::Comment
         }).count();

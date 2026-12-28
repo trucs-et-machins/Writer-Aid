@@ -28,6 +28,9 @@ pub fn fit(found: &str, typed: &str, with: &str) -> String {
         Shape::Upper => with.to_uppercase(),
         Shape::Lower => with.to_lowercase(),
         Shape::Capital if wanted == Shape::Lower => capitalised(with),
+        Shape::Capital if (wanted, Shape::of(with)) == (Shape::Upper, Shape::Upper) => {
+            capitalised(&with.to_lowercase())
+        },
         Shape::Capital | Shape::Mixed => with.to_owned(),
     }
 }

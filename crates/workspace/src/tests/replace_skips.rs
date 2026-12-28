@@ -65,3 +65,26 @@ fn a_result_that_would_hide_text_is_refused_and_copies_stay() {
         "nothing to find"
     );
 }
+
+#[test]
+fn a_page_with_too_many_places_is_listed_in_part() {
+    let mut ws = fresh();
+    let scene = id_of(&ws, "Scene 1");
+    write(&mut ws, &scene, &"the ".repeat(5001));
+    let list = find(&mut ws, &what("the", "a"));
+    assert_eq!(list["more"], true);
+    assert_eq!(list["pages"][0]["spots"].as_array().unwrap().len(), 5000);
+}
+
+#[test]
+fn new_words_are_not_ticked_again_and_a_long_mark_is_told() {
+    let mut ws = fresh();
+    let scene = id_of(&ws, "Scene 1");
+    let long = format!("Iris {}", "x".repeat(3994));
+    write(&mut ws, &scene, &long);
+    super::marks::mark(&mut ws, &scene, &long, "fix");
+    let what = what("Iris", "Iris Vane");
+    assert_eq!(replace(&mut ws, &what)["marks_behind"], true);
+    let list = find(&mut ws, &what);
+    assert_eq!(list["pages"][0]["spots"][0]["doubt"], "already_new");
+}

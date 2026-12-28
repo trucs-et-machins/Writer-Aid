@@ -72,8 +72,8 @@ pub fn set_all(pages: &[ReplacePage], flipped: &mut BTreeSet<Key>, on: bool) {
 
 /// What is turned on a list made right after a replacement: nothing is ticked, so a second
 /// press never replaces inside the new words.
-pub fn rested(pages: &[ReplacePage]) -> BTreeSet<Key> {
-    let mut flipped = BTreeSet::new();
+pub fn rested(old: &BTreeSet<Key>, pages: &[ReplacePage]) -> BTreeSet<Key> {
+    let mut flipped = old.clone();
     set_all(pages, &mut flipped, false);
     flipped
 }
@@ -88,22 +88,29 @@ pub fn set(page: &ReplacePage, spot: &ReplaceSpot, flipped: &mut BTreeSet<Key>, 
     }
 }
 
-/// The choices that still hold for a new list of the same words. Of a page that changed
-/// since the writer chose on it, no place is ticked: nothing left out comes back by itself.
-pub fn carried(old: &BTreeSet<Key>, pages: &[ReplacePage]) -> BTreeSet<Key> {
-    let seen: BTreeMap<PageId, &String> = old.iter().map(|(id, seen, _)| (*id, seen)).collect();
-    let mut kept = BTreeSet::new();
+/// The version of each page the writer was last shown.
+pub type Known = BTreeMap<PageId, String>;
+
+/// The choices for a new list of the same words.
+///
+/// Those on pages it leaves out are kept for
+/// when they are back. Of a page that changed since it was shown, no place is ticked: nothing
+/// is replaced that the writer has not looked at.
+pub fn carried(old: &BTreeSet<Key>, known: &Known, pages: &[ReplacePage]) -> BTreeSet<Key> {
+    let mut kept = old.clone();
     for page in pages {
-        match seen.get(&page.page.id) {
-            Some(seen) if **seen == page.seen => {
-                let spots = page.spots.iter().map(|spot| key(page, spot));
-                kept.extend(spots.filter(|key| old.contains(key)));
-            },
-            Some(_) => set_page(page, &mut kept, false),
-            None => {},
+        let id = page.page.id;
+        if known.get(&id).is_some_and(|seen| *seen != page.seen) {
+            kept.retain(|(of, ..)| *of != id);
+            set_page(page, &mut kept, false);
         }
     }
     kept
+}
+
+/// Notes the versions a list shows.
+pub fn show(known: &mut Known, pages: &[ReplacePage]) {
+    known.extend(pages.iter().map(|page| (page.page.id, page.seen.clone())));
 }
 
 #[cfg(test)]
@@ -113,7 +120,9 @@ mod tests {
     use wa_api::{Excerpt, PageSummary, ReplacePage, ReplaceSpot, SpotAt, SpotDoubt, SpotPlace};
     use wa_domain::{KindKey, PageId, Timestamp};
 
-    use super::{carried, count, is_ticked, on_page, rested, set, set_all, set_page, ticked};
+    use super::{
+        Known, carried, count, is_ticked, on_page, rested, set, set_all, set_page, show, ticked,
+    };
 
     fn spot(offset: u32, doubt: Option<SpotDoubt>) -> ReplaceSpot {
         ReplaceSpot {
@@ -169,7 +178,7 @@ mod tests {
     #[test]
     fn nothing_is_ticked_after_a_replacement() {
         let pages = [page(1, "a"), page(2, "a")];
-        let mut flipped = rested(&pages);
+        let mut flipped = rested(&BTreeSet::new(), &pages);
         assert_eq!(
             count(&pages, &flipped),
             (0, 0),
@@ -182,13 +191,23 @@ mod tests {
     #[test]
     fn choices_hold_for_the_same_text_only() {
         let old = [page(1, "a"), page(2, "a"), page(3, "a")];
-        let mut flipped = BTreeSet::new();
+        let (mut flipped, mut known) = (BTreeSet::new(), Known::new());
+        show(&mut known, &old);
         set(&old[0], &old[0].spots[0], &mut flipped, false);
-        set(&old[1], &old[1].spots[0], &mut flipped, false);
-        let new = [page(1, "a"), page(2, "changed"), page(3, "changed")];
-        let kept = carried(&flipped, &new);
+        let new = [page(1, "a"), page(2, "changed"), page(4, "a")];
+        let kept = carried(&flipped, &known, &new);
         assert!(!is_ticked(&new[0], &new[0].spots[0], &kept), "kept");
         assert_eq!(on_page(&new[1], &kept), 0, "the writer looks again");
-        assert_eq!(on_page(&new[2], &kept), 2, "nothing was chosen there");
+        assert_eq!(on_page(&new[2], &kept), 2, "never shown before");
+    }
+
+    #[test]
+    fn a_page_left_out_for_a_while_keeps_its_choices() {
+        let whole = [page(1, "a"), page(2, "a")];
+        let (mut flipped, mut known) = (BTreeSet::new(), Known::new());
+        show(&mut known, &whole);
+        set_page(&whole[1], &mut flipped, false);
+        let narrow = carried(&flipped, &known, &whole[..1]);
+        assert_eq!(count(&whole, &carried(&narrow, &known, &whole)), (2, 1));
     }
 }

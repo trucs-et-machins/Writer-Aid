@@ -16,6 +16,8 @@ pub enum Doubt {
     Compound,
     /// A name was typed with a capital, and this is a common word without one.
     Lowercase,
+    /// It already stands inside the new words: `Iris` of `Iris Vane`.
+    AlreadyNew,
 }
 
 /// A place where the words stand.
@@ -88,6 +90,16 @@ impl Finder {
             }
         }
         found
+    }
+
+    /// Whether `at` in `text` is already the part of `with` that holds the words.
+    pub fn is_new(&self, text: &str, at: &Range<usize>, with: &str) -> bool {
+        let new = with.to_lowercase();
+        self.hits(with).into_iter().any(|hit| {
+            let start = at.start.checked_sub(hit.at.start);
+            let there = start.and_then(|start| text.get(start..start + with.len()));
+            hit.at.len() < with.len() && there.is_some_and(|there| there.to_lowercase() == new)
+        })
     }
 
     /// The bytes of the words if `rest` starts with them, on whole characters.

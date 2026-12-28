@@ -82,10 +82,11 @@ fn an_undo_that_stops_can_be_asked_again() {
         let pages = ticks(&find(&mut ws, &what));
         let done = run(&mut ws, &what, &pages);
         ws.store_mut().accept_only = Some(stop);
-        undo(&mut ws, &done).unwrap_err();
+        let part = undo(&mut ws, &done).unwrap();
+        assert_eq!(part["again"], true, "{stop}");
         ws.store_mut().accept_only = None;
         let undone = undo(&mut ws, &done).unwrap();
-        assert_eq!(undone, json!({"pages": 3, "left": []}), "{stop}");
+        assert_eq!(undone["again"], false, "{stop}");
         assert_eq!(view(&ws), start);
     }
 }
@@ -105,5 +106,26 @@ fn a_mark_that_cannot_be_saved_does_not_stop_the_text() {
         (&json!(3), &Value::Bool(true))
     );
     undo(&mut ws, &done).unwrap();
+    assert_eq!(view(&ws), start);
+}
+
+#[test]
+fn one_mark_that_cannot_be_saved_stops_neither_the_others_nor_the_undo() {
+    let mut ws = fresh();
+    let [first, _] = world(&mut ws);
+    let other = super::marks::mark(&mut ws, &first, "Iris came.", "cut");
+    let start = view(&ws);
+    let what = everywhere("Iris", "Maeve");
+    let pages = ticks(&find(&mut ws, &what));
+    let done = run(&mut ws, &what, &pages);
+    ws.store_mut().refuse_marks.insert(other);
+    let part = undo(&mut ws, &done).unwrap();
+    assert_eq!(
+        (&part["pages"], &part["marks_behind"]),
+        (&json!(3), &json!(true))
+    );
+    assert_eq!(view(&ws).0, start.0, "every page is back");
+    ws.store_mut().refuse_marks.clear();
+    assert_eq!(undo(&mut ws, &done).unwrap()["again"], false);
     assert_eq!(view(&ws), start);
 }

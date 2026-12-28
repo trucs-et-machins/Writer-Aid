@@ -31,7 +31,7 @@ pub struct FindToReplace {
 }
 
 impl FindToReplace {
-    /// Places listed at most; whole pages are left out after that.
+    /// Places listed at most.
     pub const LIMIT: usize = 5000;
 }
 
@@ -116,6 +116,8 @@ pub enum SpotDoubt {
     Lowercase,
     /// `[[Title]]` links lead to this page by this title.
     LinkedTitle,
+    /// It already stands inside the new words.
+    AlreadyNew,
 }
 
 /// What may read wrong around the new words.
@@ -165,7 +167,7 @@ pub struct Replaced {
     pub spots: u32,
     /// Pages left as they were.
     pub skipped: Vec<SkippedPage>,
-    /// Some marks could not be saved on the new words: they are listed as detached.
+    /// Some marks could not follow onto the new words.
     pub marks_behind: bool,
 }
 
@@ -211,8 +213,13 @@ pub struct UndoReplace {
 pub struct ReplaceUndone {
     /// Pages that are as they were before.
     pub pages: u32,
-    /// Pages that stay as they are: `Changed` or `Gone` since. Their snapshot has the text.
+    /// Pages that stay as they are: `Changed` or `Gone` since, or `NotSaved`. Their snapshot
+    /// has the text.
     pub left: Vec<SkippedPage>,
+    /// Some marks could not follow.
+    pub marks_behind: bool,
+    /// Something could not be saved: the same undo can be asked again for it.
+    pub again: bool,
 }
 
 impl Call for UndoReplace {

@@ -73,7 +73,8 @@ pub use pin::{LABEL_MAX, MapSpec, PINS_PER_MAP_MAX, POSITION_MAX, Pin, PinRecord
 pub use rank::{Rank, RankError};
 pub use relation::{RELATION_PAIRS, Relation, RelationRecord, RelationTombstone};
 pub use replace::{
-    Doubt, Edit, EditedText, Finder, Hint, Hit, Match, fit, hint, moved_to, replace_hits, usable,
+    Doubt, Edit, EditedText, Finder, Hint, Hit, Match, fit, hint, moved_to, replace_hits, reversed,
+    usable,
 };
 pub use sizes::strip_sizes;
 pub use slug::{FieldKey, KEY_MAX_LEN, KeyError, KindKey};

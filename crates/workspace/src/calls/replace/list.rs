@@ -28,7 +28,7 @@ pub(crate) fn list(state: &State, what: &ReplaceWhat) -> Result<ReplaceList, Api
     };
     let mut total = 0;
     for page in scope(state, what)? {
-        let spots = spots(state, page, what, &finder);
+        let mut spots = spots(state, page, what, &finder);
         if is_copy(page) {
             found.copies += u32::from(!spots.is_empty());
             continue;
@@ -37,10 +37,12 @@ pub(crate) fn list(state: &State, what: &ReplaceWhat) -> Result<ReplaceList, Api
         if spots.is_empty() {
             continue;
         }
+        let room = FindToReplace::LIMIT - total;
+        found.more |= spots.len() > room;
+        spots.truncate(room);
         total += spots.len();
-        if total > FindToReplace::LIMIT {
-            found.more = true;
-            break;
+        if spots.is_empty() {
+            continue;
         }
         let parent = page.meta.parent.and_then(|id| state.pages.get(&id));
         found.pages.push(ReplacePage {
@@ -128,6 +130,11 @@ fn spots(state: &State, page: &Page, what: &ReplaceWhat, finder: &Finder) -> Vec
                 comment: sides.comment,
                 doubt: hit
                     .doubt
+                    .or_else(|| {
+                        let with = what.with.trim_matches(' ');
+                        let is_new = finder.is_new(text, &hit.at, with);
+                        is_new.then_some(Doubt::AlreadyNew)
+                    })
                     .map(doubt)
                     .or_else(|| linked.then_some(SpotDoubt::LinkedTitle)),
                 hint: hint(&sides.before, old, &new, &sides.after).map(advice),
@@ -163,6 +170,7 @@ const fn doubt(doubt: Doubt) -> SpotDoubt {
     match doubt {
         Doubt::Compound => SpotDoubt::Compound,
         Doubt::Lowercase => SpotDoubt::Lowercase,
+        Doubt::AlreadyNew => SpotDoubt::AlreadyNew,
     }
 }
 

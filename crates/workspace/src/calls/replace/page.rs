@@ -4,7 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use wa_api::{ReplaceWhat, SkipReason, SpotAt, SpotPlace};
 use wa_domain::{
-    Behavior, Edit, EditedText, FieldValue, Finder, Hit, Page, PageId, fit, replace_hits,
+    Behavior, Edit, EditedText, FieldValue, Finder, Hit, Page, PageId, fit, is_hidden_kind,
+    replace_hits,
 };
 
 use crate::backlinks::names;
@@ -44,7 +45,10 @@ pub(super) struct Names(BTreeMap<String, Option<PageId>>);
 impl Names {
     pub(super) fn of(state: &State) -> Self {
         let mut found = BTreeMap::new();
-        let live = state.pages.values().filter(|it| it.meta.trashed.is_none());
+        let live = state
+            .pages
+            .values()
+            .filter(|it| it.meta.trashed.is_none() && !is_hidden_kind(&it.meta.kind));
         for page in live {
             for name in names(page) {
                 let only = found.entry(name).or_insert(Some(page.id));

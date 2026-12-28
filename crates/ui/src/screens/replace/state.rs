@@ -5,14 +5,14 @@ use std::collections::BTreeSet;
 
 use leptos::prelude::{
     Effect, Get, GetUntracked, GetValue, Memo, RwSignal, Set, SetValue, StoredValue, TimeoutHandle,
-    UpdateValue, With, WithUntracked, set_timeout_with_handle,
+    UpdateValue, With, WithUntracked, WithValue, set_timeout_with_handle,
 };
 use leptos::task::spawn_local;
 use wa_api::{FindToReplace, ReplaceList, ReplaceWhat};
 use wa_domain::{Match, PageId, usable};
 
 use super::done::Done;
-use super::ticks::{Key, carried, rested};
+use super::ticks::{Key, Known, carried, rested, show};
 use crate::screens::page::{page_id, saver};
 use crate::screens::search::kit::{param, raw_param};
 use crate::screens::trash::{follow, is_latest, next};
@@ -29,6 +29,9 @@ pub struct Shown {
     /// The places.
     pub list: ReplaceList,
 }
+
+/// The words looked for, and how.
+type Words = (String, Match);
 
 /// Everything the replace screen knows. Each field is a cheap handle.
 #[derive(Clone, Copy, Debug)]
@@ -51,6 +54,10 @@ pub struct Replacing {
     pub done: RwSignal<Option<Done>>,
     /// Whether the words on the form were replaced just now: the next list starts unticked.
     pub rests: StoredValue<bool>,
+    /// The replacement that can still be taken back.
+    pub undo: RwSignal<Option<u64>>,
+    /// The words the choices are for, and the version of each page shown for them.
+    pub known: StoredValue<(Option<Words>, Known)>,
     /// The message about it, taken away once undone.
     pub toast: StoredValue<Option<u64>>,
     /// Requests on their way.
@@ -82,6 +89,8 @@ impl Replacing {
             flipped: RwSignal::new(BTreeSet::new()),
             done: RwSignal::new(None),
             rests: StoredValue::new(false),
+            undo: RwSignal::new(None),
+            known: StoredValue::new((None, Known::new())),
             toast: StoredValue::new(None),
             asked: Asked {
                 latest: StoredValue::new(0),
@@ -172,25 +181,26 @@ impl Replacing {
 
     /// Shows a new list, with the choices that still hold.
     fn take(self, new: Shown) {
-        let same_places = self.shown.with_untracked(|old| {
-            old.as_ref().is_some_and(|old| {
-                let old = &old.what;
-                (&old.find, old.how) == (&new.what.find, new.what.how)
-            })
+        let pages = &new.list.pages;
+        let same = self.known.with_value(|(words, _)| {
+            words.as_ref() == Some(&(new.what.find.clone(), new.what.how))
         });
-        let same = self
-            .shown
-            .with_untracked(|old| old.as_ref().is_some_and(|old| old.what == new.what));
-        let rests = self.rests.get_value();
-        self.rests.set_value(false);
-        let kept = if rests && same {
-            rested(&new.list.pages)
-        } else if same_places && !rests {
-            self.flipped
-                .with_untracked(|old| carried(old, &new.list.pages))
+        if !same {
+            let words = Some((new.what.find.clone(), new.what.how));
+            self.known.set_value((words, Known::new()));
+        }
+        let kept = if same && self.rests.get_value() {
+            self.flipped.with_untracked(|old| rested(old, pages))
+        } else if same {
+            self.known.with_value(|(_, known)| {
+                self.flipped
+                    .with_untracked(|old| carried(old, known, pages))
+            })
         } else {
             BTreeSet::new()
         };
+        self.rests.set_value(false);
+        self.known.update_value(|(_, known)| show(known, pages));
         if self.flipped.with_untracked(|old| *old != kept) {
             self.flipped.set(kept);
         }
@@ -198,15 +208,28 @@ impl Replacing {
             self.shown.set(Some(new));
         }
     }
-    /// Takes in what happened: after a replacement the next list starts unticked, after an
-    /// undo as at first. Does nothing once the screen is gone.
+
+    /// Takes in what happened: after a replacement the list goes until a new one is there,
+    /// which starts unticked; after an undo it starts as at first. Does nothing once the
+    /// screen is gone.
     pub fn tell(self, done: Done) {
         let replaced = matches!(done, Done::Replaced(_));
+        let undo = match &done {
+            Done::Replaced(made) => made
+                .undo
+                .or_else(|| self.undo.try_get_untracked().flatten()),
+            Done::Undone(made) if made.again => self.undo.try_get_untracked().flatten(),
+            Done::Undone(_) => None,
+        };
         if self.done.try_set(Some(done)).is_some() {
             return;
         }
+        self.undo.set(undo);
+        let _old_replies = next(self.asked.latest);
         self.rests.set_value(replaced);
+        self.shown.set(None);
         if !replaced {
+            self.known.set_value((None, Known::new()));
             self.flipped.set(BTreeSet::new());
         }
     }

@@ -5,6 +5,7 @@
 
 mod around;
 mod list;
+mod marks;
 mod page;
 mod run;
 mod undo;

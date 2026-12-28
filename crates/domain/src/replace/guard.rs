@@ -26,6 +26,18 @@ pub fn moved_to(edits: &[(Range<usize>, usize)], old: &Range<usize>) -> Range<us
     moved(edits, old.start, false)..moved(edits, old.end, true)
 }
 
+/// The edits that lead back from the new text to the old one.
+pub fn reversed(edits: &[(Range<usize>, usize)]) -> Vec<(Range<usize>, usize)> {
+    let (mut added, mut removed) = (0, 0);
+    let back = edits.iter().map(|(edit, len)| {
+        let start = (edit.start + added).saturating_sub(removed);
+        added += len;
+        removed += edit.len();
+        (start..start + len, edit.len())
+    });
+    back.collect()
+}
+
 fn moved(edits: &[(Range<usize>, usize)], old: usize, is_end: bool) -> usize {
     let (mut added, mut removed) = (0, 0);
     for (edit, len) in edits {
@@ -48,7 +60,13 @@ pub(super) fn checked(old: &str, body: String, edits: &[Edit]) -> Option<EditedT
         .iter()
         .map(|edit| (edit.at.clone(), edit.text.len()))
         .collect();
-    let expected: Vec<Range<usize>> = markup(old).iter().map(|at| moved_to(&edits, at)).collect();
+    let removed = |at: &Range<usize>| {
+        edits
+            .iter()
+            .any(|(edit, len)| *len == 0 && edit.start <= at.start && at.end <= edit.end)
+    };
+    let kept = markup(old).into_iter().filter(|at| !removed(at));
+    let expected: Vec<Range<usize>> = kept.map(|at| moved_to(&edits, &at)).collect();
     (expected == markup(&body)).then_some(EditedText { text: body, edits })
 }
 
@@ -107,12 +125,22 @@ pub(super) fn touches(kept: &[Range<usize>], at: &Range<usize>) -> bool {
         .any(|range| at.start < range.end)
 }
 
-/// Web addresses: from `https:` or `www.` to the next space, bracket or quote.
+/// Web and mail addresses, and where `[words](place)` leads: up to the next space or quote, or
+/// a bracket that closes none of theirs.
 fn addresses(text: &str) -> Vec<Range<usize>> {
-    let ends = |c: char| c.is_whitespace() || matches!(c, ')' | ']' | '>' | '"' | '”' | '»');
     let until = |start: usize| {
         let rest = text.get(start..).unwrap_or_default();
-        start..start + rest.find(ends).unwrap_or(rest.len())
+        let mut open = 0_usize;
+        let end = rest.find(|c: char| {
+            let closes = c == ')' && open == 0;
+            match c {
+                '(' => open += 1,
+                ')' => open = open.saturating_sub(1),
+                _ => {},
+            }
+            closes || c.is_whitespace() || matches!(c, ']' | '>' | '"' | '”' | '»')
+        });
+        start..start + end.unwrap_or(rest.len())
     };
     let schemes = text.match_indices("://").map(|(at, _)| {
         let before = text.get(..at).unwrap_or_default();
@@ -121,5 +149,14 @@ fn addresses(text: &str) -> Vec<Range<usize>> {
             .len()
     });
     let bare = text.match_indices("www.").map(|(at, _)| at);
-    schemes.chain(bare).map(until).collect()
+    let places = text.match_indices("](").map(|(at, _)| at + 2);
+    let mails = text.match_indices('@').filter_map(|(at, _)| {
+        let named = |c: char| c.is_alphanumeric() || matches!(c, '.' | '_' | '-' | '+');
+        let before = text.get(..at)?;
+        let start = before.trim_end_matches(named).len();
+        let host = text.get(at + 1..)?.starts_with(char::is_alphanumeric);
+        (start < at && host).then_some(start)
+    });
+    let starts = schemes.chain(bare).chain(places).chain(mails);
+    starts.map(until).collect()
 }

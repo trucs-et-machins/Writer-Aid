@@ -1,11 +1,15 @@
 //! `replace.undo`: takes back the last replacement, page by page, where nothing changed since.
 
-use wa_api::{ApiError, ReplaceUndone, SkipReason, SkippedPage};
-use wa_domain::PageId;
+use core::ops::Range;
+use std::collections::BTreeSet;
 
+use wa_api::{ApiError, ReplaceUndone, SkipReason, SkippedPage};
+use wa_domain::{PageId, reversed};
+
+use super::marks;
 use super::run::skipped;
 use crate::calls::scenes::back::{take_back, untouched};
-use crate::calls::scenes::journal::Change;
+use crate::calls::scenes::journal::{Change, Work};
 use crate::ctx::Ctx;
 use crate::state::State;
 
@@ -21,31 +25,72 @@ pub(crate) struct ReplaceUndo {
 pub(super) struct Step {
     pub(super) id: PageId,
     pub(super) title: String,
+    /// How its text changed.
+    pub(super) edits: Vec<(Range<usize>, usize)>,
     pub(super) changes: Vec<Change>,
 }
 
 /// Puts back every page that is still as the replacement left it, with its marks. The others
 /// keep what was written since, and are named.
 ///
-/// When a write fails the undo can be asked again: pages already back do not count as changed.
+/// What cannot be saved does not stop the rest, and stays for the same undo asked again.
 pub(crate) fn undo(cx: &mut Ctx<'_>, name: u64) -> Result<ReplaceUndone, ApiError> {
     if cx.state.replace_undo.name != name || cx.state.replace_undo.steps.is_empty() {
         return Err(ApiError::NotFound);
     }
     let last = core::mem::take(&mut cx.state.replace_undo);
     let mut answer = ReplaceUndone::default();
-    for step in last.steps.iter().rev() {
-        if !as_left(cx.state, step) {
-            answer.left.push(left(cx.state, step));
-        } else if let Err(error) = take_back(cx, &step.changes) {
-            cx.state.replace_undo = last;
-            return Err(error);
-        } else {
-            answer.pages += 1;
+    let mut waiting = Vec::new();
+    for step in last.steps {
+        if !as_left(cx.state, &step) {
+            answer.left.push(left(cx.state, &step));
+            continue;
+        }
+        match back(cx, &step) {
+            Ok(marks_behind) => {
+                answer.pages += 1;
+                answer.marks_behind |= marks_behind;
+                if marks_behind {
+                    waiting.push(step);
+                }
+            },
+            Err(_unsaved) => {
+                let page = skipped(cx.state, step.id, SkipReason::NotSaved);
+                answer.left.push(page);
+                waiting.push(step);
+            },
         }
     }
-    answer.left.reverse();
+    answer.again = !waiting.is_empty();
+    cx.state.replace_undo = ReplaceUndo {
+        name,
+        steps: waiting,
+    };
     Ok(answer)
+}
+
+/// Puts one page back, then its marks, also those made since; answers whether a mark could
+/// not follow. Fails only if the page could not be saved.
+fn back(cx: &mut Ctx<'_>, step: &Step) -> Result<bool, ApiError> {
+    let after = cx.state.page(step.id)?.clone();
+    let (mut moved, mut behind) = (BTreeSet::new(), false);
+    for change in &step.changes {
+        let one = take_back(cx, core::slice::from_ref(change));
+        if let Change::Mark(marks) = change {
+            moved.insert(marks.0.id);
+            behind |= one.is_err();
+        } else {
+            one?;
+        }
+    }
+    let before = cx.state.page(step.id)?.body.clone();
+    if before != after.body {
+        let mut since = marks::on(cx.state, step.id);
+        since.retain(|mark| !moved.contains(&mark.id));
+        let edits = reversed(&step.edits);
+        behind |= marks::follow(&mut Work::new(cx), since, (&after, &before), &edits);
+    }
+    Ok(behind)
 }
 
 /// Whether the page of `step` says what the replacement left it with.

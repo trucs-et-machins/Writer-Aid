@@ -1,13 +1,14 @@
 //! `replace.run`: page by page, a snapshot, the page, its marks.
 
+use std::collections::BTreeSet;
+
 use wa_api::{ApiError, ReplaceTicked, Replaced, SkipReason, SkippedPage, TickedPage};
-use wa_domain::{Finder, PageId, moved_to};
+use wa_domain::{Finder, PageId};
 
 use super::page::{Names, changed, offset};
 use super::undo::{ReplaceUndo, Step};
-use super::{finder, is_copy, seen};
+use super::{finder, is_copy, marks, seen};
 use crate::calls::history;
-use crate::calls::scenes::carry::{self, Landed, Text};
 use crate::calls::scenes::journal::{Work, random_name};
 use crate::ctx::Ctx;
 use crate::state::State;
@@ -18,7 +19,7 @@ const LABEL: usize = 40;
 /// One page done.
 struct Done {
     step: Step,
-    /// A mark could not be saved.
+    /// A mark could not follow.
     marks_behind: bool,
 }
 
@@ -35,7 +36,9 @@ pub(crate) fn run(cx: &mut Ctx<'_>, call: &ReplaceTicked) -> Result<Replaced, Ap
         match one(cx, call, ticked, (&finder, &names, &label)) {
             Ok(Some(done)) => {
                 answer.pages += 1;
-                answer.spots = answer.spots.saturating_add(offset(ticked.spots.len()));
+                answer.spots = answer
+                    .spots
+                    .saturating_add(offset(ticked.spots.iter().collect::<BTreeSet<_>>().len()));
                 answer.marks_behind |= done.marks_behind;
                 steps.push(done.step);
             },
@@ -71,19 +74,14 @@ fn one(
     history::take(cx, page.id, label.to_owned()).map_err(unsaved)?;
     let mut work = Work::new(cx);
     work.page(after, true).map_err(unsaved)?;
-    let new = Text {
-        page: page.id,
-        body: &body.text,
-    };
-    let marks = carry::marks(&mut work, Text::of(&page), page.id, |old| Landed {
-        on: new,
-        at: moved_to(&body.edits, old),
-    });
+    let held = marks::on(work.cx.state, page.id);
+    let marks_behind = marks::follow(&mut work, held, (&page, &body.text), &body.edits);
     Ok(Some(Done {
-        marks_behind: marks.is_err(),
+        marks_behind,
         step: Step {
             id: page.id,
             title: page.meta.title,
+            edits: body.edits,
             changes: work.done(),
         },
     }))
