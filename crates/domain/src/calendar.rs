@@ -2,7 +2,11 @@
 //! (day 0 is the first day of `first_year`) and only shown through the calendar, so
 //! changing the calendar later moves how dates read, never which day they are.
 
+mod in_use;
+
 use serde::{Deserialize, Serialize};
+
+pub use self::in_use::{CONFLICT_TAG, calendar_in_use, calendar_pages, is_calendar, is_version};
 
 use crate::page::Extra;
 

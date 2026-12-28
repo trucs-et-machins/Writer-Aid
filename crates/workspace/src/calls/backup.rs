@@ -8,11 +8,11 @@ mod place;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use wa_api::saving::CONFLICT_TAG;
 use wa_api::{ApiError, ExportedFiles, ImportFiles, ImportReport};
 use wa_domain::{
-    BackupOptions, EXPORT_FORMAT, ExportScope, FieldValue, MANIFEST_FILE, Page, PageId, ReadBackup,
-    SkippedFile, Snapshot, Timestamp, export_backup_with, read_backup, rebind,
+    BackupOptions, CONFLICT_TAG, EXPORT_FORMAT, ExportScope, FieldValue, MANIFEST_FILE, Page,
+    PageId, ReadBackup, SkippedFile, Snapshot, Timestamp, export_backup_with, is_calendar,
+    is_version, read_backup, rebind,
 };
 
 pub(crate) use check::check;
@@ -78,10 +78,8 @@ pub(crate) fn import(cx: &mut Ctx<'_>, call: &ImportFiles) -> Result<ImportRepor
     drop_dangling(cx.state, &mut pages, &mut snapshots);
     let maps_without_image = check::pictureless(cx.state, &pages);
     let first = place(cx.state, &mut pages, call.parent);
-    let calendars = pages
-        .iter_mut()
-        .filter(|page| super::story::is_calendar(page));
-    for page in calendars.filter(|page| !page.meta.tags.iter().any(|tag| tag == CONFLICT_TAG)) {
+    let calendars = pages.iter_mut().filter(|page| is_calendar(page));
+    for page in calendars.filter(|page| !is_version(page)) {
         page.meta.tags.push(CONFLICT_TAG.to_owned());
     }
     let report = ImportReport {

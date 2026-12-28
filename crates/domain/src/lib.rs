@@ -36,8 +36,9 @@ pub use attachment::{
     OtherRecord, PictureState, SIDE_MAX, STORED_MAX, picture_state, read_name,
 };
 pub use calendar::{
-    CalendarDate, MAX_DAY, MAX_MONTH_DAYS, MAX_MONTHS, MAX_WEEKDAYS, Month, StoryCalendar,
-    from_plain_day, plain_day,
+    CONFLICT_TAG, CalendarDate, MAX_DAY, MAX_MONTH_DAYS, MAX_MONTHS, MAX_WEEKDAYS, Month,
+    StoryCalendar, calendar_in_use, calendar_pages, from_plain_day, is_calendar, is_version,
+    plain_day,
 };
 pub use cut::notice::{CUT_WORDS, Gone, cut_words, passages_gone};
 pub use cut::{CUT_DAYS, Cut, CutDays, CutId, CutTag};
