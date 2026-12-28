@@ -53,7 +53,6 @@ use crate::{platform, start, theme};
 pub fn App() -> impl IntoView {
     let app = AppState::new(start::theme(&start::search()));
     provide_context(app);
-    let _dictionary = use_dictionary();
     let on_back = BackHook::default();
     provide_context(on_back);
     platform::start(app, on_back);
@@ -107,6 +106,7 @@ pub fn App() -> impl IntoView {
 /// Asks for the session and the settings, provides the linking, the writing sprint, the held
 /// count and the sealed counts, and keeps those in step with the session (ADR 0030, 0024).
 fn provide_shared_state(app: AppState) {
+    let _dictionary = use_dictionary();
     theme::follow(app);
     provide_context(Linking::default());
     app.refresh_session();
