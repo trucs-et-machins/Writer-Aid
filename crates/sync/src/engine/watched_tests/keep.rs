@@ -4,7 +4,7 @@
 use super::{Watched, plain_round, type_in};
 use crate::engine::blob_tests::blob;
 use crate::testkit::{DAMAGED, Replica, built, page, text};
-use crate::{ConflictSink as _, MemoryRemote};
+use crate::{ConflictSink as _, Fault, MemoryRemote, SyncError};
 
 /// A synced device whose page says "ours", and the remote.
 fn synced(dir: &std::path::Path) -> (Replica, MemoryRemote) {
@@ -144,4 +144,22 @@ fn a_sink_that_says_no_more_gets_the_usual_decision() {
     let here = a.text(&page(1)).unwrap();
     assert_eq!(here, "theirs", "an untouched page gives way");
     assert!(has(&remote, "ours"), "and is kept");
+}
+
+#[test]
+fn a_remote_that_goes_offline_during_the_look_ends_the_round_and_replaces_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut a, mut remote) = synced(dir.path());
+    remote.store(&page(1), &built("theirs", None));
+    let mut watch = Watched::with(&mut remote, |call, path, inner| {
+        if call == "get" && path == page(1) {
+            inner.fail_next(Fault::Offline);
+        }
+    });
+    let result = a.sync(&mut watch);
+    drop(watch);
+    assert!(matches!(result, Err(SyncError::Offline(_))), "{result:?}");
+    assert_eq!(a.text(&page(1)).unwrap(), "ours", "not replaced");
+    a.settle(&mut remote);
+    assert!(has(&remote, "ours") && has(&remote, "theirs"), "both kept");
 }

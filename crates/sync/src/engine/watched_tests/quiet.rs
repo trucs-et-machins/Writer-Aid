@@ -5,7 +5,7 @@ use super::Watched;
 use crate::engine::blob_tests::blob;
 use crate::layout::HEADER;
 use crate::testkit::{Replica, page};
-use crate::{Fault, MemoryRemote, SyncReport};
+use crate::{Fault, MemoryRemote, SyncError, SyncReport};
 
 /// All a round asks when neither side changed.
 const QUIET: [&str; 2] = ["list", "get vault.json"];
@@ -97,4 +97,36 @@ fn a_device_without_a_vault_and_an_empty_place_have_nothing_to_sync() {
     let mut remote = MemoryRemote::new();
     assert_eq!(a.sync(&mut remote).unwrap(), SyncReport::default());
     assert!(remote.snapshot().is_empty(), "nothing is made up");
+}
+
+#[test]
+fn a_first_upload_claims_the_place_with_the_header_before_any_object() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut a = Replica::new(dir.path(), "a");
+    a.edit(&page(1), "v1");
+    let mut remote = MemoryRemote::new();
+    let (_, calls) = watched(&mut a, &mut remote);
+    let sent: Vec<&String> = calls.iter().filter(|it| it.starts_with("put")).collect();
+    assert_eq!(sent, ["put vault.json", &format!("put {}", page(1))]);
+}
+
+#[test]
+fn a_header_that_changed_since_the_listing_stops_the_round_before_any_change() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut a, mut remote) = synced(dir.path());
+    a.edit(&page(1), "v2");
+    remote.store(&page(2), b"theirs");
+    let (here, mut there) = (a.files(), remote.snapshot());
+    let mut watch = Watched::with(&mut remote, |call, _, inner| {
+        if call == "list" {
+            inner.store(HEADER, b"changed meanwhile");
+        }
+    });
+    let stopped = a.sync(&mut watch);
+    drop(watch);
+    let conflict = matches!(&stopped, Err(SyncError::Conflict(path)) if path == HEADER);
+    assert!(conflict, "{stopped:?}");
+    there.insert(HEADER.to_owned(), b"changed meanwhile".to_vec());
+    assert_eq!(a.files(), here, "nothing changed here");
+    assert_eq!(remote.snapshot(), there, "nor there");
 }
