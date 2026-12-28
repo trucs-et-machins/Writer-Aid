@@ -13,7 +13,7 @@ mod keyboard;
 pub(crate) mod table;
 
 pub use hat::Hat;
-pub use keyboard::KeyboardLearning;
+pub use keyboard::{GetKeyboard, Keyboard, KeyboardLearning};
 
 /// Color theme.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -50,3 +50,21 @@ fn keyboard_privacy_reads_the_setting_rust_writes() {
         "the flag"
     );
 }
+
+/// Settings names the keyboard in use: the plugin's keys match the reply, and the manifest lets
+/// the app see keyboards at all (Android 11 hides other apps otherwise).
+#[test]
+fn the_keyboard_plugin_answers_what_rust_reads() {
+    let kotlin =
+        repo("crates/app/gen/android/app/src/main/java/dev/writeraid/app/KeyboardPlugin.kt");
+    let reply = serde_json::to_value(wa_api::Keyboard {
+        name: "Example".to_owned(),
+        built_in: false,
+    })
+    .unwrap();
+    for key in reply.as_object().unwrap().keys() {
+        assert!(kotlin.contains(&format!("put(\"{key}\"")), "{key}");
+    }
+    let manifest = repo("crates/app/gen/android/app/src/main/AndroidManifest.xml");
+    assert!(manifest.contains("android.view.InputMethod"), "visible");
+}

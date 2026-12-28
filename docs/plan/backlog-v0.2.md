@@ -10,7 +10,7 @@
 | WB-07 | ✓ Peek sheet on `[[links]]` (a tap on a phone opens the card as a bottom sheet); list views by kind (`/wiki/table`: sortable, hideable, reorderable columns kept per device and kind; compact list on phones; cells edit in place); filter chips with counts | Facts without leaving the scene |  |
 | WB-08 | ✓ Ask the keyboard not to learn (IME no-personalized-learning, via wry) | Gboard never learns the manuscript |  |
 | WB-09 | WebDAV remote (Koofr, Nextcloud) and S3 (Backblaze B2) | Free alternatives to Dropbox | XL |
-| WB-11 | ✓ Secure copy (no clipboard history), ✓ lock on suspend; still open: keyboard check ([ADR 0034](../adr/0034-lock-on-sleep.md)) | Fewer leak paths | M |
+| WB-11 | ✓ Secure copy (no clipboard history), lock on suspend ([ADR 0034](../adr/0034-lock-on-sleep.md)); Settings names the Android keyboard in use and whether it was installed later | Fewer leak paths |  |
 | WB-12 | Syncthing folder on Android (all-files access, opt-in) | Cloud-free sync | L |
 | WB-13 | ✓ French typography: « », non-breaking spaces before ; : ! ? | Writing in French some days |  |
 | WB-14 | ✓ Purging a page also deletes its snapshots (needs a `Store` delete for snapshots) | No leftovers after a purge |  |

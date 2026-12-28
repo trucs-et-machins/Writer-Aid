@@ -21,6 +21,7 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 - Settings → About → Open-source licenses now also lists the code borrowed into the app, the installer parts and the Rust standard library. The About page credits the Independent JPEG Group.
 - **Keep only mine.** After a recovery with your 24 words, or two passphrase changes at once, more than one passphrase can open your vault. Settings → Security now says so, and retires every other one in one step.
 - When a device asks the others to lock because the passphrase is changing, they say so before they lock. Update every device to see the reason; older versions still lock.
+- **Which keyboard?** On Android, Settings → Security names the keyboard you use and says whether it came with the phone or was installed later. Either may ignore the request not to learn.
 - **Private copies.** Text you copy or cut is marked as sensitive: Windows and KDE keep it out of their clipboard history, Windows also out of its cloud clipboard, and Android 13 and later show no preview of it. Other systems and phone keyboards may ignore the mark. Pasting works as before.
 - **Locks when the computer sleeps.** On Linux before it sleeps, on Windows and macOS as soon as it wakes. The screen is hidden at once, your page is saved first, and text typed in an open form goes to the Inbox.
 
