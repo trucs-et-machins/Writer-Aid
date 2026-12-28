@@ -67,7 +67,7 @@ fn apply(ws: &mut Ws, op: &Op, count: usize) {
                 serde_json::to_value(wa_api::EditableMeta::of(&ws.state.pages[&id].meta)).unwrap();
             let to = nth(ws, to);
             let value = json!({"type": "links", "value": [to]});
-            if matches!(op, Op::Fact { .. }) {
+            if matches!(op, Op::Fact { page: _, to: _ }) {
                 let change = json!({"from": {"day": count}, "value": value, "scene": to});
                 meta["field_changes"]["groups"] = json!([change]);
             } else {

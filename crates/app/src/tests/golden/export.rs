@@ -16,7 +16,7 @@ use wa_domain::{
 };
 use wa_vault::fsx;
 
-use super::export_meta::{listed, read_fixture};
+use super::export_meta::unlisted;
 use super::{fixtures, hashes, manifest, root};
 use crate::fence::Fence;
 use crate::tests::Device;
@@ -64,10 +64,8 @@ fn every_export_fixture_imports_whole_into_a_new_vault() {
             "{name}: every mark"
         );
         let after = device.ask(&AllTitles).unwrap().len();
-        let read = read_fixture(&name).0;
-        let hidden = read.pages.iter().filter(|r| !listed(&r.page)).count();
         assert_eq!(
-            after - before + hidden,
+            after - before + unlisted(&name),
             usize::try_from(report.pages).unwrap(),
             "{name}: added"
         );

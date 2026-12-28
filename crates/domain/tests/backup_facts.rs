@@ -73,7 +73,7 @@ mod tests {
         let pin: Pin = serde_json::from_value(json!({"id": id(3), "map": id(2), "page": id(1),
             "x": 1, "y": 2, "created": 1, "updated": 1}))
         .unwrap();
-        let before = vault([plain.clone(), map.clone()]);
+        let before = vault([plain, map.clone()]);
         let after = vault([dated.clone(), map]);
         assert_eq!(format(&export(&before, &[], &[], &whole)), 1);
         assert_eq!(format(&export(&before, &[], &[&pin], &whole)), 2);
@@ -168,8 +168,8 @@ mod tests {
         ];
         let day = prop_oneof![Just(i64::MIN), Just(i64::MAX), -50..50_i64];
         let one = (day, "\\PC{0,5}", option::of(value), option::of(to()));
-        let one = one.prop_map(|(day, time, value, scene)| {
-            json!({"from": {"day": day, "time": time, "later": 1}, "value": value,
+        let one = one.prop_map(|(on, time, then, scene)| {
+            json!({"from": {"day": on, "time": time, "later": 1}, "value": then,
                 "scene": scene, "hue": [2]})
         });
         let list = collection::vec(one, 0..4);

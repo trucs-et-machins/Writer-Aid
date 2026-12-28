@@ -25,7 +25,7 @@ fn files_with(files: &[(String, String)], needle: &str) -> usize {
 }
 
 /// The fixture as written, checked against its raw text so the reader cannot hide a loss.
-pub(super) fn read_fixture(name: &str) -> (ReadBackup, Vec<(String, String)>) {
+fn read_fixture(name: &str) -> (ReadBackup, Vec<(String, String)>) {
     let files = read_folder(&root().join(name)).unwrap().files;
     let read = read_backup(&files, Timestamp::from_millis(0));
     assert!(read.skipped.is_empty(), "{name}: {:?}", read.skipped);
@@ -84,8 +84,14 @@ fn shown(page: &Page, titles: &BTreeMap<PageId, String>) -> BTreeMap<String, Str
 }
 
 /// Whether the app lists `page` by title; it never lists the spelling dictionary.
-pub(super) fn listed(page: &Page) -> bool {
+fn listed(page: &Page) -> bool {
     !is_hidden_kind(&page.meta.kind)
+}
+
+/// How many pages of fixture `name` the app does not list.
+pub(super) fn unlisted(name: &str) -> usize {
+    let pages = read_fixture(name).0.pages;
+    pages.iter().filter(|read| !listed(&read.page)).count()
 }
 
 /// The facts by story date in `meta`, page ids as the titles they had.
@@ -136,6 +142,17 @@ fn snapshots_of(device: &Device, id: PageId) -> Vec<(String, Timestamp)> {
     taken
 }
 
+/// The snapshots of page `id` in the fixture, as [`snapshots_of`] gives them.
+fn written_snapshots(read: &ReadBackup, id: PageId) -> Vec<(String, Timestamp)> {
+    let of_page = read.snapshots.iter().map(|s| &s.snapshot);
+    let mut written: Vec<(String, Timestamp)> = of_page
+        .filter(|s| s.page == id)
+        .map(|s| (s.label.clone(), s.taken))
+        .collect();
+    written.sort();
+    written
+}
+
 #[test]
 fn every_export_fixture_brings_its_metadata_back() {
     for name in exports() {
@@ -182,13 +199,7 @@ fn every_export_fixture_brings_its_metadata_back() {
                 parent(o.parent, &old_titles),
                 "{what}: parent"
             );
-            let mut written: Vec<(String, Timestamp)> = read
-                .snapshots
-                .iter()
-                .filter(|s| s.snapshot.page == old.id)
-                .map(|s| (s.snapshot.label.clone(), s.snapshot.taken))
-                .collect();
-            written.sort();
+            let written = written_snapshots(&read, old.id);
             assert_eq!(snapshots_of(&device, got.id), written, "{what}: snapshots");
         }
     }
@@ -196,10 +207,9 @@ fn every_export_fixture_brings_its_metadata_back() {
 
 #[test]
 fn a_format_3_fixture_holds_facts_in_a_page_and_in_a_snapshot() {
-    let read = |name: &str| read_fixture(name).0;
     let format_3: Vec<ReadBackup> = exports()
         .iter()
-        .map(|name| read(name))
+        .map(|name| read_fixture(name).0)
         .filter(|read| read.format == Some(3))
         .collect();
     assert!(!format_3.is_empty(), "there is one");

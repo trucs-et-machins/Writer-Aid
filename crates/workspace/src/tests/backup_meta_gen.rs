@@ -187,28 +187,39 @@ pub(super) fn build(gens: &[Gen]) -> (Vec<Page>, Vec<Snapshot>) {
     (pages, snapshots)
 }
 
-/// The page `g` describes.
-fn one(g: &Gen, id: PageId, parent: Option<PageId>, rank: Rank, ids: &[PageId]) -> Page {
-    let pick = |n: usize| ids[n % ids.len()];
-    let value = |val: &Val| match val {
+fn name(key: usize) -> FieldKey {
+    FieldKey::new(KEYS[key]).unwrap()
+}
+
+fn value(val: &Val, ids: &[PageId]) -> FieldValue {
+    let pick = |n: &usize| ids[n % ids.len()];
+    match val {
         Val::Text(text) => FieldValue::Text(text.clone()),
         Val::Number(number) => FieldValue::Number(*number),
         Val::Choice(text) => FieldValue::Choice(text.clone()),
-        Val::Link(to) => FieldValue::Link(pick(*to)),
-        Val::Links(to) => FieldValue::Links(to.iter().map(|t| pick(*t)).collect()),
-    };
-    let name = |key: usize| FieldKey::new(KEYS[key]).unwrap();
-    let fields = g.fields.iter().map(|(key, val)| (name(*key), value(val)));
-    let mut field_changes = FieldChanges::new();
-    for (key, day, val, scene) in &g.changes {
-        let change = FieldChange {
-            from: StoryMoment::on(*day),
-            value: val.as_ref().map(value),
-            scene: scene.map(pick),
-            extra: Extra::new(),
-        };
-        field_changes.entry(name(*key)).or_default().push(change);
+        Val::Link(to) => FieldValue::Link(pick(to)),
+        Val::Links(to) => FieldValue::Links(to.iter().map(pick).collect()),
     }
+}
+
+fn changes(g: &Gen, ids: &[PageId]) -> FieldChanges {
+    let mut all = FieldChanges::new();
+    for (key, day, val, scene) in &g.changes {
+        all.entry(name(*key)).or_default().push(FieldChange {
+            from: StoryMoment::on(*day),
+            value: val.as_ref().map(|val| value(val, ids)),
+            scene: scene.map(|n| ids[n % ids.len()]),
+            extra: Extra::new(),
+        });
+    }
+    all
+}
+
+/// The page `g` describes.
+fn one(g: &Gen, id: PageId, parent: Option<PageId>, rank: Rank, ids: &[PageId]) -> Page {
+    let pick = |n: usize| ids[n % ids.len()];
+    let fields = g.fields.iter();
+    let fields = fields.map(|(key, val)| (name(*key), value(val, ids)));
     let statuses = [Status::Idea, Status::Draft, Status::Revised, Status::Final];
     let links = g.body.iter().map(|(text, link)| {
         let link = link.map(|(to, label)| link_markup(pick(to), label.then_some("a name")));
@@ -230,7 +241,7 @@ fn one(g: &Gen, id: PageId, parent: Option<PageId>, rank: Rank, ids: &[PageId]) 
         created: Timestamp::from_millis(g.times.0),
         updated: Timestamp::from_millis(g.times.1),
         trashed: None,
-        field_changes,
+        field_changes: changes(g, ids),
         story_date: None,
         calendar: None,
         map: None,
