@@ -39,7 +39,7 @@ pub use calendar::{
     from_plain_day, plain_day,
 };
 pub use cut::notice::{CUT_WORDS, Gone, passages_gone};
-pub use cut::{CUT_DAYS, Cut, CutDays};
+pub use cut::{CUT_DAYS, Cut, CutDays, CutId, CutTag};
 pub use device::lock::{
     FOR_PASSPHRASE, LockAck, LockDue, LockOrder, LockRequest, MAX_EPOCH_JUMP, ack_order, answered,
     lock_due, next_lock_epoch, request_order,
@@ -53,7 +53,7 @@ pub use export::{
     select_pins,
 };
 pub use ids::{
-    CutId, CutTag, DeviceId, DeviceTag, ID_TEXT_LEN, Id, IdError, ImageId, MarkId, MarkTag, PageId, PageTag,
+    DeviceId, DeviceTag, ID_TEXT_LEN, Id, IdError, ImageId, MarkId, MarkTag, PageId, PageTag,
     PinId, PinTag, RelationId, RelationTag, SnapshotId, SnapshotTag, VaultId, VaultTag,
 };
 pub use import::{

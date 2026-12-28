@@ -34,9 +34,6 @@ pub struct RelationTag;
 /// Tag for [`PinId`].
 #[derive(Debug)]
 pub struct PinTag;
-/// Tag for [`CutId`].
-#[derive(Debug)]
-pub struct CutTag;
 /// Identifies a page.
 pub type PageId = Id<PageTag>;
 /// Identifies a vault.
@@ -51,8 +48,6 @@ pub type MarkId = Id<MarkTag>;
 pub type RelationId = Id<RelationTag>;
 /// Identifies a pin on a map.
 pub type PinId = Id<PinTag>;
-/// Identifies a long cut kept in the darlings jar of one device (ADR 0037).
-pub type CutId = Id<CutTag>;
 /// Identifies a picture of a map, stored under `attachments/` and `blobs/` (ADR 0027).
 pub type ImageId = Id<()>;
 /// A random 128-bit identifier, written as 26 lowercase Crockford base32 characters.

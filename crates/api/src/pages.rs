@@ -8,7 +8,7 @@ use wa_domain::{
     TemplateSpec, Timestamp,
 };
 
-use crate::Call;
+use crate::{Call, CutNews};
 
 /// A page as shown in lists and trees.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -158,6 +158,9 @@ pub struct Saved {
     /// page tagged `conflict`. Later saves of that page belong there.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub moved_to: Option<PageId>,
+    /// A long passage left the page with this save (ADR 0037).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cut: Option<CutNews>,
 }
 
 /// Replaces the body (autosave), never dropping a text the writer has not seen.

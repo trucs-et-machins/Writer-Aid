@@ -117,6 +117,9 @@ pub struct ForgetCheck {
     pub remote: RemoteKind,
     /// Vault files changed here and not sent yet (with versions set aside).
     pub unsynced: u32,
+    /// Cuts in the darlings jar, which only this device holds (ADR 0037).
+    #[serde(default)]
+    pub cuts: u32,
 }
 
 impl Call for CheckForget {

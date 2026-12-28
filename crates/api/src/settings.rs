@@ -7,11 +7,13 @@ use wa_domain::{KindKey, ManuscriptStyle, VaultId};
 
 use crate::Call;
 
+mod cuts;
 mod defaults;
 mod hat;
 mod keyboard;
 pub(crate) mod table;
 
+pub use cuts::CutPrefs;
 pub use hat::Hat;
 pub use keyboard::{GetKeyboard, Keyboard, KeyboardLearning};
 
@@ -210,6 +212,9 @@ pub struct Settings {
     /// Only the vault ids; missing in files written before this release, and omitted when empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub import_anyway: Vec<VaultId>,
+    /// The darlings jar (ADR 0037). Missing in files written before it: on.
+    #[serde(default)]
+    pub cuts: CutPrefs,
 }
 
 /// Asks for this device's settings.

@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use wa_domain::ManuscriptStyle;
 
-use super::{EditorPrefs, KeyboardLearning, LayoutPrefs, Settings, Theme};
+use super::{CutPrefs, EditorPrefs, KeyboardLearning, LayoutPrefs, Settings, Theme};
 
 impl Default for Settings {
     fn default() -> Self {
@@ -19,6 +19,7 @@ impl Default for Settings {
             tables: BTreeMap::new(),
             keyboard_learning: KeyboardLearning::Refused,
             import_anyway: Vec::new(),
+            cuts: CutPrefs::default(),
         }
     }
 }
