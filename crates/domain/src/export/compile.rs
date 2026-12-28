@@ -163,6 +163,9 @@ fn is_rule(line: &str) -> bool {
 }
 
 #[cfg(test)]
+mod words_tests;
+
+#[cfg(test)]
 mod tests {
     use super::{is_rule, rules_apart, without_comments};
 

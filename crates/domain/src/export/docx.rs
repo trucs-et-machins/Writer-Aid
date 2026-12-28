@@ -8,6 +8,8 @@ mod body;
 mod emphasis;
 mod inline;
 pub(crate) mod lines;
+#[cfg(test)]
+mod look_tests;
 pub(crate) mod marks;
 mod parts;
 mod style;

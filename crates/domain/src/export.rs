@@ -27,6 +27,8 @@ mod manifest;
 mod marks;
 mod paths;
 mod pins;
+#[cfg(test)]
+mod pins_tests;
 mod snapshots;
 mod tree;
 mod yaml;
