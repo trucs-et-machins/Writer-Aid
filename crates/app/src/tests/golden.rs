@@ -20,6 +20,7 @@ mod rekey;
 mod relations;
 mod released;
 mod story;
+mod story_time;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;

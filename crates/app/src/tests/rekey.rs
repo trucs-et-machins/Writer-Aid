@@ -1,6 +1,5 @@
-//! Following a re-key (ADR 0020) through whole apps sharing one remote: the stale device
-//! stops syncing and says why, follows with the new passphrase into `v3/` and gets back
-//! what it never sent as copies; an unfinished re-key changes nothing for anyone.
+//! Following a re-key (ADR 0020) through whole apps sharing one remote: the stale device stops
+//! syncing, says why, follows into `v3/`; what it never sent comes back as copies.
 
 mod blob_io;
 mod blob_refused;
