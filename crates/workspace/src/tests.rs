@@ -51,6 +51,7 @@ mod pins_props;
 mod pins_save;
 mod pins_shown;
 mod progress;
+mod promises;
 mod props;
 mod purge_snapshots;
 mod relations;
