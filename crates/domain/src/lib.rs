@@ -21,6 +21,7 @@ mod page;
 mod pin;
 mod rank;
 mod relation;
+mod replace;
 mod sizes;
 mod slug;
 mod snapshot;
@@ -71,6 +72,10 @@ pub use page::{Extra, FieldValue, Page, PageMeta, PageRecord, Status, Tombstone}
 pub use pin::{LABEL_MAX, MapSpec, PINS_PER_MAP_MAX, POSITION_MAX, Pin, PinRecord, PinTombstone};
 pub use rank::{Rank, RankError};
 pub use relation::{RELATION_PAIRS, Relation, RelationRecord, RelationTombstone};
+pub use replace::{
+    Doubt, Edit, EditedText, Finder, Hint, Hit, Match, fit, hint, moved_to, replace_hits, reversed,
+    usable,
+};
 pub use sizes::strip_sizes;
 pub use slug::{FieldKey, KEY_MAX_LEN, KeyError, KindKey};
 pub use snapshot::{Snapshot, SnapshotRecord, SnapshotTombstone};

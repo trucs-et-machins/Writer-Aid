@@ -4,22 +4,23 @@ use serde_json::Value;
 use wa_api::{
     AddMark, AddWord, AllRelations, AllTitles, ApiError, Appearances, Binder, Call, Capture,
     ClearDictionary, CompileManuscript, Continuity, CreatePage, CutToNote, DeleteCut, DeleteMark,
-    EditMark, EmptyCuts, ExportBackup, ExportCheck, ExportMarkdown, FileCapture, FreezeDraft,
-    GetBridge, GetCalendar, GetDictionary, GetGraph, GetLens, GetPage, GetStoryBoard, GetTimeline,
-    HarvestNames, ImportFiles, LinkMentions, ListCuts, ListDevices, ListInbox, ListLedger,
-    ListMarks, ListRelations, ListSnapshots, ListTrash, LockOthers, LooseEnds, ManuscriptDocx,
-    MapGet, MapList, MapRemoveImage, MapSetImage, MergeScenes, MovePage, PageMarks, PeekPage,
-    PinOnPage, PinRemove, PinSave, PlaceCut, PurgePage, ReadPages, ReadTrash, RefreshPage,
-    RemoveRelation, RemoveWord, Request, RestorePage, RestoreSnapshot, RestoreTrash, SaveBody,
-    SaveMeta, SaveRelation, SearchText, SearchTitles, SetBridge, SetCalendar, SetLastOpen,
-    SetMarkDone, SplitScene, TakeSnapshot, TrashPage, UndoRestore, UndoScene, UseCalendar,
-    WeekStats, Wiki, WikiTable, WordTotal, decode_args, encode_reply,
+    EditMark, EmptyCuts, ExportBackup, ExportCheck, ExportMarkdown, FileCapture, FindToReplace,
+    FreezeDraft, GetBridge, GetCalendar, GetDictionary, GetGraph, GetLens, GetPage, GetStoryBoard,
+    GetTimeline, HarvestNames, ImportFiles, LinkMentions, ListCuts, ListDevices, ListInbox,
+    ListLedger, ListMarks, ListRelations, ListSnapshots, ListTrash, LockOthers, LooseEnds,
+    ManuscriptDocx, MapGet, MapList, MapRemoveImage, MapSetImage, MergeScenes, MovePage, PageMarks,
+    PeekPage, PinOnPage, PinRemove, PinSave, PlaceCut, PurgePage, ReadPages, ReadTrash,
+    RefreshPage, RemoveRelation, RemoveWord, ReplaceTicked, Request, RestorePage, RestoreSnapshot,
+    RestoreTrash, SaveBody, SaveMeta, SaveRelation, SearchText, SearchTitles, SetBridge,
+    SetCalendar, SetLastOpen, SetMarkDone, SplitScene, TakeSnapshot, TrashPage, UndoReplace,
+    UndoRestore, UndoScene, UseCalendar, WeekStats, Wiki, WikiTable, WordTotal, decode_args,
+    encode_reply,
 };
 
 use crate::calls::{
     backup, continuity, cuts, dictionary, find, graph, history, inbox, ledger, maps, marks,
-    mentions, names, organize, pages, peek, pins, progress, reading, relations, scenes, story,
-    trash,
+    mentions, names, organize, pages, peek, pins, progress, reading, relations, replace, scenes,
+    story, trash,
 };
 use crate::ctx::Ctx;
 use crate::devices;
@@ -166,12 +167,22 @@ fn map_calls(cx: &mut Ctx<'_>, request: &Request) -> Result<Value, ApiError> {
     }
 }
 
-/// Answers the split and merge calls; anything else goes on to the trash calls.
+/// Answers the split and merge calls; anything else goes on to the replace calls.
 fn scene_calls(cx: &mut Ctx<'_>, request: &Request) -> Result<Value, ApiError> {
     match request.name.as_str() {
         SplitScene::NAME => run(request, |c: SplitScene| scenes::split(cx, &c)),
         MergeScenes::NAME => run(request, |c: MergeScenes| scenes::merge(cx, &c)),
         UndoScene::NAME => run(request, |c: UndoScene| scenes::undo(cx, c.undo)),
+        _ => replace_calls(cx, request),
+    }
+}
+
+/// Answers the replace calls; anything else goes on to the trash calls.
+fn replace_calls(cx: &mut Ctx<'_>, request: &Request) -> Result<Value, ApiError> {
+    match request.name.as_str() {
+        FindToReplace::NAME => run(request, |c: FindToReplace| replace::list(cx.state, &c.what)),
+        ReplaceTicked::NAME => run(request, |c: ReplaceTicked| replace::run(cx, &c)),
+        UndoReplace::NAME => run(request, |c: UndoReplace| replace::undo(cx, c.undo)),
         _ => trash_calls(cx, request),
     }
 }

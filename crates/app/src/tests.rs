@@ -64,6 +64,7 @@ mod purge_snapshots;
 mod rekey;
 mod relations;
 mod remote;
+mod replace;
 mod rescue;
 mod review4;
 mod review4_place;

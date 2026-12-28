@@ -32,6 +32,7 @@ mod pins;
 mod progress;
 mod rekey;
 mod relations;
+mod replace;
 pub mod saving;
 mod scenes;
 mod session;
@@ -111,6 +112,11 @@ pub use rekey::{
 pub use relations::{
     AllRelations, ListRelations, RelationDraft, RelationGroup, RelationRow, RemoveRelation,
     SaveRelation,
+};
+pub use replace::{
+    FindToReplace, ReplaceList, ReplacePage, ReplaceSpot, ReplaceTicked, ReplaceUndone,
+    ReplaceWhat, Replaced, SkipReason, SkippedPage, SpotAt, SpotDoubt, SpotHint, SpotPlace,
+    TickedPage, UndoReplace,
 };
 pub use scenes::{MergeScenes, SceneRefusal, SceneSplit, ScenesMerged, SplitScene, UndoScene};
 pub use session::{

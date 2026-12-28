@@ -68,6 +68,13 @@ pub fn wire(
     putback::follow(app, state, editor, ready);
     follow_status(app, state);
     follow_scenes(app, state, editor, scenes_go);
+    follow_changes(app, state, editor, dictionary);
+    guard(app, state, editor);
+    editor
+}
+
+/// Looks the page up again after each sync round, and when something else changed its text.
+fn follow_changes(app: AppState, state: PageState, editor: EditorRef, dictionary: Dictionary) {
     let synced = Memo::new(move |_| app.sync.with(|sync| sync.as_ref()?.last_success));
     Effect::new(move |before: Option<_>| {
         let now = synced.get();
@@ -77,8 +84,13 @@ pub fn wire(
         }
         now
     });
-    guard(app, state, editor);
-    editor
+    Effect::new(move |before: Option<u64>| {
+        let now = changes::track_refresh();
+        if before.is_some_and(|before| before != now) {
+            state.refresh(app, editor);
+        }
+        now
+    });
 }
 
 /// Mounts the editor in `el` and shows the page in it; false when the editor bundle is missing.

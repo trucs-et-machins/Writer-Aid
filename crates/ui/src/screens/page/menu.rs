@@ -1,6 +1,6 @@
 //! The page's overflow menu.
 //!
-//! Read, interview (sheets), graph of links, snapshot now, split, merge, freeze the draft, cuts, writing sprint,
+//! Read, interview (sheets), graph of links, find and replace, snapshot now, split, merge, freeze the draft, cuts, writing sprint,
 //! focus mode, typewriter scrolling, edit lens, reading marks, Markdown symbols, plain-text
 //! export, stop for
 //! today, trash.
@@ -11,7 +11,7 @@ pub mod stop;
 
 use leptos::prelude::{
     AddAnyAttr, Callback, ClassAttribute, Get, GetUntracked, IntoView, LocalStorage, Memo,
-    RwSignal, Set, Show, StoredValue, With, WithValue, component, view,
+    RwSignal, Set, Show, StoredValue, With, WithUntracked, WithValue, component, view,
 };
 use leptos::task::spawn_local;
 use leptos_router::NavigateOptions;
@@ -31,6 +31,7 @@ use super::{changes, saver, scenes};
 use crate::components::{Menu, MenuItem};
 use crate::platform;
 use crate::screens::interview::flow::can_interview;
+use crate::screens::replace;
 use crate::screens::settings::backup::{Ask, BackupDialog};
 use crate::state::{AppState, use_app, use_sprint};
 
@@ -68,6 +69,7 @@ pub fn PageMenu(
                 <MenuItem icon="person" label="Interview…" on:click=move |_| interview(app, state, editor, leave) />
             </Show>
             <MenuItem icon="link" label="Graph of links" on:click=move |_| graph(app, state, editor, leave) />
+            <MenuItem icon="edit" label="Find and replace…" on:click=move |_| find(app, state, editor, leave) />
             <MenuItem icon="history" label="Snapshot now" on:click=move |_| snapshots::take(app, state, editor) />
             <Show when=move || manuscript.get()>
                 <MenuItem icon="horizontal_rule" label="Split at the cursor" on:click=move |_| scenes::split(app, state, editor) />
@@ -154,6 +156,27 @@ fn graph(app: AppState, state: PageState, editor: EditorRef, leave: Leave) {
         saver::settled().await;
         leave.try_with_value(|go| go(&crate::screens::graph::href(id)));
     });
+}
+
+/// Saves, then opens the replace screen: in this part of the manuscript, or for the name of a
+/// page of the wiki.
+fn find(app: AppState, state: PageState, editor: EditorRef, leave: Leave) {
+    let Some(id) = state.id.get_untracked() else {
+        return;
+    };
+    let manuscript = state.view.with_untracked(|view| {
+        view.as_ref()
+            .is_some_and(|view| behavior(view) == Behavior::Manuscript)
+    });
+    let href = if manuscript {
+        replace::href_in(id)
+    } else {
+        state
+            .meta
+            .with_untracked(|meta| replace::href_for(&meta.title))
+    };
+    state.flush(app, editor);
+    leave.try_with_value(|go| go(&href));
 }
 
 /// Saves, then lists what was cut from this page.
