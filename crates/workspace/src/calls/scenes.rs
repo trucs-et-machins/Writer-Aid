@@ -4,10 +4,10 @@
 //! then what follows the text (marks, pins, relationships, links), and only then the page
 //! that gets shorter or goes to the trash. Stopped anywhere, text is there twice, never gone.
 
-mod back;
-mod carry;
+pub(in crate::calls) mod back;
+pub(in crate::calls) mod carry;
 mod details;
-mod journal;
+pub(in crate::calls) mod journal;
 mod merge;
 mod relink;
 mod split;

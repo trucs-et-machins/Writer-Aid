@@ -1,4 +1,4 @@
-//! The actions of one binder row: read from here, new pages, moves, status, manuscript export,
+//! The actions of one binder row: read from here, find and replace, new pages, moves, status, manuscript export,
 //! plain-text backup, trash.
 //!
 //! The menu sits next to its button and opens upward near the bottom of the window; Escape,
@@ -148,11 +148,19 @@ fn Body(
         close();
         go.with_value(|go| go(&format!("/read?from={read_id}")));
     };
+    let find = move |_| {
+        close();
+        go.with_value(|go| go(&crate::screens::replace::href_in(read_id)));
+    };
     view! {
         <div class="wa-menu wa-binder-menu" role="menu" aria-label="Page actions" style=style node_ref=node on:keydown=keys>
             <button type="button" role="menuitem" class="wa-menu__item" on:click=read>
                 <Icon name="visibility" />
                 "Read from here"
+            </button>
+            <button type="button" role="menuitem" class="wa-menu__item" on:click=find>
+                <Icon name="edit" />
+                "Find and replace…"
             </button>
             <hr class="wa-menu__divider" />
             {created}

@@ -64,6 +64,7 @@ flowchart TD
 | `calls/continuity.rs` + `continuity/` | `continuity.list`: `links`, `dates` (undated, out of order), `lives` (after death, before birth), `relations`, `setups` (open in the last fifth, orphan payoffs), `facts` (a change whose scene moved off its day) |
 | `calls/facts.rs` + `facts/` | `sheet.as_of` and the lens's `then` ([ADR 0038](../../docs/adr/0038-facts-by-story-date.md)): `named` (sheets a scene names), `ties` (dated relationships), `words` (`fields` in sheet order, a value or a whole history as words; the trash, peek card, backlinks and lint use it too) |
 | `calls/scenes.rs` + `scenes/` | `scene.split`, `scene.merge`, `scene.undo` ([ADR 0033](../../docs/adr/0033-split-and-merge-scenes.md)): `journal` (writes, noted in order), `back` (undo, and after a failed write), `carry` (marks follow their passage), `relink` (links), `details` |
+| `calls/replace.rs` + `replace/` | `replace.*` ([ADR 0039](../../docs/adr/0039-replace-across-the-book.md)): `list` (scope, places), `around` (excerpts), `page` (the parts searched, the changed page), `run` (snapshot, page, marks through `scenes::journal::Work`), `undo` (page by page) |
 | `calls/trash.rs` + `trash/` | `trash.*` ([ADR 0036](../../docs/adr/0036-trash-screen.md)): `heap` (groups, what a deletion takes, `seen`), `read` (plain text) |
 | `cuts.rs`, `cuts/watch.rs`, `calls/cuts.rs` | The darlings jar ([ADR 0037](../../docs/adr/0037-darlings-jar.md)): `Workspace::cuts()` (`open`, `set_keep`, `tick`); `before_save` keeps what `page.save_text` takes out, before the page is written; `after_save` drops a cut once a stored live page holds all of it; the `cut.*` calls |
 | `calls/ledger.rs` | `ledger.list`; `check` (a setup's label, a payoff's live setup); `Places` (binder order, chapter numbers) ([ADR 0025](../../docs/adr/0025-setup-payoff-ledger.md)) |
@@ -146,5 +147,4 @@ snapshots the demo binder with insta; `perf.rs` is ignored: run
 (1,000 pages: `page.get` about 30 µs, a hub with 999 backlinks about 6 ms);
 `continuity_perf.rs`: 150,000 words, 750 after-death findings, about 16 ms in release;
 `facts_perf.rs`: 200 changing sheets and a 5,200-word scene, `timeline.lens` about 13 ms in release; `graph_perf.rs`: 1,000 pages and 5,000 links, `graph.get` about 60 ms and a layout of all
-1,000 dots about 1 s in release (loose bounds so debug builds pass); `board.rs`: 500 dated scenes and 40 characters, `timeline.board` about 40 ms in debug.
-Snapshot changes: `INSTA_UPDATE=always cargo test -p wa-workspace --all-features --locked`, then review the diff.
+1,000 dots about 1 s in release (loose bounds so debug builds pass); `board.rs`: 500 dated scenes and 40 characters, `timeline.board` about 40 ms in debug. Snapshot changes: `INSTA_UPDATE=always cargo test -p wa-workspace --all-features --locked`, then review the diff.

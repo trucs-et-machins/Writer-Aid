@@ -1,5 +1,7 @@
 # Screens captured by `cargo xtask shots` (demo build; `?theme=` is appended to the route).
 # `/unlock?locked` starts the demo vault locked, `/unlock?novault` with no vault.
+# `/replace?q=Iris&with=Maeve&wiki` lists places; `&done` replaces them, `&done=undone` takes
+# that back.
 # `/trash?trash` shows a filled trash, `?trash=one|all` the question before a deletion,
 # `?trash=empty` an empty one.
 # `/trash/cuts?cuts` shows the darlings jar with a few cuts, `?cuts=ask` the question before it is
@@ -3150,6 +3152,78 @@ viewport = "phone"
 [[shot]]
 name = "cuts-forget-dark-desktop"
 route = "/settings?cuts&forget"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "replace-list-light-phone"
+route = "/replace?q=Iris&with=Maeve&wiki"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "replace-done-light-phone"
+route = "/replace?q=Iris&with=Maeve&wiki&done"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "replace-list-light-desktop"
+route = "/replace?q=Iris&with=Maeve&wiki"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "replace-done-light-desktop"
+route = "/replace?q=Iris&with=Maeve&wiki&done"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "replace-list-dark-phone"
+route = "/replace?q=Iris&with=Maeve&wiki"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "replace-done-dark-phone"
+route = "/replace?q=Iris&with=Maeve&wiki&done"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "replace-list-dark-desktop"
+route = "/replace?q=Iris&with=Maeve&wiki"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "replace-done-dark-desktop"
+route = "/replace?q=Iris&with=Maeve&wiki&done"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "replace-undone-light-phone"
+route = "/replace?q=Iris&with=Maeve&wiki&done=undone"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "replace-french-light-phone"
+route = "/replace?q=archive&with=mus%C3%A9e&wiki"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "replace-empty-light-phone"
+route = "/replace"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "replace-empty-dark-desktop"
+route = "/replace"
 theme = "dark"
 viewport = "desktop"
 

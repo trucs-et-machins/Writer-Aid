@@ -23,6 +23,7 @@ has `extra`, and `tests/round_trip.rs` covers every type.
 | `words.rs` | `count_words` (comments and size tags are not words) |
 | `sizes.rs` | `strip_sizes`: drops paired `<big>`/`<small>` tags on a line, keeps the text; `size_tags` finds them for the `.docx` ([ADR 0021](../../docs/adr/0021-rendered-markdown.md)) |
 | `mentions.rs` | `find_mentions` (names as plain text), `link_spans` (turn them into id links) |
+| `replace.rs`, `replace/` | `Finder` (where words stand: `seek`, word edges in `edge`), `fit` (capitals) and `hint`, `replace_hits` (links keep their target; `None` if markup would break: `guard`), `moved_to` ([ADR 0039](../../docs/adr/0039-replace-across-the-book.md)) |
 | `names.rs`, `names/` | `harvest_names`: recurring capitalised names (`scan` reads runs, `stop` the EN/FR stop lists) |
 | `device.rs`, `stats.rs` | `DeviceState` (`build`, `seen`), `latest_bridge`, `week_summary` |
 | `device/lock.rs` | `LockRequest`, `LockAck`, `LockOrder` (epoch, then device id), `lock_due`, `next_lock_epoch` (epochs over `MAX_EPOCH_JUMP` above the others' ignored), `answered` ([ADR 0020](../../docs/adr/0020-passphrase-change-and-rekey.md)) |

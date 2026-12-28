@@ -1,5 +1,6 @@
 //! In-memory state: pages, snapshots, devices, the search index and derived data.
 
+mod blank;
 mod derived;
 
 use std::collections::BTreeMap;
@@ -7,12 +8,14 @@ use std::collections::BTreeMap;
 use wa_api::{ApiError, PageSummary};
 use wa_domain::{
     Behavior, DeviceId, DeviceState, Id, IdError, KindKey, MarkId, MarkRecord, Page, PageId,
-    PageMeta, PageRecord, Rank, Relation, RelationId, Snapshot, SnapshotId, TemplateSpec,
-    Timestamp, Tombstone, builtin, is_hidden_kind,
+    PageRecord, Relation, RelationId, Snapshot, SnapshotId, TemplateSpec, Timestamp, Tombstone,
+    builtin, is_hidden_kind,
 };
 use wa_search::{Index, SearchDoc};
 
+pub(crate) use self::blank::blank_meta;
 use self::derived::Derived;
+use crate::calls::replace::ReplaceUndo;
 use crate::calls::scenes::SceneUndo;
 use crate::cuts::Jar;
 use crate::loaded::Loaded;
@@ -32,12 +35,11 @@ pub(crate) struct State {
     pub(crate) relations: BTreeMap<RelationId, Relation>,
     /// Live pins with their indexes; removed ones are not kept.
     pub(crate) pins: HeldPins,
-    /// What the app knows of each picture: state and size.
+    /// State and size of each picture.
     pub(crate) pictures: Pictures,
     pub(crate) me: DeviceId,
     pub(crate) device_name: String,
-    /// The writer's UTC offset, fixed by the first `stats.week` after unlock (the desk
-    /// sends it at once); word counts use UTC before that.
+    /// The writer's UTC offset, fixed by the first `stats.week` after unlock; UTC before that.
     pub(crate) utc_offset: Option<i32>,
     /// Conflict copies made by saves, until the app asks for them.
     pub(crate) copies: Vec<PageId>,
@@ -49,8 +51,9 @@ pub(crate) struct State {
     pub(crate) vault: Option<(wa_domain::VaultId, bool)>,
     /// Files changed in the old folder since the re-key, as the app last counted them.
     pub(crate) old_waiting: Option<u32>,
-    /// How to take back the last split or merge.
+    /// How to take back the last split or merge, and the last replacement.
     pub(crate) scene_undo: SceneUndo,
+    pub(crate) replace_undo: ReplaceUndo,
     /// The darlings jar of this device (ADR 0037).
     pub(crate) jar: Jar,
 }
@@ -83,6 +86,7 @@ impl State {
             vault: None,
             old_waiting: None,
             scene_undo: SceneUndo::default(),
+            replace_undo: ReplaceUndo::default(),
             jar: Jar::default(),
         };
         for page in loaded.pages {
@@ -204,31 +208,7 @@ fn search_doc(page: &Page) -> SearchDoc {
     }
 }
 
-/// Metadata of a new top-level page with nothing filled in yet.
-pub(crate) fn blank_meta(kind: KindKey, title: String, now: Timestamp) -> PageMeta {
-    PageMeta {
-        kind,
-        title,
-        parent: None,
-        rank: Rank::initial(),
-        status: None,
-        synopsis: String::new(),
-        tags: Vec::new(),
-        aliases: Vec::new(),
-        fields: BTreeMap::new(),
-        template: None,
-        created: now,
-        updated: now,
-        trashed: None,
-        field_changes: BTreeMap::new(),
-        story_date: None,
-        calendar: None,
-        map: None,
-        extra: BTreeMap::new(),
-    }
-}
-
-/// An [`ApiError::Invalid`] with a fixed message (never the writer's text).
+/// An [`ApiError::Invalid`] with fixed words.
 pub(crate) fn invalid(reason: &str) -> ApiError {
     ApiError::Invalid(reason.to_owned())
 }

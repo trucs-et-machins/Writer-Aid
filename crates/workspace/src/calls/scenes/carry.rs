@@ -9,13 +9,13 @@ use super::journal::Work;
 
 /// A page and its text.
 #[derive(Clone, Copy)]
-pub(super) struct Text<'a> {
-    pub(super) page: PageId,
-    pub(super) body: &'a str,
+pub(in crate::calls) struct Text<'a> {
+    pub(in crate::calls) page: PageId,
+    pub(in crate::calls) body: &'a str,
 }
 
 impl<'a> Text<'a> {
-    pub(super) const fn of(page: &'a Page) -> Self {
+    pub(in crate::calls) const fn of(page: &'a Page) -> Self {
         Self {
             page: page.id,
             body: page.body.as_str(),
@@ -24,15 +24,15 @@ impl<'a> Text<'a> {
 }
 
 /// Where a passage of the old text went.
-pub(super) struct Landed<'a> {
-    pub(super) on: Text<'a>,
-    pub(super) at: Range<usize>,
+pub(in crate::calls) struct Landed<'a> {
+    pub(in crate::calls) on: Text<'a>,
+    pub(in crate::calls) at: Range<usize>,
 }
 
 /// Moves every mark of `old` to where `place` says its passage is. A mark whose passage was
 /// already lost goes to `lost` as it is, and stays listed as detached there. Marks that find
 /// their passage without help are not written.
-pub(super) fn marks<'n>(
+pub(in crate::calls) fn marks<'n>(
     work: &mut Work<'_, '_>,
     old: Text<'_>,
     lost: PageId,
@@ -48,6 +48,17 @@ pub(super) fn marks<'n>(
             MarkRecord::Live(_) | MarkRecord::Gone(_) => None,
         })
         .collect();
+    some(work, held, old, lost, place)
+}
+
+/// [`marks`] for `held` only.
+pub(in crate::calls) fn some<'n>(
+    work: &mut Work<'_, '_>,
+    held: Vec<Mark>,
+    old: Text<'_>,
+    lost: PageId,
+    place: impl Fn(&Range<usize>) -> Landed<'n>,
+) -> Result<(), ApiError> {
     for mark in held {
         let mut moved = mark.clone();
         match mark.anchor.locate(old.body) {

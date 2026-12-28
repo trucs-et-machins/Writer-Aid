@@ -76,7 +76,7 @@ fn can_undo(state: &State, change: &Change) -> bool {
 }
 
 /// Whether a page is still as it was left, or already put back by an earlier try.
-fn untouched(state: &State, change: &PageChange) -> bool {
+pub(in crate::calls) fn untouched(state: &State, change: &PageChange) -> bool {
     let after = &change.after;
     let Some(now) = state.pages.get(&after.id) else {
         return false;
@@ -105,7 +105,7 @@ fn placed(mut page: Page, at: &Page) -> Page {
 
 /// Undoes changes, last first: so the longer page is back before the other goes. Pages that
 /// changed since stay as they are, with their marks.
-pub(super) fn take_back(cx: &mut Ctx<'_>, changes: &[Change]) -> Result<(), ApiError> {
+pub(in crate::calls) fn take_back(cx: &mut Ctx<'_>, changes: &[Change]) -> Result<(), ApiError> {
     let left: Vec<PageId> = changes
         .iter()
         .filter_map(|change| match change {
