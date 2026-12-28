@@ -10,6 +10,7 @@
 mod backlinks;
 mod calls;
 mod ctx;
+mod cuts;
 mod debug;
 #[cfg(feature = "demo")]
 mod demo;
@@ -32,6 +33,7 @@ mod workspace;
 #[cfg(test)]
 mod tests;
 
+pub use cuts::Cuts;
 #[cfg(feature = "demo")]
 pub use demo::{demo_image_id, demo_page_id};
 pub use devices::Devices;

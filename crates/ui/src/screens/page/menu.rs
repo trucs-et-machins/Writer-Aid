@@ -1,6 +1,6 @@
 //! The page's overflow menu.
 //!
-//! Read, interview (sheets), graph of links, snapshot now, split, merge, freeze the draft, writing sprint,
+//! Read, interview (sheets), graph of links, snapshot now, split, merge, freeze the draft, cuts, writing sprint,
 //! focus mode, typewriter scrolling, edit lens, reading marks, Markdown symbols, plain-text
 //! export, stop for
 //! today, trash.
@@ -74,6 +74,7 @@ pub fn PageMenu(
                 <MenuItem icon="add_link" label="Merge with the next" on:click=move |_| merge(app, state) />
                 <MenuItem icon="bookmark" label="Freeze draft…" on:click=move |_| freezing.set(true) />
             </Show>
+            <MenuItem icon="restore_from_trash" label="Cuts from this page" on:click=move |_| cuts_of(app, state, editor, leave) />
             <MenuItem icon="edit_note" label="Writing sprint…" on:click=move |_| sprint.dialog().set(true) />
             <ModeItems />
             <hr class="wa-menu__divider" />
@@ -152,6 +153,18 @@ fn graph(app: AppState, state: PageState, editor: EditorRef, leave: Leave) {
     spawn_local(async move {
         saver::settled().await;
         leave.try_with_value(|go| go(&crate::screens::graph::href(id)));
+    });
+}
+
+/// Saves, then lists what was cut from this page.
+fn cuts_of(app: AppState, state: PageState, editor: EditorRef, leave: Leave) {
+    let Some(id) = state.id.get_untracked() else {
+        return;
+    };
+    state.flush(app, editor);
+    spawn_local(async move {
+        saver::settled().await;
+        leave.try_with_value(|go| go(&crate::screens::cuts::list_href(Some(id))));
     });
 }
 

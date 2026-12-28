@@ -21,7 +21,7 @@ const UNKNOWN: &str = "Rescued text";
 /// `page.save_text` for a page that is gone.
 pub(super) fn body(cx: &mut Ctx<'_>, call: SaveBody) -> Result<Saved, ApiError> {
     if let Some(to) = rescue_of(cx.state, call.id) {
-        let saved = super::save_body(cx, SaveBody { id: to, ..call })?;
+        let saved = super::store_body(cx, SaveBody { id: to, ..call })?;
         return Ok(moved(saved, to));
     }
     let mut page = start(cx, call.id)?;
@@ -132,5 +132,6 @@ fn keep(cx: &mut Ctx<'_>, page: Page) -> Result<Saved, ApiError> {
         words: cx.state.derived.words(to),
         updated: cx.now,
         moved_to: Some(to),
+        cut: None,
     })
 }

@@ -138,6 +138,7 @@ fn a_save_moved_to_a_rescue_page_takes_everything_waiting_with_it() {
         words: 1,
         updated: Timestamp::from_millis(0),
         moved_to: Some(page(9)),
+        cut: None,
     };
     assert!(queue.finished_with(&job, &reply), "typed during the save");
     assert_eq!(queue.page(page(1)), page(9), "changes go there now");

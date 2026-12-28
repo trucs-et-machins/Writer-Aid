@@ -14,6 +14,7 @@ use wasm_bindgen_futures::JsFuture;
 
 use super::changes;
 use crate::backend::LocalFuture;
+use crate::screens::cuts::news;
 use crate::state::AppState;
 
 /// How long [`settled`] waits for the queue at most, in 50 ms steps.
@@ -162,6 +163,7 @@ fn finish(app: AppState, job: &Job, result: Result<Saved, ApiError>) {
             if saved.moved_to.is_some() {
                 app.refresh_titles();
             }
+            news::heard(app, saved.cut);
             LAST.with(|last| last.set(Some((job.id(), saved))));
             changes::bump();
         },

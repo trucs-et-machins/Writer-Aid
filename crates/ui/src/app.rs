@@ -16,6 +16,9 @@ use crate::screens::binder::BinderScreen;
 use crate::screens::board::{Corkboard, draft};
 use crate::screens::capture::CaptureScreen;
 use crate::screens::continuity::{self, ContinuityScreen};
+use crate::screens::cuts::CutsScreen;
+use crate::screens::cuts::news::JarNews;
+use crate::screens::cuts::read::CutScreen;
 use crate::screens::desk::Desk;
 use crate::screens::desk::sync::SyncScreen;
 use crate::screens::gallery::Gallery;
@@ -50,19 +53,17 @@ use crate::{platform, start, theme};
 pub fn App() -> impl IntoView {
     let app = AppState::new(start::theme(&start::search()));
     provide_context(app);
-    provide_context(Linking::default());
     let _dictionary = use_dictionary();
     theme::follow(app);
     let on_back = BackHook::default();
     provide_context(on_back);
     platform::start(app, on_back);
-    app.refresh_session();
-    app.load_settings();
     provide_shared_state(app);
     view! {
         <Router>
             <SessionGuard />
             <SharedText />
+            <JarNews />
             <Routes fallback=|| view! { <NotFound /> }>
                 <Route path=path!("/unlock") view=Unlock />
                 <ParentRoute path=path!("") view=AppShell>
@@ -80,6 +81,8 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("search") view=Search />
                     <Route path=path!("inbox") view=Inbox />
                     <Route path=path!("trash") view=TrashScreen />
+                    <Route path=path!("trash/cuts") view=CutsScreen />
+                    <Route path=path!("trash/cuts/:id") view=CutScreen />
                     <Route path=path!("trash/:id") view=TrashPageScreen />
                     <Route path=path!("read") view=ReadScreen />
                     <Route path=path!("marks") view=MarksScreen />
@@ -100,9 +103,12 @@ pub fn App() -> impl IntoView {
     }
 }
 
-/// Provides the writing sprint, the in-memory held count and the sealed counts, and keeps the counts in step with
-/// the session state (ADR 0030, 0024).
+/// Asks for the session and the settings, provides the linking, the writing sprint, the held
+/// count and the sealed counts, and keeps those in step with the session (ADR 0030, 0024).
 fn provide_shared_state(app: AppState) {
+    provide_context(Linking::default());
+    app.refresh_session();
+    app.load_settings();
     let sprint = Sprints::default();
     provide_context(sprint);
     sprint.preview(app);

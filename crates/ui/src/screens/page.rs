@@ -47,6 +47,7 @@ use self::sheet::Sheet;
 use self::thumbs::ThumbBar;
 use crate::components::{BottomSheet, EmptyState};
 use crate::layout::{Shell, use_inspector, use_shell};
+use crate::screens::cuts::bar::PutBackBar;
 use crate::state::{AppState, WindowClass, use_app};
 
 /// The page screen.
@@ -63,14 +64,13 @@ pub fn PageScreen() -> impl IntoView {
     let info = RwSignal::new(asks_details(&crate::start::search()));
     let typing = RwSignal::new(false);
     follow_address(app, state, editor);
-    focus_mode(shell);
-    edit_lens(shell);
-    hat::shortcut(app, shell);
+    modes(app, shell);
     inspector(app, state, editor, scroller);
     view! {
         <PageBar state=state editor=editor info=info>
             <PageMenu state=state editor=editor />
         </PageBar>
+        <PutBackBar state=state editor=editor />
         <div class="wa-pane__body wa-page" node_ref=scroller>
             <Show when=move || state.missing.get()>
                 <EmptyState
@@ -151,6 +151,13 @@ fn follow_address(app: AppState, state: PageState, editor: EditorRef) {
     });
 }
 
+/// The keys of focus mode, the edit lens and the hats.
+fn modes(app: AppState, shell: Shell) {
+    focus_mode(shell);
+    edit_lens(shell);
+    hat::shortcut(app, shell);
+}
+
 /// Escape leaves focus mode; leaving the page ends it.
 fn focus_mode(shell: Shell) {
     let keys = window_event_listener(ev::keydown, move |event| {
@@ -214,30 +221,4 @@ pub fn cursor_at(search: &str) -> Option<u32> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{asks_details, cursor_at, is_lens_key};
-
-    #[test]
-    fn details_can_be_asked_for() {
-        assert!(asks_details("?details"));
-        assert!(asks_details("?details?theme=dark"));
-        assert!(!asks_details("?theme=dark"));
-    }
-
-    #[test]
-    fn lens_shortcut_is_ctrl_shift_e() {
-        assert!(is_lens_key("E", true), "ctrl shift e");
-        assert!(is_lens_key("e", true), "caps lock");
-        assert!(!is_lens_key("e", false), "other modifiers");
-        assert!(!is_lens_key("k", true), "another key");
-    }
-
-    #[test]
-    fn at_reads_the_offset() {
-        assert_eq!(cursor_at("?at=120"), Some(120), "plain");
-        assert_eq!(cursor_at("?at=12?theme=dark"), Some(12), "sloppy");
-        assert_eq!(cursor_at("?theme=dark&at=7"), Some(7), "later");
-        assert_eq!(cursor_at("?at=x"), None, "not a number");
-        assert_eq!(cursor_at(""), None, "none");
-    }
-}
+mod tests;

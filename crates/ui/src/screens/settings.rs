@@ -8,6 +8,7 @@
 pub mod about;
 pub mod appearance;
 pub mod backup;
+pub mod cuts;
 pub mod device;
 pub mod devices;
 pub mod export;

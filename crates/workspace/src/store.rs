@@ -4,8 +4,8 @@ mod memory;
 
 use wa_api::ApiError;
 use wa_domain::{
-    DeviceState, MarkRecord, Page, PageId, Pin, PinTombstone, Relation, RelationTombstone,
-    Snapshot, SnapshotTombstone, Tombstone,
+    Cut, CutDays, CutId, DeviceState, MarkRecord, Page, PageId, Pin, PinTombstone, Relation,
+    RelationTombstone, Snapshot, SnapshotTombstone, Tombstone,
 };
 
 pub use memory::MemoryStore;
@@ -87,6 +87,30 @@ pub trait Store {
     /// # Errors
     /// Returns a [`StoreError`] if the marker could not be saved.
     fn put_relation_tombstone(&mut self, tombstone: &RelationTombstone) -> Result<(), StoreError>;
+
+    /// Keeps a cut on this device only; it never syncs (ADR 0037).
+    ///
+    /// # Errors
+    /// Returns a [`StoreError`] if the cut could not be saved.
+    fn put_cut(&mut self, cut: &Cut) -> Result<(), StoreError>;
+
+    /// Deletes a cut; one that is not there is no error.
+    ///
+    /// # Errors
+    /// Returns a [`StoreError`] if its file could not be deleted.
+    fn drop_cut(&mut self, id: CutId) -> Result<(), StoreError>;
+
+    /// Deletes every cut on this device, those that cannot be read too.
+    ///
+    /// # Errors
+    /// Returns a [`StoreError`] if a file could not be deleted.
+    fn clear_cuts(&mut self) -> Result<(), StoreError>;
+
+    /// Saves the jar's count of days.
+    ///
+    /// # Errors
+    /// Returns a [`StoreError`] if it could not be saved.
+    fn put_cut_days(&mut self, days: &CutDays) -> Result<(), StoreError>;
 }
 
 /// Why a change could not be persisted. Messages never contain writing.

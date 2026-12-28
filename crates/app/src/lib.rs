@@ -7,6 +7,7 @@
 mod attachments;
 mod biometric;
 mod clock;
+mod cuts;
 mod error;
 mod export;
 mod fence;

@@ -3,22 +3,23 @@
 use serde_json::Value;
 use wa_api::{
     AddMark, AddWord, AllRelations, AllTitles, ApiError, Appearances, Binder, Call, Capture,
-    ClearDictionary, CompileManuscript, Continuity, CreatePage, DeleteMark, EditMark, ExportBackup,
-    ExportCheck, ExportMarkdown, FileCapture, FreezeDraft, GetBridge, GetCalendar, GetDictionary,
-    GetGraph, GetLens, GetPage, GetStoryBoard, GetTimeline, HarvestNames, ImportFiles,
-    LinkMentions, ListDevices, ListInbox, ListLedger, ListMarks, ListRelations, ListSnapshots,
-    ListTrash, LockOthers, LooseEnds, ManuscriptDocx, MapGet, MapList, MapRemoveImage, MapSetImage,
-    MergeScenes, MovePage, PageMarks, PeekPage, PinOnPage, PinRemove, PinSave, PurgePage,
-    ReadPages, ReadTrash, RefreshPage, RemoveRelation, RemoveWord, Request, RestorePage,
-    RestoreSnapshot, RestoreTrash, SaveBody, SaveMeta, SaveRelation, SearchText, SearchTitles,
-    SetBridge, SetCalendar, SetLastOpen, SetMarkDone, SplitScene, TakeSnapshot, TrashPage,
-    UndoRestore, UndoScene, UseCalendar, WeekStats, Wiki, WikiTable, WordTotal, decode_args,
-    encode_reply,
+    ClearDictionary, CompileManuscript, Continuity, CreatePage, CutToNote, DeleteCut, DeleteMark,
+    EditMark, EmptyCuts, ExportBackup, ExportCheck, ExportMarkdown, FileCapture, FreezeDraft,
+    GetBridge, GetCalendar, GetDictionary, GetGraph, GetLens, GetPage, GetStoryBoard, GetTimeline,
+    HarvestNames, ImportFiles, LinkMentions, ListCuts, ListDevices, ListInbox, ListLedger,
+    ListMarks, ListRelations, ListSnapshots, ListTrash, LockOthers, LooseEnds, ManuscriptDocx,
+    MapGet, MapList, MapRemoveImage, MapSetImage, MergeScenes, MovePage, PageMarks, PeekPage,
+    PinOnPage, PinRemove, PinSave, PlaceCut, PurgePage, ReadPages, ReadTrash, RefreshPage,
+    RemoveRelation, RemoveWord, Request, RestorePage, RestoreSnapshot, RestoreTrash, SaveBody,
+    SaveMeta, SaveRelation, SearchText, SearchTitles, SetBridge, SetCalendar, SetLastOpen,
+    SetMarkDone, SplitScene, TakeSnapshot, TrashPage, UndoRestore, UndoScene, UseCalendar,
+    WeekStats, Wiki, WikiTable, WordTotal, decode_args, encode_reply,
 };
 
 use crate::calls::{
-    backup, continuity, dictionary, find, graph, history, inbox, ledger, maps, marks, mentions,
-    names, organize, pages, peek, pins, progress, reading, relations, scenes, story, trash,
+    backup, continuity, cuts, dictionary, find, graph, history, inbox, ledger, maps, marks,
+    mentions, names, organize, pages, peek, pins, progress, reading, relations, scenes, story,
+    trash,
 };
 use crate::ctx::Ctx;
 use crate::devices;
@@ -175,7 +176,7 @@ fn scene_calls(cx: &mut Ctx<'_>, request: &Request) -> Result<Value, ApiError> {
     }
 }
 
-/// Answers the calls of the trash screen; any other name is unknown.
+/// Answers the calls of the trash screen; anything else goes on to the jar's.
 fn trash_calls(cx: &mut Ctx<'_>, request: &Request) -> Result<Value, ApiError> {
     match request.name.as_str() {
         ListTrash::NAME => run(request, |ListTrash| Ok(trash::list(cx.state))),
@@ -184,6 +185,18 @@ fn trash_calls(cx: &mut Ctx<'_>, request: &Request) -> Result<Value, ApiError> {
         }),
         RestoreTrash::NAME => run(request, |c: RestoreTrash| trash::restore(cx, c.id)),
         UndoRestore::NAME => run(request, |c: UndoRestore| trash::undo(cx, &c.restored)),
+        _ => cut_calls(cx, request),
+    }
+}
+
+/// Answers the calls of the darlings jar; any other name is unknown.
+fn cut_calls(cx: &mut Ctx<'_>, request: &Request) -> Result<Value, ApiError> {
+    match request.name.as_str() {
+        ListCuts::NAME => run(request, |ListCuts| Ok(cuts::list(cx.state))),
+        PlaceCut::NAME => run(request, |c: PlaceCut| cuts::place(cx.state, &c)),
+        CutToNote::NAME => run(request, |c: CutToNote| cuts::to_note(cx, c.id)),
+        DeleteCut::NAME => run(request, |c: DeleteCut| cuts::delete(cx, c.id)),
+        EmptyCuts::NAME => run(request, |EmptyCuts| cuts::empty(cx)),
         other => Err(ApiError::UnknownCall(other.to_owned())),
     }
 }

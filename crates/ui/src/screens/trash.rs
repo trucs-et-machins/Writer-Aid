@@ -1,10 +1,14 @@
 //! The trash (`/trash`): pages moved there, newest first, each read, restored or deleted for
-//! good (ADR 0036). Nothing leaves it on its own. `/trash/:id` ([`read`]) reads one page.
+//! good (ADR 0036).
+//!
+//! Nothing leaves it on its own. `/trash/:id` ([`read`]) reads one page. Its
+//! second tab ([`tabs`]) is the darlings jar, [`super::cuts`].
 
 pub mod actions;
 pub mod ask;
 pub mod read;
 pub mod row;
+pub mod tabs;
 pub mod text;
 
 use leptos::either::EitherOf3;
@@ -17,6 +21,7 @@ use wa_api::{ListTrash, TrashEntry};
 
 use self::ask::{Asked, DeleteDialog};
 use self::row::Row;
+use self::tabs::{Tab, Tabs};
 use self::text::summary;
 use super::PaneBody;
 use super::page::changes;
@@ -62,7 +67,10 @@ pub fn TrashScreen() -> impl IntoView {
     view! {
         <TopBar title="Trash" back="/" />
         <PaneBody>
-            <div class="wa-trash">{list}</div>
+            <div class="wa-trash">
+                <Tabs tab=Tab::Pages />
+                {list}
+            </div>
         </PaneBody>
         <DeleteDialog asked=asked on_done=move |()| {} />
     }

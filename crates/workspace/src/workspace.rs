@@ -7,6 +7,7 @@ use wa_domain::{
 };
 
 use crate::ctx::Ctx;
+use crate::cuts::Cuts;
 use crate::loaded::Loaded;
 use crate::marks::Marks;
 use crate::pictures::PictureFact;
@@ -43,20 +44,16 @@ impl<S: Store> Workspace<S> {
     /// count: a picture is in use while any page of the vault names it (ADR 0029).
     #[must_use]
     pub fn picture_uses(&self, image: ImageId) -> usize {
-        self.state
-            .pages
-            .values()
-            .filter(|page| crate::calls::maps::image_of(page) == Some(image))
+        let maps = self.state.pages.values();
+        maps.filter(|page| crate::calls::maps::image_of(page) == Some(image))
             .count()
     }
 
     /// The picture the map page `id` names, if it has one.
     #[must_use]
     pub fn map_picture(&self, id: PageId) -> Option<ImageId> {
-        self.state
-            .pages
-            .get(&id)
-            .and_then(crate::calls::maps::image_of)
+        let page = self.state.pages.get(&id)?;
+        crate::calls::maps::image_of(page)
     }
 
     /// The pictures of the maps a purge of page `id` takes: its own, and those of the trashed
@@ -225,6 +222,11 @@ impl<S: Store> Workspace<S> {
     /// The pins of story maps, for sync and the app (ADR 0029).
     pub const fn pins(&mut self) -> Pins<'_, S> {
         Pins { workspace: self }
+    }
+
+    /// The darlings jar of this device, for the app (ADR 0037).
+    pub const fn cuts(&mut self) -> Cuts<'_, S> {
+        Cuts { workspace: self }
     }
 
     /// The store, for the app to inspect (pending uploads, for example).

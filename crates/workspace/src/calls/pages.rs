@@ -12,6 +12,7 @@ pub(crate) use self::table::table;
 pub(crate) use self::wiki::wiki;
 use crate::backlinks;
 use crate::ctx::Ctx;
+use crate::cuts::watch;
 use crate::hooks;
 use crate::state::{State, blank_meta, fresh};
 use crate::tree;
@@ -81,7 +82,20 @@ pub(crate) fn create(cx: &mut Ctx<'_>, call: &CreatePage) -> Result<PageId, ApiE
 /// If the page does not hold exactly `base`, the writer has not seen what it holds: that
 /// is kept as a conflict copy first. "Today" uses the offset captured by `stats.week`.
 /// Once the text is stored the save succeeded, even if the words could not be counted.
+///
+/// Long passages the save takes out go to the darlings jar first (ADR 0037).
 pub(crate) fn save_body(cx: &mut Ctx<'_>, call: SaveBody) -> Result<Saved, ApiError> {
+    let (id, base, body) = (call.id, call.base.clone(), call.body.clone());
+    let noticed = watch::before_save(cx, id, &base, &body);
+    let saved = store_body(cx, call)?;
+    let to = saved.moved_to.unwrap_or(id);
+    let cut = noticed.news;
+    watch::after_save(cx, (id, to), (&base, &body), noticed);
+    Ok(Saved { cut, ..saved })
+}
+
+/// [`save_body`] without the jar.
+fn store_body(cx: &mut Ctx<'_>, call: SaveBody) -> Result<Saved, ApiError> {
     if !cx.state.pages.contains_key(&call.id) {
         return rescue::body(cx, call);
     }
@@ -93,6 +107,7 @@ pub(crate) fn save_body(cx: &mut Ctx<'_>, call: SaveBody) -> Result<Saved, ApiEr
             words: before,
             updated: current.meta.updated,
             moved_to: None,
+            cut: None,
         });
     }
     let seen = current.body == base;
@@ -109,6 +124,7 @@ pub(crate) fn save_body(cx: &mut Ctx<'_>, call: SaveBody) -> Result<Saved, ApiEr
         words: after,
         updated: cx.now,
         moved_to: None,
+        cut: None,
     })
 }
 
@@ -157,6 +173,7 @@ pub(crate) fn save_meta(cx: &mut Ctx<'_>, call: SaveMeta) -> Result<Saved, ApiEr
             words,
             updated: page.meta.updated,
             moved_to: None,
+            cut: None,
         });
     }
     save(cx, id, !clash, |changed| details::put(changed, merged))?;
@@ -164,5 +181,6 @@ pub(crate) fn save_meta(cx: &mut Ctx<'_>, call: SaveMeta) -> Result<Saved, ApiEr
         words,
         updated: cx.now,
         moved_to: None,
+        cut: None,
     })
 }

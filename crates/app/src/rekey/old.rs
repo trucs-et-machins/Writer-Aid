@@ -118,12 +118,14 @@ pub(crate) fn remove_old(
     Ok(status(manager))
 }
 
-/// Moves the captures still waiting in the older slots to the slot in use (ADR 0030). Only
+/// Moves the captures and long cuts still in the older slots to the slot in use (ADR 0030,
+/// 0037). Only
 /// after a round found that no other re-key won: the winner cannot open the slot in use.
 fn keep_captures(manager: &SessionManager) -> Result<(), AppError> {
     let mut inner = manager.lock();
     let open = inner.session.unlocked_mut().ok_or(ApiError::Locked)?;
-    crate::sealed::handover::to_current(open.vault(), &manager.paths)
+    crate::sealed::handover::to_current(open.vault(), &manager.paths)?;
+    crate::cuts::carry::before_removal(open.vault(), &manager.paths)
 }
 
 /// Refuses while a device in the list has not followed the re-key. Without a sync place none can,

@@ -44,6 +44,7 @@ fn a_synced_vault_is_forgotten_here_and_stays_in_the_sync_place() {
     let expected = ForgetCheck {
         remote: RemoteKind::Folder,
         unsynced: 0,
+        cuts: 0,
     };
     assert_eq!(check, expected, "everything reached the folder");
     let before = files_under(remote.path());

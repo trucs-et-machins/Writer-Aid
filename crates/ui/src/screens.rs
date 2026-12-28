@@ -7,6 +7,7 @@ pub mod binder;
 pub mod board;
 pub mod capture;
 pub mod continuity;
+pub mod cuts;
 pub mod desk;
 pub mod gallery;
 pub mod graph;

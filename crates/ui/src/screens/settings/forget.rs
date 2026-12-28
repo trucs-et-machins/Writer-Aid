@@ -42,6 +42,19 @@ pub fn explain(check: &ForgetCheck, locked: bool) -> (Option<String>, String) {
     (warning, safe)
 }
 
+/// What the dialog says about the darlings jar, which only this device holds (ADR 0037).
+fn cuts_line(cuts: u32) -> Option<String> {
+    match cuts {
+        0 => None,
+        1 => Some(
+            "1 long cut kept under Trash › Cuts is only on this device. It goes too.".to_owned(),
+        ),
+        _ => Some(format!(
+            "{cuts} long cuts kept under Trash › Cuts are only on this device. They go too."
+        )),
+    }
+}
+
 /// Checks what would be lost, then asks for the typed word. Never touches the sync place.
 #[component]
 pub fn ForgetDialog(
@@ -87,6 +100,7 @@ pub fn ForgetDialog(
             <p class="wa-dialog__body">
                 {move || words().map_or_else(|| "Checking what has synced…".to_owned(), |(_warning, safe)| safe)}
             </p>
+            {move || check.get().and_then(|found| cuts_line(found.cuts)).map(|line| view! { <p class="wa-dialog__body">{line}</p> })}
             <TextField label="Type forget to confirm" value=typed kind=FieldKind::Exact autocomplete="off" />
             <div class="wa-dialog__actions">
                 {move || can_sync().then(|| view! { <Button variant=ButtonStyle::Text on:click=sync>"Sync now"</Button> })}
@@ -102,7 +116,7 @@ const fn is_latest(asked: u32, request: u32) -> bool {
     asked == request
 }
 
-/// Whether a fresh count is the one the dialog shows: same remote and same unsynced count.
+/// Whether a fresh count is the one the dialog shows: same remote, unsynced count and cuts.
 fn same_count(shown: &ForgetCheck, fresh: &ForgetCheck) -> bool {
     shown == fresh
 }
@@ -175,73 +189,4 @@ fn forget(
 }
 
 #[cfg(test)]
-mod request_tests {
-    use wa_api::{ForgetCheck, RemoteKind};
-
-    use super::{is_latest, same_count};
-
-    #[test]
-    fn only_the_newest_check_is_used() {
-        assert!(is_latest(3, 3));
-        assert!(!is_latest(4, 3), "a newer check started");
-    }
-
-    #[test]
-    fn a_moved_count_is_not_the_one_shown() {
-        let shown = ForgetCheck {
-            remote: RemoteKind::Folder,
-            unsynced: 0,
-        };
-        let more = ForgetCheck {
-            remote: RemoteKind::Folder,
-            unsynced: 2,
-        };
-        assert!(same_count(&shown, &shown.clone()));
-        assert!(!same_count(&shown, &more));
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use wa_api::{ForgetCheck, RemoteKind};
-
-    use super::explain;
-
-    #[test]
-    fn the_dialog_warns_before_anything_is_lost() {
-        let check = |remote, unsynced| explain(&ForgetCheck { remote, unsynced }, false);
-        let (calm, safe) = check(RemoteKind::Dropbox, 0);
-        assert!(calm.is_none(), "all synced");
-        assert!(safe.contains("stays safe in Dropbox"), "{safe}");
-        let unsynced = check(RemoteKind::Folder, 2).0.unwrap();
-        assert!(
-            unsynced.starts_with("2 changes have not reached"),
-            "{unsynced}"
-        );
-        let only = check(RemoteKind::None, 9).0.unwrap();
-        assert!(only.contains("only copy"), "no sync place");
-    }
-
-    #[test]
-    fn while_locked_it_says_what_could_be_counted() {
-        let check = |unsynced| {
-            let found = ForgetCheck {
-                remote: RemoteKind::Dropbox,
-                unsynced,
-            };
-            explain(&found, true)
-        };
-        let (calm, safe) = check(0);
-        assert!(calm.is_none(), "all synced");
-        assert!(
-            safe.contains("only its encrypted files can be counted"),
-            "{safe}"
-        );
-        let one = check(1).0.unwrap();
-        assert!(
-            one.starts_with("1 file on this device has not reached Dropbox"),
-            "{one}"
-        );
-        assert!(one.contains("Unlock and sync first"), "{one}");
-    }
-}
+mod tests;

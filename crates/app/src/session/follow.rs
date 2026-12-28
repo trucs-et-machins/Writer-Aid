@@ -55,6 +55,7 @@ pub(crate) fn unlock(
     let mut before = Vault::read_header(&old_paths.vault())?;
     if rekeyed::rival(&before, &staged) {
         crate::sealed::drain::refuse_stranded(paths)?;
+        crate::cuts::carry::refuse_stranded(paths)?;
         old_paths = lost::stashed(paths, &old_paths)?;
         before = Vault::read_header(&old_paths.vault())?;
     }

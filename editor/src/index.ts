@@ -78,6 +78,11 @@ function setCursor(handle: number, offset: number): void {
   editors.get(handle)?.setCursor(offset);
 }
 
+/** Inserts text at a UTF-8 byte offset, as an edit with an undo step of its own; selects it. */
+function insertAt(handle: number, offset: number, text: string): void {
+  editors.get(handle)?.insertAt(offset, text);
+}
+
 /** Where the cursor or selection starts, as a UTF-8 byte offset; -1 for an unknown handle. */
 function getCursor(handle: number): number {
   return editors.get(handle)?.getCursor() ?? -1;
@@ -104,6 +109,7 @@ export const WaEditor = Object.freeze({
   focus,
   setCursor,
   getCursor,
+  insertAt,
   destroy,
 });
 

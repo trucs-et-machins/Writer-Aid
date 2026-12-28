@@ -2,8 +2,9 @@
 
 use wa_api::ApiError;
 use wa_domain::{
-    DeviceState, Extra, Mark, MarkRecord, MarkTombstone, Page, PageId, Pin, PinId, PinTombstone,
-    Relation, RelationId, RelationTombstone, Snapshot, SnapshotTombstone, Timestamp, Tombstone,
+    Cut, CutId, DeviceState, Extra, Mark, MarkRecord, MarkTombstone, Page, PageId, Pin, PinId,
+    PinTombstone, Relation, RelationId, RelationTombstone, Snapshot, SnapshotTombstone, Timestamp,
+    Tombstone,
 };
 
 use crate::pins::purge_pins;
@@ -211,6 +212,20 @@ impl Ctx<'_> {
     pub(crate) fn put_device(&mut self, device: DeviceState) -> Result<(), ApiError> {
         self.store.put_device(&device)?;
         self.state.devices.insert(device.device, device);
+        Ok(())
+    }
+
+    /// Keeps a cut in the jar, replacing its previous version.
+    pub(crate) fn put_cut(&mut self, cut: Cut) -> Result<(), ApiError> {
+        self.store.put_cut(&cut)?;
+        self.state.jar.cuts.insert(cut.id, cut);
+        Ok(())
+    }
+
+    /// Takes a cut out of the jar.
+    pub(crate) fn drop_cut(&mut self, id: CutId) -> Result<(), ApiError> {
+        self.store.drop_cut(id)?;
+        self.state.jar.cuts.remove(&id);
         Ok(())
     }
 

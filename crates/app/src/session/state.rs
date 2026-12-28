@@ -79,7 +79,11 @@ pub(crate) fn set_settings(manager: &SessionManager, settings: Settings) -> Resu
         ..settings
     };
     files::write_json(&manager.paths.settings(), &settings)?;
+    let keep = settings.cuts.keep;
     inner.settings = settings;
+    if let Some(open) = inner.session.unlocked_mut() {
+        open.workspace.cuts().set_keep(keep);
+    }
     Ok(())
 }
 

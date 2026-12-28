@@ -12,6 +12,7 @@ use wa_domain::PageId;
 
 use super::editor::EditorRef;
 use super::{lastopen, saver};
+use crate::screens::cuts::putback::PutBack;
 use crate::state::AppState;
 
 /// Shown when another version arrived while this one has unsaved changes.
@@ -36,6 +37,8 @@ pub struct PageState {
     pub words: RwSignal<u32>,
     /// The page asked for is not there.
     pub missing: RwSignal<bool>,
+    /// A cut whose place on this page is gone, until the writer decides.
+    pub doubt: RwSignal<Option<PutBack>>,
     /// Loading and saving in progress.
     pub pending: Pending,
 }
@@ -60,6 +63,7 @@ impl PageState {
             meta: RwSignal::new(EditableMeta::default()),
             words: RwSignal::new(0),
             missing: RwSignal::new(false),
+            doubt: RwSignal::new(None),
             pending: Pending {
                 wanted: StoredValue::new(None),
                 at: StoredValue::new(None),

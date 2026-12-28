@@ -18,7 +18,7 @@ mod note;
 pub(super) const UNSAVED: &str = "another device's re-key won over the one made here. Unlock \
      once with the passphrase this device used, so what it wrote is kept, then with the new one";
 
-/// [`stash_lost`] for the open vault, if any: after its unlock, before a round refused because
+/// [`stash_lost`] for the open vault, if any, and its long cuts (ADR 0037): after its unlock, before a round refused because
 /// it lost, and at its lock. A failure is logged and holds the device back from following
 /// ([`stashed`]) until a later try works.
 pub(crate) fn stash_open(inner: &mut Inner, paths: &Paths) {
@@ -28,6 +28,7 @@ pub(crate) fn stash_open(inner: &mut Inner, paths: &Paths) {
     if let Err(err) = stash_lost(paths, open.vault()) {
         log::warn!("what this generation wrote could not be set aside yet: {err}");
     }
+    crate::cuts::carry::to_base(&open.workspace.store().shared(), paths);
 }
 
 /// While `vault`, the one in use, is open and a rival re-key is staged: sets aside every

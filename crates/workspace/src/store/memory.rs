@@ -6,8 +6,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::hash::DefaultHasher;
 
 use wa_domain::{
-    DeviceId, DeviceState, MarkId, MarkRecord, Page, PageId, Pin, PinId, PinTombstone, Relation,
-    RelationId, RelationTombstone, Snapshot, SnapshotId, SnapshotTombstone, Tombstone,
+    Cut, CutDays, CutId, DeviceId, DeviceState, MarkId, MarkRecord, Page, PageId, Pin, PinId,
+    PinTombstone, Relation, RelationId, RelationTombstone, Snapshot, SnapshotId, SnapshotTombstone,
+    Tombstone,
 };
 
 use super::{Store, StoreError};
@@ -48,6 +49,12 @@ pub struct MemoryStore {
     pub refuse_snapshots: BTreeSet<SnapshotId>,
     /// Relationships whose marker this store refuses to write.
     pub refuse_relations: BTreeSet<RelationId>,
+    /// The cuts of the jar.
+    pub cuts: BTreeMap<CutId, Cut>,
+    /// The jar's count of days.
+    pub cut_days: Option<CutDays>,
+    /// When `true`, the jar cannot be written.
+    pub refuse_cuts: bool,
     /// How many more writes succeed; `None` for all of them.
     pub accept_only: Option<usize>,
 }
@@ -76,6 +83,13 @@ impl MemoryStore {
         }
         self.writes = self.writes.saturating_add(1);
         Ok(())
+    }
+
+    fn accept_cut(&mut self) -> Result<(), StoreError> {
+        if self.refuse_cuts {
+            return Err(StoreError::Write("the jar is refused".to_owned()));
+        }
+        self.accept()
     }
 }
 
@@ -184,6 +198,27 @@ impl Store for MemoryStore {
             .insert(tombstone.id, tombstone.clone());
         Ok(())
     }
+
+    fn put_cut(&mut self, cut: &Cut) -> Result<(), StoreError> {
+        self.accept_cut()?;
+        self.cuts.insert(cut.id, cut.clone());
+        Ok(())
+    }
+
+    fn drop_cut(&mut self, id: CutId) -> Result<(), StoreError> {
+        self.accept_cut()?;
+        self.cuts.remove(&id);
+        Ok(())
+    }
+
+    fn clear_cuts(&mut self) -> Result<(), StoreError> {
+        self.accept_cut().map(|()| self.cuts.clear())
+    }
+
+    fn put_cut_days(&mut self, days: &CutDays) -> Result<(), StoreError> {
+        self.accept_cut()
+            .map(|()| self.cut_days = Some(days.clone()))
+    }
 }
 
 impl fmt::Debug for MemoryStore {
@@ -205,6 +240,9 @@ impl fmt::Debug for MemoryStore {
             .field("pins", &self.pins.len())
             .field("pin_tombstones", &self.pin_tombstones.len())
             .field("refuse_pins", &self.refuse_pins.len())
+            .field("cuts", &self.cuts.len())
+            .field("cut_days", &self.cut_days.is_some())
+            .field("refuse_cuts", &self.refuse_cuts)
             .field("accept_only", &self.accept_only)
             .finish()
     }

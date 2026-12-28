@@ -27,7 +27,7 @@ flowchart LR
 | Architecture | [sync](architecture/sync.md) | Engine, remotes, conflicts |
 | Architecture | [Dropbox remote](architecture/dropbox.md) | Requests, listings, rate limits, what the fake server imitates |
 | Security | [threat-model](security/threat-model.md) | What we defend, what we do not |
-| Decisions | [adr/](adr/) | ADRs 0001 to 0036 |
+| Decisions | [adr/](adr/) | ADRs 0001 to 0037 |
 | Research | [stack](research/2026-11-stack.md), [tooling](research/2026-11-tooling.md), [sync-crypto](research/2026-11-sync-crypto.md), [feature-debate](research/2026-11-feature-debate.md) | Evidence behind the ADRs |
 | Guides | [install](guides/install.md) | Install, first start, the warnings: for friends |
 | Guides | [build your own AppImage](guides/build-appimage.md) | Linux without an RPM or DEB: one command |
@@ -81,6 +81,7 @@ flowchart LR
 | [0034](adr/0034-lock-on-sleep.md) | The vault locks when the computer sleeps; copies marked sensitive |
 | [0035](adr/0035-combining-two-versions.md) | Settling two versions of a page (proposed) |
 | [0036](adr/0036-trash-screen.md) | The trash screen: read, restore, delete for good |
+| [0037](adr/0037-darlings-jar.md) | The darlings jar: long cuts kept for a while |
 
 ## Doc rules
 

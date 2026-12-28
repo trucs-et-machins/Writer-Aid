@@ -2,6 +2,7 @@
 
 pub(crate) mod backup;
 pub(crate) mod continuity;
+pub(crate) mod cuts;
 pub(crate) mod dictionary;
 pub(crate) mod find;
 pub(crate) mod graph;

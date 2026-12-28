@@ -14,6 +14,7 @@ use wa_search::{Index, SearchDoc};
 
 use self::derived::Derived;
 use crate::calls::scenes::SceneUndo;
+use crate::cuts::Jar;
 use crate::loaded::Loaded;
 use crate::pictures::Pictures;
 use crate::pins::HeldPins;
@@ -50,6 +51,8 @@ pub(crate) struct State {
     pub(crate) old_waiting: Option<u32>,
     /// How to take back the last split or merge.
     pub(crate) scene_undo: SceneUndo,
+    /// The darlings jar of this device (ADR 0037).
+    pub(crate) jar: Jar,
 }
 
 impl State {
@@ -80,6 +83,7 @@ impl State {
             vault: None,
             old_waiting: None,
             scene_undo: SceneUndo::default(),
+            jar: Jar::default(),
         };
         for page in loaded.pages {
             if !state.tombstones.contains_key(&page.id) {

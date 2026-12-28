@@ -13,6 +13,7 @@ every other call to `Workspace::handle`. All logic lives in `SessionManager`, wh
 | `settings.rs` | `settings.json` with this build's defaults (Android debug: privacy shield off, as `PrivacyShield.kt`; `keyboard_learning` refused, read by `KeyboardPrivacy.kt`); auto-lock clamped to 1–60 min on read; `quick_lock` (30 s, background at once) in `session/state.rs` |
 | `shared.rs`, `shared/` | Text shared from other apps (ADR 0024, 0030): filed when unlocked, sealed while locked, else held in `Inner.shared` (`Zeroizing`, ≤ 50, ≤ 100 000 chars); `file_held` at each unlock; dropped by forget |
 | `sealed.rs`, `sealed/` | Sealed inbox ([ADR 0030](../../docs/adr/0030-sealed-inbox.md)): `inbox.seal` (text wiped via `secret`), `inbox.sealed` and `inbox.discard_damaged` (`discard.rs`: the only deletion of an unfiled capture); `marks.rs` which captures the last unlock kept (`local/inbox-unreadable.json`: damaged or other) and the counts; `files.rs` the key file `local/inbox-key` (usable only if it is this slot's vault and seals) and `<id>.was` captures in `local/inbox/` (other names, links, folders ignored); `drain.rs` files them at each unlock (slot in use, then `older()`: open, `file_sealed`, delete) and refuses a follow while a lost re-key's slot holds captures; `handover.rs` seals those again, and what is captured while it is open, for the older slot the winner opens, and moves what waits in older slots once `remove_old`'s round found no winning re-key elsewhere |
+| `cuts.rs`, `cuts/` | The darlings jar ([ADR 0037](../../docs/adr/0037-darlings-jar.md)): `files.rs` (`Shelf`: one slot's `local/cuts/`, `<id>.cut` and `days.sealed`, sealed with `Vault::seal`); `open` at each unlock, `tick` from the auto-lock timer; `carry.rs` across a re-key: older slots to the one in use, to the shared older slot when this generation lost (`to_base`, from `stash_open`), `before_removal`. `store/port.rs` writes them; they are not counted as unsynced |
 | `biometric.rs`, `biometric/` | Fingerprint unlock without Tauri ([ADR 0023](../../docs/adr/0023-fingerprint-unlock.md)): `local/biometric.json` (stamp, sealed key, wrapped secret; 0600), `enable`/`unlock` with the key store as closures, `Refusal`; `hex.rs`; tests with a fake key store |
 | `shell/biometric.rs`, `shell/keystore.rs`, `shell/share.rs`, `shell/folders.rs` | `biometric.*` calls; the `keystore` and `share` plugins (Android; desktop: none), called from Rust only; folder pickers |
 | `hardening.rs` | ADR 0011: `RLIMIT_CORE` 0 and not dumpable at startup (Linux, Android; Android debug stays dumpable) |
@@ -22,11 +23,10 @@ every other call to `Workspace::handle`. All logic lives in `SessionManager`, wh
 | `fence.rs`, `paths.rs` (`paths/slot.rs`: one slot per key generation, `older`, `holding`, `next`), `files.rs`, `export.rs`, `import.rs`, `timers.rs`, `clock.rs`, `error.rs` | Dev-vault fence; folders; local JSON and device id; plain-text export; reading a backup folder (`.md`, manifest and marks file, no hidden entries or links, 16 MiB a file, 512 MiB in all); auto-lock, wake and sync threads; time; `AppError` |
 
 Folders under `app_data_dir()` (Windows: `app_local_data_dir()`, `%LOCALAPPDATA%`, never the
-roaming profile; `dev/` inside it in debug builds), all in the format folder
-`v2/` so builds of other formats never see them: `v2/vault/` is the synced,
+roaming profile; `dev/` inside it in debug builds), all in the format folder `v2/` so builds of other formats never see them: `v2/vault/` is the synced,
 encrypted working copy; `v2/local/` holds `device.json`, `settings.json`, `remote.json`,
 `sync-state.json`, `joining` (join mark), `secrets/dropbox.bin` (sealed), `biometric.json`
-(Android fingerprint slot), and `conflicts/` (ciphertext).
+(Android fingerprint slot), `cuts/`, and `conflicts/` (ciphertext).
 
 ## Calls and events
 

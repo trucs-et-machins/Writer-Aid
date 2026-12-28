@@ -192,7 +192,7 @@ fn debug_output_never_shows_writing() {
         format!("{:?}", MemoryStore::default())
             .matches(": 0")
             .count(),
-        15,
+        16,
         "all empty"
     );
 }

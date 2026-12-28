@@ -5,7 +5,7 @@
 | WB-01 | ✓ Biometric unlock (Android Keystore key behind BiometricPrompt; [ADR 0023](../adr/0023-fingerprint-unlock.md)) | Unlock in one touch; then shorter auto-lock |  |
 | WB-02 | ✓ Sealed inbox: captures encrypted to the vault's public key ([ADR 0030](../adr/0030-sealed-inbox.md)) | Capture while locked; a thief gets write-only access |  |
 | WB-03 | ✓ Share-to-app (Android share sheet) + launcher shortcut; [ADR 0024](../adr/0024-shared-text-in-memory.md) | Collect quotes and links from any app into the inbox |  |
-| WB-04 | Darlings jar: cuts > 40 words kept in device-owned monthly logs, 90-day prune | Cut boldly | M |
+| WB-04 | ✓ Darlings jar: a cut of more than 40 words is kept on the device where it was made for 90 days on which the app was opened, in the tab Cuts of the trash: read, put back, copy, keep as a note; [ADR 0037](../adr/0037-darlings-jar.md) | Cut boldly |  |
 | WB-06 | ✓ Corkboard of synopsis cards (`/board`); split a scene at the cursor, merge it with the next; [ADR 0033](../adr/0033-split-and-merge-scenes.md) | Structural revision |  |
 | WB-07 | ✓ Peek sheet on `[[links]]` (a tap on a phone opens the card as a bottom sheet); list views by kind (`/wiki/table`: sortable, hideable, reorderable columns kept per device and kind; compact list on phones; cells edit in place); filter chips with counts | Facts without leaving the scene |  |
 | WB-08 | ✓ Ask the keyboard not to learn (IME no-personalized-learning, via wry) | Gboard never learns the manuscript |  |
