@@ -25,6 +25,7 @@ use self::text::matches;
 use crate::components::{Button, ButtonStyle, Icon, IconButton, ListItem, TopBar, aria_bool};
 use crate::layout::{Place, use_shell};
 use crate::screens::page::text::{initials, shown_title};
+use crate::screens::trash::row::TrashLink;
 use crate::state::{WindowClass, use_app};
 
 /// The search box shared by the pane and the cards.
@@ -106,6 +107,7 @@ pub fn WikiPane() -> impl IntoView {
             {move || groups.get().map(|groups| {
                 groups.into_iter().map(|group| view! { <GroupList group=group create=create maps=maps /> }).collect_view()
             })}
+            <TrashLink />
         </div>
     }
 }

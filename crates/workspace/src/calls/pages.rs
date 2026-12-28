@@ -76,7 +76,7 @@ pub(crate) fn create(cx: &mut Ctx<'_>, call: &CreatePage) -> Result<PageId, ApiE
 /// gone here keeps nothing: the text goes into a new page instead (`rescue.rs`).
 ///
 /// A page in the trash comes back: someone was still writing on it, maybe on a device that
-/// had not heard, and the app shows no trash (ADR 0033).
+/// had not heard (ADR 0033).
 ///
 /// If the page does not hold exactly `base`, the writer has not seen what it holds: that
 /// is kept as a conflict copy first. "Today" uses the offset captured by `stats.week`.

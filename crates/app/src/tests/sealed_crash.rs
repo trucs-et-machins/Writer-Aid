@@ -94,7 +94,7 @@ fn a_filed_capture_does_not_come_back_and_the_target_keeps_its_text_once() {
 fn a_purged_capture_does_not_come_back() {
     let (device, id) = crash_then_relock(|device, id| {
         device.ask(&TrashPage { id }).unwrap();
-        device.ask(&PurgePage { id }).unwrap();
+        device.ask(&PurgePage { id, seen: None }).unwrap();
     });
     assert!(captures(&device).is_empty(), "not in the inbox");
     let gone = device.ask(&GetPage { id });

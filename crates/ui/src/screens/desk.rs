@@ -126,6 +126,7 @@ pub fn Desk() -> impl IntoView {
                 <MenuItem icon="sync" label="Sync and conflicts" on:click=move |_| syncing.set(true) />
                 <MenuItem icon="check" label="Continuity" href="/continuity" />
                 <MenuItem icon="link" label="Setups and payoffs" href="/ledger" />
+                <MenuItem icon="delete" label="Trash" href="/trash" />
                 <MenuItem icon="settings" label="Settings" href="/settings" />
                 <MenuItem icon="lock" label="Lock now" on:click=move |_| app.lock_now() />
             </Menu>

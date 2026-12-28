@@ -5,7 +5,7 @@
 | WB-01 | ✓ Biometric unlock (Android Keystore key behind BiometricPrompt; [ADR 0023](../adr/0023-fingerprint-unlock.md)) | Unlock in one touch; then shorter auto-lock |  |
 | WB-02 | ✓ Sealed inbox: captures encrypted to the vault's public key ([ADR 0030](../adr/0030-sealed-inbox.md)) | Capture while locked; a thief gets write-only access |  |
 | WB-03 | ✓ Share-to-app (Android share sheet) + launcher shortcut; [ADR 0024](../adr/0024-shared-text-in-memory.md) | Collect quotes and links from any app into the inbox |  |
-| WB-04 | Darlings jar: cuts > 40 words kept in device-owned monthly logs, 90-day prune. Design proposed, not built: [ADR 0037](../adr/0037-darlings-jar.md) keeps them on the device instead | Cut boldly | M |
+| WB-04 | ✓ Darlings jar: a cut of more than 40 words is kept on the device where it was made for 90 days on which the app was opened, in the tab Cuts of the trash: read, put back, copy, keep as a note; [ADR 0037](../adr/0037-darlings-jar.md) | Cut boldly |  |
 | WB-06 | ✓ Corkboard of synopsis cards (`/board`); split a scene at the cursor, merge it with the next; [ADR 0033](../adr/0033-split-and-merge-scenes.md) | Structural revision |  |
 | WB-07 | ✓ Peek sheet on `[[links]]` (a tap on a phone opens the card as a bottom sheet); list views by kind (`/wiki/table`: sortable, hideable, reorderable columns kept per device and kind; compact list on phones; cells edit in place); filter chips with counts | Facts without leaving the scene |  |
 | WB-08 | ✓ Ask the keyboard not to learn (IME no-personalized-learning, via wry) | Gboard never learns the manuscript |  |
@@ -70,3 +70,4 @@
 | WB-73 | ✓ Undo for a removed pin: a new pin from the same draft | A slip is easy to repair | S |
 | WB-74 | ✓ A picture imported but not yet set on its map when the vault locks is cleared after the next unlock, with sync once a round succeeded ([attachments](../architecture/attachments.md)); leftovers from before this change stay, as nothing tells them from a picture another device is about to use | No wasted space | S |
 | WB-75 | ✓ Sealed captures that cannot be opened no longer count towards the 500 limit, and the lock screen counts them right after a restart; Inbox › Remove… deletes the damaged ones once the writer agrees ([ADR 0030](../adr/0030-sealed-inbox.md)) | The counts are always true, and a damaged file can be let go | S |
+| WB-76 | ✓ Trash screen (`/trash`, from the Desk menu, the binder, the wiki and the Inbox): trashed pages newest first with where they were; read a page and its snapshots without restoring it; Restore with Undo; Delete for good, one or all, only what the question showed ([ADR 0036](../adr/0036-trash-screen.md)) | A page in the trash is within reach | M |

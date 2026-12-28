@@ -82,6 +82,10 @@ mod second;
 mod session;
 mod sleep;
 mod sync;
+mod trash;
+mod trash_race;
+mod trash_stops;
+mod trash_sync;
 
 use std::fs;
 use std::path::{Path, PathBuf};

@@ -6,6 +6,7 @@
 
 mod attachment;
 mod calendar;
+mod cut;
 mod device;
 mod export;
 mod ids;
@@ -37,6 +38,8 @@ pub use calendar::{
     CalendarDate, MAX_DAY, MAX_MONTH_DAYS, MAX_MONTHS, MAX_WEEKDAYS, Month, StoryCalendar,
     from_plain_day, plain_day,
 };
+pub use cut::notice::{CUT_WORDS, Gone, passages_gone};
+pub use cut::{CUT_DAYS, Cut, CutDays};
 pub use device::lock::{
     FOR_PASSPHRASE, LockAck, LockDue, LockOrder, LockRequest, MAX_EPOCH_JUMP, ack_order, answered,
     lock_due, next_lock_epoch, request_order,
@@ -50,7 +53,7 @@ pub use export::{
     select_pins,
 };
 pub use ids::{
-    DeviceId, DeviceTag, ID_TEXT_LEN, Id, IdError, ImageId, MarkId, MarkTag, PageId, PageTag,
+    CutId, CutTag, DeviceId, DeviceTag, ID_TEXT_LEN, Id, IdError, ImageId, MarkId, MarkTag, PageId, PageTag,
     PinId, PinTag, RelationId, RelationTag, SnapshotId, SnapshotTag, VaultId, VaultTag,
 };
 pub use import::{

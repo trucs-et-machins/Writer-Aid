@@ -107,7 +107,7 @@ fn a_purge_elsewhere_wins_over_a_damaged_or_missing_file_here() {
         }
         let id = demo_page_id(PAGE);
         phone.ask(&TrashPage { id }).unwrap();
-        phone.ask(&PurgePage { id }).unwrap();
+        phone.ask(&PurgePage { id, seen: None }).unwrap();
         sync(&phone, &cloud);
         if gone {
             std::fs::remove_file(laptop.vault_dir().join(page_file())).unwrap();
@@ -136,7 +136,7 @@ fn a_purge_here_never_comes_undone() {
         }
         let id = demo_page_id(PAGE);
         laptop.ask(&TrashPage { id }).unwrap();
-        laptop.ask(&PurgePage { id }).unwrap();
+        laptop.ask(&PurgePage { id, seen: None }).unwrap();
         if gone {
             std::fs::remove_file(laptop.vault_dir().join(page_file())).unwrap();
         } else {

@@ -31,7 +31,7 @@ fn a_lost_generation_brings_its_own_pages_and_purges_as_themselves() {
     let made = map(&laptop, "Made in the losing generation");
     let id = demo_page_id(PAGE);
     laptop.ask(&TrashPage { id }).unwrap();
-    laptop.ask(&PurgePage { id }).unwrap();
+    laptop.ask(&PurgePage { id, seen: None }).unwrap();
     sync(&laptop, &cloud);
     cloud.store_raw(FIRST, &kept);
     sync(&laptop, &cloud);

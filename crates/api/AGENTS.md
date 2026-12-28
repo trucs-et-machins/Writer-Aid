@@ -25,6 +25,7 @@ sequenceDiagram
 | `table.rs` | `wiki.table`: one kind's pages (trash included) with their editable meta and how many manuscript pages name each | workspace |
 | `pages.rs` | `binder.tree`, `wiki.list`, `page.get/refresh/create/save_text/save_details`; saves carry `base`, the exact value the writer saw; `page.refresh` is not activity | workspace |
 | `organize.rs` | `page.move/trash/restore/purge`, `pages.titles`, `page.peek` (a link card: title, kind, trashed, synopsis or first lines; `NotFound` when gone) | workspace |
+| `trash.rs` | `trash.list` (one entry per group trashed together, newest first), `trash.read` (a trashed page or a snapshot as plain text), `trash.restore` → `Restored`, `trash.undo_restore`; deleting is `page.purge` with the entry's `seen`: `Conflict`, nothing deleted, if it would take anything else ([ADR 0036](../../docs/adr/0036-trash-screen.md)) | workspace |
 | `find.rs` | `search.titles`, `search.text`, `loose_ends.list` | workspace |
 | `mentions.rs` | `page.appearances` (manuscript pages naming a page, binder order, at most `SPOTS` spots each, counts complete), `mentions.link` (plain mentions → links through `page.save_text`; `at: None` = all; `NotFound` when that spot moved), `names.harvest` (at most `LIMIT`) | workspace |
 | `inbox.rs` | `inbox.capture/list/file` | workspace |

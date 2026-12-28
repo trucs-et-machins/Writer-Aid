@@ -184,7 +184,12 @@ fn a_forged_capture_with_a_purged_page_id_changes_nothing() {
         })
         .unwrap();
     device.ask(&TrashPage { id: page }).unwrap();
-    device.ask(&PurgePage { id: page }).unwrap();
+    device
+        .ask(&PurgePage {
+            id: page,
+            seen: None,
+        })
+        .unwrap();
     device.ask(&LockVault).unwrap();
     forge(&device, &page, "forged after purge");
     unlock(&device);

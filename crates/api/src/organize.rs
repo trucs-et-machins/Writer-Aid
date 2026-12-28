@@ -50,6 +50,11 @@ impl Call for RestorePage {
 pub struct PurgePage {
     /// The page; must already be in the trash.
     pub id: PageId,
+    /// [`crate::TrashEntry::seen`] as the writer agreed to it. If a deletion would take
+    /// anything else by now, nothing is deleted: `Conflict`. The app always sends it.
+    /// The only template of a kind still in use is refused too: `Invalid`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seen: Option<String>,
 }
 
 impl Call for PurgePage {

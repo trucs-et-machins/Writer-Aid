@@ -1,7 +1,7 @@
 # ADR 0037: The darlings jar
 
-- **Status:** proposed (2026-12-28), backlog item WB-04. Nothing is built. The writer decides section 2
-  (where), section 4 (the 90 days) and when to build.
+- **Status:** accepted (2026-12-28), backlog item WB-04. Being built in the two steps of section 6.
+  The writer chose: this device only, 90 days, build now.
 - **Context:** Cutting is easier when nothing is lost. When a long passage leaves a page, the app keeps
   it for a while, without asking. The backlog proposed synced monthly logs, one per device.
 - **Decision:**

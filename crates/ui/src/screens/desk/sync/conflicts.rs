@@ -123,11 +123,18 @@ pub fn ConflictList(
             <p class="wa-syncpanel__note">"None. When two devices change the same page, the other version waits here as a copy."</p>
         }),
         Some(list) => EitherOf3::C(view! {
-            <p class="wa-syncpanel__note">"Open each copy next to its original, keep what you need, then delete the copy."</p>
+            <p class="wa-syncpanel__note">"Open each copy next to its original, keep what you need, then delete the copy. Deleted copies wait in the "<a href="/trash" on:click=move |_| close(on_open)>"trash"</a>"."</p>
             <div class="wa-syncpanel__copies">
                 {list.into_iter().map(|copy| row(app, copy, on_open)).collect_view()}
             </div>
         }),
+    }
+}
+
+/// Closes the panel the list is in, if any.
+fn close(panel: Option<RwSignal<bool>>) {
+    if let Some(open) = panel {
+        open.set(false);
     }
 }
 
@@ -147,17 +154,12 @@ fn row(app: AppState, copy: ConflictCopy, on_open: Option<RwSignal<bool>>) -> im
             }
         });
     };
-    let close = move |_| {
-        if let Some(open) = on_open {
-            open.set(false);
-        }
-    };
     view! {
         <div class="wa-syncpanel__copy">
             <span class="wa-syncpanel__copy-mark">{page_mark(None, &copy.kind)}</span>
             <span class="wa-syncpanel__copy-title">{copy.title}</span>
             <div class="wa-syncpanel__copy-actions">
-                <a class="wa-btn wa-btn--text" href=page_href(id) on:click=close>"Open"</a>
+                <a class="wa-btn wa-btn--text" href=page_href(id) on:click=move |_| close(on_open)>"Open"</a>
                 <button type="button" class="wa-btn wa-btn--text wa-syncpanel__delete" on:click=delete>
                     "Delete copy"
                 </button>

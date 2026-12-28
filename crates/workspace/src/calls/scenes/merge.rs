@@ -123,7 +123,7 @@ fn join(first: &str, second: Relinked) -> Joined {
 }
 
 /// Keeps the page as it was, and the other one too, both in the history of the page that
-/// stays: the app shows no trash. The page's own version counts as the newer one.
+/// stays, where the writer looks first. The page's own version counts as the newer one.
 fn snapshots(cx: &mut Ctx<'_>, kept: &Page, gone: &Page) -> Result<(), ApiError> {
     let title = match gone.meta.title.trim() {
         "" => "Untitled",

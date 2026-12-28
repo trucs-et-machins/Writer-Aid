@@ -26,7 +26,7 @@ fn pair(cloud: &Cloud, restarted: bool) -> (Device, Device) {
 fn purge(device: &Device) {
     let id = demo_page_id(PAGE);
     device.ask(&TrashPage { id }).unwrap();
-    device.ask(&PurgePage { id }).unwrap();
+    device.ask(&PurgePage { id, seen: None }).unwrap();
 }
 
 fn is_live(device: &Device) -> bool {
