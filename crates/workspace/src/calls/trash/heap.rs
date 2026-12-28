@@ -1,5 +1,6 @@
 //! The trashed pages, grouped: which were trashed together, and what a deletion takes.
 
+use core::cmp::Reverse;
 use core::hash::{Hash as _, Hasher as _};
 use std::collections::{BTreeMap, BTreeSet};
 use std::hash::DefaultHasher;
@@ -42,46 +43,56 @@ impl<'a> Heap<'a> {
         }
     }
 
-    /// The top page of each group trashed together.
+    /// The top page of each group trashed together: every trashed page is reached from one of
+    /// them through pages trashed at the same time. A cycle left by sync is cut at one of its
+    /// own pages.
     pub(super) fn groups(&self) -> Vec<PageId> {
-        self.tops(|page, above| page.meta.trashed == above.meta.trashed)
-    }
-
-    /// The pages whose deletion, together, empties the trash.
-    pub(super) fn outermost(&self) -> BTreeSet<PageId> {
-        self.tops(|_, _| true).into_iter().collect()
-    }
-
-    /// Trashed pages from which every other one is reached through trashed pages that
-    /// `belong` to the page above. A cycle left by sync is cut at one of its own pages.
-    fn tops(&self, belong: impl Fn(&Page, &Page) -> bool) -> Vec<PageId> {
         let trashed = || {
             self.state
                 .pages
                 .values()
                 .filter(|page| page.meta.trashed.is_some() && !is_hidden_kind(&page.meta.kind))
         };
-        let joined = |page: &Page| {
-            let above = page.meta.parent.and_then(|id| self.state.pages.get(&id));
-            above.is_some_and(|above| above.meta.trashed.is_some() && belong(page, above))
+        let above = |page: &Page| {
+            let parent = page.meta.parent.and_then(|id| self.state.pages.get(&id));
+            parent.filter(|parent| parent.meta.trashed == page.meta.trashed)
         };
         let mut seen = BTreeSet::new();
         let mut tops = Vec::new();
-        for page in trashed().filter(|page| !joined(page)).chain(trashed()) {
+        for page in trashed()
+            .filter(|page| above(page).is_none())
+            .chain(trashed())
+        {
             if seen.contains(&page.id) {
                 continue;
             }
             let (mut top, mut climbed) = (page, BTreeSet::new());
-            while joined(top) && climbed.insert(top.id) {
-                let above = top.meta.parent.and_then(|id| self.state.pages.get(&id));
-                top = above.unwrap_or(top);
+            while let Some(parent) = above(top).filter(|_| climbed.insert(top.id)) {
+                top = parent;
             }
             tops.push(top.id);
-            seen.extend(tree::below(&self.children, top.id, |kid| {
-                kid.meta.trashed.is_some() && joined(kid)
-            }));
+            seen.extend(self.together(top));
         }
         tops
+    }
+
+    /// The entries whose deletion, together, empties the trash, each page deleted once. The
+    /// one that takes most goes first: it is above the others, or on the cycle they hang from.
+    pub(super) fn outermost(&self) -> BTreeSet<PageId> {
+        let mut entries: Vec<(PageId, Vec<PageId>)> = self
+            .groups()
+            .into_iter()
+            .map(|id| (id, self.purged(id)))
+            .collect();
+        entries.sort_by_key(|(id, purged)| (Reverse(purged.len()), *id));
+        let (mut covered, mut chosen) = (BTreeSet::new(), BTreeSet::new());
+        for (id, purged) in entries {
+            if !covered.contains(&id) {
+                chosen.insert(id);
+                covered.extend(purged);
+            }
+        }
+        chosen
     }
 
     /// What a restore of `page` brings back, itself first.
