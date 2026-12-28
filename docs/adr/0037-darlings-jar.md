@@ -117,7 +117,7 @@ golden fixture. An unreadable file is kept and counted.
 ## 4. The 90 days
 
 - **Who prunes:** each device, its own jar only, after an unlock and once a day while open.
-- **Which clock:** the jar counts days itself. `local/cuts/days.json` (sealed) lists the dates (UTC) it
+- **Which clock:** the jar counts days itself. `local/cuts/days.sealed` lists the dates (UTC) it
   has seen; a new one adds one day, however far the date jumped. A phone that wakes up in 2031 loses one
   day, not the jar, and a date seen before adds none. If the file is lost or damaged, it starts from the
   newest cut's day.
@@ -136,10 +136,10 @@ golden fixture. An unreadable file is kept and counted.
 
 ## 6. Build plan and tests
 
-| # | Pull request | Size |
+| # | Step, both in one pull request | Size |
 |---|---|---|
-| 1 | Notice, keep, count days, prune, move at a re-key. Switched off in code | M |
-| 2 | The tab, put back (one new editor call: insert at an offset), setting, empty. Switched on | M |
+| 1 | Notice, keep, count days, prune, move at a re-key | M |
+| 2 | The tab, put back (one new editor call: insert at an offset), setting, empty | M |
 
 - **Notice:** each row of section 1; accents; 40 and 41 words; a repeated phrase; a failed save.
   Property: a passage over 40 words removed in one save is in a live page or in the jar.

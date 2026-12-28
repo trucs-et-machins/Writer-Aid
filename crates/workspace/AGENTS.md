@@ -64,6 +64,7 @@ flowchart TD
 | `calls/continuity.rs` + `continuity/` | `continuity.list`: `links`, `dates` (undated, out of order), `lives` (after death, before birth), `relations`, `setups` (open in the last fifth, orphan payoffs) |
 | `calls/scenes.rs` + `scenes/` | `scene.split`, `scene.merge`, `scene.undo` ([ADR 0033](../../docs/adr/0033-split-and-merge-scenes.md)): `journal` (writes, noted in order), `back` (undo, and after a failed write), `carry` (marks follow their passage), `relink` (links), `details` |
 | `calls/trash.rs` + `trash/` | `trash.*` ([ADR 0036](../../docs/adr/0036-trash-screen.md)): `heap` (groups, what a deletion takes, `seen`), `read` (plain text) |
+| `cuts.rs`, `cuts/watch.rs`, `calls/cuts.rs` | The darlings jar ([ADR 0037](../../docs/adr/0037-darlings-jar.md)): `Workspace::cuts()` (`open`, `set_keep`, `tick`); `before_save` keeps what `page.save_text` takes out, before the page is written; `after_save` drops a cut once a stored live page holds all of it; the `cut.*` calls |
 | `calls/ledger.rs` | `ledger.list`; `check` (a setup's label, a payoff's live setup); `Places` (binder order, chapter numbers) ([ADR 0025](../../docs/adr/0025-setup-payoff-ledger.md)) |
 | `relations.rs`, `calls/relations.rs` | `Relations` for the app around sync; the `relation.*` calls |
 | `pins.rs`, `pins/` | `Pins` for the app around sync; `held.rs` keeps live pins with a forward (by map) and a reverse (by page) index; `rules.rs` save, remove and `shown`; `cascade.rs` the purge of pins |
@@ -123,8 +124,7 @@ flowchart TD
 - Graph (`graph.get`, read-only, in memory): dots are live pages but templates, captures, the
   calendar, hidden kinds and conflict copies; a line joins two dots that link (by id, title or
   alias, or a link field) or share a relationship, both ways as one. Hops count on every line;
-  hidden kinds drop after (never the centre); an unknown centre gives the whole vault. At most
-  `MAX_DOTS` (200): nearest, then most linked, then title order. Layout: sunflower start with a
+  hidden kinds drop after (never the centre); an unknown centre gives the whole vault. At most `MAX_DOTS` (200): nearest, then most linked, then title order. Layout: sunflower start with a
   seeded jitter, 160 rounds, pushes only between dots in touching grid bins (no float casts:
   bins come from sorted positions), the centre pinned at the origin; same input, same picture.
 - An empty `bridge.set` hides older notes from other devices.
