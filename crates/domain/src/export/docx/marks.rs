@@ -6,7 +6,7 @@ use crate::sizes::size_tags;
 
 /// What changes at an edge.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Switch {
+pub(crate) enum Switch {
     /// Italics on or off.
     Italic,
     /// Bold on or off.
@@ -24,17 +24,17 @@ pub(super) enum Switch {
 /// A place in a line where the look changes; the bytes `start..end` are markers, not text
 /// (empty for a highlight, which keeps the `TK`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Edge {
+pub(crate) struct Edge {
     /// Byte offset where the markers start.
-    pub(super) start: usize,
+    pub(crate) start: usize,
     /// Byte offset just past them.
-    pub(super) end: usize,
+    pub(crate) end: usize,
     /// What changes.
-    pub(super) switch: Switch,
+    pub(crate) switch: Switch,
 }
 
 /// Every edge of `line`, in order; unpaired markers are plain text.
-pub(super) fn edges(line: &str) -> Vec<Edge> {
+pub(crate) fn edges(line: &str) -> Vec<Edge> {
     let mut found: Vec<Edge> = paired(&delimiters(line))
         .into_iter()
         .map(|delim| Edge {

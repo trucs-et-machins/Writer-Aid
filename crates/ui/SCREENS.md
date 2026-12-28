@@ -15,6 +15,7 @@ page shows how the pieces fit.
 | `/marks` | `screens/marks.rs` | Revision queue (reading kinds): filters by kind, chapter, open/done; a row opens `/page/:id?at=` |
 | `/ledger` | `screens/ledger.rs` | Setups and payoffs: open, paid off ("Ch. 2 → Ch. 5"), payoffs without a setup; words in `text`; each end opens `/page/:id?at=`; from the Desk menu and the queue's bar |
 | `/page/:id/interview` | `screens/interview.rs` | Interview mode: the sheet one question per screen (`flow`: questions and Back/Skip/Next; `prompts`: EN/FR wording; `answer`; `finish`); from the page menu on sheet pages; `?step=N\|done` |
+| `/page/:id/compare/:snapshot[?with=<snapshot>]` | `screens/compare.rs` | What changed since a snapshot ([ADR 0040](../../docs/adr/0040-comparing-a-snapshot.md)): `pick` (the two menus, the address), `plan` (pure: folds, stops, the next jump), `words` (sentences), `text` (drawn in parts) + `passage` (`<del>`, `<ins>`), `jump`, `actions` (bring back, undo; held while the screen is open); from the rows of Details › Snapshots, which stay the place to restore. Demo: `/page/demo:s_arrival/compare/demo:0?revised` |
 | `/wiki/table?kind=` | `screens/wiki/table.rs` | One kind from `wiki.table` as a table (`grid`; phones: `compact`, the first two shown columns under each title); kind and filter chips with counts (`bar`, pure `filter`); sort, hide, reorder (`columns`, pure `prefs`; `Settings.tables` per kind, keys only); "Edit cells" saves via `page.save_details` (`cell`); `&edit` |
 | `/wiki/names` | `screens/wiki/names.rs` | Name harvester (`names.harvest`): rows (`row`) with examples, Create page (kind chips), Ignore |
 
@@ -140,8 +141,7 @@ page shows how the pieces fit.
   creating, disconnecting or linking again there.
 - Settings offers "Connect Dropbox again" from an error until a sync works, and while a
   sign-in waits; `/sync` shows the reason and links there.
-- `platform/focus.rs`: a new step focuses its title or first field, a refused form its first
-  invalid field. Errors, and the typed field with its button, scroll into view.
+- `platform/focus.rs`: a new step focuses its title or first field, a refused form its first invalid field. Errors, and the typed field with its button, scroll into view.
 - `backend::preview()` is the demo's `?join=` state, always `None` in the app.
 
 ## Safe areas

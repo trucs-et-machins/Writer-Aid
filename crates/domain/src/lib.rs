@@ -6,6 +6,7 @@
 
 mod attachment;
 mod calendar;
+mod compare;
 mod cut;
 mod device;
 mod export;
@@ -37,6 +38,10 @@ pub use attachment::{
 pub use calendar::{
     CalendarDate, MAX_DAY, MAX_MONTH_DAYS, MAX_MONTHS, MAX_WEEKDAYS, Month, StoryCalendar,
     from_plain_day, plain_day,
+};
+pub use compare::{
+    Change, Comparison, Passage, PassageKind, Run, Side, Span, Style, bring_back, can_bring_back,
+    compare,
 };
 pub use cut::notice::{CUT_WORDS, Gone, cut_words, passages_gone};
 pub use cut::{CUT_DAYS, Cut, CutDays, CutId, CutTag};

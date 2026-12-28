@@ -3152,3 +3152,29 @@ name = "cuts-forget-dark-desktop"
 route = "/settings?cuts&forget"
 theme = "dark"
 viewport = "desktop"
+
+# `/page/demo:s_arrival/compare/demo:0?revised` compares the newest snapshot with the page as it
+# is now; `demo:1` the older one. `?revised` gives that scene its earlier drafts.
+[[shot]]
+name = "compare-light-desktop"
+route = "/page/demo:s_arrival/compare/demo:0?revised"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "compare-light-phone"
+route = "/page/demo:s_arrival/compare/demo:0?revised"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "compare-dark-desktop"
+route = "/page/demo:s_arrival/compare/demo:0?revised"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "compare-dark-phone"
+route = "/page/demo:s_arrival/compare/demo:0?revised"
+theme = "dark"
+viewport = "phone"

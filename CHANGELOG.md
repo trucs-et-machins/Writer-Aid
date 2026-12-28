@@ -8,6 +8,7 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 
 ### Added
 
+- **See what changed.** In a page's Details, press a snapshot to read what changed since: whole paragraphs, with the words that went struck through and the new ones underlined. A paragraph that moved is said to have moved, and long unchanged stretches fold. Go from change to change, compare two snapshots, or bring a single paragraph back into the page, with Undo.
 - **Darlings jar.** Cut boldly: a passage of more than 40 words that you delete, cut or paste over is kept on this device for 90 days on which you open the app. Trash → Cuts shows them: read, put back where it was, copy, keep as a note, or delete. Undo, or pasting the text somewhere else, takes it out again. Cuts never sync and are not in the backup, so a cut made on the phone is only on the phone. Settings → Writing turns it off.
 - **Corkboard.** The binder's new Corkboard button shows your scenes as cards under their chapters (on a wide window it replaces the outline). Type a title or synopsis on a card, add scenes without leaving the board, and move cards by dragging, with Alt and the arrow keys, or from their menu. On a touch screen, drag a card by its handle.
 - **Split and merge scenes.** In a page's menu: "Split at the cursor" (Ctrl+Shift+Enter) makes a new scene of the text after it, and "Merge with the next" joins two scenes. Marks, setups, payoffs, pins, relationships and links follow the text. Undo is offered, and the text before is kept in the scene's snapshots.
