@@ -40,18 +40,15 @@ page purged elsewhere saves into a new page (`pages/rescue.rs`): noticed there t
 trash); split, merge and restore (they take snapshots); text that came and went between two saves; two
 short Backspace runs with typing or a lock between; cuts on a device with an older app.
 
-**Measured** with a throwaway prototype (release build, this container; not kept): it gave the results
-above for selection, move, paste, replace and Backspace. In 5,000 words a typing save costs 0.02 ms, one
-with a cut 2 ms at most; searching 150,000 words, only then, 0.5 ms. A phone is slower: measure there in
-step 1.
+**Measured** with a throwaway prototype (this container; not kept), which gave the results above: in 5,000
+words a typing save costs 0.02 ms, one with a cut 2 ms at most, and searching 150,000 words, only then,
+0.5 ms. A phone is slower: measure there in step 1.
 
-**Rejected: a listener in the editor.** It sees every step, so it needs its own rules for undo, moves
-and Backspace, a timer, and a message that can be lost.
+**Rejected: a listener in the editor.** It needs its own rules for undo, moves and Backspace, and a timer.
 
-**A lock right after a cut:** cut and page are written in one call. If that call never comes, the page
-on disk still holds the passage. Text the lock left in the save queue is saved after the next unlock,
-with its `base`, and noticed then. If the jar cannot be written, the page is saved anyway and the app
-says so once.
+**A lock right after a cut:** both are written in one call. If that call never comes, the page on disk
+still holds the passage. Text left in the save queue is saved after the next unlock, and noticed then. If
+the jar cannot be written, the page is saved anyway and the app says so once.
 
 ## 2. Where cuts are kept
 
@@ -87,8 +84,7 @@ golden fixture. An unreadable file is kept and counted.
   0026](0026-second-rekey.md)), the winner cannot open them: they move to the older slot both share
   wherever `stash_open` runs (unlock, lock, before a refused round), and the device does not follow
   while one waits, as `refuse_stranded` does for captures.
-- **Older app on this device:** ignores the folder. If it removes a re-key's old folder, cuts still
-  waiting there are lost.
+- **Older app on this device:** ignores the folder; if it removes a re-key's old folder, cuts there are lost.
 - **Forget this device, uninstall, a lost device:** the jar goes; the forget dialog says how many.
 
 ## 3. The screen
@@ -110,15 +106,13 @@ golden fixture. An unreadable file is kept and counted.
 ```
 
 - **The scene's name** is its title now, and its chapter. In the trash: "The Ferry (in the trash)".
-  Purged: the title it had. The page menu has "Cuts from this page".
+  Purged: the title it had. Search and backup leave cuts out.
 - **Put back** only inserts, never replaces. It opens the scene and looks for the characters that stood
   on both sides, or on one, if they occur once. The passage goes in there, selected; Undo works.
 - **If that place is gone or doubtful:** the scene opens and a bar says "This part has changed. [Put at
   the end] [Copy]". A page in the trash or purged offers Copy and Keep as a note.
-- **⋮** has "Delete now". Search and the plain-text backup leave cuts out.
-- **Beside the trash (WB-76, ADR 0036):** yes, two tabs of one screen, as both answer "where did it
-  go?". They stay separate inside: pages sync and wait for the writer, cuts do neither. Each tab says
-  its rule. If one is ready first, it ships without the tabs.
+- **Beside the trash (WB-76, ADR 0036):** yes, two tabs of one screen, as both answer "where did it go?".
+  Inside they stay separate: pages sync and wait for the writer, cuts do neither. Each ships alone too.
 
 ## 4. The 90 days
 
@@ -127,18 +121,16 @@ golden fixture. An unreadable file is kept and counted.
   has seen; a new one adds one day, however far the date jumped. A phone that wakes up in 2031 loses one
   day, not the jar, and a date seen before adds none. If the file is lost or damaged, it starts from the
   newest cut's day.
-- So it means 90 days **on which the app was opened**: after a long break everything is still there.
-- **Last week:** "5 days left"; no message interrupts. **For good:** "Keep as a note" makes an ordinary
-  page, so the cut leaves the jar (section 1).
+- So it means 90 days **on which the app was opened**. The last week shows "5 days left".
+- **For good:** "Keep as a note" makes an ordinary page, so the cut leaves the jar (section 1).
 
 ## 5. Privacy
 
 - Settings › Writing: **Keep long cuts**, per device, on by default. Turning it off keeps nothing new,
   and asks whether to empty the jar too. The first cut ever shows one message with a link.
-- **Empty cuts…** asks once, then deletes the files, in every re-key folder.
-- Cuts are encrypted, open only with the vault, and stay out of logs. Deleting a file does not wipe the
-  disk: its encrypted bytes can remain. The passage can also still be in a snapshot, or in Dropbox's
-  earlier versions of the page: emptying the jar does not reach those.
+- **Empty cuts…** asks once, then deletes the files, in every re-key folder. ⋮ has "Delete now" for one.
+- Cuts are encrypted and stay out of logs. Deleting a file does not wipe the disk: encrypted bytes can
+  remain. The passage can also still be in a snapshot or in Dropbox's earlier versions of the page.
 - **Purging a page keeps its cuts** until they expire: delete them in the tab. Number, sizes and times
   of the files are visible on the device, as for captures.
 
@@ -151,10 +143,8 @@ golden fixture. An unreadable file is kept and counted.
 
 - **Notice:** each row of section 1; accents; 40 and 41 words; a repeated phrase; a failed save.
   Property: a passage over 40 words removed in one save is in a live page or in the jar.
-- **Keep:** a stop between the cut and the page; a full disk; a lock during a cut; no plaintext in any
-  file (canary words); after each test the vault folder holds only the files it holds today.
-- **Days:** forward by years, back, flipping; a lost counter; the 90th and 91st day.
+- **Days:** forward by years, back, flipping; a lost counter; day 90 and 91. **Keep:** a stop
+  between cut and page; a full disk; a lock; no plaintext in any file; no new file in the vault folder.
 - **Re-key:** own, followed, lost, then the old folder removed; a stop at each step; an unreadable cut.
-  All old golden fixtures pass unchanged.
 - **Put back:** same place, moved, twice, gone, trashed, purged; text not saved yet is not lost.
 - **By hand, on the test day:** a phone: cut, lock at once, unlock, put back; save time.
