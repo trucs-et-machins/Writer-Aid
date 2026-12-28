@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 use wa_domain::{
-    Behavior, FieldKey, FieldValue, KindKey, Page, PageId, PageMeta, Status, StoryDate,
-    TemplateSpec, Timestamp,
+    Behavior, FieldChanges, FieldKey, FieldValue, KindKey, Page, PageId, PageMeta, Status,
+    StoryDate, TemplateSpec, Timestamp,
 };
 
 use crate::{Call, CutNews};
@@ -198,6 +198,9 @@ pub struct EditableMeta {
     pub aliases: Vec<String>,
     /// Sheet values.
     pub fields: BTreeMap<FieldKey, FieldValue>,
+    /// What sheet values become at a story date.
+    #[serde(default)]
+    pub field_changes: FieldChanges,
     /// When it happens in the story.
     #[serde(default)]
     pub story_date: Option<StoryDate>,
@@ -213,6 +216,7 @@ impl EditableMeta {
             tags: meta.tags.clone(),
             aliases: meta.aliases.clone(),
             fields: meta.fields.clone(),
+            field_changes: meta.field_changes.clone(),
             story_date: meta.story_date.clone(),
         }
     }

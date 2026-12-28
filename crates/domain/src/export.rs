@@ -33,7 +33,9 @@ mod yaml;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub use self::compile::compile_manuscript;
-pub(crate) use self::data::{CALENDAR, KEY as DATA_KEY, MAP, PageData, STORY_DATE, SnapshotData};
+pub(crate) use self::data::{
+    CALENDAR, FIELD_CHANGES, KEY as DATA_KEY, MAP, PageData, STORY_DATE, SnapshotData,
+};
 pub use self::docx::{ManuscriptFont, ManuscriptStyle, manuscript_docx, manuscript_file_name};
 pub(crate) use self::front::clean as link_text;
 pub use self::manifest::{EXPORT_FORMAT, ExportManifest, ExportScope, MANIFEST_FILE};

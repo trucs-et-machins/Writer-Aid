@@ -1,6 +1,7 @@
 # ADR 0038: Facts that change at a story date
 
-- **Status:** proposed (2026-12-28), backlog item WB-77. Nothing is built.
+- **Status:** accepted (2026-12-28), backlog item WB-77. The owner chose: a fact keeps its date when its
+  scene moves, the first value on top of the plain sheet, and dates on relationships from the start.
 - **Context:** "Blue eyes until the accident", "lives in Port Vale from year 312". A sheet holds one
   value per field, so it is wrong for part of the story. Story dates exist
   ([ADR 0017](0017-story-dates-and-calendar.md)); a sheet that never changes must stay as simple as now.
@@ -31,7 +32,7 @@ One optional key in `PageMeta`, beside `fields`, written only when it is not emp
 | Two saves in one app | **A field's start value and its changes are merged as one value.** If both sides changed either part, a copy is kept first. The form and its Undo act on the sheet as it is at Save; if the fact changed since the form opened, it asks again |
 | Older app (checked with the code of 0.6.1) | It shows the start value, and keeps the key through text edits, details edits and its conflict copies |
 | Passphrase change; trash or purge of the sheet | Nothing new: the page carries its facts |
-| A page that a change links to is trashed, purged or not here yet | **A change is never left out.** It reads "(in the trash)" or "(missing page)"; hiding it would let the value before it run on |
+| A page that a change links to is trashed, purged or not here yet | **A change is never left out.** It reads "(missing page)", or where it is known "(in the trash)"; hiding it would let the value before it run on |
 | Snapshots | They copy `meta`, so they have the changes. Restore must put back `fields` **and** `field_changes` |
 | Links in changes, and `scene` | Count as links of the page: backlinks (with the date), graph, new ids on import. Merging scenes moves `scene` along if the kept scene covers the change's day, else drops it; the date stays |
 | Plain-text backup | In the `writer-aid` line, plus a readable `field-changes` list. A backup with changes, also only in a snapshot, is **format 3**, so older apps refuse it: 0.6.1 leaves the links on the old ids (checked). An import keeps a link to a page it did not bring, as "(missing page)", and drops such a `scene` |
@@ -106,13 +107,17 @@ A fact that never changes looks as it does today. Its menu (⋮) has one new lin
   "blue → grey". In a table such a cell opens the history instead of being typed in. Filters match any of
   the values; sorting uses the start. Changes of a field the sheet no longer has show in the trash by key.
 
+**Relationships** ([ADR 0018](0018-relationship-records.md)) get "From" and "Until" days in their dialog, each
+optional. They use the `start` and `end` stored since 0.4, so nothing stored changes; both days are included.
+True then and the sheet as of a scene list a dated relationship if it holds on a day of the scene, with
+the date if it begins or ends on such a day. Backups still hold no relationships.
+
 ## 4. Continuity lint
 
 First version, one check: a change whose scene no longer covers its day.
 
 **Left out at first:** searching the prose for "blue eyes" after the accident (too many false alarms);
-changes after a death; comparing Home with a place's People; dates on relationships (their reserved days
-need a form of their own); changes as marks on the timeline; facts tied to undated scenes or chapters.
+changes after a death; comparing Home with a place's People; changes as marks on the timeline; facts tied to undated scenes or chapters.
 
 ## 5. Build plan
 
@@ -121,7 +126,8 @@ need a form of their own); changes as marks on the timeline; facts tied to undat
 | 1 | Stored key, the rule, saving, restore, links, import and export; new fixtures. No screen | L | Rule against every possible hour (property test); round trip with unknown keys; every old fixture; new vault and backup fixtures; two devices; each half of a field changed by another save: a copy; re-key; restore; export → import gives the same facts; linked page trashed, purged, missing; merging a scene that a change names |
 | 2 | Sheet: add, edit, remove with Undo, history with "that scene is now…"; interview; "blue → grey" everywhere without a scene | L | Each form action as a pure function; a sync while the form is open; a sheet without changes gives the same page as before; no view of a changing field shows the start value alone |
 | 3 | From a scene: True then, and the sheet as of a scene | M | Undated scene, scene over days, scene of the change itself, trashed sheet, conflict copy, name without link |
-| 4 | The lint check | S | Moved, undated, trashed and merged scene |
+| 4 | Relationship days: the dialog, True then, the sheet as of a scene | M | Days kept by every other edit; an end before the start refused; first and last day included |
+| 5 | The lint check | S | Moved, undated, trashed and merged scene |
 
 PR 1 alone is safe on `main`: nothing can make a change yet. No release between PR 1 and PR 3.
 

@@ -160,7 +160,7 @@ fn the_lens_shows_neighbours_and_ages_of_linked_characters() {
     let plain = ok(&mut ws, "timeline.lens", json!({"id": undated}));
     assert_eq!(
         plain,
-        json!({"when": null, "previous": null, "next": null, "ages": []})
+        json!({"when": null, "previous": null, "next": null, "ages": [], "then": [], "wants_date": false})
     );
 }
 

@@ -131,7 +131,11 @@ fn outgoing(page: &Page) -> Outgoing {
             },
         }
     }
-    for value in page.meta.fields.values() {
+    let changes = page.meta.field_changes.values().flatten();
+    out.ids
+        .extend(changes.clone().filter_map(|change| change.scene));
+    let later = changes.filter_map(|change| change.value.as_ref());
+    for value in page.meta.fields.values().chain(later) {
         match value {
             FieldValue::Link(id) => {
                 out.ids.insert(*id);

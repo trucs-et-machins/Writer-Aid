@@ -9,6 +9,7 @@ mod calendar;
 mod cut;
 mod device;
 mod export;
+mod fact;
 mod ids;
 mod import;
 mod kind;
@@ -52,6 +53,7 @@ pub use export::{
     export_backup_with, export_markdown, manuscript_docx, manuscript_file_name, rebind_pins,
     select_pins,
 };
+pub use fact::{FactAt, FieldChange, FieldChanges, add_change, fact_at, in_order};
 pub use ids::{
     DeviceId, DeviceTag, ID_TEXT_LEN, Id, IdError, ImageId, MarkId, MarkTag, PageId, PageTag,
     PinId, PinTag, RelationId, RelationTag, SnapshotId, SnapshotTag, VaultId, VaultTag,

@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::calendar::StoryCalendar;
+use crate::fact::FieldChanges;
 use crate::ids::PageId;
 use crate::kind::TemplateSpec;
 use crate::pin::MapSpec;
@@ -58,6 +59,10 @@ pub struct PageMeta {
     /// Sheet values, keyed by the template's field keys.
     #[serde(default)]
     pub fields: BTreeMap<FieldKey, FieldValue>,
+    /// What sheet values become at a story date; `fields` holds what is true before. Added
+    /// in 0.7 (ADR 0038).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub field_changes: FieldChanges,
     /// Present only on template pages.
     #[serde(default)]
     pub template: Option<TemplateSpec>,

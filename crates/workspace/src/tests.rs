@@ -21,6 +21,7 @@ mod cuts_review;
 mod demo;
 mod dictionary;
 mod edit;
+mod facts;
 mod find;
 mod graph;
 mod graph_perf;

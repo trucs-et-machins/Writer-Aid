@@ -34,6 +34,7 @@ pub(crate) fn lens(state: &State, id: PageId) -> Result<Lens, ApiError> {
         previous: near(-1),
         next: near(1),
         ages: ages(state, id, date.start.day, &calendar),
+        ..Lens::default()
     })
 }
 
