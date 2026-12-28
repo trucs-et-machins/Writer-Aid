@@ -4,6 +4,7 @@
 pub mod days;
 pub mod editor;
 pub mod form;
+pub mod line;
 
 use leptos::prelude::{
     AddAnyAttr, AriaAttributes, ClassAttribute, CollectView, Effect, ElementChild, Get,
