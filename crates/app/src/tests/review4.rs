@@ -46,7 +46,7 @@ fn tagged(device: &Device) -> usize {
 
 fn purge(device: &Device, id: PageId) {
     device.ask(&TrashPage { id }).unwrap();
-    device.ask(&PurgePage { id }).unwrap();
+    device.ask(&PurgePage { id, seen: None }).unwrap();
 }
 
 fn third(cloud: &Cloud) -> Device {

@@ -7,17 +7,18 @@ use wa_api::{
     ExportCheck, ExportMarkdown, FileCapture, FreezeDraft, GetBridge, GetCalendar, GetDictionary,
     GetGraph, GetLens, GetPage, GetStoryBoard, GetTimeline, HarvestNames, ImportFiles,
     LinkMentions, ListDevices, ListInbox, ListLedger, ListMarks, ListRelations, ListSnapshots,
-    LockOthers, LooseEnds, ManuscriptDocx, MapGet, MapList, MapRemoveImage, MapSetImage,
+    ListTrash, LockOthers, LooseEnds, ManuscriptDocx, MapGet, MapList, MapRemoveImage, MapSetImage,
     MergeScenes, MovePage, PageMarks, PeekPage, PinOnPage, PinRemove, PinSave, PurgePage,
-    ReadPages, RefreshPage, RemoveRelation, RemoveWord, Request, RestorePage, RestoreSnapshot,
-    SaveBody, SaveMeta, SaveRelation, SearchText, SearchTitles, SetBridge, SetCalendar,
-    SetLastOpen, SetMarkDone, SplitScene, TakeSnapshot, TrashPage, UndoScene, UseCalendar,
-    WeekStats, Wiki, WikiTable, WordTotal, decode_args, encode_reply,
+    ReadPages, ReadTrash, RefreshPage, RemoveRelation, RemoveWord, Request, RestorePage,
+    RestoreSnapshot, RestoreTrash, SaveBody, SaveMeta, SaveRelation, SearchText, SearchTitles,
+    SetBridge, SetCalendar, SetLastOpen, SetMarkDone, SplitScene, TakeSnapshot, TrashPage,
+    UndoRestore, UndoScene, UseCalendar, WeekStats, Wiki, WikiTable, WordTotal, decode_args,
+    encode_reply,
 };
 
 use crate::calls::{
     backup, continuity, dictionary, find, graph, history, inbox, ledger, maps, marks, mentions,
-    names, organize, pages, peek, pins, progress, reading, relations, scenes, story,
+    names, organize, pages, peek, pins, progress, reading, relations, scenes, story, trash,
 };
 use crate::ctx::Ctx;
 use crate::devices;
@@ -35,9 +36,11 @@ pub(crate) fn handle(cx: &mut Ctx<'_>, request: &Request) -> Result<Value, ApiEr
         SaveBody::NAME => run(request, |c: SaveBody| pages::save_body(cx, c)),
         SaveMeta::NAME => run(request, |c: SaveMeta| pages::save_meta(cx, c)),
         MovePage::NAME => run(request, |c: MovePage| organize::move_page(cx, &c)),
-        TrashPage::NAME => run(request, |c: TrashPage| organize::trash(cx, c.id)),
+        TrashPage::NAME => run(request, |c: TrashPage| organize::to_trash(cx, c.id)),
         RestorePage::NAME => run(request, |c: RestorePage| organize::restore(cx, c.id)),
-        PurgePage::NAME => run(request, |c: PurgePage| organize::purge(cx, c.id)),
+        PurgePage::NAME => run(request, |c: PurgePage| {
+            organize::purge(cx, c.id, c.seen.as_deref())
+        }),
         AllTitles::NAME => run(request, |AllTitles| Ok(organize::titles(cx.state))),
         PeekPage::NAME => run(request, |c: PeekPage| peek::peek(cx.state, c.id)),
         SearchTitles::NAME => run(request, |c: SearchTitles| Ok(find::titles(cx.state, &c))),
@@ -162,12 +165,25 @@ fn map_calls(cx: &mut Ctx<'_>, request: &Request) -> Result<Value, ApiError> {
     }
 }
 
-/// Answers the split and merge calls; any other name is unknown.
+/// Answers the split and merge calls; anything else goes on to the trash calls.
 fn scene_calls(cx: &mut Ctx<'_>, request: &Request) -> Result<Value, ApiError> {
     match request.name.as_str() {
         SplitScene::NAME => run(request, |c: SplitScene| scenes::split(cx, &c)),
         MergeScenes::NAME => run(request, |c: MergeScenes| scenes::merge(cx, &c)),
         UndoScene::NAME => run(request, |c: UndoScene| scenes::undo(cx, c.undo)),
+        _ => trash_calls(cx, request),
+    }
+}
+
+/// Answers the calls of the trash screen; any other name is unknown.
+fn trash_calls(cx: &mut Ctx<'_>, request: &Request) -> Result<Value, ApiError> {
+    match request.name.as_str() {
+        ListTrash::NAME => run(request, |ListTrash| Ok(trash::list(cx.state))),
+        ReadTrash::NAME => run(request, |c: ReadTrash| {
+            trash::read(cx.state, c.id, c.snapshot)
+        }),
+        RestoreTrash::NAME => run(request, |c: RestoreTrash| trash::restore(cx, c.id)),
+        UndoRestore::NAME => run(request, |c: UndoRestore| trash::undo(cx, &c.restored)),
         other => Err(ApiError::UnknownCall(other.to_owned())),
     }
 }

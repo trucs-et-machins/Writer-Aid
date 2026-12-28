@@ -65,7 +65,14 @@ fn a_page_purge_notes_the_write_so_it_syncs_soon() {
     let page = map(&device, "Gone");
     device.ask(&TrashPage { id: page }).unwrap();
     forget_last_write(&device);
-    inner(&device, &wa_api::PurgePage { id: page }).unwrap();
+    inner(
+        &device,
+        &wa_api::PurgePage {
+            id: page,
+            seen: None,
+        },
+    )
+    .unwrap();
     assert!(written(&device).1.is_some());
 }
 

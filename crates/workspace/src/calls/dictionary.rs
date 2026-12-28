@@ -12,7 +12,7 @@ use wa_api::saving::CONFLICT_TAG;
 use wa_domain::{Page, PageId, Timestamp, builtin};
 
 use self::list::WordList;
-use super::organize::trash;
+use super::organize::to_trash;
 use super::pages::save;
 use crate::ctx::Ctx;
 use crate::state::{State, blank_meta, fresh, invalid, kind_key};
@@ -118,7 +118,7 @@ pub(crate) fn clear(cx: &mut Ctx<'_>) -> Result<Vec<String>, ApiError> {
     write(cx, &list)?;
     let copies: Vec<PageId> = pages(cx.state).iter().skip(1).map(|page| page.id).collect();
     for id in copies {
-        trash(cx, id)?;
+        to_trash(cx, id)?;
     }
     Ok(get(cx.state))
 }

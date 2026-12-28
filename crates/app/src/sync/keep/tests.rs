@@ -47,7 +47,12 @@ fn a_copy_counts_only_while_its_file_holds_exactly_the_version() {
         let trashed = device.ask(&wa_api::TrashPage { id: second });
         trashed.unwrap();
         if call {
-            device.ask(&wa_api::PurgePage { id: second }).unwrap();
+            device
+                .ask(&wa_api::PurgePage {
+                    id: second,
+                    seen: None,
+                })
+                .unwrap();
         }
         let (used, again) = keep_again(&device, &sealed).unwrap();
         assert_eq!((used == second, again), (!call, call), "purged: {call}");

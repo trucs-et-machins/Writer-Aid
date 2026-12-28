@@ -137,7 +137,12 @@ fn a_purged_page_takes_its_relationships_off_every_device_and_the_remote() {
     let maren: PageId = demo_page_id("maren");
     let before = files(&phone).len();
     laptop.ask(&wa_api::TrashPage { id: maren }).unwrap();
-    laptop.ask(&PurgePage { id: maren }).unwrap();
+    laptop
+        .ask(&PurgePage {
+            id: maren,
+            seen: None,
+        })
+        .unwrap();
     let late = SaveRelation {
         id: None,
         base: None,
@@ -180,7 +185,12 @@ fn an_edit_made_while_its_page_was_purged_is_kept_visible_on_every_device() {
     assert_eq!(rounds(&[&laptop, &phone]), 0);
     let maren: PageId = demo_page_id("maren");
     laptop.ask(&wa_api::TrashPage { id: maren }).unwrap();
-    laptop.ask(&PurgePage { id: maren }).unwrap();
+    laptop
+        .ask(&PurgePage {
+            id: maren,
+            seen: None,
+        })
+        .unwrap();
     relabel(&phone, &mentor(&phone), "teacher of");
     rounds(&[&laptop, &phone, &laptop, &phone]);
     for device in [&laptop, &phone] {

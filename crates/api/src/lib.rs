@@ -38,6 +38,7 @@ mod share;
 mod story;
 mod sync;
 mod table;
+mod trash;
 
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -126,6 +127,10 @@ pub use sync::{
     UnreadableVersions, is_app_key,
 };
 pub use table::{KindTable, TableRow, WikiTable};
+pub use trash::{
+    ListTrash, ParentNow, ReadTrash, RestoreTrash, Restored, TrashEntry, TrashReading, TrashText,
+    TrashedBelow, UndoRestore,
+};
 
 /// A typed request from the UI to the backend.
 pub trait Call: Serialize + DeserializeOwned {

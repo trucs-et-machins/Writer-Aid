@@ -34,7 +34,7 @@ pub(crate) fn peek(state: &State, id: PageId) -> Result<PagePeek, ApiError> {
 }
 
 /// The synopsis, else the first non-empty summary field.
-fn summary(page: &Page) -> String {
+pub(crate) fn summary(page: &Page) -> String {
     let synopsis = page.meta.synopsis.trim();
     if !synopsis.is_empty() {
         return head(synopsis, MAX);

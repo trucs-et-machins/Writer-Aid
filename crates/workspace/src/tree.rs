@@ -111,14 +111,31 @@ fn position(kids: &[&Page], id: PageId) -> Result<usize, ApiError> {
         .ok_or_else(|| invalid("that sibling is not under the given parent"))
 }
 
-/// `root`, then every page below it reached through children for which `follow` holds.
-pub(crate) fn subtree(state: &State, root: PageId, follow: impl Fn(&Page) -> bool) -> Vec<PageId> {
-    let mut children: BTreeMap<PageId, Vec<&Page>> = BTreeMap::new();
+/// Pages by the page they are under.
+pub(crate) type Children<'a> = BTreeMap<PageId, Vec<&'a Page>>;
+
+/// Every page that is under another, trashed included.
+pub(crate) fn children(state: &State) -> Children<'_> {
+    let mut children = Children::new();
     for page in state.pages.values() {
         if let Some(parent) = page.meta.parent {
             children.entry(parent).or_default().push(page);
         }
     }
+    children
+}
+
+/// `root`, then every page below it reached through children for which `follow` holds.
+pub(crate) fn subtree(state: &State, root: PageId, follow: impl Fn(&Page) -> bool) -> Vec<PageId> {
+    below(&children(state), root, follow)
+}
+
+/// [`subtree`] when the children are already known.
+pub(crate) fn below(
+    children: &Children<'_>,
+    root: PageId,
+    follow: impl Fn(&Page) -> bool,
+) -> Vec<PageId> {
     let mut found = vec![root];
     let mut seen = BTreeSet::from([root]);
     let mut at = 0;
@@ -157,8 +174,8 @@ pub(crate) fn is_within(state: &State, id: PageId, root: PageId) -> bool {
 /// The binder: live manuscript pages under their nearest live manuscript parent.
 ///
 /// Top-level pages come first. Pages whose parent is missing, trashed or not in the
-/// manuscript follow as extra roots; a cycle left by sync is cut at its first page,
-/// so every live manuscript page appears exactly once.
+/// manuscript follow as extra roots, with what is under them; a cycle left by sync is cut
+/// at its first page, so every live manuscript page appears exactly once.
 pub(crate) fn binder(state: &State) -> Vec<TreeNode> {
     let pages: BTreeMap<PageId, &Page> = state
         .pages
@@ -181,7 +198,11 @@ pub(crate) fn binder(state: &State) -> Vec<TreeNode> {
     rest.sort_by(|a, b| order(a, b));
     let mut seen = BTreeSet::new();
     let mut roots = Vec::new();
-    for page in groups.get(&None).into_iter().flatten().chain(&rest) {
+    let known: BTreeSet<PageId> = rest.iter().map(|page| page.id).collect();
+    let orphan = |page: &&&Page| page.meta.parent.is_some_and(|id| !known.contains(&id));
+    let orphans = rest.iter().filter(orphan);
+    let top = groups.get(&None).into_iter().flatten();
+    for page in top.chain(orphans).chain(&rest) {
         if seen.insert(page.id) {
             roots.push(node(state, page, &groups, &mut seen));
         }

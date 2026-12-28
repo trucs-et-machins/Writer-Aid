@@ -21,3 +21,4 @@ pub(crate) mod reading;
 pub(crate) mod relations;
 pub(crate) mod scenes;
 pub(crate) mod story;
+pub(crate) mod trash;

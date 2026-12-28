@@ -74,7 +74,7 @@ fn a_copy_edited_before_the_original_is_replaced_does_not_count() {
 fn a_copy_purged_before_the_original_is_replaced_does_not_count() {
     assert_kept(&copy_dealt_with(|device, id| {
         device.ask(&TrashPage { id }).unwrap();
-        device.ask(&PurgePage { id }).unwrap();
+        device.ask(&PurgePage { id, seen: None }).unwrap();
     }));
 }
 

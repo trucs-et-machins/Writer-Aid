@@ -64,7 +64,7 @@ fn purged_elsewhere(cloud: &Cloud) -> (Device, Device, Editor) {
     let editor = Editor::open(&laptop);
     let id = demo_page_id(PAGE);
     phone.ask(&TrashPage { id }).unwrap();
-    phone.ask(&PurgePage { id }).unwrap();
+    phone.ask(&PurgePage { id, seen: None }).unwrap();
     settle(&[&phone, &laptop]);
     (laptop, phone, editor)
 }

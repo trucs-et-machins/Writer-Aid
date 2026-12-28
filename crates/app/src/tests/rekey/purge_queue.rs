@@ -62,7 +62,12 @@ fn a_purge_in_the_last_round_does_not_stop_the_rekey() {
     set(&laptop, dock, 43);
     sync(&laptop, &cloud);
     laptop.ask(&TrashPage { id: dock }).unwrap();
-    laptop.ask(&PurgePage { id: dock }).unwrap();
+    laptop
+        .ask(&PurgePage {
+            id: dock,
+            seen: None,
+        })
+        .unwrap();
     start(&laptop).unwrap();
     assert_eq!(
         laptop.ask(&GetImage { id: image(43) }),

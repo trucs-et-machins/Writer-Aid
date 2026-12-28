@@ -181,7 +181,7 @@ fn purge(run: &mut Run, at: usize) {
         view.page.body, meta.synopsis, meta.tags, meta.fields
     );
     device.ask(&TrashPage { id }).unwrap();
-    device.ask(&PurgePage { id }).unwrap();
+    device.ask(&PurgePage { id, seen: None }).unwrap();
     for gone in tokens(&seen) {
         run.owed.remove(&gone);
     }

@@ -3,6 +3,7 @@
 use wa_api::{ApiError, MovePage, TitleEntry};
 use wa_domain::{PageId, Timestamp};
 
+use super::trash;
 use crate::ctx::Ctx;
 use crate::state::{State, invalid};
 use crate::tree;
@@ -32,7 +33,7 @@ pub(crate) fn move_page(cx: &mut Ctx<'_>, call: &MovePage) -> Result<(), ApiErro
 }
 
 /// Moves a page and everything below it to the trash, all marked with the same time.
-pub(crate) fn trash(cx: &mut Ctx<'_>, id: PageId) -> Result<(), ApiError> {
+pub(crate) fn to_trash(cx: &mut Ctx<'_>, id: PageId) -> Result<(), ApiError> {
     cx.state.page(id)?;
     let now = cx.now;
     for member in tree::subtree(cx.state, id, |_| true) {
@@ -53,15 +54,26 @@ pub(crate) fn restore(cx: &mut Ctx<'_>, id: PageId) -> Result<(), ApiError> {
     let Some(when) = cx.state.page(id)?.meta.trashed else {
         return Ok(());
     };
-    let members = tree::subtree(cx.state, id, |page| page.meta.trashed == Some(when));
+    let members = restored_with(cx.state, id, when);
     for &member in &members {
         set_trashed(cx, member, None)?;
     }
     super::story::demote(cx, &members)
 }
 
+/// The pages a restore of `id`, trashed at `when`, brings back: `id`, then those below it.
+pub(crate) fn restored_with(state: &State, id: PageId, when: Timestamp) -> Vec<PageId> {
+    tree::subtree(state, id, |page| page.meta.trashed == Some(when))
+}
+
 /// Deletes a trashed page for good, with the trashed pages below it; tombstones remain.
-pub(crate) fn purge(cx: &mut Ctx<'_>, id: PageId) -> Result<(), ApiError> {
+/// Refused if the writer agreed to something else (`seen`, ADR 0036).
+pub(crate) fn purge(cx: &mut Ctx<'_>, id: PageId, seen: Option<&str>) -> Result<(), ApiError> {
+    if let Some(seen) = seen
+        && trash::seen(cx.state, id)? != seen
+    {
+        return Err(ApiError::Conflict);
+    }
     if cx.state.page(id)?.meta.trashed.is_none() {
         return Err(invalid("only pages in the trash can be purged"));
     }
@@ -81,7 +93,11 @@ pub(crate) fn titles(state: &State) -> Vec<TitleEntry> {
     state.derived.titles().cloned().collect()
 }
 
-fn set_trashed(cx: &mut Ctx<'_>, id: PageId, trashed: Option<Timestamp>) -> Result<(), ApiError> {
+pub(crate) fn set_trashed(
+    cx: &mut Ctx<'_>,
+    id: PageId,
+    trashed: Option<Timestamp>,
+) -> Result<(), ApiError> {
     let Some(mut page) = cx.state.pages.get(&id).cloned() else {
         return Ok(());
     };

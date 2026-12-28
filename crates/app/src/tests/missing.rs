@@ -135,7 +135,7 @@ fn using_the_app_never_removes_a_vault_file() {
     let label = "before".to_owned();
     laptop.ask(&TakeSnapshot { id, label }).unwrap();
     laptop.ask(&TrashPage { id }).unwrap();
-    laptop.ask(&PurgePage { id }).unwrap();
+    laptop.ask(&PurgePage { id, seen: None }).unwrap();
     laptop.ask(&SyncNow).unwrap();
     laptop.ask(&LockVault).unwrap();
     unlock(&laptop, PASSPHRASE).unwrap();

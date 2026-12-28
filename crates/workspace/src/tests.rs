@@ -55,6 +55,7 @@ mod story;
 mod story_versions;
 mod table;
 mod ties;
+mod trash;
 mod wiki_maps;
 
 use serde_json::{Value, json};
