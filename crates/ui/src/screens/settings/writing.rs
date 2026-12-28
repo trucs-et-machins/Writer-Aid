@@ -1,13 +1,14 @@
-//! Writing: the starting hat, focus mode, typewriter, Markdown symbols, French typography, edit lens language.
+//! Writing: the starting hat, focus mode, typewriter, Markdown symbols, French typography, long cuts, edit lens language.
 
 use leptos::prelude::{IntoView, Signal, With, component, view};
 use wa_api::{Hat, LensLanguage, Markup, Typography};
 
+use super::cuts::CutsRow;
 use super::row::{Row, Section, SwitchRow};
 use crate::components::Segmented;
 use crate::state::use_app;
 
-/// The starting hat, focus mode, typewriter scrolling, Markdown symbols, French typography and the edit lens
+/// The starting hat, focus mode, typewriter scrolling, Markdown symbols, French typography, long cuts and the edit lens
 /// language.
 #[component]
 pub fn Writing() -> impl IntoView {
@@ -40,6 +41,7 @@ pub fn Writing() -> impl IntoView {
                     });
                 }
             />
+            <CutsRow />
             <Row title="Edit lens language" detail="Word lists for repeated and filter words." stack=true>
                 <Segmented
                     label="Edit lens language"

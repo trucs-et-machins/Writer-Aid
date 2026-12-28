@@ -77,8 +77,7 @@ page shows how the pieces fit.
   (`EditorPrefs.lens_language`; Auto guesses from the page's synopsis and text); the rest of
   the screen stays English, like the app. Enter is Next in a text or number answer
   (Shift+Enter: new line). Built-in fields have their own wording, others a fallback.
-- `page/changes.rs` counters tell the binder, wiki, snapshot and relationship lists to reload.
-- Styles: `style/app-writing.css` (imports `app-writing-*.css`), linked by `index.html`.
+- `page/changes.rs` counters tell the binder, wiki, snapshot and relationship lists to reload. Styles: `style/app-writing.css` (imports `app-writing-*.css`), linked by `index.html`.
 
 ## Tool screens
 
@@ -88,7 +87,8 @@ page shows how the pieces fit.
 | `/sync` | `screens/desk/sync.rs` | `SyncScreen`: status, Sync now, conflict copies, files sync could not reach (also a dialog from the desk, `/?sync`; the sync chip links here) |
 | `/search` | `screens/search.rs` | Titles, Text and Loose ends tabs over one field (`?q=`, `?tab=`) |
 | `/inbox` | `screens/inbox.rs` | Captures newest first; "File into…" (`inbox/file.rs`); a note with Remove… while damaged sealed captures are kept (`inbox/damaged.rs`) |
-| `/trash`, `/trash/:id` | `screens/trash.rs` | Trashed pages (`row`, words in `text`), one to read (`read`), Restore with Undo and deletion (`actions`), the question first (`ask`: holds what was shown; ADR 0036); from the Desk menu, the Inbox bar and the end of the binder and wiki (`TrashLink`); demo `?trash[=one\|all\|empty]` |
+| `/trash`, `/trash/:id` | `screens/trash.rs` | Trashed pages (`row`, words in `text`), one to read (`read`), Restore with Undo and deletion (`actions`), the question first (`ask`: holds what was shown; ADR 0036); from the Desk menu, the Inbox bar and the end of the binder and wiki (`TrashLink`); `tabs`: Pages \| Cuts; demo `?trash[=one\|all\|empty]` |
+| `/trash/cuts`, `/trash/cuts/:id` | `screens/cuts.rs` | The darlings jar ([ADR 0037](../../docs/adr/0037-darlings-jar.md)): long cuts of this device (`row`, words in `text`), of one page with `?page=<id>` (page menu › Cuts from this page); one to read (`read`), copy, keep as a note, delete (`actions`); Empty cuts… (`ask`). `putback`: `ask` leaves a request that the page screen takes once when it mounts (never kept, so nothing inserts twice): `cut.place` with the editor's exact text, again if that changed, then the editor's `insertAt`; a doubtful place sets `PageState.doubt` and shows `bar`. `news`: toasts from `Saved.cut`, `lead_to`. Switch in Settings › Writing (`settings/cuts.rs`). Demo: `?cuts[=ask\|unreadable]` fills the jar, `/trash/cuts/demo:n` the nth cut, `/page/<id>?cuts&putback=n` puts it back |
 | `/capture` | `screens/capture.rs` | One box; after saving goes back (or to the desk) |
 | `/relationships` | `screens/relations.rs` | Every page with relationships, characters first (from the wiki pane and board, which stay current: `Place::Relationships`); read-only |
 | `/timeline` | `screens/timeline.rs` | Dated pages in story order with gaps, then undated scenes; from the binder bar, which opens the view last used (`memory.rs`, `switch.rs`: List \| Visual) |

@@ -36,11 +36,21 @@ pub fn answer(demo: &mut Demo, request: &Request) -> Option<Result<Value, ApiErr
             } else {
                 demo.sync.pending
             },
+            cuts: held(demo),
         }),
         ForgetVault::NAME => forget(demo, request),
         _ => return None,
     };
     Some(reply)
+}
+
+/// How many cuts the jar holds, readable or not.
+fn held(demo: &Demo) -> u32 {
+    let kept = demo
+        .workspace
+        .as_ref()
+        .map_or(0, |world| world.store().cuts.len());
+    u32::try_from(kept).unwrap_or(u32::MAX)
 }
 
 fn forget(demo: &mut Demo, request: &Request) -> Result<Value, ApiError> {

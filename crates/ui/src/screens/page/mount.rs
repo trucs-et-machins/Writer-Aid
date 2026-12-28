@@ -19,6 +19,7 @@ use super::session::PageState;
 use super::{changes, hat, highlights, lastopen, saver, scenes};
 use crate::backend::LocalFuture;
 use crate::layout::Shell;
+use crate::screens::cuts::putback;
 use crate::state::{AppState, Dictionary, use_dictionary};
 
 /// Shown when what was typed went into a new page, because this one was deleted elsewhere.
@@ -64,13 +65,8 @@ pub fn wire(
     });
     follow_saves(app, state, moving);
     highlights::follow(app, state, editor, ready);
-    Effect::new(move |_| {
-        if let Some((id, status)) = changes::take_status()
-            && state.id.get_untracked() == Some(id)
-        {
-            state.edit(app, false, |meta| meta.status = Some(status));
-        }
-    });
+    putback::follow(app, state, editor, ready);
+    follow_status(app, state);
     follow_scenes(app, state, editor, scenes_go);
     let synced = Memo::new(move |_| app.sync.with(|sync| sync.as_ref()?.last_success));
     Effect::new(move |before: Option<_>| {
@@ -110,6 +106,17 @@ fn demo_tip() -> Option<String> {
     crate::start::pairs(&search)
         .find(|(key, _)| *key == "tip")
         .map(|(_, source)| source.to_owned())
+}
+
+/// Sets the status of the page on screen when another screen asks for it.
+fn follow_status(app: AppState, state: PageState) {
+    Effect::new(move |_| {
+        if let Some((id, status)) = changes::take_status()
+            && state.id.get_untracked() == Some(id)
+        {
+            state.edit(app, false, |meta| meta.status = Some(status));
+        }
+    });
 }
 
 /// Shows the word count of each save of the page on screen, and follows a save that went

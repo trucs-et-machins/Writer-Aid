@@ -6,6 +6,7 @@ import { Debouncer } from "./debounce";
 import { changeBetween } from "./diff";
 import { baseExtensions, configExtensions } from "./extensions";
 import { showFormatDemo } from "./format/demo";
+import { insertSpec } from "./insert";
 import { parseMarks } from "./markspans";
 import { indexAtByte, utf8Length } from "./offsets";
 import { parsePeek, setPeekEffect } from "./peek";
@@ -149,6 +150,13 @@ export class Instance {
       selection: { anchor: pos },
       effects: EditorView.scrollIntoView(pos, { y: "center" }),
     });
+  }
+
+  /** Inserts `text` at a UTF-8 byte offset, selected and in sight; see {@link insertSpec}. */
+  insertAt(offset: number, text: string): void {
+    if (text !== "") {
+      this.view.dispatch(insertSpec(this.view.state, offset, text));
+    }
   }
 
   /** Where the cursor, or the selection, starts, as a UTF-8 byte offset. */

@@ -1,0 +1,26 @@
+/* The darlings jar (/trash/cuts, /trash/cuts/:id) and its bar on the page. Owned by
+   crates/ui/src/screens/cuts; the rest of the look is the trash's (app-tools-trash.css). */
+.wa-trash__tabs { padding-inline: var(--wa-space-2); }
+
+.wa-cuts__leaving { color: var(--md-sys-color-tertiary); font: var(--wa-type-label-large); }
+
+.wa-cuts__filter, .wa-cuts__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-1) var(--wa-space-3);
+}
+
+.wa-cuts__filter { padding-inline: var(--wa-space-2); }
+
+.wa-cuts__filter-text { flex: 1 1 12rem; min-width: 0; font: var(--wa-type-title-small); overflow-wrap: anywhere; }
+
+.wa-cuts__bar {
+  padding: var(--wa-space-2) var(--wa-space-2) var(--wa-space-2) var(--wa-space-4);
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+}
+
+.wa-cuts__bar-text { flex: 1 1 14rem; font: var(--wa-type-body-medium); }
+
+.wa-cuts__bar-actions { display: flex; align-items: center; gap: var(--wa-space-1); margin-inline-start: auto; }

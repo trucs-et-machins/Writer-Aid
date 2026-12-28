@@ -21,6 +21,7 @@ loads it with a classic `<script>` before the wasm calls it. No logging anywhere
 | `focus(h)` | Focuses the text (opens the phone keyboard) |
 | `setCursor(h, offset)` | Cursor to a UTF-8 byte offset, centered |
 | `getCursor(h) → number` | Where the cursor or selection starts now, as a UTF-8 byte offset (`-1` for an unknown handle) |
+| `insertAt(h, offset, text)` | Inserts `text` at a UTF-8 byte offset of the current text (past the end: at the end), word for word: no smart typography, one undo step of its own, selected, its start in sight; `change` follows as for typing (`insert.ts`) |
 | `destroy(h)` | Removes the editor; pending events are dropped |
 
 Config: `{theme: "light"|"dark", font: "serif"|"sans"|"mono", fontSize: 10–48 px, focusMode,
@@ -45,9 +46,8 @@ off: `everywhere`). `dictionaries` must be a path on the app's own origin; else 
 | `copy` | text | Copy, Cut or Copy link in one of our menus: the UI puts it on the clipboard, marked sensitive (ADR 0034). Ctrl+C and the system's menus fire the DOM event, which the UI hears too |
 | `peek` | page id | a link's card opened; answer with `setPeek` (kept in memory, last 20) |
 
-Before switching pages, save `getDoc(h)`, then call `setDoc`: a pending `change` is dropped,
-never sent for the wrong page. Thumb-bar buttons should `preventDefault()` on `pointerdown`
-so the editor keeps focus and the keyboard stays open.
+Before switching pages, save `getDoc(h)`, then call `setDoc`: a pending `change` is dropped, never sent for the wrong page.
+Thumb-bar buttons should `preventDefault()` on `pointerdown` so the editor keeps focus and the keyboard stays open.
 
 ## Binding from Rust
 
