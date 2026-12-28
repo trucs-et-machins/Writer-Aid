@@ -111,3 +111,22 @@ fn a_page_off_the_timeline_shows_nothing_as_true_then() {
     let seen = ok(&mut ws, "timeline.lens", json!({"id": bram}));
     assert_eq!(seen["then"], json!([]));
 }
+
+#[test]
+fn a_longer_name_does_not_also_name_a_sheet_with_a_shorter_one() {
+    let mut ws = fresh();
+    let scene = id_of(&ws, "Scene 1");
+    date(&mut ws, &scene, 14, 14);
+    let short = mira(&mut ws, &scene);
+    let long = mira(&mut ws, &scene);
+    save(&mut ws, &long, |meta| meta["title"] = json!("Mira Vos"));
+    write(&mut ws, &scene, "Mira Vos came ashore.");
+    let sheets = |held: &mut Ws| -> Vec<Value> {
+        let shown = ok(held, "timeline.lens", json!({"id": scene}));
+        let then = shown["then"].as_array().unwrap().iter();
+        then.map(|it| it["page"]["id"].clone()).collect()
+    };
+    assert_eq!(sheets(&mut ws), std::slice::from_ref(&long));
+    write(&mut ws, &scene, "Mira Vos met Mira.");
+    assert_eq!(sheets(&mut ws), [short, long]);
+}

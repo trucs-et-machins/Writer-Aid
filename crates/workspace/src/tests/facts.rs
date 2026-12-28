@@ -56,7 +56,7 @@ fn changes_are_kept_by_an_unlock_and_every_other_edit() {
     super::write(&mut ws, &who, "Text.");
     assert_eq!(form(&reopened(&ws), &who)["field_changes"], before);
     save(&mut ws, &who, |meta| {
-        meta["field_changes"]["eyes"] = json!([])
+        meta["field_changes"]["eyes"] = json!([]);
     });
     assert!(
         page(&ws, &who).meta.field_changes.is_empty(),
@@ -92,9 +92,9 @@ fn copies(ws: &Ws) -> usize {
 fn a_start_value_and_its_changes_merge_as_one_value() {
     let clear = |meta: &mut Value| meta["fields"] = json!({});
     let still = |meta: &mut Value| meta["field_changes"] = json!({});
-    let (ws, _) = two_saves(clear, still);
+    let (halves, _) = two_saves(clear, still);
     assert_eq!(
-        copies(&ws),
+        copies(&halves),
         1,
         "one half cleared here, the other there: a copy is kept"
     );
@@ -103,9 +103,9 @@ fn a_start_value_and_its_changes_merge_as_one_value() {
         meta["field_changes"] = json!({"eyes": [{"from": {"day": 3}, "value": text("blue")}]});
     };
     let green = |meta: &mut Value| meta["fields"]["eyes"] = text("green");
-    let (ws, _) = two_saves(green, later);
+    let (moved, _) = two_saves(green, later);
     assert_eq!(
-        copies(&ws),
+        copies(&moved),
         1,
         "a value moved to a later date never hides another edit"
     );
@@ -172,13 +172,13 @@ fn a_merged_scene_passes_on_only_a_day_it_covers() {
     let (ws, who) = merged_into(10, 20);
     let change = form(&ws, &who)["field_changes"]["eyes"][0].clone();
     assert_eq!(change["scene"], json!(pid(&ws, "Scene 1")));
-    let (ws, who) = merged_into(10, 10);
-    let change = form(&ws, &who)["field_changes"]["eyes"][0].clone();
-    assert_eq!(change.get("scene"), None, "the other day is not its date");
+    let (apart, sheet) = merged_into(10, 10);
+    let dropped = form(&apart, &sheet)["field_changes"]["eyes"][0].clone();
+    assert_eq!(dropped.get("scene"), None, "the other day is not its date");
     assert_eq!(
-        change["from"],
+        dropped["from"],
         json!({"day": 14, "time": "evening"}),
         "the date stays"
     );
-    assert_eq!(change["value"], text("grey"));
+    assert_eq!(dropped["value"], text("grey"));
 }

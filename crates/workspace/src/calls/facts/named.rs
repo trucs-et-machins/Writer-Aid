@@ -1,7 +1,7 @@
 //! The lens's part: the sheets a scene links to or names, matched as `page.appearances`
 //! does. Only the scene's own text is read, and only for sheets with something to show.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use wa_api::SheetThen;
 use wa_api::saving::CONFLICT_TAG;
@@ -25,9 +25,10 @@ pub(crate) fn then(
 ) -> Vec<SheetThen> {
     let seen = Seen::new(date, calendar);
     let holding = ties::holding(state, seen.days);
+    let named = named_in(state, scene);
     let mut sheets: Vec<&Page> = with_something(state, &ends(holding.iter().copied()))
         .into_iter()
-        .filter(|sheet| names_sheet(scene, sheet))
+        .filter(|sheet| named.contains(&sheet.id))
         .collect();
     sheets.sort_by_cached_key(|sheet| title_key(sheet));
     sheets
@@ -44,13 +45,16 @@ pub(crate) fn then(
 /// more of.
 pub(crate) fn wants_date(state: &State, scene: &Page) -> bool {
     let kind = &scene.meta.kind;
-    scene.meta.story_date.is_none()
-        && scene.meta.trashed.is_none()
-        && kind.as_str() == builtin::SCENE
-        && state.behavior(kind) == Behavior::Manuscript
-        && with_something(state, &ends(ties::dated(state)))
-            .into_iter()
-            .any(|sheet| names_sheet(scene, sheet))
+    let undated = scene.meta.story_date.is_none() && scene.meta.trashed.is_none();
+    if !undated || kind.as_str() != builtin::SCENE {
+        return false;
+    }
+    let sheets = with_something(state, &ends(ties::dated(state)));
+    if sheets.is_empty() {
+        return false;
+    }
+    let named = named_in(state, scene);
+    sheets.iter().any(|sheet| named.contains(&sheet.id))
 }
 
 fn ends<'a>(relations: impl Iterator<Item = &'a Relation>) -> BTreeSet<PageId> {
@@ -72,11 +76,31 @@ fn with_something<'a>(state: &'a State, related: &BTreeSet<PageId>) -> Vec<&'a P
         .collect()
 }
 
-/// Whether the text of `scene` links to `sheet` or has its title or an alias.
-fn names_sheet(scene: &Page, sheet: &Page) -> bool {
-    let folded = names(sheet);
-    find_links(&scene.body)
-        .iter()
-        .any(|link| points_at(link, sheet.id, &folded))
-        || !find_mentions(&scene.body, &plain_names(sheet)).is_empty()
+/// The story-bible pages the text of `scene` links to or has the title or an alias of. All
+/// are matched together, so "Mira Vos" does not also name another page called "Mira".
+fn named_in(state: &State, scene: &Page) -> BTreeSet<PageId> {
+    let bible: Vec<&Page> = state
+        .pages
+        .values()
+        .filter(|page| page.meta.trashed.is_none())
+        .filter(|page| state.behavior(&page.meta.kind) == Behavior::Bible)
+        .collect();
+    let links = find_links(&scene.body);
+    let linked = bible.iter().filter(|page| {
+        let folded = names(page);
+        links.iter().any(|link| points_at(link, page.id, &folded))
+    });
+    let mut found: BTreeSet<PageId> = linked.map(|page| page.id).collect();
+    let (mut owners, mut plain) = (BTreeMap::<String, Vec<PageId>>::new(), Vec::new());
+    for page in &bible {
+        for name in plain_names(page) {
+            plain.push(name.clone());
+            owners.entry(name).or_default().push(page.id);
+        }
+    }
+    for mention in find_mentions(&scene.body, &plain) {
+        let name = plain.get(mention.name);
+        found.extend(name.and_then(|name| owners.get(name)).into_iter().flatten());
+    }
+    found
 }
