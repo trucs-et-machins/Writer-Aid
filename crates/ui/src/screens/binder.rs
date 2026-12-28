@@ -27,6 +27,7 @@ use self::tree::{Outline, Row, place};
 use crate::components::{Button, EmptyState, IconButton, Menu, MenuItem};
 use crate::screens::board::Corkboard;
 use crate::screens::page::text::{count, shown_title};
+use crate::screens::trash::row::TrashLink;
 use crate::state::{AppState, use_app};
 
 /// A navigation function kept in a component, so handlers stay `Copy`.
@@ -89,6 +90,7 @@ pub fn BinderPane() -> impl IntoView {
             <div class="wa-binder__rows">
                 <For each=move || rows.get() key=|row| format!("{row:?}") children=move |row| view! { <BinderRow row=row menu=menu /> } />
             </div>
+            <TrashLink />
         </div>
         <RowActions menu=menu outline=outline />
     }

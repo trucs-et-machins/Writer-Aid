@@ -4,8 +4,8 @@
 use std::fs;
 
 use wa_api::{
-    ApiError, CreatePage, DiscardImage, GetImage, MapRemoveImage, PinDraft, PinSave, Request,
-    TrashPage,
+    ApiError, CreatePage, DiscardImage, GetImage, MapRemoveImage, PinDraft, PinSave, PurgePage,
+    Request, TrashPage,
 };
 use wa_domain::{Id, PageId, Timestamp};
 use wa_vault::ObjectKind;
@@ -65,7 +65,14 @@ fn a_page_purge_notes_the_write_so_it_syncs_soon() {
     let page = map(&device, "Gone");
     device.ask(&TrashPage { id: page }).unwrap();
     forget_last_write(&device);
-    inner(&device, &wa_api::PurgePage { id: page }).unwrap();
+    inner(
+        &device,
+        &PurgePage {
+            id: page,
+            seen: None,
+        },
+    )
+    .unwrap();
     assert!(written(&device).1.is_some());
 }
 
@@ -157,4 +164,23 @@ fn discard_leaves_a_picture_a_map_names() {
     };
     inner(&device, &remove).unwrap();
     assert_eq!(blob_len(&device, 44), Some(0));
+}
+
+#[test]
+fn a_page_purge_that_fails_part_way_still_releases_the_pictures_it_took() {
+    let (device, _words) = Device::created();
+    store(&device, 1);
+    let on = map(&device, "Synthetic map");
+    set(&device, on, 1);
+    let below = page(&device, "note", Some(on));
+    device.ask(&TrashPage { id: on }).unwrap();
+    let file = device.vault_dir().join(format!("pages/{below}.wa"));
+    fs::remove_file(&file).unwrap();
+    fs::create_dir_all(&file).unwrap();
+    let id = on;
+    assert!(
+        device.ask(&PurgePage { id, seen: None }).is_err(),
+        "the note stays"
+    );
+    assert!(!readable(&device, 1), "the map is gone, and its picture");
 }

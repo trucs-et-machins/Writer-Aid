@@ -1,8 +1,9 @@
 //! `page.move`, `page.trash`, `page.restore`, `page.purge` and `pages.titles`.
 
 use wa_api::{ApiError, MovePage, TitleEntry};
-use wa_domain::{PageId, Timestamp};
+use wa_domain::{Page, PageId, Timestamp};
 
+use super::trash;
 use crate::ctx::Ctx;
 use crate::state::{State, invalid};
 use crate::tree;
@@ -31,11 +32,12 @@ pub(crate) fn move_page(cx: &mut Ctx<'_>, call: &MovePage) -> Result<(), ApiErro
     cx.put_page(page)
 }
 
-/// Moves a page and everything below it to the trash, all marked with the same time.
-pub(crate) fn trash(cx: &mut Ctx<'_>, id: PageId) -> Result<(), ApiError> {
+/// Moves a page and the live pages below it to the trash, all marked with the same time. One
+/// under a page trashed before stands on its own in the binder, so it stays (ADR 0036).
+pub(crate) fn to_trash(cx: &mut Ctx<'_>, id: PageId) -> Result<(), ApiError> {
     cx.state.page(id)?;
     let now = cx.now;
-    for member in tree::subtree(cx.state, id, |_| true) {
+    for member in tree::subtree(cx.state, id, |page| page.meta.trashed.is_none()) {
         if cx
             .state
             .pages
@@ -53,19 +55,34 @@ pub(crate) fn restore(cx: &mut Ctx<'_>, id: PageId) -> Result<(), ApiError> {
     let Some(when) = cx.state.page(id)?.meta.trashed else {
         return Ok(());
     };
-    let members = tree::subtree(cx.state, id, |page| page.meta.trashed == Some(when));
+    let members = restored_with(cx.state, id, when);
     for &member in &members {
         set_trashed(cx, member, None)?;
     }
     super::story::demote(cx, &members)
 }
 
+/// The pages a restore of `id`, trashed at `when`, brings back: `id`, then those below it.
+pub(crate) fn restored_with(state: &State, id: PageId, when: Timestamp) -> Vec<PageId> {
+    tree::subtree(state, id, |page| page.meta.trashed == Some(when))
+}
+
 /// Deletes a trashed page for good, with the trashed pages below it; tombstones remain.
-pub(crate) fn purge(cx: &mut Ctx<'_>, id: PageId) -> Result<(), ApiError> {
+/// Refused if the writer agreed to something else (`seen`, ADR 0036).
+pub(crate) fn purge(cx: &mut Ctx<'_>, id: PageId, seen: Option<&str>) -> Result<(), ApiError> {
+    if let Some(seen) = seen
+        && trash::seen(cx.state, id)? != seen
+    {
+        return Err(ApiError::Conflict);
+    }
     if cx.state.page(id)?.meta.trashed.is_none() {
         return Err(invalid("only pages in the trash can be purged"));
     }
-    for member in purged_with(cx.state, id) {
+    let doomed = purged_with(cx.state, id);
+    if holds_needed_template(cx.state, &doomed) {
+        return Err(invalid("pages of that kind still need this template"));
+    }
+    for member in doomed {
         cx.purge(member)?;
     }
     Ok(())
@@ -74,6 +91,25 @@ pub(crate) fn purge(cx: &mut Ctx<'_>, id: PageId) -> Result<(), ApiError> {
 /// The pages a purge of `id` takes: `id`, then the trashed pages below it.
 pub(crate) fn purged_with(state: &State, id: PageId) -> Vec<PageId> {
     tree::subtree(state, id, |page| page.meta.trashed.is_some())
+}
+
+/// Whether `doomed` holds the last template of a kind that a page outside it still has,
+/// trashed pages included: they may come back.
+pub(crate) fn holds_needed_template(state: &State, doomed: &[PageId]) -> bool {
+    let kinds = doomed
+        .iter()
+        .filter_map(|id| Some(&state.pages.get(id)?.meta.template.as_ref()?.kind));
+    kinds.into_iter().any(|kind| {
+        let mut others = state.pages.values().filter(|it| !doomed.contains(&it.id));
+        let defines = |it: &Page| {
+            it.meta
+                .template
+                .as_ref()
+                .is_some_and(|spec| spec.kind == *kind)
+        };
+        let used = others.clone().any(|it| it.meta.kind == *kind);
+        used && !others.any(defines)
+    })
 }
 
 /// Every page not in the trash, as a link target, in title order.

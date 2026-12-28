@@ -48,7 +48,12 @@ fn unlocked_after_the_purge(file: &str, conflict: bool) -> Device {
     let (device, _words) = Device::created();
     let page = demo_page_id(PAGE);
     device.ask(&TrashPage { id: page }).unwrap();
-    device.ask(&PurgePage { id: page }).unwrap();
+    device
+        .ask(&PurgePage {
+            id: page,
+            seen: None,
+        })
+        .unwrap();
     write_pin(&device, file, &pin_bytes(file, conflict));
     let device = device.restart(Fence::Dev);
     unlock(&device, PASSPHRASE).unwrap();

@@ -34,6 +34,8 @@ use crate::screens::settings::licenses::LicensesScreen;
 use crate::screens::timeline::calendar::CalendarScreen;
 use crate::screens::timeline::visual::VisualScreen;
 use crate::screens::timeline::{self, TimelineScreen};
+use crate::screens::trash::TrashScreen;
+use crate::screens::trash::read::TrashPageScreen;
 use crate::screens::unlock::Unlock;
 use crate::screens::wiki::WikiScreen;
 use crate::screens::wiki::names::{self, NameHarvest};
@@ -77,6 +79,8 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("map/:id") view=MapScreen />
                     <Route path=path!("search") view=Search />
                     <Route path=path!("inbox") view=Inbox />
+                    <Route path=path!("trash") view=TrashScreen />
+                    <Route path=path!("trash/:id") view=TrashPageScreen />
                     <Route path=path!("read") view=ReadScreen />
                     <Route path=path!("marks") view=MarksScreen />
                     <Route path=path!("ledger") view=LedgerScreen />

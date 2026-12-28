@@ -1,5 +1,7 @@
 # Screens captured by `cargo xtask shots` (demo build; `?theme=` is appended to the route).
 # `/unlock?locked` starts the demo vault locked, `/unlock?novault` with no vault.
+# `/trash?trash` shows a filled trash, `?trash=one|all` the question before a deletion,
+# `?trash=empty` an empty one.
 # `/unlock?join=form|empty|cut|found`: joining, a remote without a vault, a join cut short, found.
 # `?join=code` waits for the Dropbox code. `?join=lost` starts unlocked with Dropbox needing a
 # new sign-in, `?join=paused` with sync stopped at an empty location (`?join=gone`: during a join).
@@ -2857,5 +2859,113 @@ viewport = "phone"
 [[shot]]
 name = "mapedit-pinform-tried-dark-desktop"
 route = "/map/demo:harbour_map?pinform=tried"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "trash-light-phone"
+route = "/trash?trash"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "trash-light-desktop"
+route = "/trash?trash"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "trash-dark-phone"
+route = "/trash?trash"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "trash-dark-desktop"
+route = "/trash?trash"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "trash-one-light-phone"
+route = "/trash?trash=one"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "trash-one-light-desktop"
+route = "/trash?trash=one"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "trash-one-dark-phone"
+route = "/trash?trash=one"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "trash-one-dark-desktop"
+route = "/trash?trash=one"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "trash-all-light-phone"
+route = "/trash?trash=all"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "trash-all-dark-desktop"
+route = "/trash?trash=all"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "trash-page-light-phone"
+route = "/trash/demo:s_light?trash"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "trash-page-light-desktop"
+route = "/trash/demo:s_light?trash"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "trash-page-dark-phone"
+route = "/trash/demo:s_light?trash"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "trash-page-dark-desktop"
+route = "/trash/demo:s_light?trash"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "trash-sheet-light-phone"
+route = "/trash/demo:pell?trash"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "trash-sheet-dark-desktop"
+route = "/trash/demo:pell?trash"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "trash-empty-light-phone"
+route = "/trash?trash=empty"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "trash-empty-dark-desktop"
+route = "/trash?trash=empty"
 theme = "dark"
 viewport = "desktop"

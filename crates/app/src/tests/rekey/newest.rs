@@ -37,7 +37,7 @@ fn removal_never_undoes_a_purge() {
     confirm(&device);
     let id = demo_page_id(PAGE);
     device.ask(&TrashPage { id }).unwrap();
-    device.ask(&PurgePage { id }).unwrap();
+    device.ask(&PurgePage { id, seen: None }).unwrap();
     fsx::write_atomic(&device.vault_dir().join(page_file()), b"damaged").unwrap();
     device.ask(&RemoveOldVault).unwrap();
     assert!(device.ask(&GetPage { id }).is_err(), "purged for good");

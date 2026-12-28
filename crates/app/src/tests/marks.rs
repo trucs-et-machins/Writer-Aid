@@ -119,7 +119,12 @@ fn purging_a_page_turns_its_marks_into_markers_even_late_ones() {
     let late = add(&phone, "harbour");
     let page = demo_page_id(PAGE);
     laptop.ask(&TrashPage { id: page }).unwrap();
-    laptop.ask(&PurgePage { id: page }).unwrap();
+    laptop
+        .ask(&PurgePage {
+            id: page,
+            seen: None,
+        })
+        .unwrap();
     assert!(
         matches!(stored(&laptop, early), Some(MarkRecord::Gone(_))),
         "at once"
@@ -147,7 +152,12 @@ fn a_mark_edited_while_its_page_is_purged_elsewhere_stays_listed_as_a_conflict()
     settle(&[&laptop, &phone]);
     let page = demo_page_id(PAGE);
     laptop.ask(&TrashPage { id: page }).unwrap();
-    laptop.ask(&PurgePage { id: page }).unwrap();
+    laptop
+        .ask(&PurgePage {
+            id: page,
+            seen: None,
+        })
+        .unwrap();
     edit(&phone, id, "Edited during the purge.");
     settle(&[&laptop, &phone]);
     for device in [&laptop, &phone] {

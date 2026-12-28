@@ -26,7 +26,13 @@ pub(super) fn inner<C: Call>(device: &Device, call: &C) -> Result<C::Reply, ApiE
 /// Trashes `page`, then purges it, as the writer does.
 pub(super) fn purge(device: &Device, page: PageId) -> Result<(), ApiError> {
     device.ask(&TrashPage { id: page })?;
-    inner(device, &PurgePage { id: page })
+    inner(
+        device,
+        &PurgePage {
+            id: page,
+            seen: None,
+        },
+    )
 }
 
 /// The picture id `n` as the calls name it.

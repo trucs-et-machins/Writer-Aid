@@ -45,6 +45,7 @@ pub fn Inbox() -> impl IntoView {
     };
     view! {
         <TopBar title="Inbox" back="/">
+            <IconButton icon="delete" label="Trash" href="/trash" />
             <IconButton icon="edit_note" label="Capture" href="/capture" />
         </TopBar>
         <PaneBody>

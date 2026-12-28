@@ -22,6 +22,7 @@ pub mod relations;
 pub mod search;
 pub mod settings;
 pub mod timeline;
+pub mod trash;
 pub mod unlock;
 pub mod wiki;
 

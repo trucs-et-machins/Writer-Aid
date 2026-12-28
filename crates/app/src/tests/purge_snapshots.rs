@@ -46,7 +46,7 @@ fn written(cloud: &Cloud) -> (Device, Device) {
 fn purge(device: &Device) {
     let id = demo_page_id(PAGE);
     device.ask(&TrashPage { id }).unwrap();
-    device.ask(&PurgePage { id }).unwrap();
+    device.ask(&PurgePage { id, seen: None }).unwrap();
 }
 
 fn listed(device: &Device, page: &str) -> usize {

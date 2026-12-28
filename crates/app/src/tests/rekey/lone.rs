@@ -97,7 +97,7 @@ fn a_disconnected_device_follows_and_loses_nothing() {
     confirm(&laptop);
     let id = demo_page_id(PAGE);
     laptop.ask(&TrashPage { id }).unwrap();
-    laptop.ask(&PurgePage { id }).unwrap();
+    laptop.ask(&PurgePage { id, seen: None }).unwrap();
     sync(&laptop, &cloud);
     sync(&phone, &cloud);
     phone.ask(&DisconnectRemote).unwrap();
