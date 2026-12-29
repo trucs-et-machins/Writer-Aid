@@ -1,15 +1,28 @@
-//! Property tests: no panics, valid ranges, clean removal.
+//! Property tests: no panics, marks on what was typed, clean removal.
 
 use proptest::prelude::*;
 
 use super::{doc, pid};
 use crate::Index;
+use crate::norm::Norm;
 
 fn on_boundaries(text: &str, ranges: &[(u32, u32)]) -> bool {
     ranges.iter().all(|&(a, b)| {
         let (a, b) = (usize::try_from(a).unwrap(), usize::try_from(b).unwrap());
         a <= b && text.is_char_boundary(a) && text.is_char_boundary(b) && b <= text.len()
     })
+}
+
+fn folded(text: &str) -> String {
+    Norm::new(text).chars.into_iter().collect()
+}
+
+fn under_marks<'a>(text: &'a str, ranges: &[(u32, u32)]) -> Vec<&'a str> {
+    ranges
+        .iter()
+        .map(|&(a, b)| (usize::try_from(a).unwrap(), usize::try_from(b).unwrap()))
+        .map(|(a, b)| text.get(a..b).unwrap())
+        .collect()
 }
 
 proptest! {
@@ -37,5 +50,42 @@ proptest! {
         }
         prop_assert!(index.is_empty());
         prop_assert!(index.postings.is_empty());
+    }
+
+    #[test]
+    fn letters_typed_in_order_find_the_title_and_are_what_is_marked(
+        title in "[a-dA-DéÉñü '-]{1,14}",
+        keep in prop::collection::vec(any::<bool>(), 14),
+    ) {
+        let typed: String = title.chars().zip(keep).filter(|p| p.1).map(|p| p.0).collect();
+        let mut index = Index::new();
+        index.upsert(doc(1, &title, &[], "note", ""));
+        let hits = index.titles(&typed, 1);
+        prop_assert_eq!(hits.is_empty(), typed.trim().is_empty(), "typed {:?}", typed);
+        let marks: String = hits.iter().flat_map(|hit| under_marks(&title, &hit.ranges)).collect();
+        prop_assert_eq!(folded(&marks), folded(typed.trim()));
+    }
+
+    #[test]
+    fn snippets_are_whole_words_of_the_page_with_the_marks_on_them(
+        words in prop::collection::vec("[abéÉ]{1,9}", 1..60),
+        pick in any::<prop::sample::Index>(),
+    ) {
+        let query = pick.get(&words);
+        let mut index = Index::new();
+        index.upsert(doc(1, "", &[], "note", &words.join(" ")));
+        let hit = index.text(query, &[], 1).remove(0);
+        let shown = hit.snippet.trim_matches('…');
+        prop_assert!(shown.chars().count() <= 120);
+        let whole = format!(" {} ", words.join(" "));
+        let part = format!(" {shown} ");
+        prop_assert!(whole.contains(&part), "cut inside a word: {:?}", shown);
+        let marks = under_marks(&hit.snippet, &hit.ranges);
+        let expected: Vec<&str> = shown
+            .split(' ')
+            .filter(|word| folded(word).starts_with(&folded(query)))
+            .collect();
+        prop_assert!(!marks.is_empty());
+        prop_assert_eq!(marks, expected);
     }
 }
