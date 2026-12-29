@@ -111,6 +111,8 @@ Passphrase and recovery-word fields use `autocomplete="off"`; keys, codes and pa
 - Icon names must exist in `assets/icons.svg` (a test scans literals); see `design/README.md`.
 - `base.css` zeroes margins; `app-shell.css` re-centers modal dialogs. Dialogs, sheets and menus
   register with `app.overlays`, so Escape and the Android back button close them.
+- Every menu is placed by `components/placement.rs` (below, else above, else shifted into the
+  window, else cut and scrolled) via `placement/dom.rs` `place_menu`, which respects the bottom inset and re-places on resize.
 - Never log or toast the writer's text, titles or passphrases.
 - The lock screen's capture: "Capture an idea" shows only when `inbox.sealed` says `ready`. The
   "New capture" shortcut on a locked, ready device opens that step directly (`opens_capture`);

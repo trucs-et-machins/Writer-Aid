@@ -35,6 +35,7 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 
 ### Fixed
 
+- Small interface fixes: menus no longer end under the phone's system bar or off screen; the find box's × stays clear of the scrollbar; map messages no longer cover the pin hints; the binder header shows "words" in full; moving a card from its menu on the corkboard offers Undo.
 - Typing on a page that another device moved to the trash brings the page back, instead of saving the words where you would not see them.
 - The idle lock on a computer no longer drops text typed in an open form: it goes to the Inbox.
 - If the vault locked while the 24 recovery words of a new vault were shown, Continue now leads to the unlock screen instead of doing nothing.

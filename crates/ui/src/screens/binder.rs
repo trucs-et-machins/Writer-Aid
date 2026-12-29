@@ -96,6 +96,15 @@ pub fn BinderPane() -> impl IntoView {
     }
 }
 
+/// The overline's words: "Binder", the scene count and the word count, separated by dots. A count
+/// stays with its noun and a dot with the part before it, so the line breaks only between parts.
+pub fn overline_text(scenes: usize, words: u32) -> String {
+    format!(
+        "Binder\u{a0}· {scenes}\u{a0}scenes\u{a0}· {}\u{a0}words",
+        count(words)
+    )
+}
+
 /// The pane's top bar: the book (a link to its page) with counts, and "New".
 #[component]
 fn BinderBar(
@@ -119,7 +128,7 @@ fn BinderBar(
                 .filter(|row| row.depth == 0)
                 .map(|row| row.total)
                 .sum();
-            format!("Binder · {scenes} scenes · {} words", count(words))
+            overline_text(scenes, words)
         })
     };
     let title = move || {
@@ -172,4 +181,36 @@ fn Empty(outline: RwSignal<Option<Outline>>, go: StoredValue<Go, LocalStorage>) 
 #[component]
 pub fn BinderScreen() -> impl IntoView {
     view! { <Corkboard /> }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::overline_text;
+
+    #[test]
+    fn overline_breaks_only_between_parts() {
+        let text = overline_text(12, 1718);
+        assert_eq!(text, "Binder\u{a0}· 12\u{a0}scenes\u{a0}· 1,718\u{a0}words");
+        assert_eq!(
+            text.matches(' ').count(),
+            2,
+            "only the spaces after the dots"
+        );
+        assert!(text.contains("1,718\u{a0}words"));
+    }
+
+    #[test]
+    fn large_counts_stay_whole() {
+        let text = overline_text(123, 123_456);
+        assert!(text.ends_with("· 123,456\u{a0}words"), "{text}");
+        assert!(text.contains("123\u{a0}scenes"), "{text}");
+    }
+
+    #[test]
+    fn no_outline_has_no_counts() {
+        assert_eq!(
+            overline_text(0, 0),
+            "Binder\u{a0}· 0\u{a0}scenes\u{a0}· 0\u{a0}words"
+        );
+    }
 }
