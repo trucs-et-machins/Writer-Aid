@@ -23,6 +23,7 @@ mod state;
 #[cfg(test)]
 mod testkit;
 mod versioned;
+pub mod webdav;
 
 pub use encode::content_hash;
 pub use engine::{ConflictSink, Content, ROUND_LIMIT, SyncReport, sync_once, sync_until};

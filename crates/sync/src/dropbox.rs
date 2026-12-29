@@ -3,8 +3,8 @@
 mod api;
 mod listed;
 mod oauth;
-mod pace;
-mod secret;
+pub(crate) mod pace;
+pub(crate) mod secret;
 
 #[cfg(test)]
 mod cap_tests;

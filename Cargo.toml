@@ -43,6 +43,7 @@ zeroize = { version = "1", features = ["derive"] }
 secrecy = "0.10"
 
 winapi-util = "0.1.11"
+quick-xml = "0.42"
 ureq = { version = "3", default-features = false, features = ["rustls"] }
 
 log = "0.4"

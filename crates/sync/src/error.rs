@@ -35,6 +35,9 @@ pub enum SyncError {
     /// The server's certificate is not from an authority this app trusts.
     #[error("the server's certificate is not trusted")]
     Certificate,
+    /// What the writer typed to connect cannot be used; a fixed sentence says why.
+    #[error("{0}")]
+    Address(&'static str),
     /// The service failed the connect test: it can overwrite a newer version without telling.
     #[error("the service can overwrite a newer version without telling")]
     Unsafe,

@@ -1,6 +1,7 @@
 //! Small encoders: content hashes, base64url, form encoding and header-safe JSON.
 
 use sha2::{Digest as _, Sha256};
+use zeroize::Zeroizing;
 
 /// Lowercase hex SHA-256 of `bytes`: the engine's content hash and the folder revision.
 pub fn content_hash(bytes: &[u8]) -> String {
@@ -42,6 +43,21 @@ pub(crate) fn base64url(bytes: &[u8]) -> String {
                 .take(chunk.len() + 1)
                 .map(|&sextet| symbol(sextet)),
         );
+    }
+    out
+}
+
+/// Base64 with padding (RFC 4648, section 4), as HTTP Basic sign-in needs it.
+pub(crate) fn base64(bytes: &[u8]) -> Zeroizing<String> {
+    let url = Zeroizing::new(base64url(bytes));
+    let mut out = Zeroizing::new(String::with_capacity(url.len() + 3));
+    out.extend(url.chars().map(|ch| match ch {
+        '-' => '+',
+        '_' => '/',
+        other => other,
+    }));
+    while !out.len().is_multiple_of(4) {
+        out.push('=');
     }
     out
 }
@@ -100,7 +116,7 @@ pub(crate) fn header_json(json: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{base64url, content_hash, form_encode, header_json};
+    use super::{base64, base64url, content_hash, form_encode, header_json};
 
     #[test]
     fn hashes_like_sha256() {
@@ -127,6 +143,9 @@ mod tests {
             );
         }
         assert_eq!(base64url(&[0xFB, 0xFF]), "-_8", "URL-safe symbols");
+        assert_eq!(*base64(&[0xFB, 0xFF]), "+/8=", "padded, other symbols");
+        assert_eq!(*base64(b"ana:open sesame"), "YW5hOm9wZW4gc2VzYW1l");
+        assert_eq!(*base64(b"a"), "YQ==");
     }
 
     #[test]

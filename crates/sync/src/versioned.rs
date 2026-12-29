@@ -152,6 +152,9 @@ fn unplaced(err: RemoteError, path: &str) -> RemoteError {
     if let SyncError::Conflict(_place) = &err {
         return SyncError::conflict(path);
     }
+    if let SyncError::Full(_place) = &err {
+        return SyncError::Full(path.to_owned());
+    }
     if let SyncError::NotFound(_place) = &err {
         return SyncError::not_found(path);
     }

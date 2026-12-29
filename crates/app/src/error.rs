@@ -68,6 +68,7 @@ pub(crate) const fn sync_reason(err: &SyncError) -> &'static str {
         SyncError::Conflict(_) | SyncError::NotFound(_) => "the remote changed during the sync",
         SyncError::Protocol(_) => "the remote answered something unexpected",
         SyncError::Full(_) => "there is no room left in the sync place",
+        SyncError::Address(why) => why,
         SyncError::Certificate => "the server's certificate is not one this app trusts",
         SyncError::Unsafe => {
             "this service can overwrite a newer version without telling. Writer Aid does not use it, to keep your text safe"
