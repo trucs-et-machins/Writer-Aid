@@ -107,3 +107,29 @@ fn a_backup_without_pins_never_says_the_switch_left_some_out() {
     assert_eq!(report["pins_left_out"], json!(0));
     assert_eq!(report["pins_off"], json!(false));
 }
+
+#[test]
+fn a_snapshot_without_its_page_is_left_out_by_name_not_dropped_in_silence() {
+    let mut old = fresh();
+    let scene = id_of(&old, "Scene 1");
+    let args = json!({"id": scene, "label": "Draft 1"});
+    ok(&mut old, "snapshot.take", args);
+    let files: Vec<(String, String)> = serde_json::from_value(backup(&mut old)).unwrap();
+    let whole = files.len();
+    let left: Vec<(String, String)> = files
+        .into_iter()
+        .filter(|(path, _)| path.contains("Snapshots") || !path.ends_with("Scene 1.md"))
+        .collect();
+    assert_eq!(left.len(), whole - 1, "only the page's file is missing");
+    let mut ws = fresh();
+    let report = ok(
+        &mut ws,
+        "import.files",
+        json!({"files": left, "parent": null}),
+    );
+    assert_eq!(report["snapshots"], json!(0));
+    assert!(ws.store().snapshots.is_empty(), "no snapshot of nothing");
+    let skipped = report["skipped"].as_array().unwrap().iter();
+    let named = skipped.filter(|it| it["reason"] == "its page is not imported");
+    assert_eq!(named.count(), 1, "{report}");
+}
