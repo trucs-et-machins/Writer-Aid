@@ -1,0 +1,41 @@
+/* Connecting a sync place, in Settings and while joining. Owned by the UI core. */
+
+/* The form of a chosen sync place, in the card of Settings or in the join step. */
+.wa-connect,
+.wa-connect__form {
+  display: grid;
+  gap: var(--wa-space-4);
+  width: 100%;
+}
+
+.wa-settings__card > .wa-connect {
+  padding: var(--wa-space-4);
+}
+
+.wa-connect__text,
+.wa-connect__other {
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--wa-type-body-medium);
+  letter-spacing: var(--md-sys-typescale-body-medium-tracking);
+}
+
+.wa-connect__actions,
+.wa-connect__other {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--wa-space-2);
+}
+
+:is(.wa-connect, .wa-connect__form) > .wa-btn {
+  justify-self: start;
+}
+
+/* An error region that is still empty takes no room. */
+.wa-connect__form > .wa-attempt:not(:has(p)) {
+  margin-top: calc(-1 * var(--wa-space-4));
+}
+
+.wa-connect__wait:focus {
+  outline: none;
+}

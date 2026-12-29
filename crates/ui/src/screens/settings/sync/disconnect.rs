@@ -7,7 +7,7 @@ use leptos::task::spawn_local;
 use wa_api::DisconnectRemote;
 
 use crate::components::{Button, ButtonStyle, Dialog};
-use crate::state::{use_app, use_linking};
+use crate::state::{use_app, use_connecting, use_linking};
 
 /// What is being stopped, which decides the words.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -48,6 +48,7 @@ pub fn DisconnectButton(
 ) -> impl IntoView {
     let app = use_app();
     let linking = use_linking();
+    let connecting = use_connecting();
     let confirm = RwSignal::new(false);
     let [action, headline, body, done] = stopping.words();
     let disconnect = move |_| {
@@ -56,6 +57,8 @@ pub fn DisconnectButton(
             match app.call(&DisconnectRemote).await {
                 Ok(status) => {
                     linking.forget();
+                    connecting.choice.set(None);
+                    connecting.moved_from.set(None);
                     app.sync.set(Some(status));
                     app.toasts.show(done);
                 },

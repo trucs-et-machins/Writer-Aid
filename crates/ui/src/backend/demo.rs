@@ -7,6 +7,7 @@
 //! must link Dropbox again, `?join=paused` shows sync stopped at an empty location (and
 //! `?join=gone` the same during a join). `?others` shows a place that also holds a vault of
 //! another version of the app, `?failed` a file the last sync could not read.
+//! `?place=` shows a state of the sync places (see [`webdav`]), alone or with `?join=`.
 //! `?fingerprint[=on]` offers fingerprint unlock; `?shared` holds shared text; [`rekey`],
 //! [`sealed`], [`trash`], [`cuts`] and [`revised`] have their own. Any passphrase unlocks.
 
@@ -18,15 +19,17 @@ pub mod picture;
 pub mod rekey;
 pub mod revised;
 pub mod sealed;
+pub mod settings;
 pub mod shared;
 pub mod trash;
 pub mod vault;
+pub mod webdav;
 
 use core::future::ready;
 use std::cell::RefCell;
 
 use serde_json::Value;
-use wa_api::{ApiError, DropboxStart, Markup, Request, SessionState, Settings, SyncStatus};
+use wa_api::{ApiError, DropboxStart, NextcloudStart, Request, SessionState, Settings, SyncStatus};
 use wa_domain::Timestamp;
 use wa_workspace::{MemoryStore, Workspace};
 
@@ -49,6 +52,8 @@ pub struct Demo {
     empty_remote: bool,
     /// The fake Dropbox sign-in waiting for its code.
     pending: Option<DropboxStart>,
+    /// The fake Nextcloud sign-in, and how many more times it answers "not yet".
+    nextcloud: Option<(NextcloudStart, u32)>,
     /// Fingerprint unlock: `None` hidden (desktop), else whether it is on.
     fingerprint: Option<bool>,
     /// The faked re-key.
@@ -99,30 +104,16 @@ pub fn preview() -> Option<String> {
     raw_param(&crate::start::search(), "join").map(str::to_owned)
 }
 
+/// The state of the sync places `?place=` asks to show.
+pub fn preview_place() -> Option<String> {
+    raw_param(&crate::start::search(), "place").map(str::to_owned)
+}
+
 /// A stand-in for the shared Dropbox app's key when the address has `?dropbox=builtin`.
 pub fn preview_app_key() -> Option<&'static str> {
     let search = crate::start::search();
     let builtin = crate::start::pairs(&search).any(|pair| pair == ("dropbox", "builtin"));
     builtin.then_some("writeraiddemo")
-}
-
-/// Settings of the demo device: `?folded` folds the Details panel, `?panes=wide` widens
-/// the page list and the Details panel, `?markdown=everywhere|plain` shows Markdown symbols.
-fn demo_settings() -> Settings {
-    let mut settings = Settings::default();
-    settings.layout.details_folded = flag("folded");
-    if crate::start::pairs(&crate::start::search()).any(|pair| pair == ("panes", "wide")) {
-        settings.layout.list_width = 400;
-        settings.layout.details_width = 420;
-    }
-    for (key, value) in crate::start::pairs(&crate::start::search()) {
-        match (key, value) {
-            ("markdown", "everywhere") => settings.editor.markup = Markup::Everywhere,
-            ("markdown", "plain") => settings.editor.markup = Markup::Plain,
-            _ => {},
-        }
-    }
-    settings
 }
 
 impl Demo {
@@ -155,14 +146,16 @@ impl Demo {
                 } else {
                     Vec::new()
                 },
-                ..device::starting_sync(session, preview.as_deref(), now)
+                ..webdav::starting(preview_place().as_deref(), preview.as_deref(), now)
+                    .unwrap_or_else(|| device::starting_sync(session, preview.as_deref(), now))
             },
+            nextcloud: webdav::waiting(preview_place().as_deref()),
             pending: (preview.as_deref() == Some("code")).then(|| device::sign_in("preview")),
             empty_remote: preview.as_deref() == Some("empty"),
             session,
             fingerprint: fingerprint::starting(),
             rekey: rekey::starting(),
-            settings: demo_settings(),
+            settings: settings::starting(),
         }
     }
 
@@ -171,6 +164,9 @@ impl Demo {
             return reply;
         }
         if let Some(reply) = device::answer(self, request, now) {
+            return reply;
+        }
+        if let Some(reply) = webdav::answer(self, request, now) {
             return reply;
         }
         if let Some(reply) = fingerprint::answer(self, request) {

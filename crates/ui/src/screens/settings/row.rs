@@ -13,7 +13,8 @@ pub fn Section(
     /// Anchor and heading id prefix.
     id: &'static str,
     /// The heading.
-    title: &'static str,
+    #[prop(into)]
+    title: TextProp,
     /// The rows.
     children: Children,
 ) -> impl IntoView {
@@ -21,7 +22,7 @@ pub fn Section(
     let labelled = heading.clone();
     view! {
         <section class="wa-settings__section" id=id aria-labelledby=labelled>
-            <h2 class="wa-settings__heading" id=heading>{title}</h2>
+            <h2 class="wa-settings__heading" id=heading>{move || title.get()}</h2>
             <div class="wa-settings__card">{children()}</div>
         </section>
     }

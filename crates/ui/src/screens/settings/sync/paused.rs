@@ -27,6 +27,21 @@ pub const fn checks(remote: RemoteKind) -> &'static [&'static str] {
             "Is the drive plugged in, and the folder where it was?",
             "Has your sync tool finished, and does it show the files?",
         ],
+        RemoteKind::Nextcloud => &[
+            "Open your Nextcloud in the browser: is the folder Writer Aid there, with its files?",
+            "If they are gone, look in Deleted files there. Nextcloud can often restore them.",
+            "Check that this device uses the same Nextcloud account as your other devices.",
+        ],
+        RemoteKind::Koofr => &[
+            "Open Koofr in the browser: is the folder Writer Aid there, with its files?",
+            "If they are gone, look among the deleted files there. Koofr can often restore them.",
+            "Check that this device uses the same Koofr account as your other devices.",
+        ],
+        RemoteKind::WebDav => &[
+            "Open your service in the browser: is the folder Writer Aid there, with its files?",
+            "If they are gone, look among the deleted files there, if it keeps them.",
+            "Check that this device uses the same address and account as your other devices.",
+        ],
         RemoteKind::None => &[],
     }
 }
@@ -115,7 +130,14 @@ mod tests {
 
     #[test]
     fn no_check_suggests_a_way_to_lose_files() {
-        for remote in [RemoteKind::Dropbox, RemoteKind::Folder] {
+        for remote in [
+            RemoteKind::Dropbox,
+            RemoteKind::Folder,
+            RemoteKind::Nextcloud,
+            RemoteKind::Koofr,
+            RemoteKind::WebDav,
+        ] {
+            assert!(!checks(remote).is_empty(), "{remote:?}");
             for line in checks(remote) {
                 let line = line.to_lowercase();
                 for word in ["delete ", "remove", "create", "disconnect", "link "] {

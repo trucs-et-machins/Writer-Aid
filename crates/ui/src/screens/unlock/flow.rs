@@ -3,10 +3,10 @@
 use leptos::prelude::{Get, GetUntracked, RwSignal, Set};
 use wa_api::{RemoteKind, SessionState};
 
-use super::back::{Around, Back, back};
+use super::back::{Around, Back, Open, back};
 use super::capture::Draft;
 use crate::state::attempt::Attempt;
-use crate::state::{AppState, Linking};
+use crate::state::{AppState, Connecting, Linking};
 
 /// Which part of the screen shows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -101,7 +101,7 @@ pub struct Flow {
 
 impl Flow {
     /// Does what Back does now; `true` leaves the app.
-    pub fn go_back(self, app: AppState, linking: Linking) -> bool {
+    pub fn go_back(self, app: AppState, linking: Linking, connecting: Connecting) -> bool {
         let around = Around {
             state: app.session_state(),
             remote: app
@@ -111,12 +111,22 @@ impl Flow {
             busy: self.create.busy.get_untracked()
                 || self.recovering.get_untracked()
                 || linking.attempt.busy.get_untracked()
+                || connecting.attempt.busy.get_untracked()
                 || self.draft.busy.get_untracked(),
-            entering: linking.entering.get_untracked(),
+            open: if linking.entering.get_untracked() {
+                Open::Code
+            } else if connecting.choice.get_untracked().is_some()
+                || connecting.page.get_untracked().is_some()
+            {
+                Open::Form
+            } else {
+                Open::Nothing
+            },
         };
         match back(self.step.get_untracked(), around) {
             Back::To(step) => self.step.set(step),
             Back::ToKey => linking.change_key(),
+            Back::LeaveForm => connecting.leave(app),
             Back::Stay => {},
             Back::KeepWords => app
                 .toasts
