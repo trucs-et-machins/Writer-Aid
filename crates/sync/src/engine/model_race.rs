@@ -135,3 +135,63 @@ fn without_the_read_back_the_same_test_fails() {
     });
     assert!(matches!(result, Err(TestError::Fail(..))), "{result:?}");
 }
+
+/// A copy of a displaced text reaches another device, then its writer purges it here. The
+/// last copy leaves the other device only while everything settles: that is no loss.
+#[test]
+fn a_purged_copy_of_a_displaced_text_need_not_come_back() {
+    let meets = |during: Vec<Op>, lands, after: Vec<Op>| Fate {
+        during,
+        lands,
+        after,
+        reply: Reply::Answered,
+    };
+    let (soon, late) = (Lands::AfterOthers, Lands::AfterCalls(12));
+    let steps = [
+        Step::Plain(Op::Write(2, 1)),
+        Step::Plain(Op::Shadow(1)),
+        Step::Plain(Op::Sync(0)),
+        Step::Race(
+            vec![Op::Passphrase(0)],
+            0,
+            vec![meets(vec![], late, vec![])],
+        ),
+        Step::Plain(Op::Locked(2)),
+        Step::Plain(Op::Sync(2)),
+        Step::Race(
+            vec![Op::Write(0, 0)],
+            0,
+            vec![
+                meets(vec![Op::Sync(2), Op::Sync(2)], soon, vec![]),
+                meets(vec![], soon, vec![Op::PurgeCopy(2, 0)]),
+                meets(vec![Op::Sync(1)], soon, vec![]),
+            ],
+        ),
+    ];
+    let tally = run(&steps, Headers::Format3, true);
+    assert_eq!(tally.blind, 1, "one text was written over");
+}
+
+/// Two late writes land one right after the other: the second writes over the first.
+#[test]
+fn a_late_write_may_land_on_another_late_write() {
+    let meets = |during: Vec<Op>, lands| Fate {
+        during,
+        lands,
+        after: vec![],
+        reply: Reply::Answered,
+    };
+    let edits = vec![Op::Write(1, 0), Op::Write(0, 0)];
+    let shared = [Op::Write(0, 0), Op::Sync(0), Op::Sync(1)].map(Step::Plain);
+    for calls in 0..6 {
+        for more in 0..6 {
+            let fates = vec![
+                meets(vec![Op::Sync(0)], Lands::AfterCalls(calls)),
+                meets(vec![], Lands::AfterCalls(more)),
+            ];
+            let race = Step::Race(edits.clone(), 1, fates);
+            let steps = [&shared[..], &[race]].concat();
+            run(&steps, Headers::Format3, true);
+        }
+    }
+}
