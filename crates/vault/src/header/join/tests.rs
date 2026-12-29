@@ -2,6 +2,10 @@
 //! retired one never comes back, a forged tombstone retires nothing, and nothing ever ends
 //! with no passphrase.
 
+mod foreign;
+mod size;
+mod widened;
+
 use std::path::Path;
 
 use proptest::prelude::{ProptestConfig, any, prop_assert, proptest};
@@ -108,6 +112,20 @@ fn a_forged_tombstone_retires_nothing() {
     );
     let merged = merge_header(&vault, &ours, &forged).unwrap();
     assert_eq!(merged, HeaderMerge::Ours, "nothing of it is kept");
+}
+
+#[test]
+fn a_tag_wrong_by_the_same_bits_in_two_bytes_retires_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let (vault, _words) = rekeyed(dir.path());
+    let ours = header_of(dir.path());
+    let mut forged = Header::parse(&ours).unwrap();
+    let mut tombstone = Tombstone::of(master_of(&vault), &forged, forged.keyslots[0].id()).unwrap();
+    tombstone.tag.0[0] ^= 1;
+    tombstone.tag.0[1] ^= 1;
+    forged.retired.push(tombstone);
+    let merged = merge_header(&vault, &ours, &forged.to_json().unwrap()).unwrap();
+    assert_eq!(merged, HeaderMerge::Ours, "the passphrase stays");
 }
 
 #[test]

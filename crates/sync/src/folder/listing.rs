@@ -211,4 +211,14 @@ mod tests {
             "never another folder"
         );
     }
+
+    #[test]
+    fn a_folder_that_cannot_be_listed_is_an_error_never_an_empty_one() {
+        for (folder, name) in [("v2", "v2"), ("v2/pages", "pages"), ("v3", "v3")] {
+            let dir = tempfile::tempdir().unwrap();
+            write_atomic(&dir.path().join(folder), b"a file, not a folder").unwrap();
+            let refused = FolderRemote::new(dir.path()).list().unwrap_err();
+            assert_eq!(refused.to_string(), format!("cannot access {name}"));
+        }
+    }
 }

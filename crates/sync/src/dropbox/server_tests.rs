@@ -175,6 +175,14 @@ fn a_folder_deleted_while_it_is_listed_is_an_empty_place() {
 }
 
 #[test]
+fn a_folder_deleted_after_some_of_it_was_listed_is_never_a_shorter_listing() {
+    let fake = five_pages();
+    let changes = [Change::Write(FIRST, b"newer"), Change::Delete("/v2")];
+    fake.server().meanwhile.extend(changes);
+    assert_eq!(listed(&fake), [], "listed again from the start");
+}
+
+#[test]
 fn a_long_rate_limit_is_kept_without_asking_again() {
     let fake = five_pages();
     let mut remote = connect(&fake);

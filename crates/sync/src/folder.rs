@@ -184,4 +184,7 @@ mod blob_tests;
 mod link_tests;
 mod listing;
 #[cfg(test)]
+#[cfg(unix)]
+mod put_tests;
+#[cfg(test)]
 mod tests;

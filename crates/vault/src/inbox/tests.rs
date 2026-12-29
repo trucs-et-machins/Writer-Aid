@@ -1,5 +1,6 @@
 //! Sealing with the public key alone, opening with the vault. Split by subject.
 
+mod forged;
 mod generations;
 mod low_order;
 mod props;

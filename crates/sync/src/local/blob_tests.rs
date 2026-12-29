@@ -194,7 +194,7 @@ fn the_state_file_keeps_the_shape_older_builds_read() {
         .map(String::as_str)
         .collect();
     assert_eq!(keys, ["base", "version"], "no new key in state.json");
-    let sidecar = blob_cache::sidecar(&state_file);
+    let sidecar = crate::blob_cache_path(&state_file);
     assert!(sidecar.exists(), "the blob hashes live beside it");
     let reloaded = SyncState::load(&state_file).unwrap();
     assert!(reloaded.blobs().get(&blob()).is_some(), "kept across loads");

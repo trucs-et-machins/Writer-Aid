@@ -89,6 +89,7 @@ mod tests {
         };
         let shown = format!("{tokens:?} {:?}", Secret::bearer("bearer-secret"));
         assert!(!shown.contains("secret"), "redacted: {shown}");
+        assert_eq!(shown.matches("<redacted>").count(), 3, "each: {shown}");
         assert_eq!(tokens.access.secret(), "sl.access-secret", "access kept");
         assert_eq!(tokens.refresh.secret(), "refresh-secret", "refresh kept");
         assert_eq!(Secret::bearer("t").expose(), "Bearer t", "bearer header");
