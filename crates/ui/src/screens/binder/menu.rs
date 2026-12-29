@@ -25,8 +25,8 @@ use self::items::{StatusPick, backups, creations, manuscript, merge, moves};
 use super::actions::{self, Go};
 use super::tree::{Outline, Row};
 use crate::components::Icon;
-use crate::components::menu::{place_menu, rect_of};
 use crate::components::placement::Rect;
+use crate::components::placement::dom::{place_menu, rect_of, replace_on_resize};
 use crate::screens::settings::backup::{Ask, BackupDialog};
 use crate::screens::settings::manuscript::ManuscriptDialog;
 use crate::state::{AppState, use_app};
@@ -107,6 +107,11 @@ fn Body(
         let first = el.query_selector("[role^=menuitem]").ok().flatten();
         if let Some(item) = first.and_then(|item| item.dyn_into::<HtmlElement>().ok()) {
             let _focused: Result<(), JsValue> = item.focus();
+        }
+    });
+    replace_on_resize(move || {
+        if let Some(el) = node.get_untracked() {
+            place_menu(&el, anchor);
         }
     });
     let close = move || menu.set(None);

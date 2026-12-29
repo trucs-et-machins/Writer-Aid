@@ -190,10 +190,11 @@ const panels: Spec = {
     lineHeight: "1",
   },
   "@media (pointer: coarse)": {
-    ".cm-panel.cm-search": { paddingRight: "80px" },
+    ".cm-panel.cm-search": { paddingRight: "64px" },
+    ".cm-panel.cm-search .cm-textfield": { width: "8em" },
     ".cm-panel.cm-search [name=close]": {
       top: "4px",
-      right: "24px",
+      right: "12px",
       width: "48px",
       height: "48px",
     },

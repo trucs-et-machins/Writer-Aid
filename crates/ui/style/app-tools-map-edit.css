@@ -134,3 +134,10 @@
   top: calc(var(--wa-inset-top, 0px) + var(--wa-size-topbar) + var(--wa-space-2));
   bottom: auto;
 }
+
+/* Wide windows: the toast also stays over the map, not over the list pane beside it. */
+@media (min-width: 1024px) {
+  .wa-app:has(.wa-map__main) ~ .wa-toasts .wa-snackbar--float {
+    inset-inline-start: calc(var(--wa-size-rail) + var(--wa-size-list-pane) + var(--wa-space-4));
+  }
+}
