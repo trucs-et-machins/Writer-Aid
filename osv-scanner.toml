@@ -41,3 +41,13 @@ reason = "zvariant_derive, via tauri-plugin-opener on Linux; no fixed release ye
 id = "RUSTSEC-2026-0724"
 effectiveUntil = 2027-01-15
 reason = "zbus, via tauri-plugin-opener on Linux; only used to show a file in its folder, which the app never calls; fixed only in 6.9, the plugin needs 5.x"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0740"
+effectiveUntil = 2027-01-15
+reason = "zbus, via tauri-plugin-opener on Linux; medium; only used to show a file in its folder, which the app never calls; the fix is 14 days old on 2027-01-12"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0741"
+effectiveUntil = 2027-01-15
+reason = "zvariant, via zbus on Linux; medium; same unused path; the fix is 14 days old on 2027-01-12"

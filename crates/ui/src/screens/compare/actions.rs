@@ -1,4 +1,4 @@
-//! Bringing a passage back into the page, and taking that back.
+//! Bringing a passage back into the page, taking an added one out, and undoing either.
 
 use leptos::prelude::{
     Callback, GetValue as _, RwSignal, StoredValue, Update, UpdateValue as _, With,
@@ -9,6 +9,8 @@ use wa_api::{ApiError, BringBack, Saved, SnapshotCompared, UndoBringBack};
 use wa_domain::Span;
 
 use super::pick::Picked;
+use super::stay::Stay;
+use super::words;
 use crate::screens::cuts::news;
 use crate::screens::page::changes::{self, Show};
 use crate::screens::page::saver;
@@ -22,13 +24,13 @@ const CHANGED: &str =
 /// Shown when an undo would drop something newer.
 const NOT_UNDONE: &str = "Not undone: the page changed since.";
 
-/// What was brought back on this screen, newest last, to take back one by one. Held in memory
-/// while the screen is open.
+/// What was brought back or taken out on this screen, newest last, to take back one by one. Held
+/// in memory while the screen is open.
 #[derive(Clone, Copy, Debug)]
 pub struct Done(
-    RwSignal<Vec<(Span, UndoBringBack)>>,
-    /// The passage of the snapshot to show once the new comparison is drawn.
-    StoredValue<Option<Span>>,
+    RwSignal<Vec<(Stay, UndoBringBack)>>,
+    /// Where the reader stays once the new comparison is drawn.
+    StoredValue<Option<Stay>>,
 );
 
 impl Done {
@@ -37,10 +39,22 @@ impl Done {
         Self(RwSignal::new(Vec::new()), StoredValue::new(None))
     }
 
-    /// Where the passages brought back stand in the snapshot (tracked).
+    /// Where the passages brought back stand in the snapshot (tracked): these are labelled.
     pub fn places(self) -> Vec<Span> {
+        self.0.with(|done| {
+            done.iter()
+                .filter_map(|(stay, _)| match stay {
+                    Stay::Back(place) => Some(*place),
+                    Stay::Out(_) => None,
+                })
+                .collect()
+        })
+    }
+
+    /// Every place the reader has been given, in the snapshot (tracked): these stay in view.
+    pub fn kept(self) -> Vec<Span> {
         self.0
-            .with(|done| done.iter().map(|(place, _)| *place).collect())
+            .with(|done| done.iter().filter_map(|(stay, _)| stay.spot()).collect())
     }
 
     /// Whether there is something to take back (tracked).
@@ -53,8 +67,8 @@ impl Done {
         self.0.update(Vec::clear);
     }
 
-    /// The passage just brought back or taken back, once: the reader stays with it.
-    pub fn take_shown(self) -> Option<Span> {
+    /// Where the reader stays after the last change, once.
+    pub fn take_shown(self) -> Option<Stay> {
         self.1.try_update_value(Option::take).flatten()
     }
 
@@ -75,11 +89,11 @@ impl Done {
             return;
         }
         let _gone = self.0.try_with_untracked(|done| {
-            let place = done
+            let stay = done
                 .iter()
                 .find(|(_, it)| it == undone)
-                .map(|(place, _)| *place);
-            self.1.try_update_value(|shown| *shown = place)
+                .map(|(stay, _)| *stay);
+            self.1.try_update_value(|shown| *shown = stay)
         });
         self.0
             .try_update(|done| done.retain(|(_, it)| it != undone));
@@ -92,7 +106,8 @@ impl Default for Done {
     }
 }
 
-/// Brings passage `index` of what is on screen back into the page.
+/// Brings passage `index` of what is on screen back into the page, or takes it out when it was
+/// added there.
 pub fn bring_back(
     app: AppState,
     done: Done,
@@ -100,9 +115,11 @@ pub fn bring_back(
     found: &SnapshotCompared,
     index: usize,
 ) {
-    let Some(place) = found.text.passages.get(index).and_then(|it| it.was) else {
+    let passages = &found.text.passages;
+    let (Some(passage), Some(stay)) = (passages.get(index), Stay::of(passages, index)) else {
         return;
     };
+    let toast = words::toast(passage.change);
     let call = BringBack {
         page: picked.page,
         snapshot: picked.snapshot,
@@ -112,11 +129,10 @@ pub fn bring_back(
     run(app, call.page, CHANGED, async move {
         let made = app.call(&call).await?;
         let last = made.undo.clone();
-        let _shown = done.1.try_update_value(|shown| *shown = Some(place));
-        let _gone = done.0.try_update(|all| all.push((place, made.undo)));
+        let _shown = done.1.try_update_value(|shown| *shown = Some(stay));
+        let _gone = done.0.try_update(|all| all.push((stay, made.undo)));
         let back = Callback::new(move |()| undo(app, done, last.clone()));
-        app.toasts
-            .with_action("Brought back into the page.", "Undo", back);
+        app.toasts.with_action(toast, "Undo", back);
         Ok(made.saved)
     });
 }

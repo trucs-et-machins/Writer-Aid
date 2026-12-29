@@ -69,6 +69,39 @@ fn nothing_to_bring_back() {
     let new = format!("{A}\n\n{B}");
     let found = plain(A, &new);
     assert_eq!(bring_back(A, &new, &found, 0), None, "the same");
-    assert_eq!(bring_back(A, &new, &found, 1), None, "added");
     assert_eq!(bring_back(A, &new, &found, 2), None, "not there");
+}
+
+const fn came(change: &Change) -> bool {
+    matches!(change, Change::Added)
+}
+
+#[test]
+fn an_added_paragraph_is_taken_out_with_its_lines() {
+    let two = format!("{A}\n\n{B}");
+    let new = format!("{A}\n\n  {C}  \n\n{B}");
+    assert_eq!(
+        back(&two, &new, came),
+        Some(two.clone()),
+        "indent and trail go"
+    );
+    let led = format!("\n{C}\n\n{A}");
+    assert_eq!(
+        back(A, &led, came),
+        Some(format!("\n{A}")),
+        "lines above stay"
+    );
+    let ended = format!("{A}\n\n{C}\n");
+    assert_eq!(
+        back(A, &ended, came),
+        Some(format!("{A}\n")),
+        "ends as before"
+    );
+}
+
+#[test]
+fn taking_out_never_underlines_the_line_above_into_a_heading() {
+    let old = format!("{A}\n\n---");
+    let new = format!("{A}\n{C}\n---");
+    assert_eq!(back(&old, &new, came), Some(old));
 }

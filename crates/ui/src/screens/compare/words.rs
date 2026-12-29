@@ -146,11 +146,31 @@ pub fn position(at: Option<usize>, stops: usize) -> String {
 }
 
 /// What the button on a passage that can come back says.
-pub fn back(passage: &Passage) -> &'static str {
-    if passage.change == Change::Removed {
-        "Bring back"
+pub const fn back(passage: &Passage) -> &'static str {
+    match passage.change {
+        Change::Added => "Take this out",
+        Change::Removed => "Bring back",
+        Change::Same | Change::Reworded | Change::MovedHere(_) | Change::MovedAway(_) => {
+            "Bring back the old wording"
+        },
+    }
+}
+
+/// The icon of that button: taking out, or undoing.
+pub const fn back_icon(passage: &Passage) -> &'static str {
+    if matches!(passage.change, Change::Added) {
+        "delete"
     } else {
-        "Bring back the old wording"
+        "undo"
+    }
+}
+
+/// What the toast says once a passage is brought back or taken out.
+pub const fn toast(change: Change) -> &'static str {
+    if matches!(change, Change::Added) {
+        "Taken out of the page."
+    } else {
+        "Brought back into the page."
     }
 }
 

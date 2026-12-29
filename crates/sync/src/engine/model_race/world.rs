@@ -182,7 +182,7 @@ impl RaceWorld {
         }
     }
 
-    /// Does the write `id`, over whatever is there. It is late if anybody acted meanwhile.
+    /// Does the write `id`, over whatever is there. It is late if anybody acted or wrote.
     fn land(&mut self, id: usize) {
         self.check(&"before a late write");
         let at = self.flights.iter().position(|it| it.id == id).unwrap();
@@ -195,7 +195,7 @@ impl RaceWorld {
         self.world.remote.inner.store(&late.path, &late.bytes);
         if late.path == HEADER {
             self.tally.blind_headers += usize::from(blind);
-        } else if let Some((now, _)) = now.filter(|_| late.acts != self.acts) {
+        } else if let Some((now, _)) = now.filter(|_| blind || late.acts != self.acts) {
             self.tally.blind += usize::from(blind);
             self.displaced.add(placed(&late.path, &now));
         }
@@ -224,8 +224,7 @@ impl RaceWorld {
         (texts, published)
     }
 
-    /// Lets every late write land, settles as the model does, and wants every text that a
-    /// late write wrote over back on the remote.
+    /// Lands every late write, settles, and wants every displaced text back on the remote.
     pub(super) fn finish(mut self) -> Tally {
         self.world.remote.heal();
         let purged = self.world.purged();
@@ -238,8 +237,9 @@ impl RaceWorld {
         }
         assert!(self.flights.is_empty(), "every write landed");
         settle(&mut self.world);
-        let published = self.world.published();
-        let lost = self.displaced.lost(&self.world.edits, &published);
+        let (texts, edits) = (self.look().0, &self.world.edits);
+        self.displaced.follow(edits, &texts, &self.texts);
+        let lost = self.displaced.lost(edits, &self.published);
         assert!(lost.is_none(), "{lost:?} never came back");
         for path in purged {
             let there = self.world.remote.inner.content(&path).map(text);

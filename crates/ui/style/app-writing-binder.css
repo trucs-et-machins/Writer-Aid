@@ -13,6 +13,33 @@
   }
 }
 
+/* The counts wrap between their parts; a narrow pane moves the buttons to a row of their own
+   rather than squeezing the counts. The book title stays on one line, cut with an ellipsis. */
+.wa-binder-bar {
+  flex-wrap: wrap;
+}
+
+.wa-binder-bar .wa-topbar__title {
+  flex: 1 1 9rem;
+  white-space: normal;
+}
+
+.wa-binder-bar .wa-topbar__overline {
+  white-space: normal;
+  overflow-wrap: normal;
+}
+
+.wa-binder-bar .wa-topbar__actions {
+  margin-inline-start: auto;
+}
+
+.wa-binder-bar__book {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .wa-binder__rows {
   display: flex;
   flex-direction: column;
