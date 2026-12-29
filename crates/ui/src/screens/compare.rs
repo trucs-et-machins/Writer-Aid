@@ -1,7 +1,8 @@
 //! What changed in a page since a snapshot (`/page/:id/compare/:snapshot`, ADR 0040).
 //!
 //! It reads as prose: whole paragraphs with the changed words marked, long unchanged stretches
-//! folded, and a way from change to change. `?with=<snapshot>` compares two snapshots. In the
+//! folded, and a way from change to change. A changed paragraph can be brought back into the
+//! page, and an added one taken out of it. `?with=<snapshot>` compares two snapshots. In the
 //! demo `/page/demo:s_arrival/compare/demo:0?revised` compares the newest one.
 
 pub mod actions;
@@ -10,6 +11,7 @@ pub mod load;
 pub mod passage;
 pub mod pick;
 pub mod plan;
+pub mod stay;
 pub mod text;
 pub mod words;
 
@@ -30,7 +32,7 @@ use self::text::Text;
 use super::PaneBody;
 use super::page::text::shown_title;
 use super::search::kit::page_href;
-use crate::components::{Button, ButtonStyle, EmptyState, IconButton, TopBar};
+use crate::components::{Button, ButtonStyle, EmptyState, Icon, IconButton, TopBar};
 use crate::state::use_app;
 
 /// The address that compares `snapshot` with `page` as it is now.
@@ -91,7 +93,7 @@ pub fn CompareScreen() -> impl IntoView {
         {move || view! { <TopBar title=title() overline="What changed" back=home() /> }}
         <PaneBody>
             <div class="wa-compare">
-                <a class="wa-compare__up" href=home>"Back to the page"</a>
+                <a class="wa-btn wa-btn--tonal wa-compare__up" href=home><Icon name="arrow_back" />"Back to the page"</a>
                 {body}
             </div>
         </PaneBody>
