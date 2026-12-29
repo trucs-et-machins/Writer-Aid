@@ -7,7 +7,10 @@ use wa_domain::PageId;
 use super::{CANARY, synthetic, tempdir};
 use crate::envelope::ObjectKind;
 use crate::error::VaultError;
-use crate::{open_object, read_kept, read_stored, seal_object, stored_ids, write_new_object};
+use crate::fsx::write_atomic;
+use crate::{
+    named_vault, open_object, read_kept, read_stored, seal_object, stored_ids, write_new_object,
+};
 
 #[test]
 fn stored_objects_are_listed_and_read_and_a_missing_one_is_none() {
@@ -59,4 +62,30 @@ fn a_vault_in_a_log_names_itself_and_never_its_key() {
     let key = format!("{:?}", vault.master.as_bytes());
     assert!(!shown.contains(&key), "no key");
     assert!(shown.contains(".."), "says that it leaves something out");
+}
+
+/// A file in the place of the folder: it is there, but no page can be reached in it.
+#[cfg(unix)]
+#[test]
+fn a_folder_that_cannot_be_read_is_an_error_and_never_an_empty_one() {
+    let dir = tempdir();
+    let (vault, _) = synthetic(dir.path());
+    let page = PageId::from_bytes([7; 16]);
+    let empty = vault.list(ObjectKind::Page).unwrap();
+    assert!(empty.is_empty(), "no folder yet, so no page");
+    write_atomic(&dir.path().join("pages"), b"in the way").unwrap();
+    let listed = vault.list(ObjectKind::Page);
+    assert!(matches!(listed, Err(VaultError::Io(_))), "{listed:?}");
+    let read = read_stored(&vault, ObjectKind::Page, &page);
+    assert!(matches!(read, Err(VaultError::Io(_))), "not told as absent");
+}
+
+#[test]
+fn an_envelope_names_its_vault_without_a_key_and_other_bytes_name_none() {
+    let dir = tempdir();
+    let (vault, _) = synthetic(dir.path());
+    let page = PageId::from_bytes([7; 16]);
+    let sealed = seal_object(&vault, ObjectKind::Page, &page, CANARY).unwrap();
+    assert_eq!(named_vault(&sealed), Some(vault.vault_id()));
+    assert_eq!(named_vault(b"not an envelope"), None);
 }
