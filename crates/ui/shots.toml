@@ -3415,3 +3415,282 @@ name = "facts-asof-dark-phone"
 route = "/page/demo:iris?as-of=demo:s_pane"
 theme = "dark"
 viewport = "phone"
+
+# `?place=` shows the sync places (states: `src/backend/demo/webdav.rs`), in Settings, on
+# `/sync`, or with `?join=form|cut` while joining.
+
+[[shot]]
+name = "place-list-light-desktop"
+route = "/settings?section=sync&place=list"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "place-list-light-phone"
+route = "/settings?section=sync&place=list"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "place-list-dark-desktop"
+route = "/settings?section=sync&place=list"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "place-list-dark-phone"
+route = "/settings?section=sync&place=list"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "place-nextcloud-light-desktop"
+route = "/settings?section=sync&place=nextcloud"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "place-nextcloud-light-phone"
+route = "/settings?section=sync&place=nextcloud"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "place-nextcloud-dark-desktop"
+route = "/settings?section=sync&place=nextcloud"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "place-nextcloud-dark-phone"
+route = "/settings?section=sync&place=nextcloud"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "place-waiting-light-desktop"
+route = "/settings?section=sync&place=waiting"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "place-waiting-light-phone"
+route = "/settings?section=sync&place=waiting"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "place-waiting-dark-desktop"
+route = "/settings?section=sync&place=waiting"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "place-waiting-dark-phone"
+route = "/settings?section=sync&place=waiting"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "place-password-light-desktop"
+route = "/settings?section=sync&place=password"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "place-password-light-phone"
+route = "/settings?section=sync&place=password"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "place-koofr-light-desktop"
+route = "/settings?section=sync&place=koofr"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "place-koofr-light-phone"
+route = "/settings?section=sync&place=koofr"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "place-koofr-dark-desktop"
+route = "/settings?section=sync&place=koofr"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "place-koofr-dark-phone"
+route = "/settings?section=sync&place=koofr"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "place-refused-light-desktop"
+route = "/settings?section=sync&place=refused"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "place-refused-light-phone"
+route = "/settings?section=sync&place=refused"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "place-refused-dark-desktop"
+route = "/settings?section=sync&place=refused"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "place-refused-dark-phone"
+route = "/settings?section=sync&place=refused"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "place-dropbox-light-desktop"
+route = "/settings?section=sync&place=dropbox&dropbox=builtin"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "place-dropbox-light-phone"
+route = "/settings?section=sync&place=dropbox&dropbox=builtin"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "place-connected-light-desktop"
+route = "/settings?section=sync&place=connected"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "place-connected-light-phone"
+route = "/settings?section=sync&place=connected"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "place-again-light-desktop"
+route = "/settings?section=sync&place=signin"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "place-again-light-phone"
+route = "/settings?section=sync&place=signin"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "place-again-dark-desktop"
+route = "/settings?section=sync&place=signin"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "place-again-dark-phone"
+route = "/settings?section=sync&place=signin"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "place-again-nextcloud-light-desktop"
+route = "/settings?section=sync&place=signin-nextcloud"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "place-again-nextcloud-light-phone"
+route = "/settings?section=sync&place=signin-nextcloud"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "place-full-light-desktop"
+route = "/sync?place=full"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "place-full-light-phone"
+route = "/sync?place=full"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "place-move-light-desktop"
+route = "/settings?section=sync&place=move"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "place-move-light-phone"
+route = "/settings?section=sync&place=move"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "place-move-dark-desktop"
+route = "/settings?section=sync&place=move"
+theme = "dark"
+viewport = "desktop"
+
+[[shot]]
+name = "place-move-dark-phone"
+route = "/settings?section=sync&place=move"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "place-moveleft-light-desktop"
+route = "/settings?section=sync&place=moveleft"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "place-moveleft-light-phone"
+route = "/settings?section=sync&place=moveleft"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "join-place-koofr-light-desktop"
+route = "/unlock?join=form&place=koofr"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "join-place-koofr-light-phone"
+route = "/unlock?join=form&place=koofr"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "join-place-waiting-light-desktop"
+route = "/unlock?join=form&place=waiting"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "join-place-waiting-light-phone"
+route = "/unlock?join=form&place=waiting"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "join-again-light-desktop"
+route = "/unlock?join=cut&place=signin"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "join-again-light-phone"
+route = "/unlock?join=cut&place=signin"
+theme = "light"
+viewport = "phone"
