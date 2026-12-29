@@ -15,6 +15,7 @@ use super::actions::{Done, bring_back};
 use super::load::Shown;
 use super::passage::{anchor, passage};
 use super::plan::{Row, rows};
+use super::stay::Stay;
 use super::{jump, words};
 use crate::components::{Button, ButtonStyle, Icon};
 use crate::state::use_app;
@@ -26,7 +27,7 @@ const PART: usize = 60;
 #[derive(Clone, Copy)]
 struct Draw {
     shown: StoredValue<Shown>,
-    /// Where the passages brought back stand in the snapshot.
+    /// Where the passages brought back stand in the snapshot: these are labelled.
     pinned: StoredValue<Vec<Span>>,
     /// Brings the passage with this number back.
     bring: Callback<usize>,
@@ -34,12 +35,12 @@ struct Draw {
     opened: RwSignal<Vec<usize>>,
 }
 
-/// The passages of `shown`, with those just brought back (`pinned`) in view.
+/// The passages of `shown`, with those just brought back or taken out kept in view.
 #[component]
 pub fn Text(
     /// The comparison.
     shown: Shown,
-    /// What was brought back.
+    /// What was brought back or taken out.
     done: Done,
     /// The folds the reader opened, by their first passage.
     opened: RwSignal<Vec<usize>>,
@@ -49,9 +50,11 @@ pub fn Text(
     drawn: RwSignal<usize>,
 ) -> impl IntoView {
     let pinned = StoredValue::new(done.places());
-    let all = pinned.with_value(|pinned| rows(&shown.found.text.passages, pinned));
-    let place = done.take_shown();
-    let stay = place.and_then(|place| shown_at(&shown.found.text.passages, place));
+    let all = rows(&shown.found.text.passages, &done.kept());
+    let stay = done
+        .take_shown()
+        .and_then(Stay::spot)
+        .and_then(|place| shown_at(&shown.found.text.passages, place));
     if let Some(stay) = stay {
         at.set(Some(stay));
         jump::go(stay);
@@ -149,9 +152,10 @@ fn one(draw: Draw, index: usize) -> impl IntoView {
                 .is_some_and(|was| draw.pinned.with_value(|pinned| pinned.contains(&was)));
         let can = shown.found.back.binary_search(&index).is_ok();
         let does = words::back(it);
+        let icon = words::back_icon(it);
         let button = can.then(|| {
             view! {
-                <Button variant=ButtonStyle::Text icon="undo" class="wa-compare__back" on:click=move |_| draw.bring.run(index)>
+                <Button variant=ButtonStyle::Outlined icon=icon class="wa-compare__back" on:click=move |_| draw.bring.run(index)>
                     {does}
                 </Button>
             }

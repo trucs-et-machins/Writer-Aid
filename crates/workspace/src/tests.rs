@@ -12,6 +12,7 @@ mod backup_pins_limits;
 mod backup_props;
 mod board;
 mod compare;
+mod compare_take_out;
 mod continuity;
 mod continuity_perf;
 mod continuity_relations;
@@ -20,6 +21,7 @@ mod cuts_calls;
 mod cuts_review;
 #[cfg(feature = "demo")]
 mod demo;
+mod demo_then;
 mod dictionary;
 mod edit;
 mod facts;

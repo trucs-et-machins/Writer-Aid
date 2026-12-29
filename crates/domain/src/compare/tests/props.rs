@@ -128,7 +128,6 @@ proptest! {
         let found = plain(&old, &new);
         for (index, passage) in found.passages.iter().enumerate() {
             let Some(result) = bring_back(&old, &new, &found, index) else { continue };
-            let was = passage.was.unwrap();
             let mut expected = sorted(&new);
             if let Some(now) = passage.now {
                 for line in sorted(new.get(now.start..now.end).unwrap()) {
@@ -136,7 +135,9 @@ proptest! {
                     expected.remove(at);
                 }
             }
-            expected.extend(sorted(old.get(was.start..was.end).unwrap()));
+            if let Some(was) = passage.was {
+                expected.extend(sorted(old.get(was.start..was.end).unwrap()));
+            }
             expected.sort();
             prop_assert_eq!(sorted(&result), expected);
         }
@@ -147,6 +148,34 @@ proptest! {
         let found = plain(&old, &new);
         for index in 0..found.passages.len() {
             let _maybe = bring_back(&old, &new, &found, index);
+        }
+    }
+}
+
+/// The lines of `text` that have words, as typed.
+fn written(text: &str) -> Vec<&str> {
+    text.lines()
+        .filter(|line| !line.trim().is_empty())
+        .collect()
+}
+
+proptest! {
+    #[test]
+    fn taking_out_leaves_every_other_line_as_typed((old, new) in versions()) {
+        let found = plain(&old, &new);
+        for (index, passage) in found.passages.iter().enumerate() {
+            if passage.change != Change::Added {
+                continue;
+            }
+            let Some(result) = bring_back(&old, &new, &found, index) else { continue };
+            let now = passage.now.unwrap();
+            let above = new.get(..now.start).unwrap();
+            let line = above.rfind('\n').map_or(0, |at| at + 1);
+            let first = written(new.get(..line).unwrap()).len();
+            let mut expected = written(&new);
+            let gone = written(new.get(now.start..now.end).unwrap()).len();
+            expected.drain(first..first + gone);
+            prop_assert_eq!(written(&result), expected, "{}", new);
         }
     }
 }
