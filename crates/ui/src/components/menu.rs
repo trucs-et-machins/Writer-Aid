@@ -1,4 +1,5 @@
-//! Overflow menus: an icon button that opens a short list of actions below it.
+//! Overflow menus: an icon button that opens a short list of actions, placed by
+//! [`placement`](super::placement).
 
 use leptos::either::Either;
 use leptos::ev::{KeyboardEvent, MouseEvent};
@@ -6,11 +7,12 @@ use leptos::html;
 use leptos::prelude::{
     AddAnyAttr, AriaAttributes, ChildrenFn, ClassAttribute, Effect, ElementChild, Get,
     GetUntracked, GlobalAttributes, IntoView, NodeRef, NodeRefAttribute, OnAttribute, RwSignal,
-    Set, Show, StoredValue, TextProp, Update, WithValue, component, document, view,
+    Set, Show, StoredValue, StyleAttribute, TextProp, Update, WithValue, component, document, view,
 };
 use wasm_bindgen::{JsCast as _, JsValue};
 use web_sys::{Element, HtmlElement};
 
+use super::placement::dom::{anchor_of, place_menu, replace_on_resize};
 use super::{Icon, IconButton, aria_bool};
 use crate::state::use_app;
 
@@ -32,8 +34,14 @@ pub fn Menu(
     let list = NodeRef::<html::Div>::new();
     use_app().overlays.track(open);
     let name = StoredValue::new(label.clone());
+    replace_on_resize(move || {
+        if let Some(menu) = list.get_untracked() {
+            place_menu(&menu, anchor_of(&menu));
+        }
+    });
     Effect::new(move |_| {
         if let Some(menu) = list.get() {
+            place_menu(&menu, anchor_of(&menu));
             focus_item(&menu, |_count, _current| 0);
         }
     });
@@ -50,6 +58,7 @@ pub fn Menu(
                 <div class="wa-menu-scrim" on:click=move |_| open.set(false)></div>
                 <div
                     class="wa-menu"
+                    style="visibility: hidden"
                     role="menu"
                     aria-label=move || name.with_value(TextProp::get)
                     node_ref=list

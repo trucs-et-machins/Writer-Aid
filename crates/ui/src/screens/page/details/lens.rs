@@ -41,7 +41,7 @@ pub fn SceneLens(
             .cloned()
             .collect::<Vec<_>>();
         let empty = previous.is_none() && next.is_none() && ages.is_empty() && then.is_empty();
-        let shown = (!empty).then(|| {
+        let around = (previous.is_some() || next.is_some()).then(|| {
             view! {
                 <section class="wa-details__section wa-lens">
                     <h3 class="wa-details__title">"Around it in story time"</h3>
@@ -49,9 +49,14 @@ pub fn SceneLens(
                         {previous.map(|near| neighbor(&near, true))}
                         {next.map(|near| neighbor(&near, false))}
                     </div>
-                    {(!alone.is_empty()).then(|| ages_then(alone))}
-                    {(!then.is_empty()).then(|| true_then(then, &ages, on_screen))}
                 </section>
+            }
+        });
+        let shown = (!empty).then(|| {
+            view! {
+                {around}
+                {(!alone.is_empty()).then(|| ages_then(alone))}
+                {(!then.is_empty()).then(|| true_then(then, &ages, on_screen))}
             }
         });
         let wants = found.wants_date.then(|| {
@@ -90,17 +95,20 @@ fn follow(state: PageState) -> RwSignal<Option<(PageId, Lens)>> {
     lens
 }
 
+/// The dated characters the scene links to, with their age then.
 fn ages_then(ages: Vec<AgeAt>) -> impl IntoView {
     view! {
-        <p class="wa-details__empty">"Ages then"</p>
-        <ul class="wa-lens__ages">
-            {ages.into_iter().map(|age| view! {
-                <li>
-                    <a class="wa-lens__who" href=page_href(age.page.id)>{shown_title(&age.page.title)}</a>
-                    <span class="wa-lens__age">{age.age}</span>
-                </li>
-            }).collect_view()}
-        </ul>
+        <section class="wa-details__section wa-lens">
+            <h3 class="wa-details__title">"Ages then"</h3>
+            <ul class="wa-lens__ages">
+                {ages.into_iter().map(|age| view! {
+                    <li>
+                        <a class="wa-lens__who" href=page_href(age.page.id)>{shown_title(&age.page.title)}</a>
+                        <span class="wa-lens__age">{age.age}</span>
+                    </li>
+                }).collect_view()}
+            </ul>
+        </section>
     }
 }
 
@@ -122,8 +130,10 @@ fn true_then(then: Vec<SheetThen>, ages: &[AgeAt], scene: Option<PageId>) -> imp
         }
     });
     view! {
-        <p class="wa-details__empty">"True then"</p>
-        <ul class="wa-lens__then">{sheets.collect_view()}</ul>
+        <section class="wa-details__section wa-lens">
+            <h3 class="wa-details__title">"True then"</h3>
+            <ul class="wa-lens__then">{sheets.collect_view()}</ul>
+        </section>
     }
 }
 

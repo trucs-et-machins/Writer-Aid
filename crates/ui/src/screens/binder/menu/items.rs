@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use leptos::prelude::{
     AriaAttributes, ClassAttribute, CollectView, ElementChild, GlobalAttributes, IntoView,
-    LocalStorage, OnAttribute, RwSignal, Set, StoredValue, WithValue, component, view,
+    LocalStorage, OnAttribute, RwSignal, Set, StoredValue, WithValue, component, use_context, view,
 };
 use wa_api::CreatePage;
 use wa_domain::{KindKey, PageId, Status, builtin};
@@ -15,6 +15,7 @@ use super::super::tree::{Row, Step, held, step};
 use super::RowMenu;
 use crate::components::{Icon, aria_bool, status_name};
 use crate::platform;
+use crate::screens::board::state::BoardState;
 use crate::screens::page::scenes;
 use crate::screens::page::text::{kind_name, status_class};
 use crate::screens::settings::backup::Ask;
@@ -66,13 +67,21 @@ pub fn creations(
         .collect_view()
 }
 
-/// Up, down and, unless `flat`, indent and outdent, where there is room.
+/// The corkboard, when the menu is the board's own (`flat`) and the board is in scope.
+/// A binder menu never takes it, even where the board sits beside the binder.
+pub fn corkboard_for<T>(flat: bool, board: Option<T>) -> Option<T> {
+    board.filter(|_| flat)
+}
+
+/// Up, down and, unless `flat`, indent and outdent, where there is room. On the corkboard a
+/// move goes through the board's shift, which offers Undo.
 pub fn moves(
     app: AppState,
     row: &Row,
     menu: RwSignal<Option<RowMenu>>,
     flat: bool,
 ) -> impl IntoView + use<> {
+    let board = corkboard_for(flat, use_context::<BoardState>());
     let options = [
         (Step::Up, "Move up", "wa-binder-menu__up", "expand_more"),
         (Step::Down, "Move down", "", "expand_more"),
@@ -91,7 +100,10 @@ pub fn moves(
             let call = step(row, way)?;
             let shift = move |_| {
                 menu.set(None);
-                actions::shift(app, call.clone());
+                match board {
+                    Some(board) => board.shift(call.clone(), true),
+                    None => actions::shift(app, call.clone()),
+                }
             };
             Some(view! {
                 <button type="button" role="menuitem" class="wa-menu__item" on:click=shift>
@@ -102,6 +114,9 @@ pub fn moves(
         })
         .collect_view()
 }
+
+#[cfg(test)]
+mod tests;
 
 /// "Merge with next", for a scene or chapter with nothing under it that has one after it.
 pub fn merge(app: AppState, row: &Row, menu: RwSignal<Option<RowMenu>>) -> impl IntoView + use<> {

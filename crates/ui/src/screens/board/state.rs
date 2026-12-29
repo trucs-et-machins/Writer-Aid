@@ -105,7 +105,7 @@ impl BoardState {
         let Some(place) = place.flatten() else {
             return;
         };
-        self.said.set(format!("Moved: now {place}"));
+        let _gone = self.said.try_set(format!("Moved: now {place}"));
         if keys {
             focus::later(format!("[data-card=\"{id}\"] .wa-board-card__handle"));
         }

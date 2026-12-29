@@ -17,6 +17,7 @@ pub mod list_item;
 pub mod menu;
 pub mod nav_bar;
 pub mod nav_rail;
+pub mod placement;
 pub mod segmented;
 pub mod snackbar;
 pub mod status_dot;

@@ -64,6 +64,7 @@ pub fn PageScreen() -> impl IntoView {
     let info = RwSignal::new(asks_details(&crate::start::search()));
     let typing = RwSignal::new(false);
     follow_address(app, state, editor);
+    sheet_follows(state, info);
     modes(app, shell);
     inspector(app, state, editor, scroller);
     view! {
@@ -149,6 +150,30 @@ fn follow_address(app: AppState, state: PageState, editor: EditorRef) {
         }
         id
     });
+}
+
+/// Closes the details sheet when another page opens (a name under "True then", say), unless
+/// the new address asks for it. The first page keeps what its address asked.
+fn sheet_follows(state: PageState, info: RwSignal<bool>) {
+    let location = use_location();
+    let shown = RwSignal::new(None::<PageId>);
+    Effect::new(move |_| {
+        let Some(id) = state.id.get() else {
+            return;
+        };
+        let asks = asks_details(&location.search.get_untracked());
+        let before = shown.get_untracked();
+        shown.set(Some(id));
+        if let Some(open) = sheet_after_move(before, id, asks) {
+            info.set(open);
+        }
+    });
+}
+
+/// What the details sheet becomes when the page on screen is `id`: `Some(asks)` when another
+/// page than `previous` opens, where the address's own wish decides; `None` keeps it as it is.
+pub fn sheet_after_move(previous: Option<PageId>, id: PageId, asks: bool) -> Option<bool> {
+    previous.filter(|before| *before != id).map(|_| asks)
 }
 
 /// The keys of focus mode, the edit lens and the hats.

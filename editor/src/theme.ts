@@ -158,7 +158,7 @@ const tooltips: Spec = {
 const panels: Spec = {
   ".cm-panels": { backgroundColor: surface, color: onSurface, fontFamily: FONTS.sans },
   ".cm-panels.cm-panels-top": { borderBottom: `1px solid ${outlineVariant}` },
-  ".cm-panel.cm-search": { padding: "8px 40px 8px 12px", fontSize: "15px" },
+  ".cm-panel.cm-search": { padding: "8px 64px 8px 12px", fontSize: "15px" },
   ".cm-panel.cm-search label": { display: "inline-flex", alignItems: "center", gap: "4px" },
   ".cm-textfield": {
     font: "inherit",
@@ -177,7 +177,28 @@ const panels: Spec = {
     borderRadius: "8px",
     padding: "6px 12px",
   },
-  ".cm-panel.cm-search [name=close]": { color: onSurfaceVariant, fontSize: "24px", padding: "4px" },
+  ".cm-panel.cm-search [name=close]": {
+    top: "8px",
+    right: "24px",
+    display: "grid",
+    width: "32px",
+    height: "32px",
+    placeItems: "center",
+    padding: "0",
+    color: onSurfaceVariant,
+    fontSize: "24px",
+    lineHeight: "1",
+  },
+  "@media (pointer: coarse)": {
+    ".cm-panel.cm-search": { paddingRight: "64px" },
+    ".cm-panel.cm-search .cm-textfield": { width: "8em" },
+    ".cm-panel.cm-search [name=close]": {
+      top: "4px",
+      right: "12px",
+      width: "48px",
+      height: "48px",
+    },
+  },
   ".cm-searchMatch": {
     backgroundColor: `color-mix(in srgb, ${tertiaryContainer} 70%, transparent)`,
     outline: "none",
