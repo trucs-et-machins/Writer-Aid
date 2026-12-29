@@ -70,6 +70,7 @@ mod scenes_split;
 mod scenes_undo;
 mod stale;
 mod story;
+mod story_promises;
 mod story_versions;
 mod table;
 mod ties;
