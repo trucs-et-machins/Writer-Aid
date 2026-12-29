@@ -1,10 +1,10 @@
 //! What must be safe before a version goes: a copy that changes or a page typed in while the
 //! remote is looked at, damaged versions, and a sink that says no more than it must.
 
-use super::{Watched, plain_round, type_in};
+use super::{Plain, Watched, plain_round, type_in};
 use crate::engine::blob_tests::blob;
 use crate::testkit::{DAMAGED, Replica, built, page, text};
-use crate::{ConflictSink as _, Fault, MemoryRemote, SyncError};
+use crate::{ConflictSink as _, Fault, MemoryRemote, SyncError, sync_once};
 
 /// A synced device whose page says "ours", and the remote.
 fn synced(dir: &std::path::Path) -> (Replica, MemoryRemote) {
@@ -114,18 +114,36 @@ fn a_damaged_conflict_file_without_an_original_goes_only_once_it_is_kept_there()
 }
 
 #[test]
-fn an_edited_page_is_sent_over_a_damaged_one_that_is_kept_first() {
+fn an_edited_page_is_sent_over_a_damaged_one_only_once_its_copy_is_there() {
     let dir = tempfile::tempdir().unwrap();
     let (mut a, mut remote) = synced(dir.path());
     a.edit(&page(1), "edited");
     remote.store(&page(1), DAMAGED);
-    for _ in 0..2 {
-        let report = plain_round(&mut a, &mut remote, 9, None);
-        assert!(report.failed.is_empty(), "nothing fails: {report:?}");
-    }
+    let report = plain_round(&mut a, &mut remote, 9, None);
+    assert!(report.failed.is_empty(), "nothing fails: {report:?}");
+    assert_eq!(report.skipped, [page(1)], "its copy is only here");
+    assert_eq!(remote.content(&page(1)), Some(DAMAGED), "not replaced yet");
+    plain_round(&mut a, &mut remote, 9, None);
     let there = text(remote.content(&page(1)).unwrap());
     assert_eq!(there, "edited", "the writer's edit goes up");
     assert!(has(&remote, &text(DAMAGED)), "the damaged one is kept");
+}
+
+/// As the app does with a version nobody can read: it is set aside here, with no copy to send.
+#[test]
+fn an_edited_page_is_sent_at_once_over_a_damaged_one_set_aside_here() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut a, mut remote) = synced(dir.path());
+    a.edit(&page(1), "edited");
+    remote.store(&page(1), DAMAGED);
+    let mut sink = Plain {
+        damaged: Some(Vec::new()),
+        ..Plain::new(&mut a.kept, 9, None)
+    };
+    let report = sync_once(&a.root, &mut remote, &mut a.state, &mut sink).unwrap();
+    assert_eq!(sink.damaged, Some(vec![DAMAGED.to_vec()]), "set aside");
+    assert_eq!(report.uploaded, [page(1)], "in the same round");
+    assert_eq!(text(remote.content(&page(1)).unwrap()), "edited");
 }
 
 #[test]

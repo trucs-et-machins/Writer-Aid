@@ -1,6 +1,6 @@
 //! The keyed join takes nothing but format 3 headers of the unlocked vault.
 
-use super::{changed, merge_header, rekeyed, rolled_back};
+use super::{changed, merge_header, rolled_back};
 use crate::Vault;
 use crate::error::VaultError;
 use crate::header::Header;
@@ -48,12 +48,9 @@ fn format_2_headers_are_never_joined() {
         .unwrap();
     let second = super::header_of(dir.path());
     refuses(&vault, &second, &first, "both are format 2 of the vault");
-    let third = tempfile::tempdir().unwrap();
-    rekeyed(third.path());
-    refuses(
-        &vault,
-        &second,
-        &super::header_of(third.path()),
-        "one is format 3",
-    );
+    let text = String::from_utf8(first).unwrap();
+    let third = text.replace("\"format\": 2", "\"format\": 3").into_bytes();
+    assert!(Header::parse(&third).is_ok(), "the same header in format 3");
+    refuses(&vault, &second, &third, "one is format 3");
+    refuses(&vault, &third, &second, "the other is format 3");
 }

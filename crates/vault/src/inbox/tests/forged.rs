@@ -6,6 +6,7 @@ use super::{InboxKey, opens, page, vault};
 use crate::VaultError;
 use crate::header::Header;
 use crate::inbox::{MAGIC, message_key};
+use crate::vault::rekey::master_of;
 use crate::{keys, padding};
 
 /// Seals like [`InboxKey::seal`], but with no limit on the payload.
@@ -57,9 +58,16 @@ fn an_inbox_key_is_for_its_own_vault_and_profile_only() {
 }
 
 #[test]
-fn no_two_vaults_share_an_inbox_key() {
-    let (here, there) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
-    let ours = InboxKey::of(&vault(here.path())).unwrap();
-    let other = InboxKey::of(&vault(there.path())).unwrap();
-    assert_ne!(ours.public, other.public, "each from its own vault key");
+fn an_inbox_key_comes_from_the_secret_vault_key_and_not_from_the_public_id_alone() {
+    let dir = tempfile::tempdir().unwrap();
+    let vault = vault(dir.path());
+    let (format, id, profile) = (vault.format(), vault.vault_id(), vault.profile());
+    let public_of = |master: &keys::MasterKey| {
+        let secret = master.inbox_secret(format, &id, profile).unwrap();
+        PublicKey::from(&StaticSecret::from(*secret)).to_bytes()
+    };
+    let shown = InboxKey::of(&vault).unwrap().public;
+    assert_eq!(shown, public_of(master_of(&vault)), "of its vault key");
+    let guessed = keys::MasterKey::from_bytes(&[0; 32]);
+    assert_ne!(shown, public_of(&guessed), "the id does not give it away");
 }

@@ -72,6 +72,7 @@ fn a_private_write_is_owner_only_even_over_a_readable_leftover_of_a_crash() {
     super::write_private(&path, b"plain").unwrap();
     let mode = fs::metadata(&path).unwrap().permissions().mode() & 0o777;
     assert_eq!(mode, 0o600, "nobody else may read it");
+    assert!(!leftover.exists(), "it was in the way of this write");
     assert_eq!(fs::read(&path).unwrap(), b"plain");
 }
 
@@ -95,6 +96,8 @@ fn a_write_refused_at_the_rename_says_so_and_keeps_the_old_file() {
         "the reason"
     );
     assert_eq!(fs::read(&path).unwrap(), b"old", "untouched");
+    let written = fs::read(dir.path().join("file.wa.tmp-write")).unwrap();
+    assert_eq!(written, b"new", "it was the rename that was refused");
 }
 
 #[test]

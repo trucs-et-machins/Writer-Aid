@@ -31,7 +31,7 @@ to it. The byte format is the contract: [vault format](../../docs/architecture/v
 | `hex.rs` | lowercase hex for `vault.json` |
 | `fsx.rs` | atomic writes, `write_new` (never replaces; locks the folder, no hard link: Android forbids them; Windows cannot lock a folder, so there a hard link from a temp file of its own decides), `write_existing` (never creates folders), `write_private` (0600/0700 on Unix; Windows relies on the per-user profile folder), renames retried on Windows while another program holds the file; `fsx/name.rs` `plain_name` (also no `:`, device names, trailing dots on Windows); **public API used by `wa-sync`: keep it stable** |
 | `inbox.rs` | sealed inbox ([ADR 0030](../../docs/adr/0030-sealed-inbox.md)): `InboxKey` (public, sealing only), `open_inbox`; `WAS1` captures, X25519 + HKDF + XChaCha20-Poly1305 |
-| `inbox/tests.rs` | inbox tests by subject in `inbox/tests/`: round trips and limits, tampering, low-order keys, generations, the fixed vector, proptest |
+| `inbox/tests.rs` | inbox tests by subject in `inbox/tests/`: round trips and limits, tampering, what a stranger could forge, low-order keys, generations, the fixed vector, proptest |
 | `vectors.rs` | fixed test vectors, listed in `docs/architecture/vault-test-vectors.md`; format 3 in `vectors/v3.rs` (`…-v3.md`); the sealed capture vector is in `inbox/tests/vector.rs` |
 | `../vectors/*.py` | second implementation (Python, standard library) of the vectors and the golden format 3 fixtures; written from the documents, so never copy the Rust into it |
 | `fuzzing.rs` | entry points for `fuzz/` (`open_envelope`, `parse_header`, `open_inbox`), compiled only with `--cfg fuzzing` |

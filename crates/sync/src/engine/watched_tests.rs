@@ -11,7 +11,7 @@ use wa_vault::{Header, HeaderMerge, Vault};
 
 use crate::layout::HEADER;
 use crate::lineage::Relation;
-use crate::testkit::{Kept, Replica};
+use crate::testkit::{DAMAGED, Kept, Replica};
 use crate::{
     ConflictSink, Content, Expect, MemoryRemote, Remote, RemoteEntry, SyncError, SyncReport,
     sync_once,
@@ -94,6 +94,20 @@ pub(super) struct Plain<'a> {
     pub(super) keeps: usize,
     /// The open vault, to join headers of format 3.
     pub(super) vault: Option<&'a Vault>,
+    /// Where damaged versions are set aside instead of being kept as objects, if anywhere.
+    pub(super) damaged: Option<Vec<Vec<u8>>>,
+}
+
+impl<'a> Plain<'a> {
+    /// A sink that keeps up to `keeps` versions, damaged ones too, as objects.
+    pub(super) const fn new(kept: &'a mut Kept, keeps: usize, vault: Option<&'a Vault>) -> Self {
+        Self {
+            kept,
+            keeps,
+            vault,
+            damaged: None,
+        }
+    }
 }
 
 impl ConflictSink for Plain<'_> {
@@ -131,6 +145,10 @@ impl ConflictSink for Plain<'_> {
             return Err(SyncError::Conflict(path.to_owned()));
         };
         self.keeps = left;
+        if let Some(damaged) = self.damaged.as_mut().filter(|_| version == DAMAGED) {
+            damaged.push(version.to_vec());
+            return Ok(None);
+        }
         self.kept.keep(path, version, instead)
     }
 
@@ -154,11 +172,7 @@ pub(super) fn plain_round(
     keeps: usize,
     vault: Option<&Vault>,
 ) -> SyncReport {
-    let mut sink = Plain {
-        kept: &mut replica.kept,
-        keeps,
-        vault,
-    };
+    let mut sink = Plain::new(&mut replica.kept, keeps, vault);
     sync_once(&replica.root, remote, &mut replica.state, &mut sink).unwrap()
 }
 

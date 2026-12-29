@@ -8,6 +8,7 @@ use super::{CANARY, synthetic, tempdir};
 use crate::envelope::ObjectKind;
 use crate::error::VaultError;
 use crate::fsx::write_atomic;
+use crate::hex;
 use crate::{
     named_vault, open_object, read_kept, read_stored, seal_object, stored_ids, write_new_object,
 };
@@ -39,16 +40,16 @@ fn an_object_sealed_without_a_file_opens_as_itself() {
     assert_eq!(opened.as_slice(), CANARY);
 }
 
-/// A folder in the place of the temp file stops the write on every system but Windows, whose
-/// temp files have names of their own.
+/// A file where the vault was. Windows calls this "exists" itself, so it is left out there.
 #[cfg(not(windows))]
 #[test]
 fn a_disk_error_is_never_told_as_an_object_that_exists() {
     let dir = tempdir();
-    let (vault, _) = synthetic(dir.path());
+    let home = dir.path().join("vault");
+    let (vault, _) = synthetic(&home);
+    fs::remove_dir_all(&home).unwrap();
+    write_atomic(&home, b"in the way").unwrap();
     let page = PageId::from_bytes([7; 16]);
-    let blocked = dir.path().join(format!("blobs/{page}.wa.tmp-new"));
-    fs::create_dir_all(blocked).unwrap();
     let refused = write_new_object(&vault, ObjectKind::Blob, &page, CANARY);
     assert!(matches!(refused, Err(VaultError::Io(_))), "{refused:?}");
 }
@@ -56,11 +57,17 @@ fn a_disk_error_is_never_told_as_an_object_that_exists() {
 #[test]
 fn a_vault_in_a_log_names_itself_and_never_its_key() {
     let dir = tempdir();
-    let (vault, _) = synthetic(dir.path());
+    let (vault, words) = synthetic(dir.path());
     let shown = format!("{vault:?}");
     assert!(shown.contains(&format!("{:?}", vault.vault_id())), "which");
-    let key = format!("{:?}", vault.master.as_bytes());
-    assert!(!shown.contains(&key), "no key");
+    let key = vault.master.as_bytes();
+    for secret in [
+        format!("{key:?}"),
+        hex::encode(key),
+        words.words().to_string(),
+    ] {
+        assert!(!shown.contains(&secret), "no key in any form");
+    }
     assert!(shown.contains(".."), "says that it leaves something out");
 }
 
