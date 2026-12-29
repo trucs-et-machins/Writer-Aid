@@ -89,11 +89,12 @@ pub(crate) fn search(
             .then_with(|| a.1.cmp(b.1))
             .then_with(|| a.2.cmp(&b.2))
     });
+    let title_of = |id: PageId| index.docs.get(&id).map(|e| e.doc.title.clone());
     hits.into_iter()
         .take(limit)
         .filter_map(|(score, _, id)| {
             let body = &index.docs.get(&id)?.doc.body;
-            let (snippet, ranges) = build(body, &query);
+            let (snippet, ranges) = build(body, &query, &title_of);
             Some(TextMatch {
                 id,
                 score,

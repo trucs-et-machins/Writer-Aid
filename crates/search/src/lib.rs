@@ -2,9 +2,11 @@
 //!
 //! Nothing here is ever persisted; the owner rebuilds an [`Index`] at unlock.
 
+mod emphasis;
 mod fuzzy;
 mod index;
 mod norm;
+mod plain;
 mod snippet;
 mod text;
 mod titles;

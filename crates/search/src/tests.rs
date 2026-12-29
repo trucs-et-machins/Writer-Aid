@@ -2,6 +2,7 @@
 
 mod edits;
 mod perf;
+mod plain;
 mod props;
 mod snippets;
 mod titles;

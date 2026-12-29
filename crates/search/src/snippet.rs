@@ -1,6 +1,7 @@
-//! Excerpt of a body around the first query hit.
+//! Excerpt of a body around the first query hit, cut from its readable text.
 
 use crate::norm::{Span, to_u32};
+use crate::plain::{TitleById, render};
 use crate::words::words;
 
 const WIDTH: usize = 120;
@@ -37,27 +38,44 @@ fn char_at(chars: &[(usize, char)], byte: usize) -> usize {
     chars.partition_point(|c| c.0 < byte)
 }
 
-/// Snippet text and hit ranges inside it.
-pub(crate) fn build(body: &str, query: &[String]) -> (String, Vec<Span>) {
-    let hits: Vec<(usize, usize)> = words(body)
+/// Byte spans of the words of `text` that match the query.
+fn hits(text: &str, query: &[String]) -> Vec<(usize, usize)> {
+    words(text)
         .filter(|w| is_hit(&w.2, query))
         .map(|w| (w.0, w.1))
-        .collect();
-    let chars: Vec<(usize, char)> = body.char_indices().collect();
-    let (first, last) = hits
+        .collect()
+}
+
+/// Snippet text and hit ranges inside it. Words of `%%comments%%` are used only when the
+/// query matches nothing else; the excerpt is cut from the text as the book shows it.
+pub(crate) fn build(body: &str, query: &[String], titles: TitleById<'_>) -> (String, Vec<Span>) {
+    let main = render(body, false, titles);
+    let text = if hits(&main, query).is_empty() && body.contains("%%") {
+        render(body, true, titles)
+    } else {
+        main
+    };
+    cut(&text, query)
+}
+
+/// The window of at most 120 characters around the first hit of `text`, with ellipses.
+fn cut(text: &str, query: &[String]) -> (String, Vec<Span>) {
+    let found = hits(text, query);
+    let chars: Vec<(usize, char)> = text.char_indices().collect();
+    let (first, last) = found
         .first()
         .map_or((0, 0), |h| (char_at(&chars, h.0), char_at(&chars, h.1)));
     let (s, e) = window(&chars, first, last);
-    let from = chars.get(s).map_or(body.len(), |c| c.0);
-    let to = chars.get(e).map_or(body.len(), |c| c.0);
-    let raw = body.get(from..to).unwrap_or_default();
+    let from = chars.get(s).map_or(text.len(), |c| c.0);
+    let to = chars.get(e).map_or(text.len(), |c| c.0);
+    let raw = text.get(from..to).unwrap_or_default();
     let seg = raw.trim();
     let seg_start = from + (raw.len() - raw.trim_start().len());
     let seg_end = seg_start + seg.len();
-    let cut_left = body.get(..seg_start).is_some_and(|p| !p.trim().is_empty());
-    let cut_right = body.get(seg_end..).is_some_and(|p| !p.trim().is_empty());
+    let cut_left = text.get(..seg_start).is_some_and(|p| !p.trim().is_empty());
+    let cut_right = text.get(seg_end..).is_some_and(|p| !p.trim().is_empty());
     let shift = if cut_left { ELLIPSIS.len_utf8() } else { 0 };
-    let ranges = hits
+    let ranges = found
         .iter()
         .filter(|h| h.0 >= seg_start && h.1 <= seg_end)
         .map(|h| {
