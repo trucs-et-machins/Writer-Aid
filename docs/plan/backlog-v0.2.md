@@ -10,7 +10,7 @@
 | WB-07 | ✓ Peek sheet on `[[links]]` (a tap on a phone opens the card as a bottom sheet); list views by kind (`/wiki/table`: sortable, hideable, reorderable columns kept per device and kind; compact list on phones; cells edit in place); filter chips with counts | Facts without leaving the scene |  |
 | WB-08 | ✓ Ask the keyboard not to learn (IME no-personalized-learning, via wry) | Gboard never learns the manuscript |  |
 | WB-80 | Gaps the weekly mutation run finds (524 unnoticed changes on 2026-12-27): encryption, sync and passphrase code first | Tests notice a mistake before the writer does | L |
-| WB-09 | WebDAV remote (Koofr, Nextcloud) and S3 (Backblaze B2) | Free alternatives to Dropbox | XL |
+| WB-09 | ✓ WebDAV places: Nextcloud (sign-in through the browser), Koofr and others that pass a connect test; moving between places ([ADR 0041](../adr/0041-webdav-places.md)). S3 left out: Backblaze B2 cannot refuse a stale write; R2 would fit if somebody asks | Free alternatives to Dropbox |  |
 | WB-11 | ✓ Secure copy (no clipboard history), lock on suspend ([ADR 0034](../adr/0034-lock-on-sleep.md)); Settings names the Android keyboard in use and whether it was installed later | Fewer leak paths |  |
 | WB-12 | Syncthing folder on Android (all-files access, opt-in) | Cloud-free sync | L |
 | WB-13 | ✓ French typography: « », non-breaking spaces before ; : ! ? | Writing in French some days |  |

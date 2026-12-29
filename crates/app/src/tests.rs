@@ -89,6 +89,7 @@ mod trash;
 mod trash_race;
 mod trash_stops;
 mod trash_sync;
+mod webdav;
 
 use std::fs;
 use std::path::{Path, PathBuf};

@@ -16,7 +16,7 @@ use crate::attachments::queue;
 use crate::error::AppError;
 use crate::fence::Fence;
 use crate::paths::Paths;
-use crate::sync::rekeyed;
+use crate::sync::{carry_sign_in, rekeyed};
 
 mod carried;
 pub(crate) mod images;
@@ -63,7 +63,7 @@ pub(crate) fn unlock(
         log::warn!("the staged re-key does not hold this vault's key");
         return Ok(None);
     };
-    carry_secret(&old, &new, &old_paths, &new_paths)?;
+    carry_sign_in(&old, &new, &old_paths, &new_paths)?;
     let stale = serde_json::to_vec(&before.vault_id()).map_err(|_err| AppError::Malformed)?;
     fsx::write_atomic(&new_paths.local().join(STALE), &stale)?;
     queue::carry(&leaving, &new_paths);
@@ -71,24 +71,6 @@ pub(crate) fn unlock(
     crate::sealed::files::refresh_key_logged(&new_paths, &new);
     log::info!("followed a re-key");
     Ok(Some(new))
-}
-
-/// The sealed Dropbox sign-in, sealed again under the new key.
-pub(crate) fn carry_secret(
-    old: &Vault,
-    new: &Vault,
-    from: &Paths,
-    to: &Paths,
-) -> Result<(), AppError> {
-    let Some(sealed) = fsx::read_optional(&from.dropbox_secret())? else {
-        return Ok(());
-    };
-    let Ok(plain) = old.open(&sealed) else {
-        log::warn!("the sealed Dropbox sign-in could not be carried over");
-        return Ok(());
-    };
-    fsx::write_atomic(&to.dropbox_secret(), &new.seal(&plain)?)?;
-    Ok(())
 }
 
 /// In the new slot's `local/`: the pages of the stale note are carried, so only images wait.

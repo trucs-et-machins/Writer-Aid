@@ -13,15 +13,15 @@ flowchart LR
         W <-->|"typed calls only"| B
         B --> L
     end
-    B -->|"ciphertext, random names"| R[("Remote: Dropbox App folder or folder")]
+    B -->|"ciphertext, random names"| R[("Remote: Dropbox App folder, WebDAV or folder")]
     A["Coding agents / other same-user processes"] -.->|"can read files, not keys"| L
     P["Phone OS: assistants, backup, keyboard"] -.-> W
     R -.-> C["Cloud provider and its AI"]
 ```
 
 Plaintext exists only in the WebView and backend RAM. The WebView has no network access; only the backend talks to the remote.
-It may load only the app's own origin (plus the dev server in debug builds), and every new window is refused. Rust opens two Dropbox
-pages in the system browser: the sign-in and the fixed App Console. The UI can open nothing and has no opener permission.
+It may load only the app's own origin (plus the dev server in debug builds), and every new window is refused. Rust opens the Dropbox
+sign-in, its fixed App Console and the Nextcloud sign-in (only at the address typed) in the system browser. The UI can open nothing and has no opener permission.
 The Tauri API is not a page global (`withGlobalTauri` off, WA-F6): the UI calls `window.__TAURI_INTERNALS__.invoke`,
 which Tauri always injects. That object is still reachable by any script in the page, so the real fence is the CSP
 (own scripts only) and the `default` capability: `call`, listening to events, the back-button listener and exit, pinned by a test.
@@ -30,7 +30,7 @@ which Tauri always injects. That object is still reachable by any script in the 
 
 | Threat | In scope | Mitigation | Residual |
 |---|---|---|---|
-| Cloud provider, its AI, breach | yes | E2EE before upload, random names, Padmé padding, App-folder scope | provider sees count, sizes, times, IP, account |
+| Cloud provider, its AI, breach | yes | E2EE before upload, random names, Padmé padding, App-folder scope (Dropbox) | provider sees count, sizes, times, IP, account |
 | Tampering or rollback at the remote | yes | AEAD with AAD (vault, page, version); failure is closed; a missing file is restored, a missing or foreign `vault.json` stops sync | rollback, same-vault clones, replaced keyslots, races on dumb remotes ([limits](../architecture/sync.md#what-is-not-guaranteed)): keep backups |
 | Phone assistants, screenshots, recents | yes | `FLAG_SECURE`, autofill and content capture off | accessibility services, root |
 | Google backup, device transfer | yes | no backup, `dataExtractionRules` for both modes | none known |
@@ -48,6 +48,7 @@ which Tauri always injects. That object is still reachable by any script in the 
 | Weak passphrase | yes | Argon2id (m=64 MiB, t=3), diceware advice | offline guessing on stolen ciphertext |
 | Losing the work | yes (likeliest) | 24-word recovery phrase, no deletion by absence ([ADR 0012](../adr/0012-missing-is-not-deleted.md)), keep-both conflicts unless [lineage](../adr/0013-page-lineage.md) proves descent, both passphrases, tombstones, plain-text backup that imports back ([ADR 0015](../adr/0015-plaintext-backup-format.md)) | lost phrase and passphrase: unrecoverable; text whose last copy is gone; devices with older builds ([limits](../architecture/sync.md#what-is-not-guaranteed)) |
 | Dropbox sign-in on a locked device | yes | only the PKCE verifier stays (RAM, 10 min, wiped); finishing needs an unlocked vault | a token obtained as the vault locks, or in a join, stays in RAM until unlock |
+| WebDAV app password | yes | Sealed with the vault key, RAM only while open, wiped, never logged; HTTPS to the typed server only, no redirect followed; one that Nextcloud made is withdrawn on disconnecting ([ADR 0041](../adr/0041-webdav-places.md)) | it opens the whole account, not one folder: whoever has the open device can read the other files there |
 | Supply chain | yes | [dependency policy](../adr/0007-dependency-policy.md) | zero-day in a trusted crate |
 | Logs and panics leaking text | yes | content-free logging rule, tests with canary strings | new code paths |
 

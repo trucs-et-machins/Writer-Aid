@@ -1,14 +1,14 @@
 //! What the sync status says at startup, before the first round.
 
-use wa_api::{RemoteKind, SyncPhase};
+use wa_api::{RemoteKind, SyncPhase, SyncProblem};
 use wa_sync::SyncState;
 
-use super::{RECONNECT, RemoteConfig, SyncInfo};
+use super::{RemoteConfig, SyncInfo, reconnect};
 use crate::paths::Paths;
 use crate::session::Session;
 
 /// The bookkeeping at startup. Without a vault no sealed token can ever be opened, so a
-/// Dropbox join cut short says at once that it must be linked again. Images never uploaded
+/// join cut short says at once that the place must be connected again. Images never uploaded
 /// count as waiting before the first round.
 pub(crate) fn starting_info(session: &Session, remote: &RemoteConfig, paths: &Paths) -> SyncInfo {
     let mut info = SyncInfo::default();
@@ -17,8 +17,10 @@ pub(crate) fn starting_info(session: &Session, remote: &RemoteConfig, paths: &Pa
             u32::try_from(state.unsent_blobs(&paths.vault())).unwrap_or(u32::MAX)
         });
     }
-    if matches!(session, Session::NoVault) && remote.kind == RemoteKind::Dropbox {
-        info.phase = SyncPhase::Error(RECONNECT.to_owned());
+    let signs_in = remote.kind == RemoteKind::Dropbox || remote.kind.is_webdav();
+    if matches!(session, Session::NoVault) && signs_in {
+        info.phase = SyncPhase::Error(reconnect(remote.kind).to_owned());
+        info.problem = remote.kind.is_webdav().then_some(SyncProblem::SignIn);
     }
     info
 }

@@ -5,11 +5,11 @@ use std::sync::Arc;
 use wa_api::{SessionState, Settings};
 use wa_domain::Timestamp;
 use wa_sync::Remote;
-use wa_sync::dropbox::{Pkce, RefreshToken};
+use wa_sync::dropbox::Pkce;
 
 use super::{Obey, Unlocked};
 use crate::files::DeviceInfo;
-use crate::sync::{RemoteConfig, SyncInfo};
+use crate::sync::{NextcloudLogin, RemoteConfig, SignIn, SyncInfo};
 
 /// The mutable state behind [`SessionManager::inner`](super::SessionManager::inner).
 pub(crate) struct Inner {
@@ -29,8 +29,10 @@ pub(crate) struct Inner {
     pub(crate) background: Option<Timestamp>,
     /// A Dropbox sign-in under way; unlike tokens it outlives a lock (`sync/dropbox.rs`).
     pub(crate) login: Option<Arc<Login>>,
-    /// The Dropbox refresh token, while unlocked or until it can be sealed.
-    pub(crate) token: Option<RefreshToken>,
+    /// A Nextcloud sign-in under way; like the Dropbox one it outlives a lock.
+    pub(crate) nextcloud: Option<Arc<NextcloudLogin>>,
+    /// How to sign in to the place, while unlocked or until it can be sealed.
+    pub(crate) token: Option<SignIn>,
     /// Whether `token` is sealed on disk too, so it may be dropped at lock.
     pub(crate) token_sealed: bool,
     /// The remote, kept between rounds so it keeps its access token; dropped at lock.

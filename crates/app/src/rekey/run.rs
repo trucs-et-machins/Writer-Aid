@@ -15,7 +15,7 @@ use crate::attachments::queue;
 use crate::error::AppError;
 use crate::paths::Slot;
 use crate::sealed;
-use crate::session::follow::{STALE, carry_secret};
+use crate::session::follow::STALE;
 use crate::session::vault::{replace_open, strong};
 use crate::session::{SessionManager, emit_session, rescue};
 use crate::sync::{self, rekeyed};
@@ -183,7 +183,7 @@ fn activate(
         std::fs::rename(journal::stage(paths), &target)?;
     }
     let vault = Vault::unlock(&target, new)?;
-    carry_secret(old, &vault, &from, &to)?;
+    sync::carry_sign_in(old, &vault, &from, &to)?;
     crate::biometric::remove(&from)?;
     let stale = serde_json::to_vec(&old.vault_id()).map_err(|_err| AppError::Malformed)?;
     fsx::write_atomic(&to.local().join(STALE), &stale)?;

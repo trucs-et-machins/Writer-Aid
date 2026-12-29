@@ -6,14 +6,14 @@
 
 use std::sync::MutexGuard;
 
-use wa_api::{ApiError, RemoteKind, SyncStatus};
-use wa_sync::dropbox::RefreshToken;
-use wa_sync::{FolderRemote, Remote, SyncError};
+use wa_api::{ApiError, MoveCheck, RemoteKind, SyncPhase, SyncStatus};
+use wa_sync::{FolderRemote, Http, Remote, SyncError, UreqHttp};
 use wa_vault::fsx;
 
 use super::join::{self, check_remote};
 use super::round::round;
-use super::{RemoteConfig, SyncInfo, attach_token, sync_reply, token};
+use super::token::{self, SignIn};
+use super::{RemoteConfig, SyncInfo, attach_token, nextcloud, sync_reply};
 use crate::attachments::queue;
 use crate::error::AppError;
 use crate::files;
@@ -41,10 +41,11 @@ pub(crate) fn connect_folder(manager: &SessionManager, path: &str) -> Result<Syn
 pub(crate) fn adopt(
     manager: &SessionManager,
     config: RemoteConfig,
-    token: Option<RefreshToken>,
+    token: Option<wa_sync::dropbox::RefreshToken>,
     remote: Box<dyn Remote + Send>,
 ) -> Result<SyncStatus, AppError> {
-    adopt_during(manager, &manager.rounds(), (config, token), remote)
+    let sign_in = token.map(SignIn::Dropbox);
+    adopt_during(manager, &manager.rounds(), (config, sign_in), remote)
 }
 
 /// Checks an authenticated `remote`, makes it this device's remote and syncs once. The
@@ -55,13 +56,16 @@ pub(crate) fn adopt(
 pub(super) fn adopt_during(
     manager: &SessionManager,
     rounds: &MutexGuard<'_, ()>,
-    (mut config, token): (RemoteConfig, Option<RefreshToken>),
+    (mut config, token): (RemoteConfig, Option<SignIn>),
     mut remote: Box<dyn Remote + Send>,
 ) -> Result<SyncStatus, AppError> {
     let held = check_remote(&mut *remote, &manager.paths, manager.fence)?;
     let old = manager.lock().remote.clone();
-    let same_place =
-        old.kind == config.kind && old.folder == config.folder && old.app_key == config.app_key;
+    let named = !config.kind.is_webdav() || old.location == config.location;
+    let same_place = old.kind == config.kind
+        && old.folder == config.folder
+        && old.app_key == config.app_key
+        && named;
     config.fresh = !held;
     if same_place && !held && !old.fresh {
         return Err(SyncError::Vanished.into());
@@ -95,11 +99,33 @@ fn forget_purges(manager: &SessionManager) -> Result<(), AppError> {
 /// `sync.disconnect`: stops syncing and forgets the remote and its credentials. Vault files
 /// stay, even those of an unfinished join.
 pub(crate) fn disconnect(manager: &SessionManager) -> Result<SyncStatus, AppError> {
+    disconnect_with(manager, &mut UreqHttp::new())
+}
+
+/// [`disconnect`] over any HTTP client. An app password the server made for this device alone
+/// is withdrawn there.
+pub(crate) fn disconnect_with(
+    manager: &SessionManager,
+    http: &mut dyn Http,
+) -> Result<SyncStatus, AppError> {
     let _rounds = manager.rounds();
     forget_purges(manager)?;
+    let used = manager.lock().token.take();
     forget_remote(manager, RemoteConfig::default(), false)?;
     log::info!("sync disconnected");
+    if let Some(SignIn::WebDav(dav)) = used.filter(SignIn::is_ours_alone) {
+        nextcloud::withdrawn(http, &dav.account);
+    }
     Ok(sync_reply(manager))
+}
+
+/// `sync.prepare_move`: a last full round with the present place, and what it left behind.
+pub(crate) fn prepare_move(manager: &SessionManager) -> MoveCheck {
+    let status = round(manager, &manager.rounds());
+    MoveCheck {
+        reached: status.phase == SyncPhase::Idle && status.remote != RemoteKind::None,
+        left: manager.lock().sync.left.max(status.pending),
+    }
 }
 
 /// Makes `config` the remote, with its token and an already opened `remote`. The sync base
@@ -107,7 +133,7 @@ pub(crate) fn disconnect(manager: &SessionManager) -> Result<SyncStatus, AppErro
 fn switch(
     manager: &SessionManager,
     (config, proven): (RemoteConfig, bool),
-    token: Option<RefreshToken>,
+    token: Option<SignIn>,
     remote: Box<dyn Remote + Send>,
 ) -> Result<(), AppError> {
     forget_remote(manager, config, proven)?;
@@ -140,6 +166,7 @@ fn forget_remote(
         ..SyncInfo::default()
     };
     inner.login = None;
+    inner.nextcloud = None;
     inner.token = None;
     inner.token_sealed = false;
     inner.live = None;

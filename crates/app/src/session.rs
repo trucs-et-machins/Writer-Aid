@@ -23,11 +23,9 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde_json::Value;
 use wa_api::{
-    ApiError, Call, CheckForget, ConnectFolder, CreateVault, DiscardImage, DisconnectRemote,
-    DropImage, DropboxBegin, DropboxFinish, DropboxPending, ForgetVault, GetImage, GetSession,
-    GetSettings, ImportImage, LockVault, MapSetImage, OldBuilds, PictureProgress, PinSave,
-    RecoverVault, Request, SessionStatus, SetSettings, SyncNow, SyncStatus, UnlockVault,
-    UnreadableVersions,
+    ApiError, Call, CheckForget, CreateVault, DiscardImage, DropImage, ForgetVault, GetImage,
+    GetSession, GetSettings, ImportImage, LockVault, MapSetImage, OldBuilds, PictureProgress,
+    PinSave, RecoverVault, Request, SessionStatus, SetSettings, SyncStatus, UnlockVault,
 };
 use wa_vault::Vault;
 
@@ -123,6 +121,7 @@ impl SessionManager {
             activity: clock.now(),
             background: None,
             login: None,
+            nextcloud: None,
             token: None,
             token_sealed: false,
             live: None,
@@ -155,6 +154,7 @@ impl SessionManager {
             UnlockVault::NAME => return secret(request, |c| vault::unlock(self, c)),
             RecoverVault::NAME => return secret(request, |c| vault::recover(self, c)),
             name if name.starts_with(rekey::PREFIX) => return rekey::handle(self, request),
+            name if name.starts_with(sync::PREFIX) => return sync::handle(self, request),
             _ => &request,
         };
         match request.name.as_str() {
@@ -167,23 +167,6 @@ impl SessionManager {
             }),
             CheckForget::NAME => reply(request, |CheckForget| forget::check(self)),
             ForgetVault::NAME => reply(request, |call: ForgetVault| forget::forget(self, &call)),
-            SyncNow::NAME => reply(request, |SyncNow| Ok(sync::sync_now(self))),
-            ConnectFolder::NAME => reply(request, |call: ConnectFolder| {
-                sync::connect_folder(self, &call.path)
-            }),
-            DropboxBegin::NAME => reply(request, |call: DropboxBegin| {
-                sync::dropbox_begin(self, call.app_key)
-            }),
-            DropboxFinish::NAME => reply(request, |call: DropboxFinish| {
-                sync::dropbox_finish(self, &call.code)
-            }),
-            DropboxPending::NAME => {
-                reply(request, |DropboxPending| Ok(sync::dropbox_pending(self)))
-            },
-            UnreadableVersions::NAME => reply(request, |UnreadableVersions| {
-                sync::unreadable_versions(self)
-            }),
-            DisconnectRemote::NAME => reply(request, |DisconnectRemote| sync::disconnect(self)),
             GetSettings::NAME => reply(request, |GetSettings| Ok(state::settings(self))),
             SetSettings::NAME => reply(request, |call: SetSettings| {
                 state::set_settings(self, call.settings)

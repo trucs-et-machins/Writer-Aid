@@ -11,8 +11,9 @@ use wa_domain::Timestamp;
 use wa_sync::dropbox::{DropboxRemote, Pkce, authorize_url, exchange_code};
 use wa_sync::{Http, UreqHttp, content_hash};
 
+use super::RemoteConfig;
 use super::calls::adopt_during;
-use super::{RemoteConfig, token};
+use super::token::{self, SignIn};
 use crate::error::AppError;
 use crate::session::{Inner, Login, Session, SessionManager};
 
@@ -47,8 +48,14 @@ pub(crate) fn dropbox_pending(manager: &SessionManager) -> Option<DropboxStart> 
     inner.login.as_deref().map(start_of)
 }
 
+/// Drops the sign-ins of any service that waited too long.
+pub(crate) fn expire_logins(inner: &mut Inner, now: Timestamp) {
+    expire_login(inner, now);
+    super::nextcloud::expire(inner, now);
+}
+
 /// Drops a sign-in that waited too long, or whose clock ran backwards.
-pub(crate) fn expire_login(inner: &mut Inner, now: Timestamp) {
+fn expire_login(inner: &mut Inner, now: Timestamp) {
     let expired = inner.login.as_ref().is_some_and(|login| {
         let age = now.millis().saturating_sub(login.started.millis());
         !(0..LIFETIME_MS).contains(&age)
@@ -91,7 +98,7 @@ pub(crate) fn finish_with<H: Http + Send + 'static>(
     adopt_during(
         manager,
         &rounds,
-        (config, Some(tokens.refresh)),
+        (config, Some(SignIn::Dropbox(tokens.refresh))),
         Box::new(remote),
     )
 }

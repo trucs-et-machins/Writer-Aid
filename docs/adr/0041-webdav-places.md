@@ -98,13 +98,13 @@ version without telling. Writer Aid does not use it, to keep your text safe."
 - An app password opens **the whole account**, not one folder as with Dropbox: the threat model and the
   guide say so. Disconnecting from Nextcloud withdraws it.
 - **Nextcloud at home:** needs a certificate from a public authority (Let's Encrypt, or Tailscale). A
-  self-made one is refused with words that say so, not shown as "offline". Trusting a certificate
-  file can come later; there will be no "connect anyway".
+  self-made one is refused with words that say so, not shown as "offline". The phone also
+  needs an address that works outside the home network (Android 17). Trusting a certificate file can come later; there will be no "connect anyway".
 
 ## Dependencies
 
-`quick-xml` 0.42 and `base64` 0.23 become direct dependencies of `wa-sync`. Both exact versions are in
-the lockfile today (through `plist` and `ureq`), so no new code enters the build. `Http` gets one
+`quick-xml` 0.42 becomes a direct dependency of `wa-sync`. That exact version is in the lockfile
+today (through `plist`), so no new code enters the build. `Http` gets one
 method with a verb (GET, PUT, MOVE, DELETE, MKCOL, PROPFIND). S3 would need `hmac`, also in the lockfile.
 
 ## What the writer sees

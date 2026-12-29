@@ -109,7 +109,7 @@ pub(crate) fn touch(manager: &SessionManager) {
 
 /// Locks after `auto_lock_minutes` without calls, or a minute in the background (quick
 /// lock: 30 seconds, or as soon as it is in the background); obeys a request to lock the UI
-/// left unanswered; also drops an expired Dropbox sign-in.
+/// left unanswered; also drops an expired sign-in.
 pub(crate) fn check_idle(manager: &SessionManager) {
     idle(manager, true);
 }
@@ -132,7 +132,7 @@ fn idle(manager: &SessionManager, may_sync: bool) {
     let now = manager.clock.now();
     let (locked, overdue) = {
         let mut inner = manager.lock();
-        sync::expire_login(&mut inner, now);
+        sync::expire_logins(&mut inner, now);
         let overdue = super::obey::overdue(&inner, now);
         (
             !overdue && expired(&mut inner, now) && vault::lock_inner(&mut inner, &manager.paths),

@@ -4,7 +4,7 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-use wa_api::{FORGET_WORD, ForgetCheck, ForgetVault, RemoteKind, SessionStatus};
+use wa_api::{FORGET_WORD, ForgetCheck, ForgetVault, RemoteKind, SessionStatus, SyncPhase};
 use wa_domain::DeviceId;
 use wa_sync::{FORMAT_DIR, FORMAT3_DIR, SyncState};
 use wa_vault::{Format, Vault};
@@ -20,9 +20,14 @@ use crate::typed_path::is_within;
 /// What a forgotten `v2/` is renamed to, after the format folder's name, until deleted.
 pub(crate) const ASIDE: &str = ".forgetting-";
 
-/// `vault.forget_check`: where the vault syncs and what has not reached it yet.
+/// `vault.forget_check`: where the vault syncs and what has not reached it yet. A WebDAV place
+/// is asked first: another device can have replaced what this one sent a moment ago, and only
+/// another round shows it (ADR 0041).
 pub(crate) fn check(manager: &SessionManager) -> Result<ForgetCheck, AppError> {
     let remote = manager.lock().remote.kind;
+    if remote.is_webdav() && matches!(manager.lock().session, Session::Unlocked(_)) {
+        let _status = crate::sync::sync_now(manager);
+    }
     Ok(ForgetCheck {
         remote,
         unsynced: unsynced(manager, remote)?,
@@ -77,7 +82,8 @@ fn overlaps(place: &Path, root: &Path) -> bool {
 }
 
 /// Vault files the sync place does not hold yet, plus versions set aside here. Without a
-/// remote every file counts: this device holds the only copy.
+/// remote every file counts: this device holds the only copy. With a WebDAV place whose last
+/// round failed, at least one does.
 fn unsynced(manager: &SessionManager, remote: RemoteKind) -> Result<u32, AppError> {
     let paths = &manager.paths;
     if !Vault::exists(&paths.vault()) {
@@ -91,7 +97,12 @@ fn unsynced(manager: &SessionManager, remote: RemoteKind) -> Result<u32, AppErro
     .unsent(&paths.vault())?;
     let kept = count_files(&paths.kept())?;
     let sealed = crate::sealed::marks::tally(paths)?.all();
-    Ok(u32::try_from(files.saturating_add(kept).saturating_add(sealed)).unwrap_or(u32::MAX))
+    let waiting = files.saturating_add(kept).saturating_add(sealed);
+    let unsure = remote.is_webdav() && {
+        let inner = manager.lock();
+        matches!(inner.session, Session::Unlocked(_)) && inner.sync.phase != SyncPhase::Idle
+    };
+    Ok(u32::try_from(waiting.max(usize::from(unsure))).unwrap_or(u32::MAX))
 }
 
 fn count_files(dir: &Path) -> Result<usize, AppError> {
@@ -173,6 +184,7 @@ fn reset(manager: &SessionManager) -> Result<(), AppError> {
     inner.remote = RemoteConfig::default();
     inner.sync = SyncInfo::default();
     inner.login = None;
+    inner.nextcloud = None;
     inner.token = None;
     inner.token_sealed = false;
     inner.live = None;
