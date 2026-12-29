@@ -103,13 +103,27 @@ fn take_out(new: &str, now: Span) -> Option<String> {
     if kept.is_empty() {
         return Some(format!("{above}{after}"));
     }
+    Some(format!("{kept}{}{after}", gap(above, below, after)))
+}
+
+/// The blank lines to leave before `after`: the longer of the two runs, and one if a line of
+/// dashes or equals signs would otherwise turn the line above into a heading.
+fn gap<'a>(above: &'a str, below: &'a str, after: &str) -> &'a str {
     let breaks = |space: &str| space.matches('\n').count();
-    let gap = if breaks(above) >= breaks(below) {
+    let longer = if breaks(above) >= breaks(below) {
         above
     } else {
         below
     };
-    Some(format!("{kept}{gap}{after}"))
+    let line = after.lines().next().unwrap_or_default().trim();
+    let underlines = ['-', '=']
+        .iter()
+        .any(|&mark| !line.is_empty() && line.chars().all(|c| c == mark));
+    if longer.is_empty() && underlines {
+        "\n"
+    } else {
+        longer
+    }
 }
 
 /// `text`, without its last line break if `like` does not end with one.

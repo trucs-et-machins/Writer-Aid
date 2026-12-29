@@ -98,3 +98,10 @@ fn an_added_paragraph_is_taken_out_with_its_lines() {
         "ends as before"
     );
 }
+
+#[test]
+fn taking_out_never_underlines_the_line_above_into_a_heading() {
+    let old = format!("{A}\n\n---");
+    let new = format!("{A}\n{C}\n---");
+    assert_eq!(back(&old, &new, came), Some(old));
+}
