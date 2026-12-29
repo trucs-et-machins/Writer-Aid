@@ -26,7 +26,7 @@ Listing: Nextcloud and Apache answer `Depth: 1` whole, in one reply; Apache refu
 The ETag changed on every complete write, same bytes included; Apache's is weak (`W/`) in a download,
 not in a listing, for the first second. Our largest file is about 16.5 MiB; a server's own limit shows
 as 413 or 507. After wrong passwords Nextcloud delays an address, and blocks it after ten in half an
-hour (its source). `Depth: 1` came whole, in one reply, from both; Apache refuses `infinity` (403).
+hour (its source).
 
 ## How a file is written
 
