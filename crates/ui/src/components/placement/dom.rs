@@ -18,7 +18,7 @@ pub fn rect_of(rect: &DomRect) -> Rect {
     }
 }
 
-/// Places an open menu beside `anchor` by the one rule in [`placement::place`], then shows it.
+/// Places an open menu beside `anchor` by the one rule in [`place`], then shows it.
 ///
 /// The menu is first laid out at the window's corner with no max height, so its natural size
 /// is measured. It is hidden (`visibility: hidden`) until this runs: focus it afterwards.
