@@ -63,3 +63,19 @@ fn scene_breaks_are_skipped_and_one_word_is_prose() {
         assert_eq!(card["excerpt"], "Hush. Rain.", "{rule}");
     }
 }
+
+#[test]
+fn a_private_comment_over_several_lines_never_shows_and_hides_no_prose() {
+    let mut ws = fresh();
+    let note = create(&mut ws, "note", "Tides", &Value::Null);
+    let private = "%%Private one.\nPrivate two.\nPrivate three.%%";
+    for body in [
+        format!("{private} Rain fell.\nMore rain."),
+        format!("Rain %%twice?%%fell.\n{private}\nMore rain."),
+        "Rain fell.\nMore rain.\n%%Never closed.\nPrivate.".to_owned(),
+    ] {
+        write(&mut ws, &note, &body);
+        let card = ok(&mut ws, "page.peek", json!({"id": note}));
+        assert_eq!(card["excerpt"], "Rain fell. More rain.", "{body}");
+    }
+}

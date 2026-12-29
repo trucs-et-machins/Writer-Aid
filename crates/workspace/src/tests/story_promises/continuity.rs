@@ -119,3 +119,18 @@ fn an_open_setup_is_late_from_the_first_page_of_the_last_fifth() {
     let excerpt = json!({"before": "The rain fell. ", "found": quote, "after": " under the mat."});
     assert_eq!(found[0]["excerpt"], excerpt);
 }
+
+#[test]
+fn a_conflict_copy_of_a_character_is_not_reported_a_second_time() {
+    let (mut ws, iris, scene) = iris("Then [[the keeper]] and Iris came.");
+    date(&mut ws, &scene, 30, 30);
+    save(&mut ws, &iris, |meta| {
+        meta["aliases"] = json!(["the keeper"]);
+    });
+    let id = serde_json::from_value(iris).unwrap();
+    let version: wa_domain::Page = ws.store().pages[&id].clone();
+    let copy = wa_domain::PageId::from_bytes([0; 16]);
+    let now = crate::tests::NOW;
+    assert!(ws.add_conflict_copy(copy, version, now).unwrap());
+    assert_eq!(lives(&mut ws).len(), 1, "one character, one finding");
+}

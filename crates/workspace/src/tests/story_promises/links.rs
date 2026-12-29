@@ -80,3 +80,24 @@ fn a_search_gives_as_many_pages_as_it_was_asked_for() {
         }
     }
 }
+
+#[test]
+fn a_name_in_a_comment_shows_that_comment_and_never_half_of_it_as_prose() {
+    let mut ws = fresh();
+    let iris = create(&mut ws, "character", "Iris", &Value::Null);
+    let scene = id_of(&ws, "Scene 1");
+    for (body, before, after) in [
+        ("Rain. %%ask Iris about it%% She left.", "ask ", " about it"),
+        (
+            "Rain. %%why?%% Iris left. %%ok?%% Night.",
+            "Rain. ",
+            " left. Night.",
+        ),
+    ] {
+        write(&mut ws, &scene, body);
+        let found = ok(&mut ws, "page.appearances", json!({"id": iris}));
+        let excerpt = &found[0]["spots"][0]["excerpt"];
+        let expected = json!({"before": before, "found": "Iris", "after": after});
+        assert_eq!(excerpt, &expected, "{found}");
+    }
+}
