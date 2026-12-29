@@ -50,11 +50,3 @@ pub fn read_kept<K>(
 pub fn stored_ids(vault: &Vault, kind: ObjectKind) -> Result<Vec<[u8; 16]>, VaultError> {
     layout::list(&vault.dir, kind)
 }
-
-/// Whether the folder of `vault` holds a file for the object `id` of `kind`.
-///
-/// # Errors
-/// [`VaultError::NotStored`] for [`ObjectKind::Secret`].
-pub fn has_stored(vault: &Vault, kind: ObjectKind, id: &[u8; 16]) -> Result<bool, VaultError> {
-    Ok(layout::object_path(&vault.dir, kind, id)?.is_file())
-}

@@ -43,5 +43,6 @@ machine, text query about 6 ms, title query about 1.5 ms. Targets: 300 ms / 10 m
 
 ## Tests
 
-Unit tests in `tests.rs`, properties in `src/tests/props.rs` (no panics, ranges on char
+Unit tests in `tests.rs`; `src/tests/`: `titles.rs` (order and marks), `snippets.rs`, `edits.rs` (a changed
+page is found by its new words only), properties in `src/tests/props.rs` (no panics, ranges on char
 boundaries, upsert-then-remove leaves the index empty), perf in `src/tests/perf.rs` (ignored).

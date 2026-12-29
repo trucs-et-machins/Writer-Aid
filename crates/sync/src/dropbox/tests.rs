@@ -78,10 +78,9 @@ fn refreshes_an_expired_token_once() {
         matches!(remote.list(), Err(SyncError::Auth)),
         "revoked refresh token is auth"
     );
-    assert!(
-        !format!("{remote:?}").contains("access-"),
-        "debug hides tokens"
-    );
+    let shown = format!("{remote:?}");
+    assert!(shown.contains("has_access_token: true"), "{shown}");
+    assert!(!shown.contains("access-"), "debug hides tokens");
 }
 
 #[test]
@@ -214,6 +213,8 @@ fn only_this_formats_folder_is_listed_and_other_headers_are_only_looked_for() {
         ("/v2x/vault.json", false),
         ("/v02/vault.json", false),
         ("/v4/notes/vault.json", false),
+        ("/notes.txt", false),
+        ("/vault.json/x.wa", false),
     ] {
         fake.server().wipe();
         fake.server().lists.clear();

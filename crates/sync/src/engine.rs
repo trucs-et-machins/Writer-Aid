@@ -26,8 +26,6 @@ mod failed_tests;
 #[cfg(test)]
 mod fault_tests;
 #[cfg(test)]
-mod half_written_tests;
-#[cfg(test)]
 mod header_tests;
 #[cfg(test)]
 mod image_clash_tests;
@@ -53,6 +51,8 @@ mod shadow_tests;
 mod tests;
 #[cfg(test)]
 mod unsent_tests;
+#[cfg(test)]
+mod watched_tests;
 
 use std::path::Path;
 use std::time::{Duration, Instant};

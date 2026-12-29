@@ -8,6 +8,7 @@ use std::os::unix::fs::PermissionsExt as _;
 #[cfg(unix)]
 use std::path::Path;
 
+use super::watched_tests::Watched;
 use crate::layout::HEADER;
 use crate::testkit::{DAMAGED, Replica, built, page, text};
 use crate::{Expect, MemoryRemote, Remote, RemoteEntry, SyncError};
@@ -124,6 +125,11 @@ fn a_copy_of_an_original_the_remote_refuses_waits() {
         [page(1)],
         "the original is named: {report:?}"
     );
+    assert_eq!(
+        report.skipped,
+        [page(1), conflicted(1)],
+        "both wait, each named once"
+    );
     assert_eq!(report.uploaded, [page(2)]);
     assert!(
         refusing.inner.content(&conflicted(1)).is_some(),
@@ -167,4 +173,43 @@ fn a_damaged_remote_file_is_named_and_never_installed() {
     assert_eq!(a.text(&page(1)).unwrap(), "one");
     assert_eq!(report.failed, [page(1)], "{report:?}");
     assert_eq!(remote.content(&page(1)).unwrap(), DAMAGED, "left as it is");
+}
+
+#[test]
+fn every_file_the_remote_refuses_is_named_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut remote = MemoryRemote::new();
+    let mut a = Replica::new(dir.path(), "a");
+    a.sync(&mut remote).unwrap();
+    for n in 1..=3 {
+        remote.store(&page(n), &built("theirs", None));
+    }
+    let open = [HEADER.to_owned(), page(3)].to_vec();
+    let mut refusing = Restricted {
+        inner: remote,
+        open,
+    };
+    let report = a.sync(&mut refusing).unwrap();
+    assert_eq!(report.failed, [page(1), page(2)], "each is named");
+    assert_eq!(report.skipped, [page(1), page(2)], "and waits, named once");
+    assert_eq!(report.downloaded, [page(3)], "the rest goes on");
+}
+
+#[test]
+fn files_listed_as_unreadable_are_named_and_never_asked_for() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut remote = MemoryRemote::new();
+    let mut a = Replica::new(dir.path(), "a");
+    a.sync(&mut remote).unwrap();
+    let other = "notes.txt".to_owned();
+    for path in [&page(1), &conflicted(2), &other] {
+        remote.store(path, &built("theirs", None));
+    }
+    let mut watch = Watched::new(&mut remote);
+    watch.unreadable = vec![page(1), conflicted(2), other];
+    let report = a.sync(&mut watch).unwrap();
+    assert_eq!(report.failed, [page(1), conflicted(2)], "only vault files");
+    let asked = |path: &String| watch.calls.contains(&format!("get {path}"));
+    assert!(!watch.unreadable.iter().any(asked), "{:?}", watch.calls);
+    assert_eq!(a.read(&page(1)), None, "nothing written here");
 }

@@ -130,12 +130,9 @@ for an e-mail address. If somebody asks, R2 fits the same `Remote`; `docs/plan` 
 
 ## Order
 
-| Pull request | Holds | Size |
-|---|---|---|
-| 1 | `wa-sync`: remote, XML, connect test, fake server with races and cut uploads, model test. Not used yet | L |
-| 2 | `wa-api`, `wa-app`: connect, seal, re-key, forget, stop after 401, moving between places | L |
-| 3 | Screens, guide, README | M |
-| 4 | Nextcloud sign-in through the browser | M |
+Planned as four parts, built and reviewed one after the other, and handed in as one pull request, since
+none is of use alone: the remote with its connect test, fake server and model test; connecting, sealing,
+moving and forgetting in the app; the screens and the guide; the Nextcloud sign-in in the browser.
 
 **Tests:** the shared contract and two-device rounds against the fake; the same against real Nextcloud
 and Apache containers by hand, not in CI. **Needs a real account:** a free Koofr account with an app

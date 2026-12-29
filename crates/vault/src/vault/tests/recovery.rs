@@ -6,6 +6,7 @@ use super::{CANARY, FAST, PASS, pass, read, synthetic, tempdir};
 use crate::envelope::ObjectKind;
 use crate::error::VaultError;
 use crate::format::Format;
+use crate::fsx::write_atomic;
 use crate::header::Profile;
 use crate::kdf::KdfParams;
 use crate::recovery::RecoveryPhrase;
@@ -121,6 +122,27 @@ fn reread_header_follows_a_passphrase_changed_elsewhere() {
     assert!(
         matches!(here.reread_header(), Err(VaultError::BadSecret)),
         "another vault's header is refused"
+    );
+}
+
+/// A `vault.json` with this vault's id but another key would answer to a passphrase whose
+/// key opens none of its objects.
+#[test]
+fn reread_header_refuses_this_vaults_id_with_another_key() {
+    let (dir, other) = (tempdir(), tempdir());
+    let (here, _) = synthetic(dir.path());
+    let (stranger, _) = synthetic(other.path());
+    let theirs = fs::read_to_string(other.path().join(crate::HEADER_FILE)).unwrap();
+    let forged = theirs.replace(
+        &stranger.vault_id().to_string(),
+        &here.vault_id().to_string(),
+    );
+    write_atomic(&dir.path().join(crate::HEADER_FILE), forged.as_bytes()).unwrap();
+    let header = Vault::read_header(dir.path()).unwrap();
+    assert_eq!(header.vault_id(), here.vault_id(), "same id");
+    assert!(
+        matches!(here.reread_header(), Err(VaultError::BadSecret)),
+        "another key"
     );
 }
 

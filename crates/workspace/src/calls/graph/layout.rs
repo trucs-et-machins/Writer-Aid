@@ -177,6 +177,9 @@ fn around(bin: u32) -> impl Iterator<Item = u32> {
 }
 
 #[cfg(test)]
+mod promises;
+
+#[cfg(test)]
 mod tests {
     use super::{Point, SPACING, layout};
 

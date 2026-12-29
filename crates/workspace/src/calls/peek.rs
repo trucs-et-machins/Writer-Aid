@@ -1,7 +1,7 @@
 //! `page.peek`: what a link's peek card shows about a page. Read-only.
 
 use wa_api::{ApiError, PagePeek};
-use wa_domain::{FieldValue, Page, PageId};
+use wa_domain::{FieldValue, Page, PageId, strip_comments};
 
 use crate::backlinks;
 use crate::calls::facts;
@@ -62,7 +62,7 @@ pub(crate) fn summary(state: &State, page: &Page) -> String {
 
 /// The first lines of prose: headings, rules and comments skipped, markup and links as words.
 pub(crate) fn excerpt(state: &State, body: &str) -> String {
-    let lines: Vec<String> = body
+    let lines: Vec<String> = strip_comments(body)
         .lines()
         .map(|line| prose(state, line))
         .filter(|line| !line.is_empty())
@@ -82,16 +82,10 @@ fn prose(state: &State, line: &str) -> String {
         return String::new();
     }
     let shown = replace_links(trimmed, |link| backlinks::visible(state, link));
-    let bare = without_comments(&shown);
-    let start = bare.trim_start_matches(['>', '-', '*', '+', ' ']);
+    let start = shown.trim_start_matches(['>', '-', '*', '+', ' ']);
     start
         .replace(['*', '`'], "")
         .replace("~~", "")
         .trim()
         .to_owned()
-}
-
-/// `text` without `%%comments%%`; an unclosed one runs to the end.
-fn without_comments(text: &str) -> String {
-    text.split("%%").step_by(2).collect()
 }

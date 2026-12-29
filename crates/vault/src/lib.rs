@@ -54,5 +54,5 @@ pub use vault::rekey::{
     Rekeyed, Skipped, moved_stub, moved_stub_of, moved_stub_onward, open_previous, recovery_phrase,
     rekey, rekey_report,
 };
-pub use vault::stored::{has_stored, read_kept, read_stored, stored_ids};
+pub use vault::stored::{read_kept, read_stored, stored_ids};
 pub use zeroize::Zeroizing;

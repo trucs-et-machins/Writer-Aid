@@ -7,6 +7,8 @@
 //! sentence-initial when only quotes or dashes stand between it and the start of a line or
 //! a `.`, `!`, `?`, `…`, `:` or `;`: a word seen only there is not a name.
 
+#[cfg(test)]
+mod found_tests;
 mod scan;
 mod stop;
 

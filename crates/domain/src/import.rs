@@ -228,3 +228,6 @@ fn skip(backup: &mut ReadBackup, file: &str, reason: &str) {
         reason: reason.to_owned(),
     });
 }
+
+#[cfg(test)]
+mod skip_tests;

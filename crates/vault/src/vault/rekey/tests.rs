@@ -161,6 +161,28 @@ fn a_rekey_needs_a_folder_of_its_own() {
     assert!(Vault::unlock(&root, &pass(NEW)).is_ok(), "the first stays");
 }
 
+/// The header alone is refused before anything is copied next to it; objects alone are an
+/// unfinished re-key, never mixed with another.
+#[test]
+fn a_rekey_refuses_a_folder_with_only_a_header_or_only_objects() {
+    let dir = tempfile::tempdir().unwrap();
+    let old = written(dir.path());
+    let header = dir.path().join("header");
+    Vault::create(&header, &pass(NEW), Profile::Synthetic, FAST).unwrap();
+    let objects = dir.path().join("objects");
+    rekey(&old, &objects, &pass(NEW), FAST).unwrap();
+    fs::remove_file(objects.join(crate::HEADER_FILE)).unwrap();
+    for root in [&header, &objects] {
+        let refused = rekey(&old, root, &pass(NEW), FAST);
+        assert!(
+            matches!(refused, Err(VaultError::AlreadyExists)),
+            "{root:?}"
+        );
+    }
+    assert!(!header.join("pages").exists(), "nothing copied");
+    assert!(!Vault::exists(&objects), "still no vault");
+}
+
 #[test]
 fn the_stub_of_a_format_3_generation_names_the_next_ones_folder() {
     let dir = tempfile::tempdir().unwrap();

@@ -14,6 +14,8 @@ use crate::layout;
 
 pub(crate) mod blob_cache;
 #[cfg(test)]
+mod blob_limit_tests;
+#[cfg(test)]
 mod blob_tests;
 mod fingerprint;
 

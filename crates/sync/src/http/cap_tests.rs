@@ -85,3 +85,23 @@ fn passes_a_reply_within_the_cap() {
         .unwrap();
     assert_eq!(response.body.len(), 100, "a reply at the cap is read");
 }
+
+#[test]
+fn a_reply_without_a_cap_of_its_own_may_declare_256_mib_and_no_more() {
+    let declare = |len: u64| {
+        let head = format!("HTTP/1.1 200 OK\r\nContent-Length: {len}\r\n\r\n");
+        let url = serve(head.into_bytes());
+        UreqHttp::with_https_only(false).post(&url, &[], b"")
+    };
+    let largest = 268_435_456;
+    let cut_off = declare(largest);
+    assert!(
+        matches!(cut_off, Err(SyncError::Offline(_))),
+        "accepted, then the connection ended: {cut_off:?}"
+    );
+    let refused = declare(largest + 1);
+    assert!(
+        matches!(refused, Err(SyncError::Protocol(_))),
+        "refused by its length: {refused:?}"
+    );
+}

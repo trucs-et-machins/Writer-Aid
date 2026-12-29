@@ -12,6 +12,7 @@
 
 mod devices;
 mod displaced;
+mod half_written;
 mod limits;
 mod server;
 mod tally;

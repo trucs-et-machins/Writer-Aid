@@ -56,7 +56,7 @@ has `extra`, and `tests/round_trip.rs` covers every type.
   capital); `Iris's`/`Iris’` and French elisions (`l’`, `d’`, `qu’`…) count, `O’Neill`,
   `Jean-Iris` and text inside links do not; the longest name wins an overlap.
   `link_spans` writes `[[@id|text]]` with any `'s` inside the label, so words count the same.
-- `harvest_names`: runs of ≤ 4 capitalised words on a line, outer stop words dropped, headings
+- `harvest_names`: runs of ≤ 4 capitalised words on a line (`O’Neill` whole, `Iris’s` as `Iris`), outer stop words dropped, headings
   and all-caps skipped; a name seen only at sentence starts, or known (title, alias, or a
   word of one), is left out. Ranked by count, then bodies, then name.
 - `template_for(pages, kind)` returns the template **page** (title = plural label,

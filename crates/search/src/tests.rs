@@ -1,7 +1,10 @@
 //! Unit tests; property and perf tests live in submodules.
 
+mod edits;
 mod perf;
 mod props;
+mod snippets;
+mod titles;
 
 use wa_domain::{KindKey, PageId};
 
@@ -174,4 +177,20 @@ fn ordering_is_deterministic() {
     index.upsert(doc(1, "Same", &[], "note", "x"));
     let ids: Vec<_> = index.titles("same", 10).iter().map(|h| h.id).collect();
     assert_eq!(ids, vec![pid(1), pid(2)]);
+}
+
+/// `text` with every marked range in square brackets.
+fn marked(text: &str, ranges: &[(u32, u32)]) -> String {
+    let mut out = String::new();
+    let mut from = 0;
+    for &(a, b) in ranges {
+        let (a, b) = (usize::try_from(a).unwrap(), usize::try_from(b).unwrap());
+        out.push_str(text.get(from..a).unwrap());
+        out.push('[');
+        out.push_str(text.get(a..b).unwrap());
+        out.push(']');
+        from = b;
+    }
+    out.push_str(text.get(from..).unwrap());
+    out
 }

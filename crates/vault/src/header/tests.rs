@@ -1,10 +1,16 @@
+mod identity;
+mod size;
+
 use secrecy::SecretString;
 use wa_domain::VaultId;
 
 use super::{Header, Profile};
 use crate::error::VaultError;
+use crate::hex;
 use crate::kdf::KdfParams;
 use crate::keys::MasterKey;
+
+pub(super) use size::filled;
 
 fn sample() -> (Header, MasterKey) {
     let master = MasterKey::from_bytes(&[4; 32]);
@@ -87,6 +93,28 @@ fn rejects_edited_fields() {
         is_bad(&empty.to_json().unwrap()),
         "a header needs a keyslot"
     );
+}
+
+#[test]
+fn format_2_refuses_each_field_of_format_3_alone() {
+    let (header, _) = sample();
+    let text = String::from_utf8(header.to_json().unwrap()).unwrap();
+    let (id, check) = (header.vault_id(), hex::encode(&header.key_check()));
+    let (nonce, key) = ("55".repeat(24), "66".repeat(48));
+    let older = format!("\"vault_id\": \"{id}\", \"key_check\": \"{check}\"");
+    let tombstone = format!("\"id\": \"{check}\", \"tag\": \"{check}\"");
+    for field in [
+        format!("\"predecessor\": {{{older}}}"),
+        format!(
+            "\"previous_keys\": [{{\"format\": 2, {older}, \"nonce\": \"{nonce}\", \"wrapped_key\": \"{key}\"}}]"
+        ),
+        format!("\"retired\": [{{{tombstone}}}]"),
+    ] {
+        let edited = text.replace("\"format\": 2,", &format!("\"format\": 2, {field},"));
+        assert!(is_bad(edited.as_bytes()), "format 2 with {field}");
+        let third = edited.replacen("\"format\": 2,", "\"format\": 3,", 1);
+        assert!(Header::parse(third.as_bytes()).is_ok(), "3 has {field}");
+    }
 }
 
 #[test]

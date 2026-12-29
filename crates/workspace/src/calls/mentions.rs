@@ -106,8 +106,18 @@ pub(crate) fn link(cx: &mut Ctx<'_>, call: &LinkMentions) -> Result<Linked, ApiE
 /// The line around `start..end`, comments taken out of the whole text before any cut (so
 /// half a comment never shows), with little before the spot so it stays in view.
 pub(crate) fn spot_excerpt(state: &State, body: &str, start: usize, end: usize) -> Excerpt {
-    let earlier = uncommented(body.get(..start).unwrap_or_default());
-    let later = uncommented(body.get(end..).unwrap_or_default());
+    let (before, after) = (
+        body.get(..start).unwrap_or_default(),
+        body.get(end..).unwrap_or_default(),
+    );
+    let in_comment = before.matches("%%").count() % 2 == 1;
+    let (earlier, later) = if in_comment {
+        let own = before.rsplit("%%").next().unwrap_or_default();
+        let rest = after.split("%%").next().unwrap_or_default();
+        (own.to_owned(), rest.to_owned())
+    } else {
+        (uncommented(before), uncommented(after))
+    };
     let line_start = earlier.rfind('\n').map_or(0, |at| at + 1);
     let line_end = later.find('\n').unwrap_or(later.len());
     let parts = [

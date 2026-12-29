@@ -13,7 +13,9 @@ use crate::kdf::KdfParams;
 use crate::recovery::RecoveryPhrase;
 
 mod disk;
+mod occupied;
 mod recovery;
+mod stored;
 
 const PASS: &str = "synthetic passphrase: seven ravens over the mill";
 const CANARY: &[u8] = b"CANARY-PLAINTEXT-7f3a Call me Ishmael.";

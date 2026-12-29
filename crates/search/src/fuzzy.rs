@@ -58,15 +58,10 @@ fn fill_row(prev: Option<&[Cell]>, qc: char, text: &[char]) -> Vec<Cell> {
         let best = match prev {
             _ if tc != qc => None,
             None => Some((0, 0)),
-            Some(p) => {
-                if let Some(k) = j.checked_sub(2) {
-                    far = better(far, score_at(p, k, 0));
-                }
-                better(
-                    far,
-                    j.checked_sub(1).and_then(|k| score_at(p, k, CONSECUTIVE)),
-                )
-            },
+            Some(p) => better(
+                far,
+                j.checked_sub(1).and_then(|k| score_at(p, k, CONSECUTIVE)),
+            ),
         };
         row.push(best.map(|(s, k)| (s.saturating_add(here), k)));
     }

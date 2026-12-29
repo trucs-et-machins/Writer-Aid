@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 use wa_api::{Finding, FindingKind};
 use wa_domain::{Page, StoryDate, builtin, find_links, find_mentions};
 
-use super::{Scan, finding, key, offset};
+use super::{Scan, finding, is_copy, key, offset};
 use crate::backlinks::{names, points_at};
 use crate::calls::mentions::{plain_names, spot_excerpt};
 
@@ -27,7 +27,7 @@ pub(super) fn outside_lives(scan: &Scan<'_>) -> Vec<Finding> {
         .state
         .pages
         .values()
-        .filter(|page| page.meta.trashed.is_none())
+        .filter(|page| page.meta.trashed.is_none() && !is_copy(page))
         .filter(|page| page.meta.kind.as_str() == builtin::CHARACTER)
         .filter_map(|page| {
             Some(Life {

@@ -21,7 +21,8 @@ pub(crate) struct Norm {
 }
 
 impl Norm {
-    /// NFD, drop combining marks, lowercase.
+    /// NFD, drop combining marks, lowercase. A mark typed on its own belongs to the letter
+    /// before it.
     pub(crate) fn new(text: &str) -> Self {
         let mut out = Self::default();
         for (start, ch) in text.char_indices() {
@@ -29,6 +30,9 @@ impl Norm {
             if ch.is_ascii() {
                 out.push(ch.to_ascii_lowercase(), span);
                 continue;
+            }
+            if is_combining_mark(ch) {
+                out.widen(span);
             }
             for part in core::iter::once(ch)
                 .nfd()
@@ -45,6 +49,12 @@ impl Norm {
     fn push(&mut self, ch: char, span: Span) {
         self.chars.push(ch);
         self.spans.push(span);
+    }
+
+    fn widen(&mut self, mark: Span) {
+        if let Some(letter) = self.spans.last_mut().filter(|span| span.1 == mark.0) {
+            letter.1 = mark.1;
+        }
     }
 
     /// Original byte ranges covering the given normalised positions, merged when touching.
