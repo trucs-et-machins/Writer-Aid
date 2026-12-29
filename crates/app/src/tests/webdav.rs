@@ -6,6 +6,7 @@ mod browser;
 mod fake;
 mod moving;
 mod review;
+mod review_password;
 mod sign_in;
 
 use wa_api::{ApiError, ConnectWebDav, RemoteKind, SyncPhase, SyncStatus};
