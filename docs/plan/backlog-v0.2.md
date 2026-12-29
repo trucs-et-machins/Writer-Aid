@@ -9,7 +9,7 @@
 | WB-06 | ✓ Corkboard of synopsis cards (`/board`); split a scene at the cursor, merge it with the next; [ADR 0033](../adr/0033-split-and-merge-scenes.md) | Structural revision |  |
 | WB-07 | ✓ Peek sheet on `[[links]]` (a tap on a phone opens the card as a bottom sheet); list views by kind (`/wiki/table`: sortable, hideable, reorderable columns kept per device and kind; compact list on phones; cells edit in place); filter chips with counts | Facts without leaving the scene |  |
 | WB-08 | ✓ Ask the keyboard not to learn (IME no-personalized-learning, via wry) | Gboard never learns the manuscript |  |
-| WB-80 | Gaps the weekly mutation run finds (524 unnoticed changes on 2026-12-27): encryption, sync and passphrase code first | Tests notice a mistake before the writer does | L |
+| WB-80 | ✓ Gaps the weekly mutation run finds (524 unnoticed changes on 2026-12-27) closed with tests of what the app promises: encryption, sync and passphrase code first; what is left no test can notice, or is demo, fuzzing or Windows-only code. Five display bugs found on the way and fixed | Tests notice a mistake before the writer does | L |
 | WB-09 | WebDAV remote (Koofr, Nextcloud) and S3 (Backblaze B2) | Free alternatives to Dropbox | XL |
 | WB-11 | ✓ Secure copy (no clipboard history), lock on suspend ([ADR 0034](../adr/0034-lock-on-sleep.md)); Settings names the Android keyboard in use and whether it was installed later | Fewer leak paths |  |
 | WB-12 | Syncthing folder on Android (all-files access, opt-in) | Cloud-free sync | L |

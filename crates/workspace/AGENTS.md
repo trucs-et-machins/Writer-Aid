@@ -139,8 +139,8 @@ flowchart TD
 
 ## Tests
 
-`src/tests/<family>.rs` send JSON and check JSON for every call; `backup_props.rs` checks that
-export, import into an empty vault and export again give the same files but the ids; `props.rs` runs random
+`src/tests/<family>.rs` send JSON and check JSON for every call (`promises/`, `story_promises/`: exact limits);
+`backup_props.rs`: export, import, export again give the same files but the ids; `props.rs` runs random
 create/move/trash/restore sequences (acyclic, sibling order, binder complete); `demo.rs`
 snapshots the demo binder with insta; `perf.rs` is ignored: run
 `cargo test -p wa-workspace --release --locked -- --ignored --nocapture`
