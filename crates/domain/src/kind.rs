@@ -143,3 +143,6 @@ pub mod builtin {
 pub fn is_hidden_kind(kind: &KindKey) -> bool {
     kind.as_str() == builtin::DICTIONARY
 }
+
+#[cfg(test)]
+mod tests;

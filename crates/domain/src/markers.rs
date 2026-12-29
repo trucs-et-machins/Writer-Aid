@@ -133,6 +133,8 @@ fn line_around(body: &str, at: usize) -> &str {
 }
 
 #[cfg(test)]
+mod edge_tests;
+#[cfg(test)]
 mod tests {
     use proptest::prelude::*;
 

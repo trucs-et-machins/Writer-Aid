@@ -94,7 +94,8 @@ fn word_end(body: &str, start: usize, to: usize) -> usize {
     start + end
 }
 
-/// Adds the word `start..end` to the run, or ends the run if it is not capitalised.
+/// Adds the word `start..end` to the run, or ends the run if it is not capitalised. An ending
+/// (`Iris’s`) is left out; a capital after the apostrophe (`O’Neill`) is part of the name.
 fn take_word<F: FnMut(&str, Found)>(
     run: &mut Run<'_, F>,
     start: usize,
@@ -109,9 +110,9 @@ fn take_word<F: FnMut(&str, Found)>(
         },
         _ => (start, word, sentence),
     };
-    let (bare, cut) = match word.split_once(APOSTROPHES) {
-        Some((bare, _)) => (bare, true),
-        None => (word, false),
+    let (bare, cut) = match word.rsplit_once(APOSTROPHES) {
+        Some((bare, after)) if !after.starts_with(char::is_uppercase) => (bare, true),
+        _ => (word, false),
     };
     if !capitalised(bare) {
         flush(run);

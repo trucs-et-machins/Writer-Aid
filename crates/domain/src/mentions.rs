@@ -146,4 +146,6 @@ fn inside_link(links: &[Link], start: usize, end: usize) -> bool {
 }
 
 #[cfg(test)]
+mod edge_tests;
+#[cfg(test)]
 mod tests;

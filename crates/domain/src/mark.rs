@@ -115,4 +115,6 @@ impl MarkRecord {
 }
 
 #[cfg(test)]
+mod edge_tests;
+#[cfg(test)]
 mod tests;
