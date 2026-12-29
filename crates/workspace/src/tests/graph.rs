@@ -1,7 +1,7 @@
 //! `graph.get`: hops from the centre, the kind filter, neighbours, relationships and the cap.
 
 use serde_json::{Value, json};
-use wa_domain::{Extra, PageId, Relation, RelationId};
+use wa_domain::{Extra, PageId, PageRecord, Relation, RelationId};
 
 use super::{NOW, Ws, create, fresh, id_of, ok, pid, write};
 use crate::calls::graph::MAX_DOTS;
@@ -198,6 +198,26 @@ fn an_unknown_centre_gives_the_whole_vault() {
         json!({"center": nowhere, "hops": 1, "hidden": []}),
     );
     assert_eq!(found["nodes"].as_array().unwrap().len(), 7, "everything");
+}
+
+#[test]
+fn a_tagged_page_shows_and_its_conflict_copy_does_not() {
+    let mut ws = world();
+    let iris = pid(&ws, "Iris");
+    let mut version = ws.state.pages[&iris].clone();
+    version.meta.tags = vec!["lead".to_owned()];
+    ws.apply_page(PageRecord::Live(Box::new(version.clone())));
+    let copy = PageId::from_bytes([8; 16]);
+    assert!(ws.add_conflict_copy(copy, version, NOW).unwrap(), "added");
+    let whole = graph(&mut ws, None, None, &[]);
+    let shown: Vec<&Value> = whole["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|n| &n["id"])
+        .collect();
+    assert!(shown.contains(&&json!(iris)), "the tagged page");
+    assert!(!shown.contains(&&json!(copy)), "its copy");
 }
 
 /// Puts a relationship in memory, as sync would.
