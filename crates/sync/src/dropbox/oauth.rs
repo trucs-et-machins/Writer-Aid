@@ -186,7 +186,7 @@ mod tests {
     }
 
     #[test]
-    fn every_verifier_character_is_equally_likely() {
+    fn the_accepted_bytes_give_every_verifier_character_equally_often() {
         let mut drawn = std::collections::BTreeMap::new();
         for byte in 0..ACCEPT_BELOW {
             *drawn.entry(unreserved(byte)).or_insert(0) += 1;

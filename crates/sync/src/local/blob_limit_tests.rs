@@ -68,14 +68,19 @@ fn a_blob_of_exactly_the_largest_length_is_read() {
 }
 
 #[test]
-fn a_missing_blob_is_missing_and_one_that_cannot_be_looked_at_is_failed() {
+fn a_missing_blob_is_missing_and_nothing_failed() {
     let dir = tempfile::tempdir().unwrap();
-    let scan = || scan_paths(dir.path(), &[BLOB.to_owned()], &BlobCache::default());
-    let gone = scan();
+    let gone = scan_paths(dir.path(), &[BLOB.to_owned()], &BlobCache::default());
     assert!(gone.hashes.is_empty(), "nothing to hash");
     assert!(gone.failed.is_empty(), "and nothing wrong");
-    if cfg!(unix) {
-        write_atomic(&dir.path().join("blobs"), b"a file, not a folder").unwrap();
-        assert_eq!(scan().failed, [BLOB], "never taken as missing");
-    }
+}
+
+/// Windows tells a file in the place of the folder as "not found".
+#[cfg(unix)]
+#[test]
+fn a_blob_that_cannot_be_looked_at_is_failed_and_never_missing() {
+    let dir = tempfile::tempdir().unwrap();
+    write_atomic(&dir.path().join("blobs"), b"a file, not a folder").unwrap();
+    let scanned = scan_paths(dir.path(), &[BLOB.to_owned()], &BlobCache::default());
+    assert_eq!(scanned.failed, [BLOB]);
 }
