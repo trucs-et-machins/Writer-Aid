@@ -1,6 +1,6 @@
 # ADR 0041: WebDAV places (Nextcloud, Koofr and others), and why not S3 yet
 
-- **Status:** proposed (2026-12-29), backlog item WB-09. Extends [ADR 0005](0005-pluggable-remotes-dropbox-first.md).
+- **Status:** accepted (2026-12-29), backlog item WB-09. Extends [ADR 0005](0005-pluggable-remotes-dropbox-first.md).
 - **Context:** Sync needs a Dropbox account or a folder tool. Writers who avoid Dropbox need another
   place, set up without technical knowledge, that never loses a version silently.
 - **Decision:** a `WebDavRemote` in `wa-sync`. A place is **tested when it is connected** and refused

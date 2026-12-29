@@ -29,6 +29,15 @@ pub enum SyncError {
         /// Why, as the remote put it: a status or error tag, never file contents.
         reason: String,
     },
+    /// The remote has no room for this one file. The other files can still sync.
+    #[error("no room on the remote for {0}")]
+    Full(String),
+    /// The server's certificate is not from an authority this app trusts.
+    #[error("the server's certificate is not trusted")]
+    Certificate,
+    /// The service failed the connect test: it can overwrite a newer version without telling.
+    #[error("the service can overwrite a newer version without telling")]
+    Unsafe,
     /// The remote answered something this client does not understand.
     #[error("unexpected remote response: {0}")]
     Protocol(String),

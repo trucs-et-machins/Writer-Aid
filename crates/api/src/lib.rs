@@ -44,6 +44,7 @@ mod story;
 mod sync;
 mod table;
 mod trash;
+mod webdav;
 
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -147,6 +148,10 @@ pub use table::{KindTable, TableRow, WikiTable};
 pub use trash::{
     Goes, ListTrash, ParentNow, ReadTrash, RestoreTrash, Restored, TrashEntry, TrashReading,
     TrashText, TrashedBelow, UndoRestore,
+};
+pub use webdav::{
+    ConnectWebDav, MoveCheck, NextcloudBegin, NextcloudCancel, NextcloudFinish, NextcloudPending,
+    NextcloudStart, PrepareMove,
 };
 
 /// A typed request from the UI to the backend.

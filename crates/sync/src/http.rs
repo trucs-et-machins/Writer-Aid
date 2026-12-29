@@ -30,8 +30,48 @@ impl fmt::Debug for HttpResponse {
     }
 }
 
-/// Sends HTTPS POST requests, the only method remotes need.
+/// A request with any method, as WebDAV needs them.
+#[derive(Clone, Copy)]
+pub struct HttpRequest<'a> {
+    /// The method, such as `PUT` or `PROPFIND`.
+    pub method: &'a str,
+    /// The address.
+    pub url: &'a str,
+    /// Headers by name.
+    pub headers: &'a [(&'a str, &'a str)],
+    /// The body; empty for none.
+    pub body: &'a [u8],
+    /// The longest reply body accepted, in bytes.
+    pub cap: u64,
+    /// Announces twice the length of `body`, then breaks the connection off after it: how
+    /// the connect test learns what a cut upload does to a file.
+    pub cut: bool,
+}
+
+impl fmt::Debug for HttpRequest<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("HttpRequest")
+            .field("method", &self.method)
+            .field("body_len", &self.body.len())
+            .field("cut", &self.cut)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Sends HTTPS requests: POST for Dropbox, any method for WebDAV.
 pub trait Http {
+    /// Sends `request` and returns the response, whatever its status; redirects are not
+    /// followed. A client that only knows POST refuses.
+    ///
+    /// # Errors
+    /// `Offline` when the server cannot be reached or the request was cut; `Certificate` when
+    /// its certificate is not trusted; `Protocol` for a request that cannot be sent or a reply
+    /// over the cap.
+    fn request(&mut self, request: &HttpRequest<'_>) -> Result<HttpResponse, SyncError> {
+        let _unused = request;
+        Err(SyncError::Protocol("only POST is supported".to_owned()))
+    }
+
     /// POSTs `body` to `url` with `headers` and returns the response, whatever its status.
     ///
     /// # Errors
