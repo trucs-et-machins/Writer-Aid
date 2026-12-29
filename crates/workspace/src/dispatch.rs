@@ -7,20 +7,21 @@ use wa_api::{
     CutToNote, DeleteCut, DeleteMark, EditMark, EmptyCuts, ExportBackup, ExportCheck,
     ExportMarkdown, FileCapture, FindToReplace, FreezeDraft, GetBridge, GetCalendar, GetDictionary,
     GetGraph, GetLens, GetPage, GetSheetAsOf, GetStoryBoard, GetTimeline, HarvestNames,
-    ImportFiles, LinkMentions, ListCuts, ListDevices, ListInbox, ListLedger, ListMarks,
-    ListRelations, ListSnapshots, ListTrash, LockOthers, LooseEnds, ManuscriptDocx, MapGet,
-    MapList, MapRemoveImage, MapSetImage, MergeScenes, MovePage, PageMarks, PeekPage, PinOnPage,
-    PinRemove, PinSave, PlaceCut, PurgePage, ReadPages, ReadTrash, RefreshPage, RemoveRelation,
-    RemoveWord, ReplaceTicked, Request, RestorePage, RestoreSnapshot, RestoreTrash, SaveBody,
-    SaveMeta, SaveRelation, SearchText, SearchTitles, SetBridge, SetCalendar, SetLastOpen,
-    SetMarkDone, SplitScene, TakeSnapshot, TrashPage, UndoBringBack, UndoReplace, UndoRestore,
-    UndoScene, UseCalendar, WeekStats, Wiki, WikiTable, WordTotal, decode_args, encode_reply,
+    ImportFiles, LinkMentions, ListConflicts, ListCuts, ListDevices, ListInbox, ListLedger,
+    ListMarks, ListRelations, ListSnapshots, ListTrash, LockOthers, LooseEnds, ManuscriptDocx,
+    MapGet, MapList, MapRemoveImage, MapSetImage, MergeScenes, MovePage, PageMarks, PeekPage,
+    PinOnPage, PinRemove, PinSave, PlaceCut, PurgePage, ReadPages, ReadTrash, RefreshPage,
+    RemoveRelation, RemoveWord, ReplaceTicked, Request, RestorePage, RestoreSnapshot, RestoreTrash,
+    SaveBody, SaveMeta, SaveRelation, SearchText, SearchTitles, SetBridge, SetCalendar,
+    SetLastOpen, SetMarkDone, SplitScene, TakeSnapshot, TrashPage, UndoBringBack, UndoReplace,
+    UndoRestore, UndoScene, UseCalendar, WeekStats, Wiki, WikiTable, WordTotal, decode_args,
+    encode_reply,
 };
 
 use crate::calls::{
-    backup, compare, continuity, cuts, dictionary, facts, find, graph, history, inbox, ledger,
-    maps, marks, mentions, names, organize, pages, peek, pins, progress, reading, relations,
-    replace, scenes, story, trash,
+    backup, compare, conflicts, continuity, cuts, dictionary, facts, find, graph, history, inbox,
+    ledger, maps, marks, mentions, names, organize, pages, peek, pins, progress, reading,
+    relations, replace, scenes, story, trash,
 };
 use crate::ctx::Ctx;
 use crate::devices;
@@ -142,6 +143,7 @@ fn mark_calls(cx: &mut Ctx<'_>, request: &Request) -> Result<Value, ApiError> {
         ReadPages::NAME => run(request, |c: ReadPages| reading::pages(cx.state, c.root)),
         ListMarks::NAME => run(request, |ListMarks| Ok(reading::queue(cx.state))),
         ListLedger::NAME => run(request, |ListLedger| Ok(ledger::list(cx.state))),
+        ListConflicts::NAME => run(request, |ListConflicts| Ok(conflicts::list(cx.state))),
         PageMarks::NAME => run(request, |c: PageMarks| marks::spans(cx.state, c.id)),
         AddMark::NAME => run(request, |c: AddMark| marks::add(cx, &c)),
         EditMark::NAME => run(request, |c: EditMark| marks::edit(cx, &c)),

@@ -22,7 +22,7 @@ mod webdav;
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
-use wa_api::{GetPage, PageView, RemoteKind, Request, SyncPhase, SyncProblem, SyncStatus};
+use wa_api::{RemoteKind, SyncPhase, SyncProblem, SyncStatus};
 use wa_domain::Timestamp;
 
 #[cfg(test)]
@@ -49,7 +49,7 @@ pub(crate) use self::token::{SignIn, carry as carry_sign_in, webdav_file};
 #[cfg(test)]
 pub(crate) use self::webdav::connect_with;
 pub(crate) use self::{import::import_kept, join::forget_join, join::refuse_create};
-use crate::session::{Event, Inner, SessionManager, Unlocked, is_open_conflict};
+use crate::session::{Event, Inner, SessionManager, Unlocked};
 
 /// The remote this device syncs with, saved in `local/remote.json`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -128,16 +128,12 @@ impl Default for SyncInfo {
 }
 
 /// The sync status, or `None` without a remote.
-pub(crate) fn sync_status_of(manager: &SessionManager, inner: &mut Inner) -> Option<SyncStatus> {
+pub(crate) fn sync_status_of(inner: &mut Inner) -> Option<SyncStatus> {
     if inner.remote.kind == RemoteKind::None {
         return None;
     }
-    let now = manager.clock.now();
     let pending = writes_waiting(inner).saturating_add(inner.sync.images_waiting);
-    let conflicts = inner
-        .session
-        .unlocked_mut()
-        .map_or(0, |open| open_conflicts(open, now));
+    let conflicts = inner.session.unlocked_mut().map_or(0, open_conflicts);
     Some(SyncStatus {
         remote: inner.remote.kind,
         phase: inner.sync.phase.clone(),
@@ -154,7 +150,7 @@ pub(crate) fn sync_status_of(manager: &SessionManager, inner: &mut Inner) -> Opt
 /// The status sync calls answer; remote `none` when nothing is configured.
 pub(crate) fn sync_reply(manager: &SessionManager) -> SyncStatus {
     let mut inner = manager.lock();
-    sync_status_of(manager, &mut inner).unwrap_or(SyncStatus {
+    sync_status_of(&mut inner).unwrap_or(SyncStatus {
         remote: RemoteKind::None,
         phase: SyncPhase::Idle,
         pending: 0,
@@ -173,19 +169,8 @@ pub(crate) fn emit_sync(manager: &SessionManager) {
     manager.emit(Event::Sync(status));
 }
 
-/// Counts open conflict copies (pages not trashed or untagged, relations, marks, shown pins).
-fn open_conflicts(unlocked: &mut Unlocked, now: Timestamp) -> u32 {
-    let (conflicts, workspace) = (&mut unlocked.conflicts, &mut unlocked.workspace);
-    conflicts.retain(|&id| {
-        Request::new(&GetPage { id })
-            .and_then(|request| workspace.handle(&request, now))
-            .ok()
-            .and_then(|reply| serde_json::from_value::<PageView>(reply).ok())
-            .is_some_and(|view| is_open_conflict(&view.page))
-    });
-    let copies = conflicts.len()
-        + workspace.relations().flagged()
-        + workspace.marks().open_conflicts()
-        + workspace.pins().open_conflicts();
-    u32::try_from(copies).unwrap_or(u32::MAX)
+/// How many conflicts the writer can settle: the length of the list the panel shows.
+fn open_conflicts(unlocked: &mut Unlocked) -> u32 {
+    let listed = unlocked.workspace.conflicts().len();
+    u32::try_from(listed).unwrap_or(u32::MAX)
 }

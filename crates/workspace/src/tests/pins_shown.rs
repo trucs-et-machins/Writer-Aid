@@ -35,14 +35,14 @@ fn a_pin_of_a_trashed_page_is_left_out_until_the_restore() {
     );
     assert_eq!(gone(&mut ws, map), Vec::<Value>::new());
     assert_eq!(ok(&mut ws, "pin.on_page", json!({"page": spot})), json!([]));
-    assert_eq!(ws.pins().open_conflicts(), 0, "nothing to settle");
+    assert_eq!(ws.conflicts().len(), 0, "nothing to settle");
     page_call(&mut ws, "page.restore", spot);
     let restored = ok(&mut ws, "map.list", Value::Null);
     assert_eq!(
         (&restored[0]["pins"], &restored[0]["conflicts"]),
         (&json!(2), &json!(1))
     );
-    assert_eq!(ws.pins().open_conflicts(), 1);
+    assert_eq!(ws.conflicts().len(), 1);
 }
 
 #[test]
@@ -65,11 +65,7 @@ fn a_purged_map_takes_its_conflict_copies() {
     let (map, spot) = (map_page(&mut ws, "Coast"), spot_page(&mut ws, "Iris"));
     copy(&mut ws, 1, map, spot);
     page_call(&mut ws, "page.trash", map);
-    assert_eq!(
-        ws.pins().open_conflicts(),
-        0,
-        "a trashed map counts nothing"
-    );
+    assert_eq!(ws.conflicts().len(), 0, "a trashed map counts nothing");
     page_call(&mut ws, "page.purge", map);
     assert!(ws.pins().get(pin_n(1)).is_none(), "marked with the map");
     copy(&mut ws, 2, map, spot);

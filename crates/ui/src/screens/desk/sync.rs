@@ -4,55 +4,30 @@
 //! The panel opens as a dialog from the desk or `/?sync`; [`SyncScreen`] is it as a screen.
 
 pub mod conflicts;
+pub mod line;
+pub mod phrase;
 
 pub use self::conflicts::ConflictsCard;
 pub mod unreadable;
+
+use self::phrase::phase_line;
 
 use leptos::prelude::{
     AddAnyAttr, AriaAttributes, ClassAttribute, ElementChild, Get, GetUntracked, GlobalAttributes,
     IntoView, Memo, OnAttribute, RwSignal, Set, With, component, view,
 };
 use leptos::task::spawn_local;
-use wa_api::{RemoteKind, SyncNow, SyncPhase, SyncStatus};
+use wa_api::{RemoteKind, SyncNow, SyncStatus};
 
 use self::conflicts::ConflictList;
 use self::unreadable::Unreadable;
 use super::super::PaneBody;
-use super::super::marks::conflicts::MarkConflicts;
-use super::super::search::kit::count;
 use super::super::settings::sync::again::needs_sign_in;
 use super::super::settings::sync::names;
-use super::super::settings::sync::paused::{PausedNotice, is_paused};
-use super::super::settings::sync::problem::problem_line;
+use super::super::settings::sync::paused::PausedNotice;
 use crate::components::sync_chip::{SyncLook, sync_tip};
 use crate::components::{Button, ButtonStyle, Dialog, Icon, TopBar, last_synced};
-use crate::state::attempt::sentence;
 use crate::state::use_app;
-
-/// What sync is doing, in a calm sentence.
-pub fn phase_line(status: &SyncStatus) -> String {
-    if let Some(line) = problem_line(status) {
-        return format!("{line} Your words are safe on this device.");
-    }
-    match (&status.phase, status.pending) {
-        (SyncPhase::Idle, 0) => "Up to date.".to_owned(),
-        (SyncPhase::Idle, waiting) => format!(
-            "{} waiting to go up.",
-            count(
-                usize::try_from(waiting).unwrap_or(usize::MAX),
-                "change",
-                "changes"
-            )
-        ),
-        (SyncPhase::Syncing, _) => "Syncing now…".to_owned(),
-        (SyncPhase::Offline, _) => "Offline. Changes wait safely on this device.".to_owned(),
-        (SyncPhase::Error(_), _) if is_paused(status) => "Paused.".to_owned(),
-        (SyncPhase::Error(why), _) => format!(
-            "The last sync did not finish. {} Your words are safe on this device.",
-            sentence(why)
-        ),
-    }
-}
 
 /// The sync status as a chip-like button that opens the panel.
 #[component]
@@ -159,8 +134,8 @@ pub fn SyncPanel(
                     {move || if relink() { names::connect_again(remote()) } else { "Sync settings" }}
                 </a>
             </div>
-            <h3 class="wa-syncpanel__heading">"Conflict copies"</h3>
-            <ConflictList on_open=on_open /> <MarkConflicts />
+            <h3 class="wa-syncpanel__heading">"Conflicts to settle"</h3>
+            <ConflictList on_open=on_open />
             <Unreadable />
         </div>
     }
@@ -179,42 +154,3 @@ pub fn detail_line(status: Option<&SyncStatus>) -> String {
 
 /// Said while nothing syncs.
 const ONLY_HERE: &str = "Your vault is on this device only. To write on more than one, choose a place in the sync settings.";
-
-#[cfg(test)]
-mod tests {
-    use wa_api::{RemoteKind, SyncPhase, SyncProblem, SyncStatus};
-
-    use super::phase_line;
-
-    fn status(phase: SyncPhase, pending: u32) -> SyncStatus {
-        SyncStatus {
-            remote: RemoteKind::Dropbox,
-            phase,
-            pending,
-            conflicts: 0,
-            last_success: None,
-            problem: None,
-            other_versions: false,
-            failed_files: Vec::new(),
-            app_key: None,
-        }
-    }
-
-    #[test]
-    fn phases_read_calmly() {
-        let idle = phase_line(&status(SyncPhase::Idle, 0));
-        assert_eq!(idle, "Up to date.", "idle");
-        let pending = phase_line(&status(SyncPhase::Idle, 2));
-        assert_eq!(pending, "2 changes waiting to go up.", "pending");
-        let mut full = status(SyncPhase::Error("any wording".to_owned()), 2);
-        full.problem = Some(SyncProblem::Full);
-        let full = phase_line(&full);
-        assert!(full.contains("no room") && full.contains("safe"), "{full}");
-        assert!(!full.contains("wording"), "its own words: {full}");
-        let failed = phase_line(&status(SyncPhase::Error("the disk is full".to_owned()), 0));
-        assert!(
-            failed.contains("safe") && failed.contains("The disk is full."),
-            "the reason: {failed}"
-        );
-    }
-}

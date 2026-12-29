@@ -6,7 +6,8 @@
 //! short, or the vault just found; `?join=code` waits for the code. Unlocked: `?join=lost`
 //! must link Dropbox again, `?join=paused` shows sync stopped at an empty location (and
 //! `?join=gone` the same during a join). `?others` shows a place that also holds a vault of
-//! another version of the app, `?failed` a file the last sync could not read.
+//! another version of the app, `?failed` a file the last sync could not read, `?conflicts`
+//! the demo book's copy of a pin to settle.
 //! `?place=` shows a state of the sync places (see [`webdav`]), alone or with `?join=`.
 //! `?fingerprint[=on]` offers fingerprint unlock; `?shared` holds shared text; [`rekey`],
 //! [`sealed`], [`trash`], [`cuts`] and [`revised`] have their own. Any passphrase unlocks.
@@ -135,11 +136,13 @@ impl Demo {
             world.devices().demo_rekeyed();
         }
         let (sealed, unreadable) = sealed::starting(session);
+        let conflicts = device::conflicts(workspace.as_ref().filter(|_| flag("conflicts")));
         Self {
             workspace,
             sealed,
             unreadable,
             sync: SyncStatus {
+                conflicts,
                 other_versions: flag("others"),
                 failed_files: if flag("failed") {
                     vec!["pages/0000000000000000000000000z.wa".to_owned()]

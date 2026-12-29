@@ -19,7 +19,12 @@ pub(super) const WORDS: [&str; 24] = [
 /// Answers `request` if it is a vault call; `None` otherwise.
 pub fn answer(demo: &mut Demo, request: &Request) -> Option<Result<Value, ApiError>> {
     let reply = match request.name.as_str() {
-        GetSession::NAME => encode_reply::<GetSession>(&status(demo)),
+        GetSession::NAME => {
+            if demo.sync.conflicts > 0 {
+                demo.sync.conflicts = super::device::conflicts(demo.workspace.as_ref());
+            }
+            encode_reply::<GetSession>(&status(demo))
+        },
         CreateVault::NAME => create(demo, request),
         UnlockVault::NAME => unlock(demo, request),
         RecoverVault::NAME => recover(demo, request),

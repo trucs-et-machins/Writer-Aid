@@ -76,16 +76,6 @@ impl<S: Store> Pins<'_, S> {
         self.workspace.state.pins.conflicts()
     }
 
-    /// How many shown pins are copies flagged `conflict`: those the writer can settle.
-    pub fn open_conflicts(&self) -> usize {
-        let state = &self.workspace.state;
-        state
-            .pins
-            .all()
-            .filter(|pin| pin.conflict && shown(state, pin))
-            .count()
-    }
-
     /// Keeps `version`, which lost a conflict, as the pin `id`, flagged as a conflict copy.
     /// Answers false and writes nothing if `id` is taken.
     ///

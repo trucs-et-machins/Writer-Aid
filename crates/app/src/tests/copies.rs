@@ -46,7 +46,7 @@ fn copy_dealt_with(act: impl Fn(&Device, PageId)) -> [Device; 2] {
         let copy = {
             let mut inner = laptop.manager.lock();
             let open = inner.session.unlocked_mut().unwrap();
-            open.conflicts.first().copied()
+            open.workspace.conflicts().iter().find_map(page_copy)
         };
         if let (Some(copy), "LAPTOP LIVE TEXT") = (copy, body(&laptop, PAGE).as_str()) {
             act(&laptop, copy);
@@ -97,7 +97,11 @@ fn a_stale_save_claims_nothing_that_could_outlive_its_copy() {
     let copy = {
         let mut inner = laptop.manager.lock();
         let open = inner.session.unlocked_mut().unwrap();
-        *open.conflicts.first().unwrap()
+        open.workspace
+            .conflicts()
+            .iter()
+            .find_map(page_copy)
+            .unwrap()
     };
     laptop.ask(&LockVault).unwrap();
     fs::remove_file(laptop.vault_dir().join(format!("pages/{copy}.wa"))).unwrap();
@@ -122,4 +126,14 @@ fn copy_ids_are_the_same_on_every_device() {
         ids, pinned,
         "the vector, also computed with Python's hashlib"
     );
+}
+
+/// The page of a conflict item that is a page copy.
+fn page_copy(item: &wa_api::Conflict) -> Option<PageId> {
+    let value = serde_json::to_value(item).ok()?;
+    if value["sort"] == "page" {
+        serde_json::from_value(value["id"].clone()).ok()
+    } else {
+        None
+    }
 }

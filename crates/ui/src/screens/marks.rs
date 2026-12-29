@@ -1,8 +1,6 @@
 //! The revision queue (`/marks`): every open mark in manuscript order, filtered by kind
 //! and chapter. A row opens the editor at its passage; done marks are kept, hidden.
 
-pub mod conflicts;
-
 use leptos::either::EitherOf3;
 use leptos::prelude::{
     AddAnyAttr, AriaAttributes, Callable, Callback, ClassAttribute, CollectView, ElementChild, Get,

@@ -4,8 +4,9 @@ use std::fs;
 
 use tempfile::TempDir;
 use wa_api::{
-    ApiError, Binder, ConnectFolder, DisconnectRemote, GetPage, GetSession, LockVault, PageView,
-    RecoverVault, RemoteKind, SessionState, SyncNow, SyncPhase, TreeNode, UnlockVault, Wiki,
+    ApiError, Binder, Conflict, ConnectFolder, DisconnectRemote, GetPage, GetSession,
+    ListConflicts, LockVault, PageView, RecoverVault, RemoteKind, SessionState, SyncNow, SyncPhase,
+    TreeNode, UnlockVault, Wiki,
 };
 use wa_domain::PageId;
 use wa_sync::SyncError;
@@ -69,6 +70,29 @@ fn assert_both_sides_kept(device: &Device, id: PageId) {
         "the other side is kept"
     );
     assert!(kept.meta.tags.iter().any(|tag| tag == "conflict"), "tagged");
+}
+
+#[test]
+fn the_status_count_is_the_length_of_the_conflict_list() {
+    let remote = tempfile::tempdir().unwrap();
+    let (laptop, phone) = pair(&remote);
+    let id = demo_page_id("s_arrival");
+    save(&laptop, id, "Version from the laptop");
+    save(&phone, id, "Version from the phone");
+    laptop.ask(&SyncNow).unwrap();
+    let status = phone.ask(&SyncNow).unwrap();
+    let listed: Vec<Conflict> = phone.ask(&ListConflicts).unwrap();
+    assert_eq!(status.conflicts, 1, "{status:?}");
+    assert_eq!(
+        usize::try_from(status.conflicts).unwrap(),
+        listed.len(),
+        "one list: {listed:?}"
+    );
+    assert_eq!(
+        serde_json::to_value(&listed[0]).unwrap()["sort"],
+        "page",
+        "{listed:?}"
+    );
 }
 
 #[test]

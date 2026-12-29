@@ -179,7 +179,6 @@ fn copy(
                 if !open.workspace.add_conflict_copy(id, page.clone(), now)? {
                     return Err(missing().into());
                 }
-                open.conflicts.insert(id);
                 log::info!("sync kept a version as a conflict copy");
                 return Ok((id, true));
             },

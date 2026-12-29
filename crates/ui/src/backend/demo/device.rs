@@ -11,6 +11,13 @@ use wa_domain::Timestamp;
 
 use super::Demo;
 
+/// How many conflicts the demo workspace lists, when it is there and the address asks for them.
+pub fn conflicts(world: Option<&wa_workspace::Workspace<wa_workspace::MemoryStore>>) -> u32 {
+    world.map_or(0, |world| {
+        u32::try_from(world.conflicts().len()).unwrap_or(0)
+    })
+}
+
 /// What the app says when a joining device finds no vault.
 const NOTHING_THERE: &str = "there is no vault there yet. On your first device, connect sync and wait until it says synced. Then check that this device uses the same Dropbox account and app, or the same folder";
 /// What the app says when sync stopped before changing anything.

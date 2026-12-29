@@ -32,6 +32,7 @@ use self::moving::MoveButton;
 use self::paused::{PausedNotice, is_paused};
 use self::problem::problem_line;
 
+use super::super::search::kit::count;
 use super::row::Section;
 use crate::components::{Button, ButtonStyle, SyncChip, last_synced};
 use crate::state::attempt::sentence;
@@ -115,8 +116,21 @@ fn describe(status: Option<&SyncStatus>, left: Option<RemoteKind>) -> String {
     {
         let _written = write!(line, " · {}", sentence(why));
     }
+    if !status.failed_files.is_empty() {
+        let files = count(
+            status.failed_files.len(),
+            "file could not be synced",
+            "files could not be synced",
+        );
+        let _written = write!(line, " · {files}");
+    }
     if status.conflicts > 0 {
-        let _written = write!(line, " · {} conflict copies to review", status.conflicts);
+        let open = usize::try_from(status.conflicts).unwrap_or(usize::MAX);
+        let _written = write!(
+            line,
+            " · {}",
+            count(open, "conflict to settle", "conflicts to settle")
+        );
     }
     line
 }

@@ -99,7 +99,7 @@ fn a_device_note_that_is_not_proven_becomes_a_page() {
 fn kept_notes(device: &Device) -> usize {
     let mut inner = device.manager.lock();
     let open = inner.session.unlocked_mut().unwrap();
-    let found = open.conflicts.len();
+    let found = open.workspace.conflicts().len();
     drop(inner);
     found
 }

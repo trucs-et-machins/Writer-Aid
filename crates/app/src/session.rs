@@ -34,7 +34,7 @@ pub(crate) use self::inner::{Inner, Login, Session};
 pub(crate) use self::obey::{Obey, before_round, notice};
 pub(crate) use self::reply::{reply, secret};
 pub(crate) use self::state::{check_idle, emit_session, is_idle, outside_path};
-pub(crate) use self::unlocked::{Unlocked, is_open_conflict, on_vault};
+pub(crate) use self::unlocked::{Unlocked, on_vault};
 pub(crate) use self::vault::{lock_inner, open_vault};
 use crate::attachments::{calls as image_calls, progress::Imports};
 use crate::clock::Clock;

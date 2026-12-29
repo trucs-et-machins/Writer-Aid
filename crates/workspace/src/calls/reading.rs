@@ -78,19 +78,6 @@ pub(crate) fn queue(state: &State) -> Vec<MarkRow> {
     rows.into_iter().map(|(_, _, row)| row).collect()
 }
 
-/// How many versions sync kept as other marks wait for the writer: not done, and not on a
-/// page in the trash. Counted with the conflict copies.
-pub(crate) fn open_conflicts(state: &State) -> usize {
-    let places = BTreeMap::new();
-    let waiting = |record: &&MarkRecord| match record {
-        MarkRecord::Live(mark) => {
-            mark.conflict && mark.done.is_none() && listed(state, &places, mark).is_some()
-        },
-        MarkRecord::Gone(_) => false,
-    };
-    state.marks.values().filter(waiting).count()
-}
-
 /// The queue row of `mark`, with where it sorts; `None` if it is not listed.
 fn listed(
     state: &State,

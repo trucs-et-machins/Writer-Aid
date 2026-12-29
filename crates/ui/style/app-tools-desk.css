@@ -161,7 +161,7 @@ button.wa-desk__sync {
 }
 
 .wa-desk__card--conflicts .wa-desk__card-title > .wa-icon {
-  color: var(--md-sys-color-error);
+  color: var(--md-sys-color-on-surface);
 }
 
 /* Recent pages and the closing ritual. */

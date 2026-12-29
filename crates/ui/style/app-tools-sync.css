@@ -46,6 +46,11 @@
   color: var(--md-sys-color-on-surface-variant);
 }
 
+.wa-syncpanel__status--conflict .wa-syncpanel__icon {
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+}
+
 .wa-syncpanel__status--problem .wa-syncpanel__icon {
   background: var(--md-sys-color-error-container);
   color: var(--md-sys-color-on-error-container);
@@ -98,9 +103,18 @@
   background: var(--md-sys-color-surface-container-highest);
 }
 
-.wa-syncpanel__copy-mark {
-  display: grid;
+.wa-syncpanel__copy-kind {
+  flex: 0 0 100%;
+  font: var(--wa-type-label-medium);
   color: var(--md-sys-color-on-surface-variant);
+}
+
+.wa-syncpanel__copy-note {
+  flex: 1 1 10rem;
+  min-width: 0;
+  font: var(--wa-type-body-medium);
+  color: var(--md-sys-color-on-surface-variant);
+  overflow-wrap: anywhere;
 }
 
 .wa-syncpanel__copy-title {

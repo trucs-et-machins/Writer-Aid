@@ -43,7 +43,7 @@ pub(crate) fn status_of(manager: &SessionManager, inner: &mut Inner) -> SessionS
         state: inner.session.state(),
         synthetic: profile.unwrap_or_else(|| manager.fence.profile()) == Profile::Synthetic,
         device_name: inner.device.name.clone(),
-        sync: sync::sync_status_of(manager, inner),
+        sync: sync::sync_status_of(inner),
         lock_asked_by: inner.obey.as_ref().map(|obey| obey.by.clone()),
         lock_for_passphrase: inner.obey.as_ref().is_some_and(|obey| obey.for_passphrase),
         rekeyed: sync::rekeyed::staged(&manager.paths).map(|(_slot, header)| header.created()),

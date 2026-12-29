@@ -12,6 +12,7 @@ mod backup_pins_limits;
 mod backup_props;
 mod board;
 mod compare;
+mod conflicts;
 mod continuity;
 mod continuity_perf;
 mod continuity_relations;
