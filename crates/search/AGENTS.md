@@ -45,7 +45,8 @@ for that id, or its label; an unknown id with no label shows nothing.
 
 `cargo test -p wa-search --release --locked -- --ignored --nocapture`
 builds 1,000 docs x 2,000 words (about 1.26M postings): roughly 340 ms build on a loaded
-machine, text query about 6 ms, title query about 1.5 ms. Targets: 300 ms / 10 ms.
+machine, text query about 6 ms, title query about 1.5 ms. Targets: 300 ms / 10 ms. Making the
+snippets readable added about 4 ms for 20 hits of 2,000 words: the text query is over target there.
 
 ## Tests
 
