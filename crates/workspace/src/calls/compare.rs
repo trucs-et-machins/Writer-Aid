@@ -91,7 +91,7 @@ pub(crate) fn bring_back(cx: &mut Ctx<'_>, call: &BringBack) -> Result<BroughtBa
         return Err(ApiError::Conflict);
     }
     let after = wa_domain::bring_back(old, &before, &text, call.passage)
-        .ok_or_else(|| invalid("this passage cannot be brought back"))?;
+        .ok_or_else(|| invalid("this passage cannot be changed from here"))?;
     let undo = UndoBringBack {
         page: call.page,
         before,

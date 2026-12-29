@@ -1,4 +1,4 @@
-//! Seeing what changed since a snapshot, and bringing one paragraph of it back (ADR 0040).
+//! Seeing what changed since a snapshot, and putting one paragraph back as it was (ADR 0040).
 
 use serde::{Deserialize, Serialize};
 use wa_domain::{Comparison, PageId, SnapshotId};
@@ -24,7 +24,8 @@ pub struct SnapshotCompared {
     pub details_differ: bool,
     /// The two texts, links as the words they show.
     pub text: Comparison,
-    /// The passages of `text` that can be brought back into the page, rising.
+    /// The passages of `text` that can be put back as they were, rising: old wording or a
+    /// removed one returned, an added one taken out.
     pub back: Vec<usize>,
     /// Names exactly the two texts compared, for [`BringBack`].
     pub seen: String,
@@ -48,7 +49,8 @@ impl Call for CompareSnapshot {
     type Reply = SnapshotCompared;
 }
 
-/// Puts one passage of a snapshot back into the page, as an ordinary save of its text.
+/// Puts one passage back as the snapshot had it, as an ordinary save of the page's text; an
+/// added passage is taken out.
 /// `Conflict`, nothing changed, if the page is not what the writer was shown any more.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BringBack {
@@ -67,7 +69,7 @@ impl Call for BringBack {
     type Reply = BroughtBack;
 }
 
-/// A passage that was brought back.
+/// A passage that was put back as it was.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BroughtBack {
     /// What to send to take it back.
