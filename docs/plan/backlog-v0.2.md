@@ -13,6 +13,27 @@
 | WB-09 | ✓ WebDAV places: Nextcloud (sign-in through the browser), Koofr and others that pass a connect test; moving between places ([ADR 0041](../adr/0041-webdav-places.md)). S3 left out: Backblaze B2 cannot refuse a stale write; R2 would fit if somebody asks | Free alternatives to Dropbox |  |
 | WB-11 | ✓ Secure copy (no clipboard history), lock on suspend ([ADR 0034](../adr/0034-lock-on-sleep.md)); Settings names the Android keyboard in use and whether it was installed later | Fewer leak paths |  |
 | WB-12 | Syncthing folder on Android (all-files access, opt-in) | Cloud-free sync | L |
+| WB-81 | Wiki names count as spelled right: titles and aliases, in part and whole, lose the wavy underline without being added to the dictionary | Invented names stop looking like mistakes | S |
+| WB-82 | Echo finder: phrases repeated across the whole book, each with its chapters (the edit lens sees only the open page) | Catch habits before a reader does | M |
+| WB-83 | Almost the same name: finds words close to a wiki name but not equal ("Thessalie" for "Thessaly") and offers to fix them; creating a page warns when its name is close to an existing one | Slips and look-alike names caught early | M |
+| WB-84 | Cast by chapter: a grid of characters and chapters in reading order (the visual timeline shows absences in story time) | See who disappears for too long | M |
+| WB-85 | Chapter edges: every chapter's first and last sentence in one list | Check openings and endings in one read | S |
+| WB-86 | Every page reopens where the writer left it, not only the last one open | Short sessions lose no time finding the place | S |
+| WB-87 | Point of view per scene: whose eyes it uses, and each character's share of the words. Can be turned off, and stays discreet in the interface. Changes stored data: design first | See the balance between narrators | M |
+| WB-89 | Small bugs from the UX review of 2026-12-29: Sync says "Up to date." while a file could not be synced (first); on a phone the end of a corkboard card's menu is off screen with no sign to scroll; the "Pin added" message covers the hint for moving a pin; the binder's header cuts "words" | The app says what is true, and nothing hides | S |
+| WB-90 | Large text on a phone: at 200 % many screens are cut off on the right, titles shrink to "A…", graph labels stay small. Let layouts shrink and wrap (simulated: check on a real phone) | Readable for tired or weak eyes | M |
+| WB-91 | Keyboard: focus returns to the opener when a menu or dialog closes; "Skip to content" or a key to move between panes (62 Tabs to a scene's text now) | Usable without a mouse | M |
+| WB-92 | Undo where it is missing: "Move up/down" in a corkboard card's menu, and deleting a revision mark | A slip is easy to repair | S |
+| WB-93 | "Delete for good" names the pages that go, not only how many | No page lost by surprise | S |
+| WB-94 | Buttons named for screen readers with what they act on: "Page actions" and "Fold" in the binder, "Open" and "Hide" in Continuity | Each button makes sense on its own | S |
+| WB-95 | Search results without raw `%%` and `##`; pages with the same title told apart by more than an icon | Results read like the book | S |
+| WB-96 | Phone: a visible Close on the Details sheet (its only large X removes the story date), and two different icons in the Inbox for "open the trash" and "throw this away" | No wrong tap | S |
+| WB-97 | Sync places: pressing Open Nextcloud, Connect or Link Dropbox with an empty field says what is missing | Nobody wonders if the button works | S |
+| WB-98 | Map conflicts: the copy is marked, and the choices name the pins instead of "Keep this one / the other" | The question can be answered | S |
+| WB-99 | Visual timeline: a key for the chapter colours, chapters told apart by more than colour, and scenes within reach of the keyboard | Readable for everyone | M |
+| WB-100 | Clearer facts by date: "On a date" starts empty and Save waits for a date; an empty "Then" is saved as "nothing known" only by choice; on the day a fact changes, "True then" says "before" next to the old value | No wrong fact saved by accident | S |
+| WB-101 | Contrast and touch: faint text ("Find by name", "Find on the graph", dimmed graph labels) reaches 4.5:1 in light and dark; thin phone targets (breadcrumb, sheet field menu, remove link, filter chips) get a larger touch area with the same look | Easier to read and to hit | S |
+| WB-102 | Wide wiki table: the title column stays in place, with a shadow where more columns follow. Scrolling sideways must be easy with a plain mouse on Windows, without a touchpad: a scrollbar that is always visible and within reach without going to the end of the table, buttons at the edges that move by a column, Shift+wheel and the arrow keys; the plain wheel keeps scrolling down | Always clear whose row it is, whatever the mouse | M |
 | WB-13 | ✓ French typography: « », non-breaking spaces before ; : ! ? | Writing in French some days |  |
 | WB-14 | ✓ Purging a page also deletes its snapshots (needs a `Store` delete for snapshots) | No leftovers after a purge |  |
 | WB-20 | ✓ Settings › Security › Change passphrase, with a re-key and new words; device list and **Lock other devices**; every device follows a re-key ([ADR 0020](../adr/0020-passphrase-change-and-rekey.md)). Real passphrase change: the old passphrase stops working on every device after sync. Today, after a 24-word recovery, the old one may still open the vault | Shut out someone who knows the old passphrase |  |
