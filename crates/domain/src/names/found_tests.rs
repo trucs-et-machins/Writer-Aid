@@ -8,13 +8,18 @@ fn harvest(bodies: &[&str]) -> Vec<Harvested> {
 
 #[test]
 fn a_sentence_offers_its_names_whole_and_nothing_else() {
-    let table: [(&str, &[&str]); 20] = [
+    let table: [(&str, &[&str]); 25] = [
         ("She met Odalys Pell there.", &["Odalys Pell"]),
         ("Morning came.", &[]),
         ("“Morning,” she said.", &[]),
         ("It was late. Morning came.", &[]),
         ("It was late, Morning.", &["Morning"]),
         ("They took Iris’s cup and Bram's.", &["Bram", "Iris"]),
+        ("She met O’Neill at the quay.", &["O’Neill"]),
+        ("We asked Sinead O'Connor's son.", &["Sinead O'Connor"]),
+        ("Il voit D’Artagnan.", &["Artagnan"]),
+        ("They say Iris’ll come.", &["Iris"]),
+        ("It read IRIS’S CUP.", &[]),
         ("Il va à l’Archive.", &["Archive"]),
         ("Il lit L’Archive.", &["Archive"]),
         ("L’Archive brûle.", &[]),
