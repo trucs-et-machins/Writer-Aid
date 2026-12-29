@@ -94,6 +94,12 @@ fn marks_show_which_letters_matched() {
         ("the first of several inner matches", "an", "B[an]ana"),
         ("a forgotten letter stays unmarked", "mrtin", "[M]a[rtin]"),
         ("the accent belongs to the letter", "elo", "[Élo]die"),
+        ("an accent stored on its own too", "elo", "[E\u{301}lo]die"),
+        (
+            "and at the end of the marked letters",
+            "ame",
+            "[A\u{302}me\u{301}]s",
+        ),
         ("the last letter at a word start", "eb", "[E]lmb [B]ob"),
         (
             "a middle letter at a word start",
