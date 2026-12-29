@@ -23,7 +23,7 @@ press **Connect** next to a place.
 
 1. Type the address you open in your browser, for example `cloud.example.org`. Press
    **Open Nextcloud**.
-2. Your browser opens. Sign in, then press **Grant access**.
+2. Your browser opens. Press **Log in**, sign in, then press **Grant access**.
 3. Go back to Writer Aid. It connects by itself.
 
 You have 20 minutes. If the browser did not open, copy the address under **The browser did not
@@ -34,6 +34,9 @@ Nextcloud on the web, open **Settings**, then **Security**. Under **Devices & se
 app password. Copy the user name and the app password it shows into Writer Aid.
 
 ### Koofr
+
+Not tried with a real Koofr account yet. Writer Aid tests it when you connect, and says so if it
+cannot be used safely.
 
 1. In Koofr on the web, open **Preferences**, then **Password**.
 2. Under **App passwords**, make one named "Writer Aid".
@@ -84,7 +87,8 @@ accepts. A certificate you made yourself is refused. Two common ways to get a go
   certificate without opening it to the internet.
 
 There is no "connect anyway": somebody between you and the server could then take your password.
-Your devices sync only while they can reach the server.
+Your devices sync only while they can reach the server. **From a phone** the address must also work
+outside your home network: Android 17 keeps apps away from addresses that exist only at home.
 
 ## What an app password can open
 
@@ -100,8 +104,9 @@ To withdraw one, for example after you lose a device:
 | Koofr | **Preferences, Password, App passwords**: remove the one you made |
 | Another service | Where you made it |
 
-**Disconnect** in Writer Aid makes this device forget the app password. For Nextcloud it also
-withdraws it. For the others, remove it yourself as above.
+**Disconnect** in Writer Aid makes this device forget the app password. If you connected Nextcloud
+through the browser, it also withdraws it there, as long as the vault is open and the server can be
+reached. In all other cases, and after **Forget this vault**, remove it yourself as above.
 
 ## When something goes wrong
 

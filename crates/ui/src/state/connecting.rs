@@ -1,6 +1,6 @@
 //! Choosing and connecting a sync place: the open form, what it holds, and its calls.
 //!
-//! Shared like [`Linking`](super::Linking), so no screen loses it. The browser sign-in to
+//! Shared like [`Linking`], so no screen loses it. The browser sign-in to
 //! Nextcloud is in [`nextcloud`].
 
 pub mod nextcloud;

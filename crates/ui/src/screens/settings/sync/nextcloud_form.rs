@@ -103,7 +103,7 @@ fn Waiting() -> impl IntoView {
     view! {
         <div class="wa-connect__form wa-connect__wait" tabindex="-1">
             <ol class="wa-steps">
-                <li>"Sign in on the page that opened in your browser."</li>
+                <li>"Log in on the page that opened in your browser."</li>
                 <li>"Press "<strong>"Grant access"</strong>"."</li>
                 <li>"Come back here. The rest is automatic."</li>
             </ol>
