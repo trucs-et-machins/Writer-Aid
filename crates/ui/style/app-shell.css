@@ -86,17 +86,34 @@ a.wa-sync {
   color: var(--md-sys-color-primary);
 }
 
-/* Overflow menus open below their button, over a transparent scrim that closes them. */
+/* Overflow menus hang from their button over a transparent scrim that closes them. They are
+   fixed in the window and placed by components/placement.rs (top and left set from the button),
+   so no ancestor clips them. */
 .wa-menu-anchor {
   position: relative;
   display: inline-flex;
 }
 
 .wa-menu-anchor > .wa-menu {
-  position: absolute;
-  inset-block-start: calc(100% + var(--wa-space-1));
-  inset-inline-end: 0;
+  position: fixed;
   animation: wa-fade var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard);
+}
+
+/* A menu cut short (data-scrolls) shows a shadow at each edge that has more to scroll to. The
+   local covers move with the content, so a shadow disappears once its edge is reached. */
+.wa-menu[data-scrolls] {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background:
+    linear-gradient(var(--md-sys-color-surface-container) 30%, transparent) center top / 100% 2.5rem
+      no-repeat local,
+    linear-gradient(transparent, var(--md-sys-color-surface-container) 70%) center bottom / 100% 2.5rem
+      no-repeat local,
+    linear-gradient(color-mix(in srgb, var(--md-sys-color-scrim) 24%, transparent), transparent)
+      center top / 100% 0.75rem no-repeat scroll,
+    linear-gradient(transparent, color-mix(in srgb, var(--md-sys-color-scrim) 24%, transparent))
+      center bottom / 100% 0.75rem no-repeat scroll,
+    var(--md-sys-color-surface-container);
 }
 
 .wa-menu-scrim {
