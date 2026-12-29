@@ -8,13 +8,18 @@ mod account;
 mod check;
 mod client;
 mod list;
+pub mod nextcloud;
 mod place;
 mod reply;
 mod write;
 mod xml;
 
 #[cfg(test)]
+mod fake;
+#[cfg(test)]
 mod real_tests;
+#[cfg(test)]
+mod tests;
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -30,6 +35,8 @@ use client::{Carry, Client};
 use crate::dropbox::secret::Secret;
 use crate::error::{RemoteError, SyncError};
 use crate::http::Http;
+#[cfg(test)]
+use crate::http::{HttpRequest, HttpResponse};
 use crate::layout;
 use crate::remote::{Expect, Remote, RemoteEntry};
 

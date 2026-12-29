@@ -126,10 +126,10 @@ fn whoever_was_told_saved_wrote_what_is_there() {
         let (bytes, now) = first.get(&path).unwrap();
         won += saved.len();
         crossed += saved.len().saturating_sub(1);
-        for (n, rev) in saved {
+        for (n, own_rev) in saved {
             let own = bytes == format!("writer {n}").into_bytes();
             assert!(
-                own || rev != now,
+                own || own_rev != now,
                 "writer {n} believes in another's version"
             );
         }

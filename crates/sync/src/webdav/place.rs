@@ -10,7 +10,7 @@ const FOLDER: &str = "Writer Aid";
 /// Koofr's one address.
 const KOOFR: &str = "https://app.koofr.net/dav/Koofr";
 /// Where every Nextcloud answers WebDAV for the user who signs in, whatever their folder's name.
-const NEXTCLOUD: &str = "/remote.php/webdav";
+pub(super) const NEXTCLOUD: &str = "/remote.php/webdav";
 /// Where a page of Nextcloud's own begins in an address copied from a browser.
 const NEXTCLOUD_PAGES: [&str; 5] = ["/index.php", "/apps", "/login", "/remote.php", "/settings"];
 
@@ -121,6 +121,21 @@ impl Address {
     /// The address as text, for [`Address::webdav`] to read again.
     pub fn as_text(&self) -> String {
         format!("{}{}", self.origin, self.path)
+    }
+
+    /// The page a server names in `url`, on this address: only its path is used, which must be
+    /// below this one and plain. `None` for anything else.
+    pub(super) fn same(&self, url: &str) -> Option<String> {
+        let (scheme, rest) = url.split_once("://")?;
+        let path = rest.get(rest.find('/')?..)?;
+        let below = path.strip_prefix(self.path.as_str())?;
+        let plain =
+            |b: u8| b.is_ascii_alphanumeric() || matches!(b, b'/' | b'-' | b'_' | b'.' | b'~');
+        let safe = matches!(scheme, "http" | "https")
+            && below.starts_with('/')
+            && !below.contains("..")
+            && below.bytes().all(plain);
+        safe.then(|| format!("{}{path}", self.origin))
     }
 
     /// The URL of `path` below the address; `path` is percent-encoded here.

@@ -15,6 +15,7 @@ flowchart LR
         folder["FolderRemote"]
         memory["MemoryRemote (tests)"]
         dropbox["DropboxRemote"] --> http["Http: UreqHttp or fake"]
+        webdav["WebDavRemote"] --> http
     end
 ```
 
@@ -36,8 +37,9 @@ flowchart LR
 | `remote.rs`, `error.rs` | `Remote`, `RemoteEntry`, `Expect`; `SyncError` (alias `RemoteError`, names files, never their folders) |
 | `versioned.rs` | `Versioned`, `FORMAT_DIR`: the place seen through this format's folder `v2/`; `other_folder`/`other_header`: the one rule for other formats |
 | `folder.rs`, `folder/listing.rs`, `memory.rs` | Folder remote (SHA-256 revisions; listing `v2/`, `v3/` with each generation's `vault.json`, other formats' headers); in-memory remote with `Fault` injection |
-| `http.rs` | `Http` trait, `HttpResponse`, `UreqHttp` (HTTPS only, timeouts, no gzip) |
+| `http.rs`, `http/any.rs` | `Http` trait (`post`; `request` for any method), `HttpResponse`, `UreqHttp` (HTTPS only, timeouts, no gzip, no redirects); errors in fixed words that name nobody |
 | `dropbox.rs`, `dropbox/` | [Dropbox remote](../../docs/architecture/dropbox.md), API shapes, PKCE sign-in, wiped and redacted tokens; `listed.rs` follows a listing that changes while it is read; `pace.rs` keeps to `Retry-After`; `fake/` server for tests |
+| `webdav.rs`, `webdav/` | [WebDAV remote](../../docs/architecture/webdav.md): connect test, upload aside and read back, strict listings, Nextcloud's browser sign-in, `fake/` server (also included by `wa-app`'s tests) |
 | `testkit.rs` | Test-only: recording sink, replica helper, the shared remote contract |
 
 ## Invariants
@@ -86,6 +88,8 @@ flowchart LR
   `Versioned` names errors by vault path again, so a refused `v2/` file fails only itself;
   `Unreadable` carries the remote's `reason` for the log, never file contents.
 - What cannot be guaranteed is listed in the architecture doc: keep that list honest.
+- **Never believe a write's own revision** where the server compares first and writes later
+  (WebDAV, ADR 0041): `WebDavRemote::put` answers what it reads back, or `Conflict`.
 - `SyncState` is saved with `write_atomic` after every completed step.
 - Errors carry paths and short reasons only, never bodies or tokens. Tokens are wiped on drop
   and print as `<redacted>`; `HttpResponse` debug shows sizes, not bodies.
@@ -96,7 +100,7 @@ flowchart LR
 
 ## Tests
 
-- `testkit::contract` runs the same checks on every remote (folder, memory, Dropbox fake).
+- `testkit::contract` runs the same checks on every remote (folder, memory, Dropbox and WebDAV fakes).
 - `engine/model.rs` (with `model_world.rs`, `model_texts.rs`, `model_harm.rs`, `model_remote.rs`):
   three devices and one remote with real lineage, edited and purged copies, joins that set
   versions aside, through losses on either side, stale edits, backups, clones, edits with

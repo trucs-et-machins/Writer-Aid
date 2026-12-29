@@ -94,8 +94,8 @@ pub(super) fn overwrite<H: Http>(
     };
     let reply = at.client.send("PUT", path, &carry)?;
     match reply::check(reply, path) {
-        Err(SyncError::NotFound(_)) => Err(missed(at, path, SyncError::conflict(path))),
-        checked => checked.map(|_reply| ()),
+        Err(err) => Err(missed(at, path, err)),
+        Ok(_) => Ok(()),
     }
 }
 
@@ -117,7 +117,8 @@ pub(super) fn read_back<H: Http>(
 pub(super) fn make_parents<H: Http>(at: &mut WebDavRemote<H>, path: &str) -> Result<(), SyncError> {
     let ends: Vec<usize> = path.match_indices('/').map(|(end, _)| end).collect();
     for end in ends {
-        make_folder(at, path.get(..end).unwrap_or_default())?;
+        make_folder(at, path.get(..end).unwrap_or_default())
+            .map_err(|err| missed(at, path, err))?;
     }
     Ok(())
 }
@@ -139,11 +140,11 @@ pub(super) fn make_folder<H: Http>(at: &mut WebDavRemote<H>, path: &str) -> Resu
     Ok(())
 }
 
-/// After a condition failed or something was missing on the way to `path`, looks for the
-/// folders again next time: one may be gone. Both are a conflict to the caller.
+/// After a write failed: the folders are looked for again next time, as one may be gone (Apache
+/// then answers 403 or 500). Something missing on the way to `path` is a conflict.
 fn missed<H>(at: &mut WebDavRemote<H>, path: &str, err: SyncError) -> SyncError {
-    if matches!(err, SyncError::Conflict(_) | SyncError::NotFound(_)) {
-        at.folders.clear();
+    at.folders.clear();
+    if matches!(err, SyncError::NotFound(_)) {
         return SyncError::conflict(path);
     }
     err
