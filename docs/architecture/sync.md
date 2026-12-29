@@ -121,23 +121,25 @@ the only remote files ever deleted, once the remote holds their content elsewher
 | `FolderRemote` | SHA-256 of the content; a listing re-reads an image blob only if its file changed (length, file id, times; on Windows creation time for change time, [ADR 0032](../adr/0032-unchanged-pictures-on-windows.md)) or a day passed | checked just before writing; a missing root is never created; lists only `v2/`, `v3/` and their layout folders (each generation's `vault.json` too); at the root it only looks for other formats' headers (never read, no link followed; one it cannot look at counts as there) | Syncthing, Dropbox-desktop folder |
 | `MemoryRemote` | counter, new on every write | exact | tests here and in other crates; `Fault` injection |
 | `DropboxRemote` | Dropbox `rev` | `files/upload` `add` or `update(rev)`, `strict_conflict`; `delete_v2` `parent_rev` | Dropbox App folder over HTTPS |
+| `WebDavRemote` | `ETag` of a download | upload aside, `MOVE` with `If` or `Overwrite: F` (or `PUT` with `If-Match`), then read back; the service is tested when connecting | Nextcloud, Koofr, other WebDAV: [the WebDAV remote](webdav.md) |
 
 Dropbox requests, error mapping, listings, rate limits, sign-in and what the fake server
 imitates: [the Dropbox remote](dropbox.md).
 
-## Add a remote (WebDAV, Koofr, S3)
+## Add a remote
 
 1. Add `crates/sync/src/<name>.rs` implementing `Remote`; put request and reply shapes in
    `<name>/api.rs`. Re-export it in `lib.rs`.
-2. Pick a revision that changes on every write: WebDAV `ETag`, S3 `ETag` or version id.
+2. Pick a revision that changes on every write, and never believe the one a write answers without
+   reading the file back, unless the service compares and writes in one step.
 3. Map `Expect`: `Absent` is create-only (`If-None-Match: *`), `Rev(r)` is `If-Match: r`;
-   delete with `If-Match`. Without server support, document the race as `FolderRemote` does.
-4. `list` returns every file of `v2/`, each path once, as `/`-separated place paths, layout folders included
-   (WebDAV: `PROPFIND` `Depth: 1` on each); unreadable ones as `RemoteEntry::unreadable`.
+   delete with `If-Match`. A service without it is refused (`webdav/check.rs`).
+4. `list` returns every file of `v2/`, each path once, as `/`-separated place paths, layout folders included;
+   unreadable ones as `RemoteEntry::unreadable`.
    Elsewhere it only looks for the headers `other_header` names; it never reads them.
 5. Map errors: 412 or 409 → `Conflict`, 404 → `NotFound`, 401 or 403 → `Auth`, 429, 5xx or
    network → `Offline` (keep to a `Retry-After`: `dropbox/pace.rs`), refused download → `Unreadable`, else `Protocol`; no bodies but a
    400's first words, letters, digits and a few signs only (`api::said`).
-6. Send HTTP through `Http` (tests stay offline); for GET, PUT or PROPFIND extend it, not `ureq`.
+6. Send HTTP through `Http` (tests stay offline): `post`, or `request` for any method.
 7. Test with a fake server: `testkit::contract(&mut Versioned::new(remote))`, plus a two-device
    `sync_once` test like `dropbox/tests.rs`; never a real account. Add a row to the table above.

@@ -13,7 +13,7 @@ use wa_vault::fsx;
 use super::join::unlock;
 use super::{Device, PASSPHRASE};
 use crate::fence::Fence;
-use crate::sync::open_remote_with;
+use crate::sync::{SignIn, open_remote_with};
 
 /// `remote.json` as v0.2 wrote it for a writer's own Dropbox app.
 const STORED: &[u8] =
@@ -65,7 +65,8 @@ fn a_connection_with_its_own_app_key_keeps_that_key() {
 
     let recorder = Recorder::default();
     let token = RefreshToken::new("synthetic-refresh".to_owned());
-    let mut remote = open_remote_with(&config, Some(&token), recorder.clone()).unwrap();
+    let mut remote =
+        open_remote_with(&config, Some(&SignIn::Dropbox(token)), recorder.clone()).unwrap();
     remote.list().unwrap_err();
     let sent = recorder.0.lock().unwrap().clone();
     assert_eq!(sent.len(), 1, "one refresh: {}", sent.len());

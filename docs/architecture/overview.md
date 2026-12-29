@@ -52,7 +52,7 @@ Vault, sync and settings calls are answered in `wa-app`; page, find, history, in
 | `wa-domain` | Pure types: page, kind, link, rank, markers, stats | [AGENTS](../../crates/domain/AGENTS.md) |
 | `wa-api` | `Call` structs, `Request`, `ApiError`; the UI/backend contract | [AGENTS](../../crates/api/AGENTS.md) |
 | `wa-vault` | Keyslots, recovery phrase, encrypted file layout | [AGENTS](../../crates/vault/AGENTS.md) |
-| `wa-sync` | Sync engine, `Remote` trait, folder and Dropbox remotes | [AGENTS](../../crates/sync/AGENTS.md) |
+| `wa-sync` | Sync engine, `Remote` trait, folder, Dropbox and WebDAV remotes | [AGENTS](../../crates/sync/AGENTS.md) |
 | `wa-search` | Fuzzy and full-text index, rebuilt at unlock | [AGENTS](../../crates/search/AGENTS.md) |
 | `wa-workspace` | Handlers for page calls over vault and search | [AGENTS](../../crates/workspace/AGENTS.md) |
 | `wa-app` | Tauri desktop and Android shell, lock, sync loop | [AGENTS](../../crates/app/AGENTS.md) |

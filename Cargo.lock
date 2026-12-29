@@ -5888,6 +5888,7 @@ version = "0.6.1"
 dependencies = [
  "getrandom 0.4.3",
  "proptest",
+ "quick-xml",
  "serde",
  "serde_json",
  "sha2 0.11.1",

@@ -36,6 +36,14 @@ fn the_dialog_warns_before_anything_is_lost() {
         unsynced.starts_with("2 changes have not reached"),
         "{unsynced}"
     );
+    for (remote, name) in [
+        (RemoteKind::Nextcloud, "Nextcloud"),
+        (RemoteKind::Koofr, "Koofr"),
+        (RemoteKind::WebDav, "your WebDAV service"),
+    ] {
+        let kept = check(remote, 0).1;
+        assert!(kept.contains(&format!("stays safe in {name}.")), "{kept}");
+    }
     let only = check(RemoteKind::None, 9).0.unwrap();
     assert!(only.contains("only copy"), "no sync place");
 }

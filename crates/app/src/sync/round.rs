@@ -4,7 +4,7 @@ use std::cell::RefCell;
 use std::path::Path;
 use std::sync::{MutexGuard, PoisonError, TryLockError};
 
-use wa_api::{RemoteKind, SyncPhase, SyncStatus};
+use wa_api::{RemoteKind, SyncPhase, SyncProblem, SyncStatus};
 use wa_sync::{Remote, SyncError, SyncReport, SyncState, Versioned, sync_once};
 use wa_vault::{VaultError, fsx};
 
@@ -67,11 +67,12 @@ pub(crate) fn round(manager: &SessionManager, _rounds: &MutexGuard<'_, ()>) -> S
     sync_reply(manager)
 }
 
-/// Whether the background tick should sync now.
+/// Whether the background tick should sync now; never after a refused WebDAV sign-in (ADR 0041).
 fn round_due(manager: &SessionManager) -> bool {
     let inner = manager.lock();
     let open = matches!(inner.session, Session::Unlocked(_));
-    if inner.remote.kind == RemoteKind::None || !open {
+    let paused = !open || inner.sync.problem == Some(SyncProblem::SignIn);
+    if inner.remote.kind == RemoteKind::None || paused {
         return false;
     }
     let Some(last) = inner.sync.last_round else {
@@ -86,12 +87,14 @@ fn round_due(manager: &SessionManager) -> bool {
         || wrote_since.is_some_and(|write| now.saturating_sub(write.millis()) >= SETTLE_MS)
 }
 
-/// Takes or opens the remote and marks the round as started.
+/// Takes or opens the remote and marks the round as started. A WebDAV place waits while locked.
 fn prepare(manager: &SessionManager) -> Option<Job> {
     let now = manager.clock.now();
     let mut guard = manager.lock();
     let inner = &mut *guard;
-    if inner.remote.kind == RemoteKind::None {
+    let kind = inner.remote.kind;
+    let sealed = kind.is_webdav() && inner.token.is_none();
+    if kind == RemoteKind::None || (sealed && matches!(inner.session, Session::Locked)) {
         return None;
     }
     inner.sync.last_round = Some(now);
@@ -102,7 +105,9 @@ fn prepare(manager: &SessionManager) -> Option<Job> {
             Ok(remote) => remote,
             Err(err) => {
                 inner.sync.phase = failed_phase(&err);
-                inner.sync.problem = problem_of(&err);
+                let lost = inner.remote.kind.is_webdav() && inner.token.is_none();
+                let sign_in = lost.then_some(SyncProblem::SignIn);
+                inner.sync.problem = sign_in.or_else(|| problem_of(&err, inner.remote.kind));
                 return None;
             },
         },
@@ -129,7 +134,7 @@ fn execute(manager: &SessionManager, mut job: Job) -> bool {
     let outcome = engine(manager, &mut *job.remote, &held);
     let mut guard = held.into_inner().unwrap_or_else(|| manager.lock());
     let changed = outcome::conclude(manager, &mut guard, job.pending, &outcome);
-    if guard.locks == job.locks {
+    if guard.locks == job.locks && guard.sync.problem != Some(SyncProblem::SignIn) {
         guard.live = Some(job.remote);
     }
     drop(guard);
@@ -160,10 +165,7 @@ fn engine<'m>(
     held: &Held<'m>,
 ) -> Result<SyncReport, AppError> {
     let mut state = load_state(&manager.paths.sync_state())?;
-    let fresh = held
-        .borrow()
-        .as_ref()
-        .is_some_and(|inner| inner.remote.fresh);
+    let fresh = held.borrow().as_ref().is_some_and(|it| it.remote.fresh);
     let mut guarded = Guarded::new(remote, &manager.inner, held);
     rekeyed::stop_if_lost(&manager.paths, &mut guarded, held)?;
     if rekeyed::blocked(&manager.paths, &mut guarded, manager.fence, seen(held))? {
@@ -213,13 +215,11 @@ fn engine<'m>(
 
 /// Whether the last round saw other formats in the place.
 fn seen(held: &Held<'_>) -> bool {
-    held.borrow()
-        .as_ref()
-        .is_some_and(|inner| inner.sync.other_versions)
+    let inner = held.borrow();
+    inner.as_ref().is_some_and(|it| it.sync.other_versions)
 }
 
-/// After a format 2 round that saw other formats: stages a re-key found there, so the
-/// next round stops and the writer hears of it.
+/// After a format 2 round that saw other formats: stages a re-key found there for the next.
 fn look_for_rekey(manager: &SessionManager, remote: &mut dyn Remote, others: bool) {
     if !others {
         return;

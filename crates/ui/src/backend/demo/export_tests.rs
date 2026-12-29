@@ -103,6 +103,7 @@ fn host(session: SessionState) -> Demo {
         sync: idle(RemoteKind::None, None),
         empty_remote: false,
         pending: None,
+        nextcloud: None,
         fingerprint: None,
         rekey: RekeyStatus::default(),
         sealed: Vec::new(),

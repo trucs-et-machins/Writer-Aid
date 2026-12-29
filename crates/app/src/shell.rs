@@ -18,8 +18,8 @@ use serde_json::Value;
 use tauri::plugin::TauriPlugin;
 use tauri::{AppHandle, Emitter as _, Manager as _, RunEvent, Wry};
 use wa_api::{
-    ApiError, Call as _, DropboxBegin, ForgetVault, GetKeyboard, PickFolder, PickImage,
-    RecoverVault, Request, TakeShared, WriteClipboard,
+    ApiError, Call as _, DropboxBegin, ForgetVault, GetKeyboard, NextcloudBegin, PickFolder,
+    PickImage, RecoverVault, Request, TakeShared, WriteClipboard,
 };
 
 use crate::fence::Fence;
@@ -166,7 +166,7 @@ fn answer(app: &AppHandle, request: Request) -> Result<Value, ApiError> {
         return biometric::answer(app, &manager, request);
     }
     let (begin, forget) = (
-        request.name == DropboxBegin::NAME,
+        request.name == DropboxBegin::NAME || request.name == NextcloudBegin::NAME,
         request.name == ForgetVault::NAME || request.name == RecoverVault::NAME,
     );
     let reply = manager.handle(request)?;

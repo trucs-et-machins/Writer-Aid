@@ -115,6 +115,9 @@ pub(crate) fn lock_inner(inner: &mut Inner, paths: &Paths) -> bool {
     let Session::Unlocked(unlocked) = &inner.session else {
         return false;
     };
+    if let Some(login) = &inner.nextcloud {
+        login.seal(unlocked.vault());
+    }
     inner.sync.pending_locked = unlocked.workspace.store().pending();
     inner.session = Session::Locked;
     if inner.token_sealed {

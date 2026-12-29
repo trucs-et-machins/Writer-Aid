@@ -19,7 +19,7 @@ pub(super) struct World {
     pub(super) remote: Watched,
     pub(super) replicas: Vec<Replica>,
     backups: [Option<Backup>; DEVICES],
-    edits: Edits,
+    pub(super) edits: Edits,
     /// Passphrases that must open the vault in the end.
     pub(super) secrets: BTreeSet<Vec<u8>>,
     writes: usize,
@@ -70,7 +70,7 @@ impl World {
         }
     }
 
-    fn perform(&mut self, op: &Op) {
+    pub(super) fn perform(&mut self, op: &Op) {
         match *op {
             Op::Write(replica, slot) => self.write(replica, slot, None),
             Op::BadStamp(replica, slot, keeps) => self.write(replica, slot, Some(keeps)),
@@ -196,7 +196,8 @@ impl World {
         for replaced in passphrases(&old) {
             self.secrets.remove(&replaced);
         }
-        self.replicas[replica].write(HEADER, &secret);
+        let header = self.replicas[replica].kept.changed(&old, &secret);
+        self.replicas[replica].write(HEADER, &header);
         self.secrets.insert(secret);
     }
 
@@ -229,12 +230,12 @@ impl World {
     }
 
     /// Every text in an object or conflict file on the remote.
-    fn published(&self) -> BTreeSet<Placed> {
+    pub(super) fn published(&self) -> BTreeSet<Placed> {
         model_texts::all(&self.remote.inner.snapshot()).collect()
     }
 
     /// Every text anywhere, also in versions set aside.
-    fn texts(&self) -> BTreeSet<Placed> {
+    pub(super) fn texts(&self) -> BTreeSet<Placed> {
         let mut found = self.published();
         found.extend(self.replicas.iter().flat_map(model_texts::held));
         found

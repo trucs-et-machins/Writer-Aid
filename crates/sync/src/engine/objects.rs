@@ -199,6 +199,7 @@ fn one(
     let Some(failed) = about else {
         return Err(err);
     };
+    round.report.full |= matches!(err, SyncError::Full(_));
     fail(round, failed);
     if failed != path {
         skip(round, path);
@@ -207,7 +208,7 @@ fn one(
 }
 
 /// Whether `err` is about the file `path` alone: it cannot be read or written here, or the
-/// remote refuses to give it.
+/// remote refuses to give or take it.
 pub(super) fn only_this(err: &SyncError, path: &str) -> bool {
     if let SyncError::Io {
         path: name,
@@ -216,5 +217,7 @@ pub(super) fn only_this(err: &SyncError, path: &str) -> bool {
     {
         return path.rsplit('/').next() == Some(name.as_str());
     }
-    matches!(err, SyncError::Unreadable { path: failed, reason: _reason } if failed == path)
+    let refused = |failed: &String| failed == path;
+    matches!(err, SyncError::Unreadable { path: failed, reason: _reason } if refused(failed))
+        || matches!(err, SyncError::Full(failed) if refused(failed))
 }

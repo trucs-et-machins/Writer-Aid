@@ -53,6 +53,7 @@ impl Replica {
                 key: Key::Open,
                 root: dir.join(name),
                 same_images: None,
+                format_3: false,
             },
             session: BTreeMap::new(),
         }

@@ -8,7 +8,7 @@ every other call to `Workspace::handle`. All logic lives in `SessionManager`, wh
 | `shell/web.rs` | Opens the windows (only the app's origin, no new windows); Dropbox pages and `link.open` (http, https with no user name, mailto) in the system browser |
 | `shell.rs` | Tauri glue: plugins (log; opener and dialog from Rust only), `call` on `spawn_blocking`, folder pickers, `image.pick` (`shell/pick_image.rs` and `pick_image/read.rs`: picker, file read capped at 25 MiB, kind by the gate; the bytes go to `session/picked.rs`; ADR 0028), events, exit and mobile background hooks; `shell/suspend.rs` locks before sleep on Linux (ADR 0034); `shell/clipboard.rs` copies, marked sensitive (`clipboard.write`, any state; `ClipPlugin.kt` on Android); `shell/keyboard.rs` the keyboard in use (`keyboard.current`, any state; `KeyboardPlugin.kt`; desktops: `None`) |
 | `session.rs`, `session/` | `SessionManager` (one `impl`), dispatch; `inner.rs` `Inner`, `Session`; `reply.rs` typed replies, secret calls wiped; `vault.rs` create/unlock/recover/lock; `forget.rs` forget this device's copy; `state.rs` status, settings, idle, workspace calls, export (`file_or_workspace_call`); `import_folder.rs` import; `manuscript.rs` the `.docx` save; `unlocked.rs` the open workspace (`opened`); `obey.rs` another device's request to lock (ADR 0020); `ask.rs` the app's own locks: the UI saves first, 3 s at most (ADR 0034) |
-| `sync.rs`, `sync/` | `RemoteConfig`, status; `calls.rs` connect (`adopt_during`), disconnect; `dropbox.rs` sign-in; `join.rs` header checks, joining rules; `round.rs`; `outcome.rs` pending count, header refresh; `starting.rs` the status before the first round; `guard.rs` lock hand-off; `sink.rs` answers the engine; `keep.rs` conflict copies (`keep/relation.rs`: a relationship that lost is kept as one flagged `conflict`; `keep_mark.rs`: another mark; `keep/pin.rs`: a pin that lost, as a copy, unless that copy was dealt with); `import.rs` `local/conflicts/` to pages, then markers for snapshots, relationships and marks of purged pages (ADR 0016, 0018, 0019); `peek.rs` decrypting; `token.rs` sealed Dropbox token |
+| `sync.rs`, `sync/` | `RemoteConfig`, status; `calls.rs` connect (`adopt_during`), disconnect; `dropbox.rs` sign-in; `webdav.rs` connect, `nextcloud.rs` browser sign-in; `open.rs` opens the place; `token.rs` sealed sign-ins; `dispatch.rs` the `sync.` calls; `join.rs` header checks, joining rules; `round.rs`; `outcome.rs` pending count, header refresh; `starting.rs` the status before the first round; `guard.rs` lock hand-off; `sink.rs` answers the engine; `keep.rs` conflict copies (`keep/relation.rs`: a relationship that lost is kept as one flagged `conflict`; `keep_mark.rs`: another mark; `keep/pin.rs`: a pin that lost, as a copy, unless that copy was dealt with); `import.rs` `local/conflicts/` to pages, then markers for snapshots, relationships and marks of purged pages (ADR 0016, 0018, 0019); `peek.rs` decrypting; `token.rs` sealed Dropbox token |
 | `store.rs`, `load.rs`, `load/decode.rs` (record decoding, `parse`) | `VaultStore` (encrypting `Store`: stamps lineage, counts pending writes); reading objects, skipping unreadable ones. `attachments.rs` (ADR 0027): image metadata records read at unlock (`attachments/records.rs`, never blobs), the write-once store rules (`store.rs`), `picture_of` (`records.rs`); held in the open vault after unlock and refreshed by carries; a folder that cannot be listed holds nothing and counts as not read; the import and reads: `calls.rs` answers `image.import` (behind `story_maps::refuse_while_off`), `image.get`, `image.discard` (through `session/picture_purge.rs`), `image.drop`, `devices.old_builds` (via `session.rs`; the device list of the open vault, empty when nothing would refuse); `import.rs` cleans, writes the blob (write-once) then the record; `progress.rs` tells how far a long cleaning is; `read.rs` checks the bytes' length and SHA-256 against the record; `base64.rs`; `purge.rs` the purge (marker, then the blob emptied; `finish` at unlock); `session/picture_purge.rs` queues (`queue.rs`, `local/picture-purges.json`; it also holds an import until a map takes it, WB-74) and runs it after a purge, a replaced, removed or discarded picture, with sync only after a later successful round; `story_maps.rs` holds the off switch (`PICTURES_ON = false`: `image.import` answers `Unsupported` before any write; reads and drops always work; with it on, `session/import_folder.rs`: a backup with pins passes the first-pin device check (`anyway`) before any write) |
 | `settings.rs` | `settings.json` with this build's defaults (Android debug: privacy shield off, as `PrivacyShield.kt`; `keyboard_learning` refused, read by `KeyboardPrivacy.kt`); auto-lock clamped to 1–60 min on read; `quick_lock` (30 s, background at once) in `session/state.rs` |
 | `shared.rs`, `shared/` | Text shared from other apps (ADR 0024, 0030): filed when unlocked, sealed while locked, else held in `Inner.shared` (`Zeroizing`, ≤ 50, ≤ 100 000 chars); `file_held` at each unlock; dropped by forget |
@@ -25,7 +25,7 @@ every other call to `Workspace::handle`. All logic lives in `SessionManager`, wh
 Folders under `app_data_dir()` (Windows: `app_local_data_dir()`, `%LOCALAPPDATA%`, never the
 roaming profile; `dev/` inside it in debug builds), all in the format folder `v2/` so builds of other formats never see them: `v2/vault/` is the synced,
 encrypted working copy; `v2/local/` holds `device.json`, `settings.json`, `remote.json`,
-`sync-state.json`, `joining` (join mark), `secrets/dropbox.bin` (sealed), `biometric.json`
+`sync-state.json`, `joining` (join mark), `secrets/dropbox.bin`, `secrets/webdav.bin` (sealed), `biometric.json`
 (Android fingerprint slot), `cuts/`, and `conflicts/` (ciphertext).
 
 ## Calls and events
@@ -34,7 +34,7 @@ encrypted working copy; `v2/local/` holds `device.json`, `settings.json`, `remot
 |---|---|
 | `session.status`, `vault.create/unlock/recover/lock` | create seeds the demo world (debug) or the starter pages |
 | `vault.forget_check`, `vault.forget` | unsynced = files `sync-state.json` lacks + `local/conflicts/` (no remote: all); forget needs "forget", consent when unsynced, then renames `v2/` to `v2.forgetting-*` in one step and deletes that (start sweeps leftovers; new device id), never the place |
-| `sync.now/connect_folder/dropbox_begin/dropbox_pending/dropbox_finish/disconnect/unreadable_versions` (`sync.dropbox_console`: shell) | sync works in any state: a new device joins by connecting to a remote that holds a vault, then unlocks |
+| `sync.now/connect_folder/connect_webdav/prepare_move/dropbox_begin/dropbox_pending/dropbox_finish/nextcloud_begin/nextcloud_pending/nextcloud_finish/nextcloud_cancel/disconnect/unreadable_versions` (`sync.dropbox_console`: shell) | sync works in any state: a new device joins by connecting to a remote that holds a vault, then unlocks |
 | `biometric.status/enable/disable/unlock` (shell) | `enable`: open vault + passphrase (Argon2id) + fingerprint; `unlock` refuses a stale stamp before any prompt; a stale slot or an invalidated key is deleted (`Retired`); `vault.recover` and `vault.forget` drop the slot and the key |
 | `settings.get/set`, `export.to_folder` | export (`export.backup` of the call's scope): new, empty or earlier-export folder of the same scope (marker `.writer-aid-export` lists the files; stale ones are removed), never in the app data or sync folder; 0600/0700 |
 | `export.save_docx` | `session/manuscript.rs`: `export.docx` written as one file (`.docx` added), never in the app data or sync folder; 0600. Desktop: an empty path opens the save dialog (`shell/folders.rs`); Android: Unsupported |
@@ -83,8 +83,8 @@ sequenceDiagram
 - Fence: debug opens, creates and syncs only `Synthetic` vaults (`fast_insecure`), release
   only `Real` ones (`calibrate(800 ms)`). Checked on the header before any key derivation, on
   the opened vault, and on the remote's `vault.json` before every round.
-- Lock drops `Unlocked`, its keys and a sealed Dropbox token; a remote opened before a lock is dropped after its round.
-  Only a sign-in stays (10 min, RAM; `check_idle` expires it). `dropbox_finish` answers `Locked`
+- Lock drops `Unlocked`, its keys and a sealed sign-in; a remote opened before a lock is dropped after its round.
+  Only a sign-in under way stays (10 min, Nextcloud 20, RAM; `check_idle` expires it). `dropbox_finish` answers `Locked`
   without using the code, and never restores a sign-in cleared during the exchange.
 - `vault.recover` holds the session lock while it replaces `vault.json`, as rounds do.
 - **Lock requests** ([ADR 0020](../../docs/adr/0020-passphrase-change-and-rekey.md)): before each round
@@ -126,10 +126,10 @@ sequenceDiagram
   Files a round could not read or write go to `SyncStatus.failed_files` (vault paths only).
 - Vault files are never deleted (ADR 0012), except by `vault.forget`, on this device only.
   A remote without `vault.json` stops the round, unless `RemoteConfig::fresh`. Header bytes are checked in `Sink::check`, not before.
-- Dropbox without a token reports an error phase at once, so the UI offers to link again. Passphrase and recovery calls wipe the request JSON.
+- A place without its sign-in reports an error phase at once (WebDAV: `SyncProblem::SignIn`, which also pauses the ticks: a server blocks an address that keeps trying). Calls with a passphrase or password wipe the request JSON.
 - When sync brings a new `vault.json`, the open vault re-reads it (`reread_header`) or locks.
 - The session mutex is never held across network I/O. The round lock serializes rounds and
-  remote changes; the sync base survives only if `location` (Dropbox app key + account) matches.
+  remote changes; the sync base survives only if `location` (Dropbox app key + account; WebDAV address + user, salted) matches.
 - The backend knows no shared Dropbox key: the UI sends the key in `dropbox_begin`. A Dropbox
   remote always opens with the App key saved in `remote.json` (`open_remote`; `tests/own_key.rs`).
 - A remote holding another vault is refused. A version is stored before `keep` answers `Ok`,

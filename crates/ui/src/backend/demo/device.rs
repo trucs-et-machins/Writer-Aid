@@ -58,7 +58,7 @@ pub fn starting_sync(session: SessionState, preview: Option<&str>, now: Timestam
 }
 
 /// Connects `remote` as the app does: without a vault here, one must be there, and it arrives.
-fn connect(demo: &mut Demo, remote: RemoteKind, now: Timestamp) -> Result<(), ApiError> {
+pub(super) fn connect(demo: &mut Demo, remote: RemoteKind, now: Timestamp) -> Result<(), ApiError> {
     if demo.session == SessionState::NoVault {
         if demo.empty_remote {
             return Err(ApiError::Invalid(NOTHING_THERE.to_owned()));
@@ -66,6 +66,7 @@ fn connect(demo: &mut Demo, remote: RemoteKind, now: Timestamp) -> Result<(), Ap
         demo.session = SessionState::Locked;
     }
     demo.pending = None;
+    demo.nextcloud = None;
     demo.sync = idle(remote, Some(now));
     Ok(())
 }
@@ -102,6 +103,7 @@ pub fn answer(
         DropboxFinish::NAME => dropbox_finish(demo, request, now),
         DisconnectRemote::NAME => {
             demo.pending = None;
+            demo.nextcloud = None;
             demo.sync = idle(RemoteKind::None, None);
             encode_reply::<DisconnectRemote>(&demo.sync)
         },

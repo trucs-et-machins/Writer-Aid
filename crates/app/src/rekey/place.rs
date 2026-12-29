@@ -52,9 +52,7 @@ pub(super) fn publish(
                     return Err(VaultError::Damaged.into());
                 }
             },
-            Err(AppError::Sync(SyncError::Protocol(_) | SyncError::Offline(_)))
-                if wa_sync::is_blob(path) =>
-            {
+            Err(AppError::Sync(err)) if wa_sync::is_blob(path) && is_refusal(&err) => {
                 log::warn!("an image could not be sent to the place yet: a later sync sends it");
             },
             Err(err) => return Err(err),
@@ -62,6 +60,22 @@ pub(super) fn publish(
         manager.lock().rekey.done = u32::try_from(done + 1).unwrap_or(u32::MAX);
     }
     switch::switch_place(manager, remote, journal, (&place, stage, old))
+}
+
+/// Whether a place that answers so may still take other files.
+const fn is_refusal(err: &SyncError) -> bool {
+    let this_file = matches!(
+        err,
+        SyncError::Unreadable {
+            path: _path,
+            reason: _reason
+        }
+    );
+    this_file
+        || matches!(
+            err,
+            SyncError::Protocol(_) | SyncError::Offline(_) | SyncError::Full(_)
+        )
 }
 
 /// How often the switch tries again while the old header keeps changing (slots joined).

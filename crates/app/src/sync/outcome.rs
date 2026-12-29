@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use wa_api::{ApiError, SyncPhase, SyncProblem};
+use wa_api::{ApiError, RemoteKind, SyncPhase, SyncProblem};
 use wa_sync::{SyncError, SyncReport};
 use wa_vault::{Vault, VaultError};
 
@@ -23,7 +23,8 @@ pub(super) fn conclude(
     match outcome {
         Ok(report) => {
             inner.sync.phase = SyncPhase::Idle;
-            inner.sync.problem = None;
+            inner.sync.problem = report.full.then_some(SyncProblem::Full);
+            inner.sync.left = u32::try_from(report.skipped.len()).unwrap_or(u32::MAX);
             inner.sync.last_success = Some(manager.clock.now());
             inner.sync.failed_files.clone_from(&report.failed);
             let synced = synced_writes(report, pending_at_start);
@@ -39,7 +40,7 @@ pub(super) fn conclude(
         },
         Err(err) => {
             inner.sync.phase = failed_phase(err);
-            inner.sync.problem = problem_of(err);
+            inner.sync.problem = problem_of(err, inner.remote.kind);
             log::warn!("sync failed: {err}");
             changed |= matches!(err, AppError::Vault(VaultError::Moved));
         },
@@ -135,11 +136,16 @@ fn log_report(report: &SyncReport) {
 }
 
 /// What a failed round is about, told by the kind of error and never by its wording.
-pub(crate) const fn problem_of(err: &AppError) -> Option<SyncProblem> {
-    if matches!(err, AppError::Sync(SyncError::Vanished)) {
-        Some(SyncProblem::LocationMissing)
-    } else {
-        None
+pub(crate) const fn problem_of(err: &AppError, kind: RemoteKind) -> Option<SyncProblem> {
+    match err {
+        AppError::Sync(SyncError::Vanished) => Some(SyncProblem::LocationMissing),
+        AppError::Sync(SyncError::Auth) if kind.is_webdav() => Some(SyncProblem::SignIn),
+        AppError::Sync(SyncError::Full(_)) => Some(SyncProblem::Full),
+        AppError::Api(_)
+        | AppError::Vault(_)
+        | AppError::Sync(_)
+        | AppError::Io(_)
+        | AppError::Malformed => None,
     }
 }
 

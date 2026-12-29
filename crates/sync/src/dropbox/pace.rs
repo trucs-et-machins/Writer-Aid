@@ -1,11 +1,11 @@
-//! Keeps to the wait Dropbox asks for when it limits requests.
+//! Keeps to the wait a server asks for when it limits requests (Dropbox and WebDAV).
 
 use std::time::{Duration, Instant, SystemTime};
 
 use serde::Deserialize;
 
 use crate::error::SyncError;
-use crate::http::{Http, HttpResponse};
+use crate::http::{Http, HttpRequest, HttpResponse};
 
 /// The longest wait spent inside a call; during a longer one, calls fail at once.
 const SHORT: Duration = Duration::from_secs(10);
@@ -32,13 +32,13 @@ impl Until {
 
 /// An [`Http`] that sends nothing before the time the last refusal named.
 #[derive(Debug)]
-pub(super) struct Paced<H> {
+pub(crate) struct Paced<H> {
     http: H,
     until: Option<Until>,
 }
 
 impl<H: Http> Paced<H> {
-    pub(super) const fn new(http: H) -> Self {
+    pub(crate) const fn new(http: H) -> Self {
         Self { http, until: None }
     }
 
@@ -85,6 +85,12 @@ impl<H: Http> Http for Paced<H> {
     ) -> Result<HttpResponse, SyncError> {
         self.ready()?;
         let reply = self.http.post_capped(url, headers, body, cap)?;
+        Ok(self.noted(reply))
+    }
+
+    fn request(&mut self, request: &HttpRequest<'_>) -> Result<HttpResponse, SyncError> {
+        self.ready()?;
+        let reply = self.http.request(request)?;
         Ok(self.noted(reply))
     }
 }

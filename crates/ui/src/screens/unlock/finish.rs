@@ -1,22 +1,21 @@
 //! A join under way or cut short: progress, the way on, recover, stop.
 
 use leptos::prelude::{
-    AddAnyAttr, AriaAttributes, ClassAttribute, ElementChild, Get, GlobalAttributes, IntoAny,
-    IntoView, Memo, Set, Show, Signal, With, component, view,
+    AddAnyAttr, AriaAttributes, ClassAttribute, ElementChild, Get, GlobalAttributes, IntoView,
+    Memo, Set, Show, With, component, view,
 };
-use wa_api::{RemoteKind, SyncNow, SyncPhase, SyncStatus};
+use wa_api::{RemoteKind, SyncNow, SyncPhase, SyncProblem, SyncStatus};
 
 use super::flow::{Flow, Step};
-use super::join::JoinFolder;
+use super::link_again::LinkAgain;
 use crate::components::{Button, ButtonStyle};
-use crate::platform;
 use crate::screens::settings::sync::attempt::AttemptError;
 use crate::screens::settings::sync::disconnect::{DisconnectButton, Stopping};
-use crate::screens::settings::sync::dropbox::DropboxLink;
-use crate::screens::settings::sync::guide::FindKey;
 use crate::screens::settings::sync::paused::{PausedNotice, is_paused};
+use crate::screens::settings::sync::problem::problem_line;
 use crate::state::attempt::{Attempt, connected, sentence};
-use crate::state::{use_app, use_linking};
+use crate::state::connecting::nextcloud;
+use crate::state::{use_app, use_connecting, use_linking};
 
 /// The app's fixed reason when Dropbox has no access any more.
 const NO_ACCESS: &str = "needs to be connected again";
@@ -28,7 +27,7 @@ pub enum Way {
     Wait,
     /// Trying again.
     Retry,
-    /// Signing in to Dropbox again: without access, trying again cannot work.
+    /// Signing in again: without access, trying again cannot work.
     Relink,
     /// Trying again once the sync location is back.
     Restore,
@@ -39,6 +38,7 @@ pub fn way(status: &SyncStatus) -> Way {
     match &status.phase {
         SyncPhase::Syncing => Way::Wait,
         SyncPhase::Error(_) if is_paused(status) => Way::Restore,
+        SyncPhase::Error(_) if status.problem == Some(SyncProblem::SignIn) => Way::Relink,
         SyncPhase::Error(why)
             if status.remote == RemoteKind::Dropbox && why.contains(NO_ACCESS) =>
         {
@@ -70,30 +70,24 @@ pub fn FinishJoin(
 ) -> impl IntoView {
     let app = use_app();
     let linking = use_linking();
+    let connecting = use_connecting();
     linking.resume(app);
+    nextcloud::resume(&connecting, app);
     let attempt = Attempt::default();
     let path = Memo::new(move |_| app.sync.with(|s| s.as_ref().map_or(Way::Retry, way)));
-    let relink = Memo::new(move |_| path.get() == Way::Relink || linking.entering.get());
+    let relink = Memo::new(move |_| {
+        path.get() == Way::Relink || linking.entering.get() || connecting.page.get().is_some()
+    });
     let paused = Memo::new(move |_| path.get() == Way::Restore);
-    let line = move || app.sync.with(|s| s.as_ref().map(|s| progress(&s.phase)));
+    let line = move || {
+        app.sync.with(|s| {
+            s.as_ref()
+                .map(|s| problem_line(s).unwrap_or_else(|| progress(&s.phase)))
+        })
+    };
     let title = move || match path.get() {
         Way::Wait => "Joining your vault…",
         Way::Retry | Way::Relink | Way::Restore => "Finish joining",
-    };
-    let retry = move |style: ButtonStyle| {
-        let busy = move || path.get() == Way::Wait || attempt.busy.get();
-        let again = move |_| {
-            attempt.run(app, &SyncNow, move |status| {
-                if let Ok(status) = status {
-                    connected(app, status);
-                }
-            });
-        };
-        view! {
-            <Button variant=style icon="sync" on:click=again attr:disabled=busy>
-                {move || if busy() { "Joining…" } else { "Try again" }}
-            </Button>
-        }
     };
     view! {
         <section class="wa-unlock__step" aria-labelledby="wa-finish-title">
@@ -105,12 +99,12 @@ pub fn FinishJoin(
                 </p>
             </Show>
             <Show when=move || !relink.get()>
-                <div class="wa-unlock__actions">{retry(ButtonStyle::Filled)}</div>
+                <div class="wa-unlock__actions"><Retry style=ButtonStyle::Filled path=path attempt=attempt /></div>
             </Show>
             <AttemptError attempt=attempt />
             <Show when=move || !paused.get()><LinkAgain main=relink /></Show>
             <div class="wa-unlock__actions wa-unlock__actions--row">
-                <Show when=move || relink.get()>{retry(ButtonStyle::Text)}</Show>
+                <Show when=move || relink.get()><Retry style=ButtonStyle::Text path=path attempt=attempt /></Show>
                 <Button variant=ButtonStyle::Text on:click=move |_| flow.step.set(Step::Recover)>
                     "Recover with 24 words"
                 </Button>
@@ -120,28 +114,22 @@ pub fn FinishJoin(
     }
 }
 
-/// Connecting to the same place again, for a lost sign-in or a moved folder.
+/// Another round of the sync that joins.
 #[component]
-fn LinkAgain(#[prop(into)] main: Signal<bool>) -> impl IntoView {
+fn Retry(style: ButtonStyle, path: Memo<Way>, attempt: Attempt) -> impl IntoView {
     let app = use_app();
-    let linking = use_linking();
-    let remote = Memo::new(move |_| app.sync.with(|s| s.as_ref().map(|s| s.remote)));
-    move || match remote.get() {
-        Some(RemoteKind::Dropbox) => view! {
-            <h3 class="wa-unlock__subtitle">"Link Dropbox again"</h3>
-            <p class="wa-unlock__text">
-                {move || if linking.uses_own() {
-                    "Needed if the app was closed during the join. Use the same App key."
-                } else {
-                    "Needed if the app was closed during the join. Use the same Dropbox account."
-                }}
-            </p>
-            <DropboxLink main=main />
-            <Show when=move || !linking.entering.get() && linking.uses_own()><FindKey /></Show>
-        }
-        .into_any(),
-        Some(RemoteKind::Folder) if !platform::is_android() => view! { <JoinFolder /> }.into_any(),
-        Some(RemoteKind::Folder | RemoteKind::None) | None => ().into_any(),
+    let busy = move || path.get() == Way::Wait || attempt.busy.get();
+    let again = move |_| {
+        attempt.run(app, &SyncNow, move |status| {
+            if let Ok(status) = status {
+                connected(app, status);
+            }
+        });
+    };
+    view! {
+        <Button variant=style icon="sync" on:click=again attr:disabled=busy>
+            {move || if busy() { "Joining…" } else { "Try again" }}
+        </Button>
     }
 }
 
@@ -192,5 +180,11 @@ mod tests {
         let missing = Some(SyncProblem::LocationMissing);
         let gone = with(RemoteKind::Dropbox, failed("any wording"), missing);
         assert_eq!(gone, Way::Restore, "gone");
+        for remote in [RemoteKind::Nextcloud, RemoteKind::Koofr, RemoteKind::WebDav] {
+            let refused = with(remote, failed("any"), Some(SyncProblem::SignIn));
+            assert_eq!(refused, Way::Relink, "{remote:?}");
+            let full = with(remote, failed("any"), Some(SyncProblem::Full));
+            assert_eq!(full, Way::Retry, "{remote:?}");
+        }
     }
 }

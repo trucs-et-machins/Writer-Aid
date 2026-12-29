@@ -8,6 +8,8 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 
 ### Added
 
+- **Sync without Dropbox.** Settings → Sync now also offers Nextcloud, Koofr (not tried with a real account yet) and other WebDAV services. With Nextcloud you grant access in the browser and type no password. A service is tested when you connect it, and refused if it could overwrite your text without telling. [How to connect](docs/guides/webdav-setup.md).
+- **Move to another place.** Settings → Sync takes your vault from one service to another, step by step. Nothing is deleted in the old one.
 - **Facts that change in the story.** "Blue eyes until the accident": a sheet field's ⋮ menu → "Changes in the story…" says what it becomes and from which scene or date. A dated scene's details list what is true then, and open a sheet as of that scene. If a scene moves, its facts keep their dates, and Continuity tells you. Facts that never change look as before.
 - **Dates on relationships.** A relationship can have a first and a last story day.
 - Version 0.6.1 shows only the first value of such a fact, and restoring a snapshot there does not bring its changes back: update every device. A plain-text backup with such facts cannot be imported by older versions.

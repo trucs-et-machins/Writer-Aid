@@ -10,6 +10,7 @@ use crate::error::AppError;
 use crate::paths::{Paths, Slot};
 use crate::sealed::marks;
 use crate::session::follow::{PAGES_DONE, STALE};
+use crate::sync::webdav_file;
 
 /// Removes this device's copy in the older slot `slot`; `v3/local/` itself stays, as it
 /// holds the marker of the slot in use.
@@ -27,6 +28,7 @@ pub(super) fn remove(slot: &Paths) -> Result<(), AppError> {
         slot.sync_state(),
         wa_sync::blob_cache_path(slot.sync_state()),
         slot.dropbox_secret(),
+        webdav_file(slot),
         slot.biometric(),
         slot.local().join(queue::FILE),
         slot.local().join(marks::FILE),

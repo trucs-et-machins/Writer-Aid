@@ -9,35 +9,14 @@ use leptos::prelude::{
 };
 use web_sys::VisibilityState;
 
-use super::super::row::Row;
 use super::attempt::AttemptError;
-use super::guide::{Address, Guide};
+use super::guide::Address;
 use crate::components::{Button, ButtonStyle, FieldKind, TextField};
 use crate::platform::focus;
 use crate::state::{app_key, use_app, use_linking};
 
 /// The id of the sign-in's error (one sign-in form shows at a time).
 const ERROR: &str = "wa-dropbox-error";
-
-/// The Dropbox row of the settings.
-#[component]
-pub fn Dropbox() -> impl IntoView {
-    let linking = use_linking();
-    let detail = Signal::derive(move || {
-        let words = if linking.uses_own() {
-            "Through your own Dropbox app, limited to one folder. Dropbox sees only encrypted files."
-        } else {
-            "Writer Aid uses only its own folder in your Dropbox. Dropbox sees only encrypted files."
-        };
-        Some(words.to_owned())
-    });
-    view! {
-        <Row title="Dropbox" detail=detail stack=true>
-            <DropboxLink />
-            <Show when=move || linking.uses_own()><Guide /></Show>
-        </Row>
-    }
-}
 
 /// The App key (or the shared app), or the code step while a sign-in waits, with the error
 /// of the last try. Linking again keeps the app of the connection that needs it.

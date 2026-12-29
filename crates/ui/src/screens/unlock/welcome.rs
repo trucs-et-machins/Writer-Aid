@@ -1,14 +1,15 @@
 //! The first screen on a device without a vault. A Dropbox sign-in that still waits for its
-//! code (the writer went Back from joining) is offered first.
+//! code (the writer went Back from joining), or one to Nextcloud, is offered first.
 
 use leptos::prelude::{
-    AddAnyAttr, AriaAttributes, ClassAttribute, ElementChild, IntoView, RwSignal, Set, Show,
+    AddAnyAttr, AriaAttributes, ClassAttribute, ElementChild, Get, IntoView, RwSignal, Set, Show,
     component, view,
 };
 
 use super::flow::Step;
 use crate::components::{Button, ButtonStyle};
-use crate::state::{use_app, use_linking};
+use crate::state::connecting::nextcloud;
+use crate::state::{use_app, use_connecting, use_linking};
 
 /// Create the first vault, join the one of another device, or recover one with 24 words.
 #[component]
@@ -17,7 +18,9 @@ pub fn Welcome(
     step: RwSignal<Step>,
 ) -> impl IntoView {
     let linking = use_linking();
+    let connecting = use_connecting();
     linking.resume(use_app());
+    nextcloud::resume(&connecting, use_app());
     let go_on = move |_| {
         linking.enter_code();
         step.set(Step::Join);
@@ -30,6 +33,13 @@ pub fn Welcome(
                     <h3 class="wa-unlock__subtitle">"Linking Dropbox"</h3>
                     <p class="wa-unlock__text">"Your sign-in still waits for the code Dropbox showed."</p>
                     <Button icon="add_link" on:click=go_on>"Enter the code"</Button>
+                </div>
+            </Show>
+            <Show when=move || connecting.page.get().is_some()>
+                <div class="wa-choice">
+                    <h3 class="wa-unlock__subtitle">"Connecting Nextcloud"</h3>
+                    <p class="wa-unlock__text">"Your sign-in still waits for Grant access in the browser."</p>
+                    <Button icon="add_link" on:click=move |_| step.set(Step::Join)>"Go on"</Button>
                 </div>
             </Show>
             <div class="wa-choice">

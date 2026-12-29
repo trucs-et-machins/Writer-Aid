@@ -53,6 +53,7 @@ impl From<AppError> for ApiError {
                 format @ (VaultError::OldFormat | VaultError::NewerFormat | VaultError::Moved),
             ) => Self::Unsupported(format.to_string()),
             AppError::Vault(other) => Self::Storage(other.to_string()),
+            AppError::Sync(SyncError::Address(why)) => Self::Invalid(why.to_owned()),
             AppError::Sync(sync) => Self::Sync(sync_reason(&sync).to_owned()),
             AppError::Io(io) => Self::Storage(io.to_string()),
             AppError::Malformed => Self::Storage(AppError::Malformed.to_string()),
@@ -67,6 +68,12 @@ pub(crate) const fn sync_reason(err: &SyncError) -> &'static str {
         SyncError::Auth => "the remote refused the credentials: connect it again",
         SyncError::Conflict(_) | SyncError::NotFound(_) => "the remote changed during the sync",
         SyncError::Protocol(_) => "the remote answered something unexpected",
+        SyncError::Full(_) => "there is no room left in the sync place",
+        SyncError::Address(why) => why,
+        SyncError::Certificate => "the server's certificate is not one this app trusts",
+        SyncError::Unsafe => {
+            "this service can overwrite a newer version without telling. Writer Aid does not use it, to keep your text safe. Nothing was sent there but a small test file"
+        },
         SyncError::Unreadable {
             path: _path,
             reason: _reason,

@@ -29,7 +29,7 @@ Rust everywhere, except one small TypeScript module wrapping the CodeMirror edit
 |---|---|---|
 | `crates/domain` | Pure types: page, kind, link, rank, markers, stats | [AGENTS](crates/domain/AGENTS.md) |
 | `crates/vault` | Encryption, keyslots, recovery phrase, file layout | [AGENTS](crates/vault/AGENTS.md) |
-| `crates/sync` | Sync engine, remotes (folder, Dropbox) | [AGENTS](crates/sync/AGENTS.md) |
+| `crates/sync` | Sync engine, remotes (folder, Dropbox, WebDAV) | [AGENTS](crates/sync/AGENTS.md) |
 | `crates/search` | In-memory fuzzy + full-text index | [AGENTS](crates/search/AGENTS.md) |
 | `crates/api` | Typed calls between UI and backend | [AGENTS](crates/api/AGENTS.md) |
 | `crates/workspace` | Service layer answering calls | [AGENTS](crates/workspace/AGENTS.md) |

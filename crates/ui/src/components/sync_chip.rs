@@ -3,7 +3,7 @@
 use leptos::prelude::{
     ClassAttribute, ElementChild, Get, GlobalAttributes, IntoView, Memo, With, component, view,
 };
-use wa_api::{RemoteKind, SyncPhase, SyncStatus};
+use wa_api::{RemoteKind, SyncPhase, SyncProblem, SyncStatus};
 
 use super::Icon;
 use crate::clock;
@@ -31,6 +31,17 @@ impl SyncLook {
         let Some(status) = status.filter(|status| status.remote != RemoteKind::None) else {
             return look("offline", "cloud_off", "Not syncing");
         };
+        let resting = matches!(status.phase, SyncPhase::Error(_) | SyncPhase::Idle);
+        match status.problem {
+            Some(SyncProblem::SignIn) if resting => {
+                return look("problem", "sync_problem", "Connect again");
+            },
+            Some(SyncProblem::Full) if resting => {
+                return look("problem", "sync_problem", "No room left");
+            },
+            Some(SyncProblem::SignIn | SyncProblem::Full | SyncProblem::LocationMissing) | None => {
+            },
+        }
         match (&status.phase, status.conflicts, status.pending) {
             (SyncPhase::Error(_), _, _) => look("problem", "sync_problem", "Sync problem"),
             (_, 1, _) => look("problem", "sync_problem", "1 conflict"),
@@ -87,7 +98,7 @@ pub fn SyncChip(
 
 #[cfg(test)]
 mod tests {
-    use wa_api::{RemoteKind, SyncPhase, SyncStatus};
+    use wa_api::{RemoteKind, SyncPhase, SyncProblem, SyncStatus};
 
     use super::{SyncLook, sync_tip};
 
@@ -114,6 +125,19 @@ mod tests {
         assert_eq!((look.variant, look.icon), ("pending", "sync"));
         assert_eq!(look.label, "1 change waiting");
         assert_eq!(sync_tip(Some(&waiting)), "1 change waiting", "the tooltip");
+    }
+
+    #[test]
+    fn problems_with_a_way_out_say_which() {
+        let mut full = status(SyncPhase::Error("any wording".to_owned()), 2, 0);
+        full.remote = RemoteKind::Koofr;
+        full.problem = Some(SyncProblem::Full);
+        let look = SyncLook::of(Some(&full));
+        assert_eq!((look.variant, &*look.label), ("problem", "No room left"));
+        full.problem = Some(SyncProblem::SignIn);
+        assert_eq!(SyncLook::of(Some(&full)).label, "Connect again");
+        full.phase = SyncPhase::Syncing;
+        assert_eq!(SyncLook::of(Some(&full)).label, "Syncing", "a new try");
     }
 
     #[test]

@@ -15,6 +15,19 @@ pub enum RemoteKind {
     Folder,
     /// Dropbox, through its API, limited to the app's own folder.
     Dropbox,
+    /// A Nextcloud server, over WebDAV.
+    Nextcloud,
+    /// Koofr, over WebDAV.
+    Koofr,
+    /// Another WebDAV service.
+    WebDav,
+}
+
+impl RemoteKind {
+    /// Whether it is reached over WebDAV.
+    pub const fn is_webdav(self) -> bool {
+        matches!(self, Self::Nextcloud | Self::Koofr | Self::WebDav)
+    }
 }
 
 /// What the sync engine is doing.
@@ -38,6 +51,11 @@ pub enum SyncProblem {
     /// The sync location lost its vault or is disconnected. Sync is paused: the round
     /// stopped before it changed anything.
     LocationMissing,
+    /// The service refused the user name and password. Sync is paused until the writer
+    /// connects again: more tries could get this address blocked.
+    SignIn,
+    /// The service has no room for some files. They wait on this device; the others sync.
+    Full,
 }
 
 /// Sync status shown in the status chip.

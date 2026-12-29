@@ -34,6 +34,8 @@ mod model;
 #[cfg(test)]
 mod model_harm;
 #[cfg(test)]
+mod model_race;
+#[cfg(test)]
 mod model_remote;
 #[cfg(test)]
 mod model_texts;
@@ -84,6 +86,8 @@ pub struct SyncReport {
     /// also in `failed`) or not reached; all are in `skipped`. Blobs that are damaged on the
     /// remote or cannot be read here are not among them.
     pub unsent_blobs: Vec<String>,
+    /// The remote had no room for some of the files in `failed`.
+    pub full: bool,
 }
 
 impl SyncReport {

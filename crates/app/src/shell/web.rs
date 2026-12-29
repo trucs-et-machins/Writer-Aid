@@ -5,7 +5,9 @@ use serde_json::Value;
 use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Url, WebviewWindowBuilder};
 use tauri_plugin_opener::OpenerExt as _;
-use wa_api::{ApiError, Call as _, DropboxStart, OpenDropboxConsole, OpenLink, Request};
+use wa_api::{
+    ApiError, Call as _, DropboxStart, NextcloudStart, OpenDropboxConsole, OpenLink, Request,
+};
 
 /// Where the writer makes the Dropbox app. Fixed: the UI cannot choose a page to open.
 const CONSOLE: &str = "https://www.dropbox.com/developers/apps";
@@ -46,12 +48,15 @@ fn is_app(url: &Url) -> bool {
     (own || dev) && url.username().is_empty() && url.password().is_none()
 }
 
-/// Opens the page of a `sync.dropbox_begin` reply in the browser.
+/// Opens the page of a `sync.dropbox_begin` or `sync.nextcloud_begin` reply in the browser.
 ///
-/// If that fails the sign-in goes on waiting, and `sync.dropbox_pending` answers its page.
+/// If that fails the sign-in goes on waiting, and its `pending` call answers the page.
 pub(super) fn open_sign_in(app: &AppHandle, reply: &Value) -> Result<(), ApiError> {
+    if let Ok(start) = serde_json::from_value::<NextcloudStart>(reply.clone()) {
+        return open(app, &start.login_url);
+    }
     let start = serde_json::from_value::<DropboxStart>(reply.clone())
-        .map_err(|err| ApiError::Invalid(err.to_string()))?;
+        .map_err(|_err| ApiError::Invalid("no page to open".to_owned()))?;
     open(app, &start.authorize_url)
 }
 

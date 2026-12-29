@@ -1,12 +1,15 @@
 //! Sync: the remote configuration, its status, and rounds mirroring the vault folder.
 
 mod calls;
+mod dispatch;
 mod dropbox;
 pub(crate) mod guard;
 mod import;
 mod join;
 mod keep;
 mod keep_mark;
+mod nextcloud;
+mod open;
 mod outcome;
 mod peek;
 pub(crate) mod rekeyed;
@@ -14,30 +17,39 @@ mod round;
 mod sink;
 mod starting;
 mod token;
+mod webdav;
 
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 use wa_api::{GetPage, PageView, RemoteKind, Request, SyncPhase, SyncProblem, SyncStatus};
 use wa_domain::Timestamp;
-use wa_sync::dropbox::{DropboxRemote, RefreshToken};
-use wa_sync::{FolderRemote, Http, Remote, UreqHttp};
 
 #[cfg(test)]
 pub(crate) use self::calls::adopt;
-pub(crate) use self::calls::{connect_folder, disconnect, unreadable_versions};
+#[cfg(test)]
+pub(crate) use self::calls::{disconnect, disconnect_with};
+pub(crate) use self::dispatch::{PREFIX, handle};
+pub(crate) use self::dropbox::expire_logins;
 #[cfg(test)]
 pub(crate) use self::dropbox::finish_with;
-pub(crate) use self::dropbox::{dropbox_begin, dropbox_finish, dropbox_pending, expire_login};
+pub(crate) use self::nextcloud::NextcloudLogin;
+#[cfg(test)]
+pub(crate) use self::nextcloud::{begin_with, cancel_with, finish_with as nextcloud_finish_with};
+#[cfg(test)]
+pub(crate) use self::open::open_remote_with;
+use self::open::reconnect;
+pub(crate) use self::open::{attach_token, open_remote};
 pub(crate) use self::outcome::{failed_phase, problem_of};
 pub(crate) use self::round::{round, sync_now, tick_sync, writes_waiting};
 pub(crate) use self::starting::starting_info;
+#[cfg(test)]
+pub(crate) use self::token::open as open_sign_in;
+pub(crate) use self::token::{SignIn, carry as carry_sign_in, webdav_file};
+#[cfg(test)]
+pub(crate) use self::webdav::connect_with;
 pub(crate) use self::{import::import_kept, join::forget_join, join::refuse_create};
-use crate::error::AppError;
 use crate::session::{Event, Inner, SessionManager, Unlocked, is_open_conflict};
-
-/// Why a Dropbox remote without a token cannot sync.
-const RECONNECT: &str = "Dropbox needs to be connected again";
 
 /// The remote this device syncs with, saved in `local/remote.json`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -92,6 +104,8 @@ pub(crate) struct SyncInfo {
     pub(crate) images_waiting: u32,
     /// The last round saw a vault of another format in the place.
     pub(crate) other_versions: bool,
+    /// How many files the last finished round left for later or could not read.
+    pub(crate) left: u32,
     /// Vault paths the last finished round could not read or write.
     pub(crate) failed_files: Vec<String>,
 }
@@ -107,6 +121,7 @@ impl Default for SyncInfo {
             pending_locked: 0,
             images_waiting: 0,
             other_versions: false,
+            left: 0,
             failed_files: Vec::new(),
         }
     }
@@ -156,70 +171,6 @@ pub(crate) fn sync_reply(manager: &SessionManager) -> SyncStatus {
 pub(crate) fn emit_sync(manager: &SessionManager) {
     let status = sync_reply(manager);
     manager.emit(Event::Sync(status));
-}
-
-/// While unlocked with Dropbox: seals a freshly linked token, or opens the sealed one.
-/// With neither, the status says at once that Dropbox must be connected again.
-pub(crate) fn attach_token(manager: &SessionManager, inner: &mut Inner) {
-    if inner.remote.kind != RemoteKind::Dropbox {
-        return;
-    }
-    let Some(unlocked) = inner.session.unlocked_mut() else {
-        return;
-    };
-    let vault = unlocked.vault();
-    if let Some(token) = &inner.token {
-        if !inner.token_sealed {
-            match token::seal(vault, &manager.paths, token) {
-                Ok(()) => inner.token_sealed = true,
-                Err(err) => log::warn!("the Dropbox token could not be sealed: {err}"),
-            }
-        }
-        return;
-    }
-    match token::open(vault, &manager.paths) {
-        Ok(found) => {
-            inner.token_sealed = found.is_some();
-            inner.token = found;
-        },
-        Err(err) => log::warn!("the sealed Dropbox token could not be opened: {err}"),
-    }
-    if inner.token.is_none() {
-        inner.sync.phase = SyncPhase::Error(RECONNECT.to_owned());
-        inner.sync.problem = None;
-    }
-}
-
-/// Opens the remote `config` describes.
-pub(crate) fn open_remote(
-    config: &RemoteConfig,
-    token: Option<&RefreshToken>,
-) -> Result<Box<dyn Remote + Send>, AppError> {
-    open_remote_with(config, token, UreqHttp::new())
-}
-
-/// [`open_remote`] over any HTTP client. Dropbox always uses the App key stored with the
-/// connection: its token belongs to that app.
-pub(crate) fn open_remote_with<H: Http + Send + 'static>(
-    config: &RemoteConfig,
-    token: Option<&RefreshToken>,
-    http: H,
-) -> Result<Box<dyn Remote + Send>, AppError> {
-    match config.kind {
-        RemoteKind::None => Err(AppError::invalid("no remote is configured")),
-        RemoteKind::Folder => {
-            let unset = || AppError::invalid("the sync folder is not set");
-            let folder = config.folder.clone().ok_or_else(unset)?;
-            Ok(Box::new(FolderRemote::new(folder)))
-        },
-        RemoteKind::Dropbox => {
-            let (Some(app_key), Some(token)) = (&config.app_key, token) else {
-                return Err(AppError::invalid(RECONNECT));
-            };
-            let remote = DropboxRemote::new(http, app_key, token::copy(token));
-            Ok(Box::new(remote))
-        },
-    }
 }
 
 /// Counts open conflict copies (pages not trashed or untagged, relations, marks, shown pins).

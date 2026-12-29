@@ -57,7 +57,7 @@ Your vault is where all your writing lives, locked with your passphrase.
 flowchart LR
     W["Welcome"] --> F{"First device?"}
     F -->|"yes"| C["Create a new vault: passphrase"] --> R["Write down 24 words"] --> S["Connect sync"]
-    F -->|"no"| J["Join my existing vault"] --> P["Same Dropbox or folder"] --> U["Same passphrase"]
+    F -->|"no"| J["Join my existing vault"] --> P["Same place"] --> U["Same passphrase"]
 ```
 
 On your **first** device, under "This is my first device", choose **Create a new vault**:
@@ -84,6 +84,8 @@ Open **Settings → Sync** on the first device.
   click **Allow**, copy the code it shows, paste it in Writer Aid, choose **Connect**.
   If the app asks for an **App key** instead, follow
   [use your own Dropbox app](dropbox-setup.md#use-your-own-dropbox-app-advanced).
+- **Nextcloud**, **Koofr** or another WebDAV service: choose it in the list and follow the
+  steps on the screen: [WebDAV setup](webdav-setup.md).
 - **A folder** (desktop only): pick a folder that another tool keeps in step between
   your computers, for example Syncthing.
 
@@ -96,6 +98,7 @@ under "I already write on another device", choose **Join my existing vault**, ne
 **Create a new vault** (that would make a second, separate vault):
 
 1. **With Dropbox**: sign in to the **same** Dropbox account, **Allow**, paste the code.
+   **With Nextcloud, Koofr or WebDAV**: the same account.
    **With a folder**: choose the same synced folder.
 2. Keep the app open until it says **Vault found**, then enter your usual passphrase.
 
@@ -103,8 +106,8 @@ under "I already write on another device", choose **Join my existing vault**, ne
 
 - Your writing is encrypted on your device before it is saved or synced. It is only ever
   readable inside the open app.
-- Dropbox (or your folder) only stores locked files with random names: noise to anyone
-  else, Dropbox included. No titles, no text.
+- The place you sync with only stores locked files with random names: noise to anyone
+  else, the service included. No titles, no text.
 - Keep the 24 words safe and private: whoever has them can open your vault.
 - A [plain-text backup](plaintext-backup.md#for-the-writer) (Settings → Export) copies
   your writing into normal files. These files are **not encrypted**: keep them somewhere
@@ -120,7 +123,7 @@ under "I already write on another device", choose **Join my existing vault**, ne
   [go back on the phone](releases.md#go-back-on-the-phone) first, because it means
   uninstalling. Never tick "delete application data" when uninstalling.
 - **Leave a device**: Settings → This device → **Forget this vault on this device**
-  removes this device's copy and settings; the vault stays in Dropbox or your folder.
+  removes this device's copy and settings; the vault stays in the place you sync with.
   Uninstalling alone keeps the vault on a computer (Linux keeps
   `~/.local/share/dev.writeraid.app`); a phone deletes it, and nothing is backed up.
 

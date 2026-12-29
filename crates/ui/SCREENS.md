@@ -122,8 +122,8 @@ page shows how the pieces fit.
 | Part | When |
 |---|---|
 | `welcome`, `create`, `words` | No vault, no remote |
-| `join` | "Join my existing vault": Dropbox, plus a folder on desktop |
-| `finish` | No vault but a remote: progress, or Try again / link again / recover / disconnect |
+| `join` | "Join my existing vault": the list of places, then the form of one, as in Settings |
+| `finish` | No vault but a place: progress, or Try again / connect again (`link_again`) / recover / disconnect |
 | `locked`, `recover` | A vault; "Vault found" if it just arrived. "Not this vault? Forget it on this device…" opens `settings/forget.rs` without unlocking |
 
 - `flow.rs`: steps, `part()` (what shows) and `Flow`, the state that outlives each part, so a
@@ -134,13 +134,11 @@ page shows how the pieces fit.
 - `state/linking.rs`: the Dropbox sign-in, shared by every form. Each form calls `resume` once
   when it appears: `DropboxPending` decides between the code and the key. `ApiError::Locked`
   keeps the code for after the unlock; after another failure the backend is asked again.
-- Shared with Settings, in `settings/sync/`: `DropboxLink`, `Console`, `Address` and `FindKey`
-  (`guide.rs`), `AttemptError`, `DisconnectButton` (`Stopping::Join` in a join), `connect_folder`.
-- `finish::way` picks the main action: Try again, or Link Dropbox when access is lost.
-- `paused.rs`: sync stopped at an empty or disconnected location. Never offer deleting,
-  creating, disconnecting or linking again there.
-- Settings offers "Connect Dropbox again" from an error until a sync works, and while a
-  sign-in waits; `/sync` shows the reason and links there.
+- `state/connecting.rs`: the open form, the WebDAV fields and calls. `connecting/nextcloud.rs`: the browser sign-in; the waiting step asks every 3 s, one question at a time, only while visible, and `resume` finds the sign-in again after a lock.
+- `settings/sync/`, shared with joining: `choose` (the list, `Entry`: how a form was reached), `nextcloud_form`, `webdav`, `dropbox_form`, `folder_form`; `again` (when and how to connect again), `moving` (Move to another place…), `names` (what a place is called, use it everywhere), `problem` (refused sign-in, full place), `guide`, `AttemptError`, `DisconnectButton`.
+- `finish::way` picks the main action: Try again, or connect again when the sign-in was refused.
+- `paused.rs`: sync stopped at an empty or disconnected location. Never offer deleting, creating, disconnecting or linking again there.
+- "Connect … again" shows from a refused sign-in (Dropbox: any error) until a sync works, and while a browser sign-in waits; `/sync` shows the reason and links there.
 - `platform/focus.rs`: a new step focuses its title or first field, a refused form its first invalid field. Errors, and the typed field with its button, scroll into view.
 - `backend::preview()` is the demo's `?join=` state, always `None` in the app.
 

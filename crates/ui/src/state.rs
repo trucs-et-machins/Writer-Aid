@@ -5,6 +5,7 @@
 
 pub mod app_key;
 pub mod attempt;
+pub mod connecting;
 pub mod dictionary;
 pub mod linking;
 pub mod lock;
@@ -28,6 +29,7 @@ use wa_api::{
 };
 use wa_domain::PageId;
 
+pub use self::connecting::{Connecting, use_connecting};
 pub use self::dictionary::{Dictionary, use_dictionary};
 pub use self::linking::{Linking, use_linking};
 pub use self::overlays::{BackHook, Overlays};
