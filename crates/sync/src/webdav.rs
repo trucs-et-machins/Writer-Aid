@@ -62,7 +62,7 @@ pub struct WebDavRemote<H> {
 }
 
 impl<H: Http> WebDavRemote<H> {
-    /// The place `account` names, written to as [`check`] found out. `device` is any short
+    /// The place `account` names, written to as [`check()`] found out. `device` is any short
     /// name of this device in letters and digits.
     pub fn new(http: H, account: Account, writing: Writing, device: &str) -> Self {
         let device = device.chars().filter(char::is_ascii_alphanumeric).collect();
