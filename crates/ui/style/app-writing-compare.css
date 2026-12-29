@@ -30,10 +30,9 @@
   }
 }
 
+/* A button, not stretched across the column; the phone has the top bar's back arrow instead. */
 .wa-compare__up {
   justify-self: start;
-  color: var(--md-sys-color-primary);
-  font: var(--wa-type-label-large);
 
   @media (width < 600px) { display: none; }
 }
@@ -146,7 +145,12 @@
   font: var(--wa-type-body-medium);
 }
 
-.wa-btn.wa-compare__back { margin-inline-start: calc(-1 * var(--wa-space-3)); color: var(--md-sys-color-on-surface-variant); }
+/* Starts where the paragraph's words start; 40px high, as the other buttons. */
+.wa-btn.wa-compare__back {
+  min-height: 40px;
+  margin-block-start: var(--wa-space-1);
+  margin-inline-start: 0;
+}
 
 .wa-compare__fold {
   display: flex;

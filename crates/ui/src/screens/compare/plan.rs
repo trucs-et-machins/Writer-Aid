@@ -16,14 +16,13 @@ pub enum Row {
     Fold(usize, usize),
 }
 
-/// The rows of `passages`. Those at `pinned` places of the older text stay in view: the
-/// writer has just brought them back.
-pub fn rows(passages: &[Passage], pinned: &[Span]) -> Vec<Row> {
+/// The rows of `passages`. Those at `kept` places of the older text stay in view: the writer
+/// has just brought them back, or has been given them to read on from.
+pub fn rows(passages: &[Passage], kept: &[Span]) -> Vec<Row> {
     let mut rows = Vec::new();
     let mut from = 0;
-    let still = |it: &Passage| {
-        it.change == Change::Same && !it.was.is_some_and(|was| pinned.contains(&was))
-    };
+    let still =
+        |it: &Passage| it.change == Change::Same && !it.was.is_some_and(|was| kept.contains(&was));
     while from < passages.len() {
         let rest = passages.iter().skip(from);
         let calm = rest.take_while(|it| still(it)).count();

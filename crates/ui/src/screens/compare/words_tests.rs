@@ -1,7 +1,7 @@
 use wa_api::{SnapshotCompared, SnapshotInfo};
-use wa_domain::{SnapshotId, Timestamp, compare, count_words};
+use wa_domain::{Change, SnapshotId, Timestamp, compare, count_words};
 
-use super::{also, back, folded, label, moved_away, position, summary};
+use super::{also, back, back_icon, folded, label, moved_away, position, summary, toast};
 
 fn compared(old: &str, new: &str) -> SnapshotCompared {
     SnapshotCompared {
@@ -88,6 +88,34 @@ fn small_words() {
     assert_eq!(position(None, 1), "1 change");
     assert_eq!(position(Some(1), 7), "Change 2 of 7");
     assert_eq!(folded(12), "12 paragraphs unchanged");
+}
+
+#[test]
+fn a_removed_passage_is_brought_back() {
     let gone = compared(A, "");
-    assert_eq!(back(&gone.text.passages[0]), "Bring back");
+    let passage = &gone.text.passages[0];
+    assert_eq!(passage.change, Change::Removed);
+    assert_eq!(back(passage), "Bring back");
+    assert_eq!(back_icon(passage), "undo");
+    assert_eq!(toast(Change::Removed), "Brought back into the page.");
+}
+
+#[test]
+fn an_added_passage_is_taken_out() {
+    let found = compared(A, &[A, B].join("\n\n"));
+    let passage = &found.text.passages[1];
+    assert_eq!(passage.change, Change::Added);
+    assert_eq!(back(passage), "Take this out");
+    assert_eq!(back_icon(passage), "delete");
+    assert_eq!(toast(Change::Added), "Taken out of the page.");
+}
+
+#[test]
+fn a_changed_passage_gets_the_old_wording_back() {
+    let found = compared(A, &A.replace("the lamps", "lamps"));
+    let passage = &found.text.passages[0];
+    assert_eq!(passage.change, Change::Reworded);
+    assert_eq!(back(passage), "Bring back the old wording");
+    assert_eq!(back_icon(passage), "undo");
+    assert_eq!(toast(Change::Reworded), "Brought back into the page.");
 }
