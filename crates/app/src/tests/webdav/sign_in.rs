@@ -68,7 +68,7 @@ fn a_withdrawn_password_pauses_sync_until_the_writer_acts() {
     assert_eq!(tried, 1);
     let location = device.manager.lock().remote.location.clone();
     let wrong = connect_as(&device, &fake, PASSWORD).unwrap_err();
-    assert!(words(wrong).contains("credentials"), "still refused");
+    assert!(words(wrong).contains("did not accept"), "still refused");
     let healed = connect_as(&device, &fake, "another").unwrap();
     assert_eq!((healed.phase, healed.pending), (SyncPhase::Idle, 0));
     let inner = device.manager.lock();

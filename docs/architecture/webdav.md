@@ -24,9 +24,9 @@ with it: [sync](sync.md). Why it is built like this, with the measurements:
 | 404, 410 | `NotFound`; a folder: empty; a missing "Writer Aid": `Vanished`, never made again |
 | 409, 412, 423 | `Conflict` |
 | 401 | `Auth`, and nothing more is sent: servers block an address that keeps trying |
-| 403, 413 | `Unreadable`: that file waits, the others go on. 403 for a folder: `Auth` |
+| 403, 413 | `Unreadable`: that file waits, the others go on |
 | 507 | `Full`: the same, and `SyncReport::full` |
-| 429, 5xx but 501, network | `Offline`; a 429's `Retry-After` is kept |
+| 429, 5xx but 501, network | `Offline`; a 429's `Retry-After` is kept. About one file while the place itself still answers: `Unreadable` |
 | redirect, web page, unknown status | `Protocol`; never followed |
 | certificate not from a known public authority | `Certificate` |
 | a download without a tag | `Unreadable` |
@@ -53,8 +53,11 @@ what it cannot save is pinned in `model_race/limits.rs` and named in the ADR.
 - `sync/webdav.rs` connects: address, connect test, header checks, seal, first round. The account is
   sealed in `local/secrets/webdav.bin`; `remote.json` has only the kind and a salted fingerprint.
 - `SyncProblem::SignIn` pauses the background rounds until the writer syncs or connects again.
-- `sync/nextcloud.rs`: the app password is asked for only while it can be kept, is told once, and
-  withdrawn if it is not used, or on disconnecting.
+- `sync/nextcloud.rs`: the server tells the app password once. It is asked for only while it can be
+  kept, stays with the sign-in until the place is connected (sealed at a lock), and is withdrawn on
+  Cancel, on disconnecting and when another replaces it. Not if the vault is locked then, the server
+  is out of reach, the vault is forgotten or the app closes in between: the guide says how to remove it.
+- A re-key carries the sealed account over; connecting or disconnecting deletes it in every slot.
 - Forgetting the vault runs a round first; if that fails, the vault counts as not synced.
 
 ## The fake server

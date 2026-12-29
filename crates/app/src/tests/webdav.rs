@@ -5,6 +5,7 @@ mod browser;
 #[path = "../../../sync/src/webdav/fake.rs"]
 mod fake;
 mod moving;
+mod review;
 mod sign_in;
 
 use wa_api::{ApiError, ConnectWebDav, RemoteKind, SyncPhase, SyncStatus};

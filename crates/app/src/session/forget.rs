@@ -82,8 +82,8 @@ fn overlaps(place: &Path, root: &Path) -> bool {
 }
 
 /// Vault files the sync place does not hold yet, plus versions set aside here. Without a
-/// remote every file counts: this device holds the only copy. With a WebDAV place whose last
-/// round failed, at least one does.
+/// remote every file counts: this device holds the only copy. With a WebDAV place, at least
+/// one does unless a round just asked it, which a locked vault cannot.
 fn unsynced(manager: &SessionManager, remote: RemoteKind) -> Result<u32, AppError> {
     let paths = &manager.paths;
     if !Vault::exists(&paths.vault()) {
@@ -100,7 +100,7 @@ fn unsynced(manager: &SessionManager, remote: RemoteKind) -> Result<u32, AppErro
     let waiting = files.saturating_add(kept).saturating_add(sealed);
     let unsure = remote.is_webdav() && {
         let inner = manager.lock();
-        matches!(inner.session, Session::Unlocked(_)) && inner.sync.phase != SyncPhase::Idle
+        !matches!(inner.session, Session::Unlocked(_)) || inner.sync.phase != SyncPhase::Idle
     };
     Ok(u32::try_from(waiting.max(usize::from(unsure))).unwrap_or(u32::MAX))
 }

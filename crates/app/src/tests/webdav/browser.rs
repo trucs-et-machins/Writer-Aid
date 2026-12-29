@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use wa_api::{ApiError, LockVault, NextcloudPending, RemoteKind, SyncPhase};
 use wa_sync::{Http, HttpRequest, HttpResponse, SyncError};
 
-use super::fake::{Fake, PASSWORD, Style, USER};
+use super::fake::{Fake, Style, USER};
 use super::{reopen, words};
 use crate::sync::{begin_with, cancel_with, disconnect_with, nextcloud_finish_with};
 use crate::tests::join::unlock;
@@ -14,8 +14,8 @@ use crate::tests::{Device, PASSPHRASE};
 
 /// A Nextcloud: its sign-in pages, and the fake for its files.
 #[derive(Clone)]
-struct Server {
-    files: Fake,
+pub(super) struct Server {
+    pub(super) files: Fake,
     pages: Arc<Mutex<Pages>>,
 }
 
@@ -30,7 +30,7 @@ struct Pages {
 }
 
 impl Server {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self {
             files: Fake::new(Style::Nextcloud),
             pages: Arc::default(),
@@ -42,7 +42,8 @@ impl Server {
             .pages
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let told = format!(r#"{{"server":"x","loginName":"{USER}","appPassword":"{PASSWORD}"}}"#);
+        let password = self.files.server().password.clone();
+        let told = format!(r#"{{"server":"x","loginName":"{USER}","appPassword":"{password}"}}"#);
         let begun = r#"{"poll":{"token":"t","endpoint":"http://dav.example/login/v2/poll"},"login":"http://dav.example/login/v2/flow/abc"}"#;
         match (method, url.strip_prefix("https://dav.example")?) {
             ("POST", _) if pages.web_page => Some((200, "<html>".to_owned())),
@@ -64,11 +65,11 @@ impl Server {
         }
     }
 
-    fn grant(&self) {
+    pub(super) fn grant(&self) {
         self.pages.lock().unwrap().granted = true;
     }
 
-    fn counts(&self) -> (usize, usize) {
+    pub(super) fn counts(&self) -> (usize, usize) {
         let pages = self.pages.lock().unwrap();
         (pages.polls, pages.withdrawn)
     }
@@ -91,7 +92,7 @@ impl Http for Server {
     }
 }
 
-fn begin(device: &Device, server: &Server) -> String {
+pub(super) fn begin(device: &Device, server: &Server) -> String {
     let start = begin_with(
         &device.manager,
         "dav.example/apps/files",
@@ -100,7 +101,10 @@ fn begin(device: &Device, server: &Server) -> String {
     start.unwrap().login_url
 }
 
-fn finish(device: &Device, server: &Server) -> Result<Option<wa_api::SyncStatus>, ApiError> {
+pub(super) fn finish(
+    device: &Device,
+    server: &Server,
+) -> Result<Option<wa_api::SyncStatus>, ApiError> {
     nextcloud_finish_with(&device.manager, || server.clone()).map_err(ApiError::from)
 }
 

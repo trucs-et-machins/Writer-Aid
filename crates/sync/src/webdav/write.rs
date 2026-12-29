@@ -22,6 +22,52 @@ pub(super) fn quoted(rev: &str) -> String {
     format!("\"{rev}\"")
 }
 
+/// Downloads `path`. A header not found is asked for again: a server that moves a file in
+/// takes the old one away first.
+pub(super) fn fetch<H: Http>(
+    at: &mut WebDavRemote<H>,
+    path: &str,
+) -> Result<(Vec<u8>, String), SyncError> {
+    match at.client.download(path) {
+        Err(SyncError::NotFound(_)) if super::is_header(path) => {
+            std::thread::sleep(at.pause);
+            at.client.download(path)
+        },
+        found => found,
+    }
+}
+
+/// Writes `path` if `expect` holds there, and answers the revision it reads back.
+pub(super) fn put<H: Http>(
+    at: &mut WebDavRemote<H>,
+    path: &str,
+    bytes: &[u8],
+    expect: &Expect,
+) -> Result<String, SyncError> {
+    make_parents(at, path)?;
+    match at.writing {
+        Writing::Aside => move_in(at, path, bytes, expect)?,
+        Writing::Direct => overwrite(at, path, bytes, expect, false)?,
+    }
+    read_back(at, path, bytes)
+}
+
+/// Tells trouble with one file from trouble with the server: if the place itself still
+/// answers, only `path` waits and the others go on.
+pub(super) fn of_one_file<H: Http>(
+    at: &mut WebDavRemote<H>,
+    path: &str,
+    err: SyncError,
+) -> SyncError {
+    let (SyncError::Offline(reason) | SyncError::Protocol(reason)) = &err else {
+        return err;
+    };
+    if at.client.answers() {
+        return SyncError::unreadable(path, reason);
+    }
+    err
+}
+
 /// Uploads `bytes` aside, then moves them to `path` if `expect` holds there.
 pub(super) fn move_in<H: Http>(
     at: &mut WebDavRemote<H>,

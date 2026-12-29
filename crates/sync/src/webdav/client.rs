@@ -13,6 +13,12 @@ const REPLY_CAP: u64 = 32 << 20;
 /// The longest file, as for Dropbox; image blobs have a lower limit.
 const FILE_CAP: u64 = 256 << 20;
 
+/// The headers of a `PROPFIND` for one entry alone.
+pub(super) const DEPTH_0: [(&str, &str); 2] = [
+    ("Depth", "0"),
+    ("Content-Type", "application/xml; charset=utf-8"),
+];
+
 /// The direct children of one folder, by name.
 pub(super) type Children = BTreeMap<String, xml::Found>;
 
@@ -112,10 +118,6 @@ impl<H: Http> Client<H> {
         let reply = self.send("PROPFIND", &format!("{path}/"), &carry)?;
         let reply = match reply::check(reply, path) {
             Err(SyncError::NotFound(_)) => return Ok(None),
-            Err(SyncError::Unreadable {
-                path: _path,
-                reason: _reason,
-            }) => return Err(SyncError::Auth),
             checked => checked?,
         };
         if reply.status != 207 {
@@ -148,13 +150,21 @@ impl<H: Http> Client<H> {
         }
     }
 
+    /// Whether the place itself answers now.
+    pub(super) fn answers(&mut self) -> bool {
+        let carry = Carry {
+            headers: &DEPTH_0,
+            body: xml::ASK,
+            ..Carry::default()
+        };
+        let reply = self.send("PROPFIND", "", &carry);
+        reply.is_ok_and(|reply| reply.status == 207)
+    }
+
     /// Whether the server says that there is no `path`.
     pub(super) fn is_missing(&mut self, path: &str) -> Result<bool, SyncError> {
         let carry = Carry {
-            headers: &[
-                ("Depth", "0"),
-                ("Content-Type", "application/xml; charset=utf-8"),
-            ],
+            headers: &DEPTH_0,
             body: xml::ASK,
             ..Carry::default()
         };

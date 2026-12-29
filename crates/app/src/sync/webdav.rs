@@ -3,14 +3,19 @@
 use wa_api::{ApiError, ConnectWebDav, RemoteKind, SyncStatus};
 use wa_domain::DeviceId;
 use wa_sync::webdav::{Account, Address, WebDavRemote, check};
-use wa_sync::{Http, UreqHttp, content_hash};
+use wa_sync::{Http, SyncError, UreqHttp, content_hash};
 use zeroize::Zeroizing;
 
 use super::RemoteConfig;
 use super::calls::adopt_during;
+use super::nextcloud::withdrawn;
 use super::token::{DavSignIn, SignIn};
 use crate::error::AppError;
 use crate::session::{Session, SessionManager};
+
+/// Why a wrong password cannot connect.
+const REFUSED: &str = "the service did not accept this user name and app password. \
+     Make a new app password there and paste it again";
 
 /// `sync.connect_webdav`: tests the service, makes it the remote, syncs once.
 pub(super) fn connect(
@@ -48,9 +53,10 @@ pub(super) fn refuse_locked(manager: &SessionManager) -> Result<(), AppError> {
     Ok(())
 }
 
-/// Tests the service of `account` and connects to it as `kind`. `granted` says that the server
-/// made the app password for this device alone. `claim` runs once the round lock is held, and
-/// may still refuse. If the vault locks meanwhile, the account stays in memory until it is
+/// Tests the service of `account` and connects to it as `kind`, all under the round lock, so
+/// no round of this device meddles with the test. `granted` says that the server
+/// made the app password for this device alone. `claim` runs after the
+/// test and may still refuse. If the vault locks meanwhile, the account stays in memory until it is
 /// unlocked.
 pub(super) fn connect_account<H: Http + Send + 'static>(
     manager: &SessionManager,
@@ -60,8 +66,11 @@ pub(super) fn connect_account<H: Http + Send + 'static>(
     claim: impl FnOnce() -> Result<(), AppError>,
 ) -> Result<SyncStatus, AppError> {
     let device = manager.lock().device.id.to_string();
-    let writing = check(http(), &account, &device)?;
     let rounds = manager.rounds();
+    let writing = match check(http(), &account, &device) {
+        Err(SyncError::Auth) => return Err(AppError::invalid(REFUSED)),
+        tested => tested?,
+    };
     claim()?;
     let salt = salt_for(manager, &account)?;
     let sign_in = DavSignIn {
@@ -77,12 +86,30 @@ pub(super) fn connect_account<H: Http + Send + 'static>(
         ..RemoteConfig::default()
     };
     let remote = sign_in.remote(http());
-    adopt_during(
+    let before = granted_before(manager);
+    let status = adopt_during(
         manager,
         &rounds,
         (config, Some(SignIn::WebDav(sign_in))),
         Box::new(remote),
-    )
+    )?;
+    let used = granted_before(manager);
+    let same = |old: &Account| {
+        used.as_ref()
+            .is_some_and(|it| it.password() == old.password())
+    };
+    if let Some(old) = before.filter(|old| !same(old)) {
+        withdrawn(&mut http(), &old);
+    }
+    Ok(status)
+}
+
+/// The account in use whose password the server made for this device alone, if any.
+fn granted_before(manager: &SessionManager) -> Option<Account> {
+    match &manager.lock().token {
+        Some(SignIn::WebDav(dav)) if dav.granted => Some(dav.account.copy()),
+        Some(SignIn::WebDav(_) | SignIn::Dropbox(_)) | None => None,
+    }
 }
 
 /// The salt of the present connection if it is to the same account, so the place is known

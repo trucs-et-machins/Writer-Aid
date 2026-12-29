@@ -98,25 +98,14 @@ impl<H: Http> Remote for WebDavRemote<H> {
         Ok(entries)
     }
 
-    /// A header not found is asked for again: a server that moves a file in takes the old one
-    /// away first.
     fn get(&mut self, path: &str) -> Result<(Vec<u8>, String), RemoteError> {
-        match self.client.download(path) {
-            Err(SyncError::NotFound(_)) if is_header(path) => {
-                std::thread::sleep(self.pause);
-                self.client.download(path)
-            },
-            found => found,
-        }
+        let found = write::fetch(self, path);
+        found.map_err(|err| write::of_one_file(self, path, err))
     }
 
     fn put(&mut self, path: &str, bytes: &[u8], expect: &Expect) -> Result<String, RemoteError> {
-        write::make_parents(self, path)?;
-        match self.writing {
-            Writing::Aside => write::move_in(self, path, bytes, expect)?,
-            Writing::Direct => write::overwrite(self, path, bytes, expect, false)?,
-        }
-        write::read_back(self, path, bytes)
+        let put = write::put(self, path, bytes, expect);
+        put.map_err(|err| write::of_one_file(self, path, err))
     }
 
     fn delete(&mut self, path: &str, rev: &str) -> Result<(), RemoteError> {

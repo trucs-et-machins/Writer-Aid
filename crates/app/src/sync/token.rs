@@ -121,11 +121,37 @@ pub(crate) fn open(
     Ok(Some(SignIn::Dropbox(RefreshToken::new(text.to_owned()))))
 }
 
-/// Deletes the sealed sign-ins.
+/// Deletes the sealed sign-ins, also those a re-key left in older slots under the old key.
 pub(crate) fn forget(paths: &Paths) -> Result<(), AppError> {
-    fsx::remove_optional(&paths.dropbox_secret())?;
-    fsx::remove_optional(&webdav_file(paths))?;
+    let older = paths.older();
+    for slot in older.iter().chain([paths]) {
+        fsx::remove_optional(&slot.dropbox_secret())?;
+        fsx::remove_optional(&webdav_file(slot))?;
+    }
     Ok(())
+}
+
+/// `account` sealed in memory, for a lock.
+pub(crate) fn seal_account(vault: &Vault, account: &Account) -> Result<Vec<u8>, AppError> {
+    let parts = [
+        account.address().as_text(),
+        account.user().to_owned(),
+        account.password().to_owned(),
+    ]
+    .map(Zeroizing::new);
+    let texts = parts.each_ref().map(|part| part.as_str());
+    let plain = serde_json::to_vec(&texts).map_err(|_err| AppError::Malformed)?;
+    Ok(vault.seal(&Zeroizing::new(plain))?)
+}
+
+/// The account in `sealed`.
+pub(crate) fn open_account(vault: &Vault, sealed: &[u8]) -> Result<Account, AppError> {
+    let plain = vault.open(sealed)?;
+    let parts: [Zeroizing<String>; 3] = serde_json::from_slice::<[String; 3]>(&plain)
+        .map_err(|_err| AppError::Malformed)?
+        .map(Zeroizing::new);
+    let [address, user, password] = &parts;
+    Ok(Account::new(Address::webdav(address)?, user, password)?)
 }
 
 /// The sealed sign-ins of `from`, sealed again for `to` under the key of a re-keyed vault.

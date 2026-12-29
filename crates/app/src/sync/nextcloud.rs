@@ -4,14 +4,17 @@
 //! once, and kept in memory with the sign-in until the place is connected. A password that is
 //! not used after all is withdrawn.
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use wa_api::{NextcloudStart, RemoteKind, SyncStatus};
 use wa_domain::Timestamp;
 use wa_sync::webdav::nextcloud::{LIFETIME_MS, SignInPage, withdraw};
 use wa_sync::webdav::{Account, Address};
 use wa_sync::{Http, UreqHttp};
+use wa_vault::Vault;
 
+use super::token;
 use super::webdav::{connect_account, refuse_locked};
 use crate::error::AppError;
 use crate::session::{Inner, SessionManager};
@@ -21,7 +24,18 @@ pub(crate) struct NextcloudLogin {
     page: SignInPage,
     started: Timestamp,
     /// The account, from the moment the server told it.
-    account: Mutex<Option<Account>>,
+    account: Mutex<Told>,
+    /// Whether a `sync.nextcloud_finish` is at work: a second one only waits.
+    busy: AtomicBool,
+}
+
+/// The account of a sign-in. A lock seals it, so no password outlives the open vault.
+#[derive(Default)]
+enum Told {
+    #[default]
+    NotYet,
+    Plain(Account),
+    Sealed(Vec<u8>),
 }
 
 const EXPIRED: &str = "the Nextcloud sign-in expired or was cancelled: start again";
@@ -41,7 +55,8 @@ pub(crate) fn begin_with(
     let login = NextcloudLogin {
         page,
         started: manager.clock.now(),
-        account: Mutex::new(None),
+        account: Mutex::default(),
+        busy: AtomicBool::new(false),
     };
     let start = start_of(&login);
     manager.lock().nextcloud = Some(Arc::new(login));
@@ -63,8 +78,9 @@ pub(super) fn cancel(manager: &SessionManager) {
 
 /// [`cancel`] over any HTTP client.
 pub(crate) fn cancel_with(manager: &SessionManager, http: &mut dyn Http) {
+    let _not_while_connecting = manager.rounds();
     let login = manager.lock().nextcloud.take();
-    if let Some(account) = login.as_deref().and_then(NextcloudLogin::account) {
+    if let Some(account) = login.and_then(|login| login.account(manager)) {
         withdrawn(http, &account);
     }
 }
@@ -87,21 +103,34 @@ pub(crate) fn finish_with<H: Http + Send + 'static>(
     };
     let login = login.ok_or_else(|| AppError::invalid(EXPIRED))?;
     refuse_locked(manager)?;
-    if login.account().is_none() {
-        let told = login.page.poll(&mut http())?;
-        if told.is_none() {
-            return Ok(None);
-        }
-        *login.account.lock().unwrap_or_else(PoisonError::into_inner) = told;
-    }
-    let Some(account) = login.account() else {
+    if login.busy.swap(true, Ordering::AcqRel) {
         return Ok(None);
+    }
+    let finished = finish_one(manager, &login, http);
+    login.busy.store(false, Ordering::Release);
+    finished
+}
+
+/// The only `finish` at work for `login`. Connecting ends the sign-in; a failure keeps it, with
+/// the password the server told only once.
+fn finish_one<H: Http + Send + 'static>(
+    manager: &SessionManager,
+    login: &Arc<NextcloudLogin>,
+    http: impl Fn() -> H,
+) -> Result<Option<SyncStatus>, AppError> {
+    if matches!(*login.told(), Told::NotYet) {
+        let Some(account) = login.page.poll(&mut http())? else {
+            return Ok(None);
+        };
+        *login.told() = Told::Plain(account);
+    }
+    let Some(account) = login.account(manager) else {
+        return Err(AppError::invalid(EXPIRED));
     };
     let claim = || {
-        let mut inner = manager.lock();
+        let inner = manager.lock();
         let waiting = inner.nextcloud.as_ref();
-        if waiting.is_some_and(|waiting| Arc::ptr_eq(waiting, &login)) {
-            inner.nextcloud = None;
+        if waiting.is_some_and(|waiting| Arc::ptr_eq(waiting, login)) {
             return Ok(());
         }
         drop(inner);
@@ -131,10 +160,28 @@ pub(super) fn expire(inner: &mut Inner, now: Timestamp) {
 }
 
 impl NextcloudLogin {
-    /// A copy of the account the server told, if it did.
-    fn account(&self) -> Option<Account> {
-        let told = self.account.lock().unwrap_or_else(PoisonError::into_inner);
-        told.as_ref().map(Account::copy)
+    fn told(&self) -> MutexGuard<'_, Told> {
+        self.account.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// A copy of the account the server told, if it did and it can be read now. Never holds
+    /// both locks: a lock of the vault takes them the other way round.
+    fn account(&self, manager: &SessionManager) -> Option<Account> {
+        let sealed = match &*self.told() {
+            Told::NotYet => None,
+            Told::Plain(account) => return Some(account.copy()),
+            Told::Sealed(sealed) => Some(sealed.clone()),
+        }?;
+        let mut inner = manager.lock();
+        token::open_account(inner.session.unlocked_mut()?.vault(), &sealed).ok()
+    }
+
+    /// The vault locks: seals an account the server told already.
+    pub(crate) fn seal(&self, vault: &Vault) {
+        let mut told = self.told();
+        if let Told::Plain(account) = &*told {
+            *told = token::seal_account(vault, account).map_or(Told::NotYet, Told::Sealed);
+        }
     }
 }
 

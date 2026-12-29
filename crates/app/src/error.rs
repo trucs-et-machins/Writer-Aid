@@ -53,6 +53,7 @@ impl From<AppError> for ApiError {
                 format @ (VaultError::OldFormat | VaultError::NewerFormat | VaultError::Moved),
             ) => Self::Unsupported(format.to_string()),
             AppError::Vault(other) => Self::Storage(other.to_string()),
+            AppError::Sync(SyncError::Address(why)) => Self::Invalid(why.to_owned()),
             AppError::Sync(sync) => Self::Sync(sync_reason(&sync).to_owned()),
             AppError::Io(io) => Self::Storage(io.to_string()),
             AppError::Malformed => Self::Storage(AppError::Malformed.to_string()),

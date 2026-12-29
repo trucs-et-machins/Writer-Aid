@@ -2,7 +2,8 @@
 
 use std::time::Duration;
 
-use super::write::{ASIDE, discard, make_folder, overwrite, random_name};
+use super::client::DEPTH_0;
+use super::write::{ASIDE, discard, fetch, make_folder, overwrite, put, random_name};
 use super::{Account, Carry, WebDavRemote, Writing, reply, xml};
 use crate::error::SyncError;
 use crate::http::Http;
@@ -11,11 +12,14 @@ use crate::remote::{Expect, Remote as _};
 /// Nothing answers WebDAV at the address.
 const NO_FILES: &str =
     "that address has no files to sync with. Check it on the service's help page for WebDAV";
+const READ_ONLY: &str = "this account may not write files there";
 /// Bytes of the upload that is broken off, more than a server keeps in its first buffer.
 const CUT: usize = 48 * 1024;
 
-/// Makes the folder "Writer Aid" at `account` and tests the service with small files in it,
-/// removed afterwards. Answers how files must be written there.
+/// Tests the service of `account` and answers how files must be written there.
+///
+/// Makes the folder "Writer Aid" and uses small files in it, removed afterwards. Nothing else
+/// of this `device` may use the place meanwhile.
 ///
 /// # Errors
 /// `Unsafe` when it can overwrite a newer version without telling; `Auth`, `Address`,
@@ -32,8 +36,9 @@ pub fn check<H: Http>(http: H, account: &Account, device: &str) -> Result<Writin
 /// Runs the test and answers the first way of writing that passes.
 pub(super) fn tested<H: Http>(at: &mut WebDavRemote<H>) -> Result<Writing, SyncError> {
     is_webdav(at)?;
-    make_folder(at, "")?;
-    make_folder(at, ASIDE)?;
+    for folder in ["", ASIDE] {
+        make_folder(at, folder).map_err(not_allowed)?;
+    }
     for writing in [Writing::Aside, Writing::Direct] {
         at.writing = writing;
         let file = format!("{ASIDE}/{}-{}", at.device, random_name()?);
@@ -50,10 +55,7 @@ pub(super) fn tested<H: Http>(at: &mut WebDavRemote<H>) -> Result<Writing, SyncE
 fn is_webdav<H: Http>(at: &mut WebDavRemote<H>) -> Result<(), SyncError> {
     let url = at.client.account().address().url("");
     let carry = Carry {
-        headers: &[
-            ("Depth", "0"),
-            ("Content-Type", "application/xml; charset=utf-8"),
-        ],
+        headers: &DEPTH_0,
         body: xml::ASK,
         ..Carry::default()
     };
@@ -67,16 +69,16 @@ fn is_webdav<H: Http>(at: &mut WebDavRemote<H>) -> Result<(), SyncError> {
 
 /// One way of writing, tried on `file`. `Ok(false)` when the service does not keep to it.
 pub(super) fn trial<H: Http>(at: &mut WebDavRemote<H>, file: &str) -> Result<bool, SyncError> {
-    let Some(first) = done(at.put(file, b"one", &Expect::Absent))? else {
+    let Some(first) = done(put(at, file, b"one", &Expect::Absent))? else {
         return Ok(false);
     };
     let wrong = Expect::Rev(format!("{first}0"));
     for expect in [Expect::Absent, wrong] {
-        if !conflicts(at.put(file, b"two", &expect))? || !holds(at, file, b"one")? {
+        if !conflicts(put(at, file, b"two", &expect))? || !holds(at, file, b"one")? {
             return Ok(false);
         }
     }
-    let Some(second) = done(at.put(file, b"six", &Expect::Rev(first.clone())))? else {
+    let Some(second) = done(put(at, file, b"six", &Expect::Rev(first.clone())))? else {
         return Ok(false);
     };
     if second == first || !lists(at, file, &second)? {
@@ -88,19 +90,23 @@ pub(super) fn trial<H: Http>(at: &mut WebDavRemote<H>, file: &str) -> Result<boo
     Ok(conflicts(at.delete(file, &first))? && holds(at, file, b"six")?)
 }
 
-/// Whether an upload broken off halfway leaves the old file whole.
+/// Whether an upload broken off halfway leaves the old file whole, and no new file at all.
 fn survives_a_cut<H: Http>(
     at: &mut WebDavRemote<H>,
     file: &str,
     rev: String,
 ) -> Result<bool, SyncError> {
-    match overwrite(at, file, &vec![b'n'; CUT], &Expect::Rev(rev), true) {
-        Err(SyncError::Offline(_)) => {},
-        _ => return Ok(false),
+    let new = format!("{file}-new");
+    for (path, expect) in [(file, Expect::Rev(rev)), (new.as_str(), Expect::Absent)] {
+        let cut = overwrite(at, path, &vec![b'n'; CUT], &expect, true);
+        if !matches!(cut, Err(SyncError::Offline(_))) {
+            return Ok(false);
+        }
     }
     for _ in 0..3 {
         std::thread::sleep(at.pause.min(Duration::from_secs(1)));
-        if !holds(at, file, b"six")? {
+        if !holds(at, file, b"six")? || !at.client.is_missing(&new)? {
+            discard(at, &new);
             return Ok(false);
         }
     }
@@ -108,7 +114,7 @@ fn survives_a_cut<H: Http>(
 }
 
 fn holds<H: Http>(at: &mut WebDavRemote<H>, file: &str, bytes: &[u8]) -> Result<bool, SyncError> {
-    Ok(done(at.get(file))?.is_some_and(|(there, _)| there == bytes))
+    Ok(done(fetch(at, file))?.is_some_and(|(there, _)| there == bytes))
 }
 
 /// Whether the listing shows the exact name with the same revision as the download.
@@ -118,6 +124,22 @@ fn lists<H: Http>(at: &mut WebDavRemote<H>, file: &str, rev: &str) -> Result<boo
     Ok(shown
         .get(name)
         .is_some_and(|found| found.tag.as_deref() == Some(rev)))
+}
+
+/// The words for an account that may not write files.
+fn not_allowed(err: SyncError) -> SyncError {
+    let refused = matches!(
+        &err,
+        SyncError::Unreadable {
+            path: _path,
+            reason: _reason
+        }
+    );
+    if refused {
+        SyncError::Address(READ_ONLY)
+    } else {
+        err
+    }
 }
 
 /// `None` for a refusal; an error only when the service could not be asked.

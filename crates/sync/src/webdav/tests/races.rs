@@ -107,7 +107,8 @@ fn an_upload_that_stops_halfway_leaves_the_old_file() {
     let rev = at.put("v2/vault.json", &old, &Expect::Absent).unwrap();
     fake.server().lost_on = Some("PUT");
     let cut = at.put("v2/vault.json", b"new", &Expect::Rev(rev));
-    assert!(matches!(cut, Err(SyncError::Offline(_))), "{cut:?}");
+    let waits = matches!(&cut, Err(SyncError::Unreadable { path, reason: _reason }) if path == "v2/vault.json");
+    assert!(waits, "only that file waits: {cut:?}");
     let held = fake.server().content("Writer Aid/v2/vault.json");
     assert_eq!(held, Some(old), "whole");
     let aside = || {

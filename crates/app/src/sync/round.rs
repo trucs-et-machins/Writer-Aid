@@ -67,8 +67,7 @@ pub(crate) fn round(manager: &SessionManager, _rounds: &MutexGuard<'_, ()>) -> S
     sync_reply(manager)
 }
 
-/// Whether the background tick should sync now; never after a refused WebDAV sign-in, as
-/// servers block an address that keeps trying.
+/// Whether the background tick should sync now; never after a refused WebDAV sign-in (ADR 0041).
 fn round_due(manager: &SessionManager) -> bool {
     let inner = manager.lock();
     let open = matches!(inner.session, Session::Unlocked(_));
@@ -88,12 +87,14 @@ fn round_due(manager: &SessionManager) -> bool {
         || wrote_since.is_some_and(|write| now.saturating_sub(write.millis()) >= SETTLE_MS)
 }
 
-/// Takes or opens the remote and marks the round as started.
+/// Takes or opens the remote and marks the round as started. A WebDAV place waits while locked.
 fn prepare(manager: &SessionManager) -> Option<Job> {
     let now = manager.clock.now();
     let mut guard = manager.lock();
     let inner = &mut *guard;
-    if inner.remote.kind == RemoteKind::None {
+    let kind = inner.remote.kind;
+    let sealed = kind.is_webdav() && inner.token.is_none();
+    if kind == RemoteKind::None || (sealed && matches!(inner.session, Session::Locked)) {
         return None;
     }
     inner.sync.last_round = Some(now);
@@ -218,8 +219,7 @@ fn seen(held: &Held<'_>) -> bool {
     inner.as_ref().is_some_and(|it| it.sync.other_versions)
 }
 
-/// After a format 2 round that saw other formats: stages a re-key found there, so the
-/// next round stops and the writer hears of it.
+/// After a format 2 round that saw other formats: stages a re-key found there for the next.
 fn look_for_rekey(manager: &SessionManager, remote: &mut dyn Remote, others: bool) {
     if !others {
         return;
