@@ -85,16 +85,16 @@ fn an_added_paragraph_is_taken_out_with_its_lines() {
         Some(two.clone()),
         "indent and trail go"
     );
-    let new = format!("\n{C}\n\n{A}");
+    let led = format!("\n{C}\n\n{A}");
     assert_eq!(
-        back(A, &new, came).unwrap(),
-        format!("\n{A}"),
+        back(A, &led, came),
+        Some(format!("\n{A}")),
         "lines above stay"
     );
-    let new = format!("{A}\n\n{C}\n");
+    let ended = format!("{A}\n\n{C}\n");
     assert_eq!(
-        back(A, &new, came).unwrap(),
-        format!("{A}\n"),
+        back(A, &ended, came),
+        Some(format!("{A}\n")),
         "ends as before"
     );
 }

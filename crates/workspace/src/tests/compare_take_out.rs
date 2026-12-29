@@ -35,11 +35,15 @@ fn request(page: &Value, snapshot: &Value, found: &Value, passage: &Value) -> Va
     json!({"page": page, "snapshot": snapshot, "passage": passage, "seen": found["seen"]})
 }
 
+fn index(value: &Value) -> usize {
+    usize::try_from(value.as_u64().unwrap()).unwrap()
+}
+
 /// The passages marked added that the screen can take out.
 fn added(found: &Value) -> Vec<Value> {
     let passages = found["text"]["passages"].as_array().unwrap();
     let offered = found["back"].as_array().unwrap().iter();
-    let is = |at: &&Value| passages[at.as_u64().unwrap() as usize]["change"] == "added";
+    let is = |at: &&Value| passages[index(at)]["change"] == "added";
     offered.filter(is).cloned().collect()
 }
 
@@ -123,9 +127,8 @@ fn comments_that_could_change_what_follows_are_left_alone() {
         let (mut ws, scene, kept) = revised(&old, &new);
         let found = compare(&mut ws, &scene, &kept);
         for at in added(&found) {
-            let span = &found["text"]["passages"][at.as_u64().unwrap() as usize]["now"];
-            let from = span["start"].as_u64().unwrap() as usize;
-            let part = &new[from..span["end"].as_u64().unwrap() as usize];
+            let span = &found["text"]["passages"][index(&at)]["now"];
+            let part = new.get(index(&span["start"])..index(&span["end"])).unwrap();
             assert!(!part.contains("%%") && !part.contains("```"), "{part:?}");
         }
     }

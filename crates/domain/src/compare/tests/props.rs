@@ -169,10 +169,12 @@ proptest! {
             }
             let Some(result) = bring_back(&old, &new, &found, index) else { continue };
             let now = passage.now.unwrap();
-            let line = new[..now.start].rfind('\n').map_or(0, |at| at + 1);
-            let first = written(&new[..line]).len();
+            let above = new.get(..now.start).unwrap();
+            let line = above.rfind('\n').map_or(0, |at| at + 1);
+            let first = written(new.get(..line).unwrap()).len();
             let mut expected = written(&new);
-            expected.drain(first..first + written(&new[now.start..now.end]).len());
+            let gone = written(new.get(now.start..now.end).unwrap()).len();
+            expected.drain(first..first + gone);
             prop_assert_eq!(written(&result), expected, "{}", new);
         }
     }
