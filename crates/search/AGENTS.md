@@ -26,7 +26,13 @@ Order is always score descending, then title, then id.
 | `titles.rs` | Title and alias search |
 | `index.rs` | `Index`, `SearchDoc`, inverted index build and removal |
 | `text.rs` | Full-text query: intersection, title boost (+10), ranking |
-| `snippet.rs` | About 120 chars around the first hit, cut on whitespace, with an ellipsis |
+| `plain.rs` | The body as the book reads it: comments, links, sizes, heading and quote marks, rules removed; newlines become spaces |
+| `emphasis.rs` | Paired `**`, `~~`, `*`, `_` markers removed on one line; unpaired ones kept |
+| `snippet.rs` | About 120 chars around the first hit, cut from the readable text, with an ellipsis |
+
+Snippets are cut from the readable text, so the highlight ranges point into what is shown. Comment
+words are used only when the query matches nothing else. A `[[@id]]` link shows the index's title
+for that id, or its label; an unknown id with no label shows nothing.
 
 ## Rules
 
@@ -39,10 +45,11 @@ Order is always score descending, then title, then id.
 
 `cargo test -p wa-search --release --locked -- --ignored --nocapture`
 builds 1,000 docs x 2,000 words (about 1.26M postings): roughly 340 ms build on a loaded
-machine, text query about 6 ms, title query about 1.5 ms. Targets: 300 ms / 10 ms.
+machine, text query about 6 ms, title query about 1.5 ms. Targets: 300 ms / 10 ms. Making the
+snippets readable added about 4 ms for 20 hits of 2,000 words: the text query is over target there.
 
 ## Tests
 
-Unit tests in `tests.rs`; `src/tests/`: `titles.rs` (order and marks), `snippets.rs`, `edits.rs` (a changed
+Unit tests in `tests.rs`; `src/tests/`: `titles.rs` (order and marks), `snippets.rs`, `plain.rs` (readable text), `edits.rs` (a changed
 page is found by its new words only), properties in `src/tests/props.rs` (no panics, ranges on char
 boundaries, upsert-then-remove leaves the index empty), perf in `src/tests/perf.rs` (ignored).

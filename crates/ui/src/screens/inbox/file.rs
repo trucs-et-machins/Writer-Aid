@@ -1,6 +1,8 @@
 //! "File into…": pick a page by title, then add the capture to its end or keep it as a
 //! note under it. A bottom sheet on phones, a dialog on wider windows.
 
+use std::rc::Rc;
+
 use leptos::either::Either;
 use leptos::ev::KeyboardEvent;
 use leptos::prelude::{
@@ -13,17 +15,22 @@ use wa_domain::{PageId, builtin};
 
 use super::super::search::bar::SearchBar;
 use super::super::search::kit::{kind_name, marked, page_mark};
-use super::super::search::titles::TitleSearch;
+use super::super::search::titles::{Choice, Failed, Setup, TitleSearch};
 use crate::components::{BottomSheet, Dialog, Segmented};
 use crate::state::{AppState, WindowClass, use_app};
 
 /// Hits offered per query.
 const LIMIT: u32 = 8;
 
+/// Whether `hit` is a page a capture of `capture` may go into: not a capture, not itself.
+fn is_target(hit: &TitleHit, capture: PageId) -> bool {
+    hit.page.id != capture && hit.page.kind.as_str() != builtin::CAPTURE
+}
+
 /// The pages a capture can go into: not captures, not the capture itself.
 pub fn targets(hits: &[TitleHit], capture: PageId) -> Vec<TitleHit> {
     hits.iter()
-        .filter(|hit| hit.page.id != capture && hit.page.kind.as_str() != builtin::CAPTURE)
+        .filter(|hit| is_target(hit, capture))
         .cloned()
         .collect()
 }
@@ -72,34 +79,50 @@ fn Picker(
     let app = use_app();
     let query = RwSignal::new(String::new());
     let mode = RwSignal::new(FileMode::Append);
-    let search = TitleSearch::new(app, query, LIMIT);
     let current = move || capture.with_untracked(|shown| shown.as_ref().map(|page| page.id));
-    let choose = move |target: PageId| {
+    let choose = move |target: PageId, failed: Failed| {
         if let Some(id) = current() {
-            file(app, (id, target), mode.get_untracked(), (open, on_done));
+            file(
+                app,
+                (id, target),
+                mode.get_untracked(),
+                (open, on_done, failed),
+            );
         }
     };
+    let keep = move |hit: &TitleHit| {
+        capture.with(|shown| shown.as_ref().is_some_and(|page| is_target(hit, page.id)))
+    };
+    let on_choose = Rc::new(move |choice: Choice, failed: Failed| {
+        if let Choice::Page(target) = choice {
+            choose(target, failed);
+        }
+    });
+    let setup = Setup {
+        limit: LIMIT,
+        create: false,
+        keep: Rc::new(keep),
+        on_choose,
+    };
+    let search = TitleSearch::new(app, query, setup);
+    Effect::new(move |_| {
+        if !open.get() {
+            search.cancel();
+        }
+    });
     let keys = move |event: KeyboardEvent| {
         if event.key() != "Enter" {
             return;
         }
         event.prevent_default();
-        let first = current().and_then(|id| {
-            search
-                .hits
-                .with_untracked(|hits| targets(hits, id).first().map(|hit| hit.page.id))
-        });
-        if let Some(target) = first {
-            choose(target);
-        }
+        search.enter();
     };
+    let clicked = move |target: PageId| choose(target, Rc::new(|| {}));
     let rows = move || {
-        let found = capture
-            .with(|shown| shown.as_ref().map(|page| page.id))
-            .map_or_default(|id| search.hits.with(|hits| targets(hits, id)));
+        let found = search.shown();
         let hint = if query.get().trim().is_empty() {
             Some("Type a few letters of the page’s title.")
-        } else if found.is_empty() {
+        } else if search.answers_now() && found.is_empty() {
             Some("No page by that name.")
         } else {
             None
@@ -108,7 +131,7 @@ fn Picker(
             Some(text) => Either::Left(view! { <p class="wa-file__hint">{text}</p> }),
             None => Either::Right(view! {
                 <div class="wa-list wa-list--inset wa-file__list">
-                    {found.into_iter().map(|hit| target_row(hit, choose)).collect_view()}
+                    {found.into_iter().map(|hit| target_row(hit, clicked)).collect_view()}
                 </div>
             }),
         }
@@ -154,7 +177,7 @@ fn file(
     app: AppState,
     (capture, target): (PageId, PageId),
     mode: FileMode,
-    (open, on_done): (RwSignal<bool>, Callback<()>),
+    (open, on_done, failed): (RwSignal<bool>, Callback<()>, Failed),
 ) {
     spawn_local(async move {
         match app
@@ -174,7 +197,10 @@ fn file(
                     FileMode::AsChildNote => "Filed as a note under the page.",
                 });
             },
-            Err(error) => app.toasts.error(&error),
+            Err(error) => {
+                failed();
+                app.toasts.error(&error);
+            },
         }
     });
 }

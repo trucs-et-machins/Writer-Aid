@@ -35,6 +35,10 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 
 ### Fixed
 
+- Sync could say "1 conflict" while its page showed none. Every conflict it counts is now listed, map pins and relationships too, with a link to where to settle it. A conflict no longer looks like a failed sync.
+- Sync no longer says "Up to date." while a file could not be synced.
+- Pressing Enter quickly in Ctrl+K, search or "File into…" now waits for the results of what you typed, so it cannot open an older hit or create a note by mistake.
+- Search results no longer show `%%`, `##` or other Markdown marks.
 - Small interface fixes: menus no longer end under the phone's system bar or off screen; the find box's × stays clear of the scrollbar; map messages no longer cover the pin hints; the binder header shows "words" in full; moving a card from its menu on the corkboard offers Undo.
 - Typing on a page that another device moved to the trash brings the page back, instead of saving the words where you would not see them.
 - The idle lock on a computer no longer drops text typed in an open form: it goes to the Inbox.

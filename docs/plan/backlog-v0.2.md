@@ -20,13 +20,13 @@
 | WB-85 | Chapter edges: every chapter's first and last sentence in one list | Check openings and endings in one read | S |
 | WB-86 | Every page reopens where the writer left it, not only the last one open | Short sessions lose no time finding the place | S |
 | WB-87 | Point of view per scene: whose eyes it uses, and each character's share of the words. Can be turned off, and stays discreet in the interface. Changes stored data: design first | See the balance between narrators | M |
-| WB-89 | Small bugs from the UX review of 2026-12-29: Sync says "Up to date." while a file could not be synced (first); on a phone the end of a corkboard card's menu is off screen with no sign to scroll; the "Pin added" message covers the hint for moving a pin; the binder's header cuts "words" | The app says what is true, and nothing hides | S |
+| WB-89 | Small bugs from the UX review of 2026-12-29: ✓ Sync says "Up to date." while a file could not be synced (first; done); on a phone the end of a corkboard card's menu is off screen with no sign to scroll; the "Pin added" message covers the hint for moving a pin; the binder's header cuts "words" | The app says what is true, and nothing hides | S |
 | WB-90 | Large text on a phone: at 200 % many screens are cut off on the right, titles shrink to "A…", graph labels stay small. Let layouts shrink and wrap (simulated: check on a real phone) | Readable for tired or weak eyes | M |
 | WB-91 | Keyboard: focus returns to the opener when a menu or dialog closes; "Skip to content" or a key to move between panes (62 Tabs to a scene's text now) | Usable without a mouse | M |
 | WB-92 | Undo where it is missing: "Move up/down" in a corkboard card's menu (done), and deleting a revision mark | A slip is easy to repair | S |
 | WB-93 | "Delete for good" names the pages that go, not only how many | No page lost by surprise | S |
 | WB-94 | Buttons named for screen readers with what they act on: "Page actions" and "Fold" in the binder, "Open" and "Hide" in Continuity | Each button makes sense on its own | S |
-| WB-95 | Search results without raw `%%` and `##`; pages with the same title told apart by more than an icon | Results read like the book | S |
+| WB-95 | ✓ Search results without raw `%%` and `##` (done); still open: pages with the same title told apart by more than an icon | Results read like the book | S |
 | WB-96 | Phone: a visible Close on the Details sheet (its only large X removes the story date), and two different icons in the Inbox for "open the trash" and "throw this away" | No wrong tap | S |
 | WB-97 | Sync places: pressing Open Nextcloud, Connect or Link Dropbox with an empty field says what is missing | Nobody wonders if the button works | S |
 | WB-98 | Map conflicts: the copy is marked, and the choices name the pins instead of "Keep this one / the other" | The question can be answered | S |

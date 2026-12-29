@@ -40,6 +40,21 @@ proptest! {
     }
 
     #[test]
+    fn markup_bodies_give_valid_ranges_on_the_query_words(
+        body in "[a-c *_~#>\\[\\]|%<>/\n-]{0,200}",
+        q in "[a-c]{1,3}",
+    ) {
+        let mut index = Index::new();
+        index.upsert(doc(1, "", &[], "note", &body));
+        for hit in index.text(&q, &[], 3) {
+            prop_assert!(on_boundaries(&hit.snippet, &hit.ranges));
+            for word in under_marks(&hit.snippet, &hit.ranges) {
+                prop_assert!(folded(word).starts_with(&folded(&q)), "{:?} under marks", word);
+            }
+        }
+    }
+
+    #[test]
     fn upsert_then_remove_is_empty(titles in prop::collection::vec("\\PC{0,12}", 0..6), body in "\\PC{0,100}") {
         let mut index = Index::new();
         for (n, t) in titles.iter().enumerate() {

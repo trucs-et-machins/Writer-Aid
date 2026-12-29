@@ -95,7 +95,7 @@ fn loose_ends_follow_the_binder_then_titles() {
     ok(&mut ws, "inbox.capture", json!({"text": "TK in the inbox"}));
     let rows = ok(&mut ws, "loose_ends.list", Value::Null);
     let expected = json!([
-        {"page": first, "title": "Scene 1", "is_tk": true, "text": "She paid TK coins. %%check the price%%", "offset": 9},
+        {"page": first, "title": "Scene 1", "is_tk": true, "text": "She paid TK coins.", "offset": 9},
         {"page": first, "title": "Scene 1", "is_tk": false, "text": "check the price", "offset": 19},
         {"page": second, "title": "Scene 2", "is_tk": true, "text": "TK", "offset": 0},
         {"page": note, "title": "Names", "is_tk": true, "text": "- TK, chandler", "offset": 2},

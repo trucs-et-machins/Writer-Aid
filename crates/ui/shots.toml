@@ -3694,3 +3694,28 @@ name = "join-again-light-phone"
 route = "/unlock?join=cut&place=signin"
 theme = "light"
 viewport = "phone"
+
+# `/sync?conflicts` shows the demo's pin copy to settle, counted in the sync status.
+[[shot]]
+name = "sync-conflicts-light-phone"
+route = "/sync?conflicts"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "sync-conflicts-light-desktop"
+route = "/sync?conflicts"
+theme = "light"
+viewport = "desktop"
+
+[[shot]]
+name = "sync-conflicts-dark-phone"
+route = "/sync?conflicts"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "sync-conflicts-dark-desktop"
+route = "/sync?conflicts"
+theme = "dark"
+viewport = "desktop"

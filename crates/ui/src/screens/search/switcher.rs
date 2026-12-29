@@ -4,6 +4,8 @@
 //! Mount [`QuickSwitcher`] once in the shell. Each mounted copy listens on the window, and a
 //! copy ignores a key press another one already took, so extra copies are harmless.
 
+use std::rc::Rc;
+
 use leptos::ev::{self, KeyboardEvent};
 use leptos::prelude::{
     AddAnyAttr, Callback, ClassAttribute, Effect, ElementChild, Get, GetUntracked, IntoView,
@@ -15,7 +17,7 @@ use web_sys::HtmlInputElement;
 
 use super::bar::SearchBar;
 use super::hits::TitleResults;
-use super::titles::{KeyOutcome, TitleSearch, open_choice};
+use super::titles::{Choice, KeyOutcome, Setup, TitleSearch, open_choice};
 use crate::components::Dialog;
 use crate::state::use_app;
 
@@ -63,7 +65,17 @@ pub fn QuickSwitcher() -> impl IntoView {
     let pathname = use_location().pathname;
     let open = RwSignal::new(false);
     let query = RwSignal::new(String::new());
-    let search = TitleSearch::new(app, query, LIMIT);
+    let on_choose = Rc::new(move |choice: Choice, failed| {
+        open.set(false);
+        open_choice(app, navigate.clone(), choice, failed);
+    });
+    let setup = Setup {
+        limit: LIMIT,
+        create: true,
+        keep: Rc::new(|_: &wa_api::TitleHit| true),
+        on_choose,
+    };
+    let search = TitleSearch::new(app, query, setup);
     let handle = window_event_listener(ev::keydown, move |event| {
         if !is_shortcut(&event.key(), Held::of(&event)) || event.default_prevented() {
             return;
@@ -79,16 +91,12 @@ pub fn QuickSwitcher() -> impl IntoView {
     Effect::new(move |_| {
         if !open.get() {
             query.set(String::new());
+            search.cancel();
         }
     });
     let keys = move |event: KeyboardEvent| match search.key(&event.key()) {
         KeyOutcome::Ignored => {},
         KeyOutcome::Handled => event.prevent_default(),
-        KeyOutcome::Open(choice) => {
-            event.prevent_default();
-            open.set(false);
-            open_choice(app, navigate.clone(), choice);
-        },
     };
     view! {
         <Dialog open=open headline="Go to a page">

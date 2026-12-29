@@ -13,6 +13,7 @@ mod backup_props;
 mod board;
 mod compare;
 mod compare_take_out;
+mod conflicts;
 mod continuity;
 mod continuity_perf;
 mod continuity_relations;

@@ -1,177 +1,217 @@
-//! Title search as the writer types: hits with highlights, arrow keys, Enter opens the
-//! highlighted row, and a "Create “…”" row when no title or alias matches exactly.
+//! Title search as the writer types: hits with highlights, arrow keys, and Enter.
+//!
+//! Enter opens the highlighted row once the reply to exactly what is typed has come. Until then
+//! it waits, and a waiting Enter is dropped when the writer types more or the field closes.
+//! Rows of the previous answer stay on screen meanwhile, so the list does not blink.
+
+mod follow;
+mod open;
+mod pick;
+mod setup;
+
+use std::rc::Rc;
 
 use leptos::prelude::{
-    Effect, Get, GetUntracked, GetValue, RwSignal, Set, SetValue, StoredValue, With, WithUntracked,
+    Get, GetUntracked, GetValue, LocalStorage, RwSignal, Set, StoredValue, Update, With,
+    WithUntracked, WithValue,
 };
-use leptos::task::spawn_local;
-use leptos_router::NavigateOptions;
-use wa_api::{CreatePage, SearchTitles, TitleHit};
-use wa_domain::{KindKey, PageId, builtin};
+use wa_api::TitleHit;
 
-use super::kit::page_href;
+pub use self::open::open_choice;
+use self::pick::kept;
+pub use self::pick::{Choice, KeyOutcome, Pick, Press, offers_create, pick, press};
+pub use self::setup::{Failed, Keep, Setup};
 use crate::state::AppState;
 
-/// What Enter opens.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Choice {
-    /// An existing page.
-    Page(PageId),
-    /// A new note with this title.
-    Create(String),
+/// Enter pressed for a query: waiting for its reply, or already acted on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Intent {
+    /// Waiting for the reply to the query.
+    Waiting,
+    /// Acted for the query; a second Enter does nothing.
+    Acted,
 }
 
 /// The title search behind one field: the query, its hits and the highlighted row.
 #[derive(Clone, Copy, Debug)]
 pub struct TitleSearch {
     /// What the writer typed.
-    pub query: RwSignal<String>,
-    /// Hits for the newest query, best first.
-    pub hits: RwSignal<Vec<TitleHit>>,
+    query: RwSignal<String>,
+    /// Hits of the last reply, best first; read them through [`TitleSearch::shown`].
+    hits: RwSignal<Vec<TitleHit>>,
     /// The highlighted row; one past the hits means the "Create" row.
-    pub active: RwSignal<usize>,
+    active: RwSignal<usize>,
+    /// The text the hits answer, if they are an answer at all.
+    answered: RwSignal<Option<String>>,
+    /// The Enter pressed for a query, if any.
+    intent: RwSignal<Option<(Intent, String)>>,
+    /// The text whose search failed last, if it has not been asked again.
+    failed: RwSignal<Option<String>>,
+    /// Raised to ask for the same text again.
+    again: RwSignal<u32>,
+    /// The field's settings, reachable only while the field is alive.
+    setup: StoredValue<Rc<Setup>, LocalStorage>,
 }
 
 impl TitleSearch {
-    /// Follows `query`, asking for up to `limit` hits; only the newest reply is kept.
-    pub fn new(app: AppState, query: RwSignal<String>, limit: u32) -> Self {
+    /// Follows `query` with the field's `setup`; only the newest reply is kept.
+    pub fn new(app: AppState, query: RwSignal<String>, setup: Setup) -> Self {
+        let limit = setup.limit;
         let search = Self {
             query,
             hits: RwSignal::new(Vec::new()),
             active: RwSignal::new(0),
+            answered: RwSignal::new(None),
+            intent: RwSignal::new(None),
+            failed: RwSignal::new(None),
+            again: RwSignal::new(0),
+            setup: StoredValue::new_local(Rc::new(setup)),
         };
-        let latest = StoredValue::new(0_u64);
-        Effect::new(move |_| {
-            let text = query.get();
-            let ticket = latest.get_value().wrapping_add(1);
-            latest.set_value(ticket);
-            search.active.set(0);
-            if text.trim().is_empty() {
-                search.hits.set(Vec::new());
-                return;
-            }
-            spawn_local(async move {
-                let reply = app.call(&SearchTitles { query: text, limit }).await;
-                if latest.get_value() == ticket {
-                    match reply {
-                        Ok(hits) => search.hits.set(hits),
-                        Err(error) => app.toasts.error(&error),
-                    }
-                }
-            });
-        });
+        follow::follow(search, app, limit);
         search
     }
 
-    /// Whether the "Create" row shows (tracked).
+    /// What the writer typed.
+    pub const fn query(self) -> RwSignal<String> {
+        self.query
+    }
+
+    /// The highlighted row; one past the hits means the "Create" row.
+    pub const fn active(self) -> RwSignal<usize> {
+        self.active
+    }
+
+    /// Whether the hits are the answer to what is typed (tracked).
+    pub fn current(self) -> bool {
+        let query = self.query.get();
+        self.answered
+            .with(|answered| answered.as_deref() == Some(query.as_str()))
+    }
+
+    /// The hits that may be shown and clicked, from the last reply (tracked).
+    pub fn shown(self) -> Vec<TitleHit> {
+        let keep = self.setup.with_value(|setup| Rc::clone(&setup.keep));
+        self.hits.with(|hits| kept(hits, keep.as_ref()))
+    }
+
+    /// Whether the "Create" row shows (tracked): no shown title or other name is equal.
     pub fn offers_create(self) -> bool {
         let query = self.query.get();
-        self.hits.with(|hits| offers_create(&query, hits))
+        let create = self.setup.with_value(|setup| setup.create);
+        create && offers_create(&query, &self.shown())
+    }
+
+    /// Whether the last reply answers what is typed now, so "Create" may be acted on.
+    pub fn answers_now(self) -> bool {
+        let query = self.query.get_untracked();
+        self.answered
+            .with_untracked(|answered| answered.as_deref() == Some(query.as_str()))
     }
 
     /// Handles a key pressed in the field: arrows move the highlight, Enter opens it.
     pub fn key(self, key: &str) -> KeyOutcome {
-        let query = self.query.get_untracked();
-        let at = self.active.get_untracked();
-        let (count, choice) = self.hits.with_untracked(|hits| {
-            let create = usize::from(offers_create(&query, hits));
-            let choice = hits.get(at).map_or_else(
-                || (create == 1).then(|| Choice::Create(query.trim().to_owned())),
-                |hit| Some(Choice::Page(hit.page.id)),
-            );
-            (hits.len() + create, choice)
-        });
         match key {
-            "ArrowDown" if count > 0 => self.active.set((at + 1) % count),
-            "ArrowUp" if count > 0 => self.active.set((at + count - 1) % count),
-            "Enter" => return choice.map_or(KeyOutcome::Handled, KeyOutcome::Open),
+            "Enter" => self.enter(),
+            "ArrowDown" => self.step(true),
+            "ArrowUp" => self.step(false),
             _ => return KeyOutcome::Ignored,
         }
         KeyOutcome::Handled
     }
-}
 
-/// What a key pressed in a title search field did.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum KeyOutcome {
-    /// Not a key the search uses.
-    Ignored,
-    /// Used, nothing more to do (the highlight moved).
-    Handled,
-    /// Enter: open this.
-    Open(Choice),
-}
-
-/// Whether to offer "Create": something typed and no title or alias equal to it.
-pub fn offers_create(query: &str, hits: &[TitleHit]) -> bool {
-    let wanted = query.trim().to_lowercase();
-    let same = |text: &str| text.trim().to_lowercase() == wanted;
-    !wanted.is_empty()
-        && !hits
-            .iter()
-            .any(|hit| same(&hit.page.title) || hit.alias.as_deref().is_some_and(same))
-}
-
-/// Opens a choice: goes to the page, or creates the note and goes there.
-pub fn open_choice(
-    app: AppState,
-    navigate: impl Fn(&str, NavigateOptions) + 'static,
-    choice: Choice,
-) {
-    match choice {
-        Choice::Page(id) => navigate(&page_href(id), NavigateOptions::default()),
-        Choice::Create(title) => spawn_local(async move {
-            let Ok(kind) = KindKey::new(builtin::NOTE) else {
+    /// Enter: opens the choice now, or waits for the reply to what is typed.
+    pub fn enter(self) {
+        let text = self.query.get_untracked();
+        let held = self.intent.get_untracked().map(|(_, typed)| typed);
+        let failed = self.failed.get_untracked();
+        match press(held.as_deref(), failed.as_deref(), &text) {
+            Press::Ignore => return,
+            Press::AskAgain => {
+                self.intent.try_set(Some((Intent::Waiting, text)));
+                self.again.update(|times| *times = times.wrapping_add(1));
                 return;
-            };
-            let call = CreatePage {
-                kind,
-                title,
-                parent: None,
-                after: None,
-            };
-            match app.call(&call).await {
-                Ok(id) => {
-                    app.refresh_titles();
-                    app.toasts.show("Created a new note.");
-                    navigate(&page_href(id), NavigateOptions::default());
-                },
-                Err(error) => app.toasts.error(&error),
-            }
-        }),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use wa_api::{PageSummary, TitleHit};
-    use wa_domain::{KindKey, PageId, Timestamp};
-
-    use super::offers_create;
-
-    fn hit(title: &str, alias: Option<&str>) -> TitleHit {
-        TitleHit {
-            page: PageSummary {
-                id: PageId::from_bytes([7; 16]),
-                title: title.to_owned(),
-                kind: KindKey::new("character").unwrap(),
-                status: None,
-                synopsis: String::new(),
-                words: 0,
-                updated: Timestamp::from_millis(0),
             },
-            alias: alias.map(str::to_owned),
-            ranges: Vec::new(),
+            Press::Decide => {},
+        }
+        match self.choose(&text) {
+            Pick::Wait => {
+                self.intent.try_set(Some((Intent::Waiting, text)));
+            },
+            Pick::Open(choice) => self.open(Intent::Acted, text, choice),
+            Pick::Nothing => {},
         }
     }
 
-    #[test]
-    fn create_is_offered_only_without_an_exact_match() {
-        let hits = [hit("Iris Vantongeren", Some("the Archivist"))];
-        assert!(offers_create("iris", &hits), "partial title");
-        assert!(!offers_create(" iris vantongeren ", &hits), "same title");
-        assert!(!offers_create("The archivist", &hits), "same alias");
-        assert!(!offers_create("  ", &hits), "nothing typed");
-        assert!(offers_create("Ilse", &[]), "no hits");
+    /// Forgets an Enter pressed for any other text than `text`.
+    fn forget_enter_for_other(self, text: &str) {
+        let other = self
+            .intent
+            .with_untracked(|intent| intent.as_ref().is_some_and(|(_, typed)| typed != text));
+        if other {
+            self.intent.set(None);
+        }
+    }
+
+    /// Drops a waiting Enter, for a field that closed or a tab that was left.
+    pub fn cancel(self) {
+        self.intent.try_set(None);
+    }
+
+    /// Once the reply to `text` is in, a waiting Enter for it opens the choice.
+    fn settle(self, text: &str) {
+        let waiting = self
+            .intent
+            .try_get_untracked()
+            .flatten()
+            .is_some_and(|(kind, for_text)| kind == Intent::Waiting && for_text == text);
+        if !waiting {
+            return;
+        }
+        match self.choose(text) {
+            Pick::Open(choice) => self.open(Intent::Acted, text.to_owned(), choice),
+            Pick::Wait | Pick::Nothing => {
+                self.intent.try_set(None);
+            },
+        }
+    }
+
+    /// What Enter does for `text` now, from the newest answer; `Nothing` once the field is gone.
+    fn choose(self, text: &str) -> Pick {
+        let Some(setup) = self.setup.try_get_value() else {
+            return Pick::Nothing;
+        };
+        let answered = self.answered.try_get_untracked().flatten();
+        let at = self.active.try_get_untracked().unwrap_or(0);
+        self.hits
+            .try_with_untracked(|hits| {
+                let rows = kept(hits, setup.keep.as_ref());
+                pick(text, answered.as_deref(), &rows, setup.create, at)
+            })
+            .unwrap_or(Pick::Nothing)
+    }
+
+    /// Records the Enter for the query and hands the choice to the field's owner.
+    fn open(self, kind: Intent, text: String, choice: Choice) {
+        self.intent.try_set(Some((kind, text)));
+        if let Some(setup) = self.setup.try_get_value() {
+            (setup.on_choose)(choice, Rc::new(move || self.cancel()));
+        }
+    }
+
+    /// Moves the highlight over the rows shown; nothing moves while they are not current.
+    fn step(self, down: bool) {
+        if !self.answers_now() {
+            return;
+        }
+        let count = self.shown().len() + usize::from(self.offers_create());
+        if count == 0 {
+            return;
+        }
+        let at = self.active.get_untracked();
+        self.active.set(if down {
+            (at + 1) % count
+        } else {
+            (at + count - 1) % count
+        });
     }
 }

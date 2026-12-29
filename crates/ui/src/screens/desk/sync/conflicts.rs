@@ -1,45 +1,38 @@
-//! Conflict copies, listed with Open and Delete copy (to the trash, with Undo).
+//! Conflicts to settle: one item per open conflict from `conflict.list`.
 //!
-//! When two devices change the same page, sync keeps the other version as a new page titled
-//! "… (conflict copy)" and tagged `conflict`.
+//! Each has a link to where it shows. A page copy also has Delete copy (to the trash, with
+//! Undo), and so has a setup or payoff: a tap on its passage may open the original instead.
+//! When two devices change the same thing, sync keeps the other version: a page copy, a
+//! relationship, a passage mark, a setup or payoff, or a map pin.
 
 use leptos::either::EitherOf3;
 use leptos::prelude::{
     AriaAttributes, Callback, ClassAttribute, CollectView, Effect, ElementChild, Get, GetValue,
-    IntoView, OnAttribute, RwSignal, Set, SetValue, StoredValue, With, component, view,
+    IntoView, OnAttribute, RwSignal, Set, SetValue, StoredValue, Update, With, component, view,
 };
 use leptos::task::spawn_local;
-use wa_api::{GetPage, RestorePage, TitleEntry, TrashPage};
-use wa_domain::PageId;
+use wa_api::{Conflict, DeleteMark, ListConflicts, RestorePage, TrashPage};
+use wa_domain::{MarkId, PageId};
 
-use super::super::super::search::kit::{count, page_href, page_mark};
-use crate::backend::LocalFuture;
+use super::super::super::search::kit::count;
+use super::line::{Line, line_of};
 use crate::components::Icon;
 use crate::state::{AppState, use_app};
 
-/// A desk card while conflict copies wait; "Review" opens the panel.
+/// A desk card while conflicts wait; "Review" opens the panel.
 #[component]
 pub fn ConflictsCard(
     /// Whether the panel is open.
     open: RwSignal<bool>,
 ) -> impl IntoView {
-    let app = use_app();
-    let waiting = move || {
-        let named = app.titles.with(|titles| candidates(titles).len());
-        let reported = app.sync.with(|status| {
-            status
-                .as_ref()
-                .map_or(0, |s| usize::try_from(s.conflicts).unwrap_or(usize::MAX))
-        });
-        named.max(reported)
-    };
+    let items = follow_conflicts(use_app());
     move || {
-        let copies = waiting();
-        (copies > 0).then(|| view! {
-            <section class="wa-card wa-desk__card wa-desk__card--conflicts" aria-label="Conflict copies">
-                <h3 class="wa-desk__card-title"><Icon name="sync_problem" />"Conflict copies"</h3>
-                <p class="wa-desk__figure">{count(copies, "copy to review", "copies to review")}</p>
-                <p class="wa-desk__card-text">"Two devices changed the same page. Both versions are kept."</p>
+        let open_count = items.with(|found| found.as_ref().map_or(0, Vec::len));
+        (open_count > 0).then(|| view! {
+            <section class="wa-card wa-desk__card wa-desk__card--conflicts" aria-label="Conflicts to settle">
+                <h3 class="wa-desk__card-title"><Icon name="sync_problem" />"Conflicts to settle"</h3>
+                <p class="wa-desk__figure">{count(open_count, "conflict to settle", "conflicts to settle")}</p>
+                <p class="wa-desk__card-text">"Two devices changed the same thing. Both versions are kept until you settle them."</p>
                 <div class="wa-desk__card-actions">
                     <button type="button" class="wa-btn wa-btn--text" on:click=move |_| open.set(true)>"Review"</button>
                 </div>
@@ -48,84 +41,51 @@ pub fn ConflictsCard(
     }
 }
 
-/// How sync titles a conflict copy.
-pub const SUFFIX: &str = "(conflict copy)";
-
-/// The tag sync puts on a conflict copy.
-pub const TAG: &str = "conflict";
-
-/// One conflict copy.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ConflictCopy {
-    /// The copy.
-    pub id: PageId,
-    /// Its title.
-    pub title: String,
-    /// Its kind key.
-    pub kind: String,
-}
-
-/// Pages whose title marks them as conflict copies; their tags are checked before listing.
-pub fn candidates(titles: &[TitleEntry]) -> Vec<PageId> {
-    titles
-        .iter()
-        .filter(|entry| entry.title.trim_end().ends_with(SUFFIX))
-        .map(|entry| entry.id)
-        .collect()
-}
-
-/// The candidates that are live pages tagged `conflict`.
-fn scan(app: AppState, ids: Vec<PageId>) -> LocalFuture<Vec<ConflictCopy>> {
-    Box::pin(async move {
-        let mut found = Vec::new();
-        for id in ids {
-            let Ok(view) = app.call(&GetPage { id }).await else {
-                continue;
-            };
-            let meta = &view.page.meta;
-            if meta.trashed.is_none() && meta.tags.iter().any(|tag| tag == TAG) {
-                found.push(ConflictCopy {
-                    id,
-                    title: meta.title.clone(),
-                    kind: meta.kind.to_string(),
-                });
+/// What `conflict.list` answers, asked again when the titles or the sync status change.
+/// `None` until the first reply. Also refreshes the status, so its count is the same.
+fn follow_conflicts(app: AppState) -> RwSignal<Option<Vec<Conflict>>> {
+    app.refresh_sync();
+    let items = RwSignal::new(None);
+    let latest = StoredValue::new(0_u64);
+    Effect::new(move |_| {
+        app.titles.with(|_| {});
+        app.sync.with(|status| status.as_ref().map(|s| s.conflicts));
+        let ticket = latest.get_value().wrapping_add(1);
+        latest.set_value(ticket);
+        spawn_local(async move {
+            let reply = app.call(&ListConflicts).await;
+            if latest.try_get_value() != Some(ticket) {
+                return;
             }
-        }
-        found
-    })
+            match reply {
+                Ok(found) => {
+                    items.try_set(Some(found));
+                },
+                Err(error) => app.toasts.error(&error),
+            }
+        });
+    });
+    items
 }
 
-/// The copies, each with Open and Delete copy; rechecked whenever the titles change.
+/// The conflicts to settle, each with Open and, for a page copy, Delete copy. Reloaded when
+/// the titles or the number of conflicts change; opening the panel refreshes the number.
 #[component]
 pub fn ConflictList(
     /// Set to false when a copy is opened.
     on_open: Option<RwSignal<bool>>,
 ) -> impl IntoView {
     let app = use_app();
-    let copies = RwSignal::new(None::<Vec<ConflictCopy>>);
-    let latest = StoredValue::new(0_u64);
-    Effect::new(move |_| {
-        let ids = app.titles.with(|titles| candidates(titles));
-        let ticket = latest.get_value().wrapping_add(1);
-        latest.set_value(ticket);
-        spawn_local(async move {
-            let found = scan(app, ids).await;
-            if latest.get_value() == ticket {
-                copies.set(Some(found));
-            }
-        });
-    });
-    move || match copies.get() {
-        None => {
-            EitherOf3::A(view! { <p class="wa-syncpanel__note">"Looking for conflict copies…"</p> })
-        },
+    let items = follow_conflicts(app);
+    move || match items.get() {
+        None => EitherOf3::A(view! { <p class="wa-syncpanel__note">"Looking for conflicts…"</p> }),
         Some(list) if list.is_empty() => EitherOf3::B(view! {
-            <p class="wa-syncpanel__note">"None. When two devices change the same page, the other version waits here as a copy."</p>
+            <p class="wa-syncpanel__note">"None. When two devices change the same thing, the other version waits here until you settle it."</p>
         }),
         Some(list) => EitherOf3::C(view! {
-            <p class="wa-syncpanel__note">"Open each copy next to its original, keep what you need, then delete the copy. Deleted copies wait in the "<a href="/trash" on:click=move |_| close(on_open)>"trash"</a>"."</p>
+            <p class="wa-syncpanel__note">"Open each one, keep what you need, then settle it. Deleted page copies wait in the "<a href="/trash" on:click=move |_| close(on_open)>"trash"</a>"."</p>
             <div class="wa-syncpanel__copies">
-                {list.into_iter().map(|copy| row(app, copy, on_open)).collect_view()}
+                {list.into_iter().map(|item| row(app, items, line_of(&item), copy_of(&item), on_open)).collect_view()}
             </div>
         }),
     }
@@ -138,34 +98,109 @@ fn close(panel: Option<RwSignal<bool>>) {
     }
 }
 
-/// One copy: a link to it and a delete button.
-fn row(app: AppState, copy: ConflictCopy, on_open: Option<RwSignal<bool>>) -> impl IntoView {
-    let id = copy.id;
-    let delete = move |_| {
-        spawn_local(async move {
-            match app.call(&TrashPage { id }).await {
-                Ok(()) => {
-                    app.refresh_session();
-                    let undo = Callback::new(move |()| restore(app, id));
-                    app.toasts
-                        .with_action("Conflict copy moved to the trash.", "Undo", undo);
-                },
-                Err(error) => app.toasts.error(&error),
-            }
-        });
+/// What "Delete copy" removes, for the conflicts the list itself can settle.
+#[derive(Clone, Copy)]
+enum Deletable {
+    /// A page copy, to the trash.
+    Page(PageId),
+    /// A setup or payoff.
+    Mark(MarkId),
+}
+
+/// One conflict: what it is, a link to settle it, and Delete copy where the list can.
+fn row(
+    app: AppState,
+    items: RwSignal<Option<Vec<Conflict>>>,
+    line: Line,
+    copy: Option<Deletable>,
+    on_open: Option<RwSignal<bool>>,
+) -> impl IntoView {
+    let remove = move |what: Deletable| match what {
+        Deletable::Page(id) => delete(app, id),
+        Deletable::Mark(id) => delete_mark(app, items, id),
     };
     view! {
         <div class="wa-syncpanel__copy">
-            <span class="wa-syncpanel__copy-mark">{page_mark(None, &copy.kind)}</span>
-            <span class="wa-syncpanel__copy-title">{copy.title}</span>
+            <span class="wa-syncpanel__copy-kind">{line.kind}</span>
+            <span class="wa-syncpanel__copy-title">{line.title}</span>
+            {(!line.note.is_empty()).then(|| view! { <span class="wa-syncpanel__copy-note">{line.note}</span> })}
             <div class="wa-syncpanel__copy-actions">
-                <a class="wa-btn wa-btn--text" href=page_href(id) on:click=move |_| close(on_open)>"Open"</a>
-                <button type="button" class="wa-btn wa-btn--text wa-syncpanel__delete" on:click=delete>
-                    "Delete copy"
-                </button>
+                <a class="wa-btn wa-btn--text" href=line.href on:click=move |_| close(on_open)>"Open"</a>
+                {copy.map(|what| view! {
+                    <button type="button" class="wa-btn wa-btn--text wa-syncpanel__delete" on:click=move |_| remove(what)>
+                        "Delete copy"
+                    </button>
+                })}
             </div>
         </div>
     }
+}
+
+/// The copy the list can delete itself, if `item` is one.
+const fn copy_of(item: &Conflict) -> Option<Deletable> {
+    match item {
+        Conflict::Page { id, title: _title } => Some(Deletable::Page(*id)),
+        Conflict::StoryMark {
+            id,
+            page: _page,
+            page_title: _page_title,
+            quote: _quote,
+            found: _found,
+        } => Some(Deletable::Mark(*id)),
+        Conflict::Relation {
+            id: _relation,
+            page: _page,
+            page_title: _page_title,
+            label: _label,
+        } => None,
+        Conflict::Mark {
+            id: _mark,
+            page: _page,
+            page_title: _page_title,
+            quote: _quote,
+        } => None,
+        Conflict::Pin {
+            id: _pin,
+            map: _map,
+            map_title: _map_title,
+            label: _label,
+        } => None,
+    }
+}
+
+/// Deletes a mark copy, then takes it off the list and the count.
+fn delete_mark(app: AppState, items: RwSignal<Option<Vec<Conflict>>>, id: MarkId) {
+    spawn_local(async move {
+        match app.call(&DeleteMark { id }).await {
+            Ok(()) => {
+                items.try_update(|list| {
+                    if let Some(list) = list {
+                        list.retain(
+                            |it| !matches!(copy_of(it), Some(Deletable::Mark(held)) if held == id),
+                        );
+                    }
+                });
+                app.refresh_sync();
+                app.toasts.show("Mark deleted");
+            },
+            Err(error) => app.toasts.error(&error),
+        }
+    });
+}
+
+/// Moves a page copy to the trash, with Undo.
+fn delete(app: AppState, id: PageId) {
+    spawn_local(async move {
+        match app.call(&TrashPage { id }).await {
+            Ok(()) => {
+                app.refresh_session();
+                let undo = Callback::new(move |()| restore(app, id));
+                app.toasts
+                    .with_action("Conflict copy moved to the trash.", "Undo", undo);
+            },
+            Err(error) => app.toasts.error(&error),
+        }
+    });
 }
 
 /// Takes a copy back out of the trash.
@@ -176,35 +211,4 @@ fn restore(app: AppState, id: PageId) {
             Err(error) => app.toasts.error(&error),
         }
     });
-}
-
-#[cfg(test)]
-mod tests {
-    use wa_api::TitleEntry;
-    use wa_domain::{KindKey, PageId};
-
-    use super::candidates;
-
-    fn entry(byte: u8, title: &str) -> TitleEntry {
-        TitleEntry {
-            id: PageId::from_bytes([byte; 16]),
-            title: title.to_owned(),
-            kind: KindKey::new("scene").unwrap(),
-            aliases: Vec::new(),
-        }
-    }
-
-    #[test]
-    fn copies_are_found_by_their_title() {
-        let titles = [
-            entry(1, "Night"),
-            entry(2, "Night (conflict copy)"),
-            entry(3, "On conflict"),
-        ];
-        assert_eq!(
-            candidates(&titles),
-            [PageId::from_bytes([2; 16])],
-            "only the copy"
-        );
-    }
 }

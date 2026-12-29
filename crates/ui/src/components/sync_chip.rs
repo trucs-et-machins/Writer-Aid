@@ -12,7 +12,7 @@ use crate::state::use_app;
 /// How the chip looks for one status.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SyncLook {
-    /// Class modifier: `synced`, `syncing`, `pending`, `offline` or `problem`.
+    /// Class modifier: `synced`, `syncing`, `pending`, `offline`, `conflict` or `problem`.
     pub variant: &'static str,
     /// Icon name.
     pub icon: &'static str,
@@ -42,12 +42,18 @@ impl SyncLook {
             Some(SyncProblem::SignIn | SyncProblem::Full | SyncProblem::LocationMissing) | None => {
             },
         }
+        let unsynced = status.failed_files.len();
         match (&status.phase, status.conflicts, status.pending) {
             (SyncPhase::Error(_), _, _) => look("problem", "sync_problem", "Sync problem"),
-            (_, 1, _) => look("problem", "sync_problem", "1 conflict"),
-            (_, conflicts @ 2.., _) => {
-                look("problem", "sync_problem", &format!("{conflicts} conflicts"))
+            (SyncPhase::Idle, _, _) if unsynced > 0 => {
+                look("problem", "sync_problem", &unsynced_label(unsynced))
             },
+            (_, 1, _) => look("conflict", "sync_problem", "1 conflict"),
+            (_, conflicts @ 2.., _) => look(
+                "conflict",
+                "sync_problem",
+                &format!("{conflicts} conflicts"),
+            ),
             (SyncPhase::Syncing, _, _) => look("syncing", "sync", "Syncing"),
             (SyncPhase::Offline, _, _) => look("offline", "cloud_off", "Offline"),
             (SyncPhase::Idle, _, 0) => look("synced", "cloud_done", "Synced"),
@@ -56,6 +62,14 @@ impl SyncLook {
                 look("pending", "sync", &format!("{pending} changes waiting"))
             },
         }
+    }
+}
+
+/// The chip's words for files a round could not sync: "1 file not synced".
+fn unsynced_label(files: usize) -> String {
+    match files {
+        1 => "1 file not synced".to_owned(),
+        more => format!("{more} files not synced"),
     }
 }
 
@@ -68,7 +82,8 @@ pub fn last_synced(status: Option<&SyncStatus>) -> Option<String> {
 /// The tooltip of a sync button: when the last sync finished, or what waits, if anything does.
 pub fn sync_tip(status: Option<&SyncStatus>) -> String {
     let look = SyncLook::of(status);
-    if look.variant == "pending" {
+    let unsettled = status.is_some_and(|status| !status.failed_files.is_empty());
+    if matches!(look.variant, "pending" | "conflict") || unsettled {
         return look.label;
     }
     last_synced(status).unwrap_or(look.label)
@@ -122,9 +137,32 @@ mod tests {
         waiting.failed_files = vec!["blobs/0123456789abcdefghjkmnpqrs.wa".to_owned()];
         waiting.last_success = Some(wa_domain::Timestamp::from_millis(1));
         let look = SyncLook::of(Some(&waiting));
-        assert_eq!((look.variant, look.icon), ("pending", "sync"));
-        assert_eq!(look.label, "1 change waiting");
-        assert_eq!(sync_tip(Some(&waiting)), "1 change waiting", "the tooltip");
+        assert_eq!((look.variant, look.icon), ("problem", "sync_problem"));
+        assert_eq!(look.label, "1 file not synced");
+        assert_eq!(sync_tip(Some(&waiting)), "1 file not synced", "the tooltip");
+    }
+
+    #[test]
+    fn a_file_not_synced_or_a_conflict_is_never_shown_as_synced() {
+        let mut unsynced = status(SyncPhase::Idle, 0, 0);
+        unsynced.failed_files = vec!["pages/0000000000000000000000000z.wa".to_owned()];
+        unsynced.last_success = Some(wa_domain::Timestamp::from_millis(1));
+        let look = SyncLook::of(Some(&unsynced));
+        assert_eq!(
+            (look.variant, &*look.label),
+            ("problem", "1 file not synced")
+        );
+        assert_eq!(
+            sync_tip(Some(&unsynced)),
+            "1 file not synced",
+            "the tooltip"
+        );
+        let settle = status(SyncPhase::Idle, 0, 1);
+        let settling = SyncLook::of(Some(&settle));
+        assert_eq!(
+            (settling.variant, &*settling.label),
+            ("conflict", "1 conflict")
+        );
     }
 
     #[test]

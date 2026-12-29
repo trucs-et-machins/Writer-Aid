@@ -84,7 +84,7 @@ page shows how the pieces fit.
 | Route | Module | What |
 |---|---|---|
 | `/` | `screens/desk.rs` | Greeting, bridge note, week, inbox and loose-end cards, recent pages, Stop for today |
-| `/sync` | `screens/desk/sync.rs` | `SyncScreen`: status, Sync now, conflict copies, files sync could not reach (also a dialog from the desk, `/?sync`; the sync chip links here) |
+| `/sync` | `screens/desk/sync.rs` | `SyncScreen`: status, Sync now, conflicts to settle from `conflict.list` (each with a link to where it is settled), files sync could not reach (also a dialog from the desk, `/?sync`; the sync chip links here) |
 | `/search` | `screens/search.rs` | Titles, Text and Loose ends tabs over one field (`?q=`, `?tab=`) |
 | `/replace` | `screens/replace.rs` | Replace across the book (ADR 0039): `form`, `state` (the list, made again as the form or the book changes), pure `ticks` and `text`, `page` (a page's places), `act` (saves first, then runs or takes back, as split and merge do), `done` (what happened, Undo). `?q=`, `?with=`, `?in=<id>`, `?wiki`; demo `&done[=undone]` |
 | `/inbox` | `screens/inbox.rs` | Captures newest first; "File into…" (`inbox/file.rs`); a note with Remove… while damaged sealed captures are kept (`inbox/damaged.rs`) |

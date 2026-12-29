@@ -3,13 +3,21 @@
 use serde_json::Value;
 use wa_api::{
     ApiError, Call, ConnectFolder, DisconnectRemote, DropboxBegin, DropboxFinish, DropboxPending,
-    DropboxStart, ExportToFolder, GetSettings, ImportFromFolder, OldBuilds, OpenDropboxConsole,
-    OpenLink, RemoteKind, Request, SaveManuscript, SessionState, SetSettings, SyncNow, SyncPhase,
-    SyncProblem, SyncStatus, UnreadableVersions, decode_args, encode_reply, is_app_key,
+    DropboxStart, ExportToFolder, GetSettings, ImportFromFolder, ListConflicts, OldBuilds,
+    OpenDropboxConsole, OpenLink, RemoteKind, Request, SaveManuscript, SessionState, SetSettings,
+    SyncNow, SyncPhase, SyncProblem, SyncStatus, UnreadableVersions, decode_args, encode_reply,
+    is_app_key,
 };
 use wa_domain::Timestamp;
 
 use super::Demo;
+
+/// How many conflicts the demo workspace lists, when it is there and the address asks for them.
+pub fn conflicts(world: Option<&wa_workspace::Workspace<wa_workspace::MemoryStore>>) -> u32 {
+    world.map_or(0, |world| {
+        u32::try_from(world.conflicts().len()).unwrap_or(0)
+    })
+}
 
 /// What the app says when a joining device finds no vault.
 const NOTHING_THERE: &str = "there is no vault there yet. On your first device, connect sync and wait until it says synced. Then check that this device uses the same Dropbox account and app, or the same folder";
@@ -86,6 +94,9 @@ pub fn answer(
             demo.settings = call.settings;
             encode_reply::<SetSettings>(&())
         }),
+        ListConflicts::NAME if demo.sync.conflicts == 0 => {
+            encode_reply::<ListConflicts>(&Vec::new())
+        },
         SyncNow::NAME => {
             if demo.sync.remote != RemoteKind::None {
                 demo.sync.last_success = Some(now);

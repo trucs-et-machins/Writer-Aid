@@ -72,11 +72,6 @@ impl<S: Store> Marks<'_, S> {
             .put_mark(MarkRecord::Gone(Box::new(gone)))
     }
 
-    /// How many marks sync kept as conflicts wait for the writer.
-    pub fn open_conflicts(&self) -> usize {
-        crate::calls::reading::open_conflicts(&self.workspace.state)
-    }
-
     /// Replaces every mark whose page is purged by its marker: those that arrived after
     /// the purge, or that a failed write left. A mark changed after the purge is kept as
     /// a conflict instead. Answers how many markers were written.

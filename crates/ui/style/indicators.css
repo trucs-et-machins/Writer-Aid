@@ -142,6 +142,11 @@
   color: var(--md-sys-color-on-error-container);
 }
 
+.wa-sync--conflict {
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+}
+
 @keyframes wa-spin {
   to {
     rotate: 1turn;

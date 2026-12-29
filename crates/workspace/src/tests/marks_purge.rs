@@ -76,7 +76,7 @@ fn a_kept_version_of_a_purged_page_is_never_swept_and_counts_as_a_conflict() {
         "an edit made meanwhile"
     );
     assert_eq!(ws.marks().sweep(at(1)), Ok(0), "not swept");
-    assert_eq!(ws.marks().open_conflicts(), 1, "in the conflict count");
+    assert_eq!(ws.conflicts().len(), 1, "in the conflict count");
     let rows = queue(&mut ws);
     assert_eq!(rows.len(), 1, "listed");
     assert_eq!(
@@ -84,7 +84,7 @@ fn a_kept_version_of_a_purged_page_is_never_swept_and_counts_as_a_conflict() {
         (&json!(true), &json!(true))
     );
     ok(&mut ws, "mark.done", json!({"id": copy, "done": true}));
-    assert_eq!(ws.marks().open_conflicts(), 0, "done");
+    assert_eq!(ws.conflicts().len(), 0, "done");
     ok(&mut ws, "mark.delete", json!({"id": copy}));
     assert!(queue(&mut ws).is_empty(), "deleted by the writer only");
 }
