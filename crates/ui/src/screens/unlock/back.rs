@@ -13,8 +13,19 @@ pub struct Around {
     pub remote: RemoteKind,
     /// A create, recover or connect call is running.
     pub busy: bool,
-    /// The sign-in is at its code.
-    pub entering: bool,
+    /// What is open.
+    pub open: Open,
+}
+
+/// What a place's form shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Open {
+    /// No form: the list of places, or none.
+    Nothing,
+    /// The form of a place, or a browser sign-in that waits.
+    Form,
+    /// The code of a Dropbox sign-in.
+    Code,
 }
 
 /// What Back does.
@@ -24,6 +35,8 @@ pub enum Back {
     To(Step),
     /// From the Dropbox code to the App key; the sign-in keeps waiting.
     ToKey,
+    /// From the open form to the list of places; a browser sign-in is dropped first.
+    LeaveForm,
     /// Stays: a call is running, or the screen is about to change.
     Stay,
     /// Stays until the words are kept.
@@ -52,10 +65,26 @@ pub const fn back(step: Step, around: Around) -> Back {
 
 const fn from_no_vault(step: Step, around: Around) -> Back {
     match (around.remote, step) {
-        (RemoteKind::Dropbox, _) | (RemoteKind::None, Step::Join) if around.entering => Back::ToKey,
+        (RemoteKind::Dropbox, _) | (RemoteKind::None, Step::Join)
+            if matches!(around.open, Open::Code) =>
+        {
+            Back::ToKey
+        },
+        (RemoteKind::Nextcloud, _) | (RemoteKind::None, Step::Join)
+            if matches!(around.open, Open::Form) =>
+        {
+            Back::LeaveForm
+        },
         (RemoteKind::None, Step::Join) => Back::To(Step::Start),
         (RemoteKind::None, _) => Back::Exit,
-        (RemoteKind::Dropbox | RemoteKind::Folder, _) => Back::StillJoining,
+        (
+            RemoteKind::Dropbox
+            | RemoteKind::Folder
+            | RemoteKind::Nextcloud
+            | RemoteKind::Koofr
+            | RemoteKind::WebDav,
+            _,
+        ) => Back::StillJoining,
     }
 }
 
@@ -64,7 +93,7 @@ mod tests {
     use wa_api::{RemoteKind, SessionState};
 
     use super::super::flow::Step;
-    use super::{Around, Back, back};
+    use super::{Around, Back, Open, back};
 
     const EVERY: [Step; 6] = [
         Step::Start,
@@ -78,7 +107,7 @@ mod tests {
         state: Some(SessionState::NoVault),
         remote: RemoteKind::None,
         busy: false,
-        entering: false,
+        open: Open::Nothing,
     };
 
     #[test]
@@ -111,10 +140,16 @@ mod tests {
             assert_eq!(back(step, NEW), Back::To(Step::Start), "{step:?}");
         }
         let code = Around {
-            entering: true,
+            open: Open::Code,
             ..NEW
         };
         assert_eq!(back(Step::Join, code), Back::ToKey, "code, then key");
+        let form = Around {
+            open: Open::Form,
+            ..NEW
+        };
+        assert_eq!(back(Step::Join, form), Back::LeaveForm, "form, then list");
+        assert_eq!(back(Step::Start, form), Back::Exit, "not on the welcome");
         assert_eq!(back(Step::Start, code), Back::Exit, "the welcome has none");
     }
 
@@ -126,19 +161,31 @@ mod tests {
         }
         let locked = Around {
             state: Some(SessionState::Locked),
-            entering: true,
+            open: Open::Code,
             ..NEW
         };
         assert_eq!(back(Step::Start, locked), Back::Exit, "locked");
-        for remote in [RemoteKind::Dropbox, RemoteKind::Folder] {
+        for remote in [
+            RemoteKind::Dropbox,
+            RemoteKind::Folder,
+            RemoteKind::Nextcloud,
+            RemoteKind::Koofr,
+            RemoteKind::WebDav,
+        ] {
             let joining = Around { remote, ..NEW };
             assert_eq!(back(Step::Start, joining), Back::StillJoining, "{remote:?}");
         }
         let relinking = Around {
             remote: RemoteKind::Dropbox,
-            entering: true,
+            open: Open::Code,
             ..NEW
         };
         assert_eq!(back(Step::Start, relinking), Back::ToKey, "linking again");
+        let waiting = Around {
+            remote: RemoteKind::Nextcloud,
+            open: Open::Form,
+            ..NEW
+        };
+        assert_eq!(back(Step::Start, waiting), Back::LeaveForm, "browser");
     }
 }

@@ -45,7 +45,7 @@ use crate::screens::wiki::names::{self, NameHarvest};
 use crate::screens::wiki::table::WikiTableScreen;
 use crate::shared::SharedText;
 use crate::state::sealed::{self, unreadable_line};
-use crate::state::{AppState, BackHook, Linking, Sprints, lock, use_app, use_dictionary};
+use crate::state::{AppState, BackHook, Sprints, connecting, lock, use_app, use_dictionary};
 use crate::{platform, start, theme};
 
 /// The whole app.
@@ -103,12 +103,12 @@ pub fn App() -> impl IntoView {
     }
 }
 
-/// Asks for the session and the settings, provides the linking, the writing sprint, the held
+/// Asks for the session and the settings, provides the linking, the connecting, the writing sprint, the held
 /// count and the sealed counts, and keeps those in step with the session (ADR 0030, 0024).
 fn provide_shared_state(app: AppState) {
     let _dictionary = use_dictionary();
     theme::follow(app);
-    provide_context(Linking::default());
+    connecting::provide(app);
     app.refresh_session();
     app.load_settings();
     let sprint = Sprints::default();

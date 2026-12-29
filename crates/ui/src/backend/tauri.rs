@@ -129,6 +129,11 @@ pub const fn preview() -> Option<String> {
 }
 
 /// Screenshot states exist only in the demo: always `None`.
+pub const fn preview_place() -> Option<String> {
+    None
+}
+
+/// Screenshot states exist only in the demo: always `None`.
 pub const fn preview_app_key() -> Option<&'static str> {
     None
 }

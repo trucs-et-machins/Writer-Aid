@@ -8,22 +8,20 @@ use leptos::prelude::{
 use leptos::task::spawn_local;
 use wa_api::{CheckForget, FORGET_WORD, ForgetCheck, ForgetVault, RemoteKind, SyncNow};
 
+use super::sync::names;
 use crate::components::{Button, ButtonStyle, Dialog, FieldKind, Icon, TextField};
 use crate::state::{AppState, use_app};
 
 /// What the dialog says about the copy elsewhere: the warning, if any, and the reassurance.
 /// `locked`: the vault is locked, so only its encrypted files could be counted.
 pub fn explain(check: &ForgetCheck, locked: bool) -> (Option<String>, String) {
-    let place = match check.remote {
-        RemoteKind::Dropbox => "Dropbox",
-        RemoteKind::Folder => "your sync folder",
-        RemoteKind::None => {
-            return (
-                Some("This device holds the only copy of this vault: forgetting it deletes your writing for good. Export a backup first, or connect sync.".to_owned()),
-                "Nothing else holds this vault.".to_owned(),
-            );
-        },
-    };
+    if check.remote == RemoteKind::None {
+        return (
+            Some("This device holds the only copy of this vault: forgetting it deletes your writing for good. Export a backup first, or connect sync.".to_owned()),
+            "Nothing else holds this vault.".to_owned(),
+        );
+    }
+    let place = names::in_words(check.remote);
     let n = check.unsynced;
     let warning = (n > 0).then(|| match (locked, n) {
         (false, 1) => format!("1 change has not reached {place} yet and will be lost. Sync first if you can."),

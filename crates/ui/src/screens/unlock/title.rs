@@ -6,7 +6,7 @@ use leptos::prelude::{
 
 use super::flow::Flow;
 use crate::components::IconButton;
-use crate::state::{use_app, use_linking};
+use crate::state::{use_app, use_connecting, use_linking};
 
 /// Back and the title. The title takes the focus when its step appears.
 #[component]
@@ -21,8 +21,9 @@ pub fn StepTitle(
 ) -> impl IntoView {
     let app = use_app();
     let linking = use_linking();
+    let connecting = use_connecting();
     let go_back = move |_| {
-        flow.go_back(app, linking);
+        flow.go_back(app, linking, connecting);
     };
     view! {
         <div class="wa-unlock__head">

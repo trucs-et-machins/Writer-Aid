@@ -1,7 +1,7 @@
 //! The unlock screen (`/unlock`), outside the shell.
 //!
 //! No vault: a welcome, then creating one (passphrase, then the 24 recovery words) or
-//! joining the one of another device (Dropbox or a folder). A join keeps its own screen
+//! joining the one of another device (any sync place). A join keeps its own screen
 //! until the vault has arrived. Locked: the passphrase, or the recovery words
 //! with a new passphrase. Once the vault is open it returns to where the writer was.
 
@@ -11,6 +11,7 @@ pub mod create;
 pub mod finish;
 pub mod flow;
 pub mod join;
+pub mod link_again;
 pub mod locked;
 pub mod recover;
 pub mod rules;
@@ -21,7 +22,7 @@ pub mod words;
 use std::rc::Rc;
 
 use leptos::prelude::{
-    ClassAttribute, Effect, ElementChild, Get, GetUntracked, IntoAny, IntoView, Memo, Set,
+    AnyView, ClassAttribute, Effect, ElementChild, Get, GetUntracked, IntoAny, IntoView, Memo, Set,
     SetValue, Show, Track, With, component, on_cleanup, use_context, view,
 };
 use leptos_router::NavigateOptions;
@@ -33,19 +34,22 @@ use crate::backend;
 use crate::components::Icon;
 use crate::platform::focus;
 use crate::state::sealed;
-use crate::state::{AppState, BackHook, use_app, use_linking};
+use crate::state::{AppState, BackHook, use_app, use_connecting, use_linking};
 
 /// The unlock screen.
 #[component]
 pub fn Unlock() -> impl IntoView {
     let app = use_app();
     let linking = use_linking();
+    let connecting = use_connecting();
     let flow = Flow::default();
     let step = flow.step;
     show_preview(flow);
     follow_session(app, flow);
     if let Some(BackHook(on_back)) = use_context::<BackHook>() {
-        on_back.set_value(Some(Rc::new(move || flow.go_back(app, linking))));
+        on_back.set_value(Some(Rc::new(move || {
+            flow.go_back(app, linking, connecting)
+        })));
         on_cleanup(move || on_back.set_value(None));
     }
     let shown = Memo::new(move |_| {
@@ -70,22 +74,27 @@ pub fn Unlock() -> impl IntoView {
         <main class="wa-unlock" class:wa-unlock--compact=compact>
             <div class="wa-unlock__panel">
                 <Brand />
-                {move || match shown.get() {
-                    Part::Welcome => view! { <welcome::Welcome step=step /> }.into_any(),
-                    Part::Create => view! { <create::Create flow=flow /> }.into_any(),
-                    Part::Words => view! { <words::Words flow=flow /> }.into_any(),
-                    Part::Join => view! { <join::Join flow=flow /> }.into_any(),
-                    Part::Finish => view! { <finish::FinishJoin flow=flow /> }.into_any(),
-                    Part::Locked => view! { <locked::Locked flow=flow /> }.into_any(),
-                    Part::Recover => view! { <recover::Recover flow=flow /> }.into_any(),
-                    Part::Capture => view! { <capture::CaptureStep flow=flow /> }.into_any(),
-                    Part::Nothing => ().into_any(),
-                }}
+                {move || show(shown.get(), flow)}
                 <Show when=synthetic>
                     <p class="wa-unlock__demo">"Synthetic demo vault"</p>
                 </Show>
             </div>
         </main>
+    }
+}
+
+/// The view of `part`.
+fn show(part: Part, flow: Flow) -> AnyView {
+    match part {
+        Part::Welcome => view! { <welcome::Welcome step=flow.step /> }.into_any(),
+        Part::Create => view! { <create::Create flow=flow /> }.into_any(),
+        Part::Words => view! { <words::Words flow=flow /> }.into_any(),
+        Part::Join => view! { <join::Join flow=flow /> }.into_any(),
+        Part::Finish => view! { <finish::FinishJoin flow=flow /> }.into_any(),
+        Part::Locked => view! { <locked::Locked flow=flow /> }.into_any(),
+        Part::Recover => view! { <recover::Recover flow=flow /> }.into_any(),
+        Part::Capture => view! { <capture::CaptureStep flow=flow /> }.into_any(),
+        Part::Nothing => ().into_any(),
     }
 }
 

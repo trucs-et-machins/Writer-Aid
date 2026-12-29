@@ -20,25 +20,20 @@ use self::unreadable::Unreadable;
 use super::super::PaneBody;
 use super::super::marks::conflicts::MarkConflicts;
 use super::super::search::kit::count;
-use super::super::settings::sync::needs_link;
+use super::super::settings::sync::again::needs_sign_in;
+use super::super::settings::sync::names;
 use super::super::settings::sync::paused::{PausedNotice, is_paused};
+use super::super::settings::sync::problem::problem_line;
 use crate::components::sync_chip::{SyncLook, sync_tip};
 use crate::components::{Button, ButtonStyle, Dialog, Icon, TopBar, last_synced};
-use crate::platform;
 use crate::state::attempt::sentence;
 use crate::state::use_app;
 
-/// The remote as the writer reads it.
-pub const fn remote_name(remote: RemoteKind) -> &'static str {
-    match remote {
-        RemoteKind::None => "Not syncing",
-        RemoteKind::Folder => "A sync folder",
-        RemoteKind::Dropbox => "Dropbox",
-    }
-}
-
 /// What sync is doing, in a calm sentence.
 pub fn phase_line(status: &SyncStatus) -> String {
+    if let Some(line) = problem_line(status) {
+        return format!("{line} Your words are safe on this device.");
+    }
     match (&status.phase, status.pending) {
         (SyncPhase::Idle, 0) => "Up to date.".to_owned(),
         (SyncPhase::Idle, waiting) => format!(
@@ -141,7 +136,7 @@ pub fn SyncPanel(
             busy.set(false);
         });
     };
-    let relink = move || app.sync.with(|s| s.as_ref().is_some_and(needs_link));
+    let relink = move || app.sync.with(|s| s.as_ref().is_some_and(needs_sign_in));
     let detail = move || app.sync.with(|status| detail_line(status.as_ref()));
     let look = Memo::new(move |_| app.sync.with(|status| SyncLook::of(status.as_ref())));
     view! {
@@ -149,7 +144,7 @@ pub fn SyncPanel(
             <div class=move || format!("wa-syncpanel__status wa-syncpanel__status--{}", look.get().variant)>
                 <span class="wa-syncpanel__icon"><Icon name=move || look.get().icon /></span>
                 <div class="wa-syncpanel__text">
-                    <p class="wa-syncpanel__title">{move || remote_name(remote())}</p>
+                    <p class="wa-syncpanel__title">{move || names::title(remote())}</p>
                     <p class="wa-syncpanel__detail">{detail}</p>
                 </div>
             </div>
@@ -161,7 +156,7 @@ pub fn SyncPanel(
                     </Button>
                 })}
                 <a class="wa-btn wa-btn--text" href="/settings#sync">
-                    {move || if relink() { "Connect Dropbox again" } else { "Sync settings" }}
+                    {move || if relink() { names::connect_again(remote()) } else { "Sync settings" }}
                 </a>
             </div>
             <h3 class="wa-syncpanel__heading">"Conflict copies"</h3>
@@ -178,38 +173,18 @@ pub fn detail_line(status: Option<&SyncStatus>) -> String {
             let when = last_synced(Some(status)).unwrap_or_else(|| "Not synced yet".to_owned());
             format!("{} {when}.", phase_line(status))
         },
-        None => local_only(platform::is_android(), " in the settings"),
+        None => ONLY_HERE.to_owned(),
     }
 }
 
-/// Said while nothing syncs, with `place` after what to link; Android has no folder sync.
-pub fn local_only(android: bool, place: &str) -> String {
-    let what = if android {
-        "Dropbox"
-    } else {
-        "a folder or Dropbox"
-    };
-    format!("Your vault stays on this device. Link {what}{place} to write on more than one.")
-}
+/// Said while nothing syncs.
+const ONLY_HERE: &str = "Your vault is on this device only. To write on more than one, choose a place in the sync settings.";
 
 #[cfg(test)]
 mod tests {
-    use wa_api::{RemoteKind, SyncPhase, SyncStatus};
+    use wa_api::{RemoteKind, SyncPhase, SyncProblem, SyncStatus};
 
-    use super::{local_only, phase_line};
-
-    #[test]
-    fn without_sync_android_offers_only_dropbox() {
-        for place in ["", " in the settings"] {
-            let android = local_only(true, place);
-            assert!(
-                android.contains("Link Dropbox") && !android.contains("folder"),
-                "{android}"
-            );
-            let desktop = local_only(false, place);
-            assert!(desktop.contains("a folder or Dropbox"), "{desktop}");
-        }
-    }
+    use super::phase_line;
 
     fn status(phase: SyncPhase, pending: u32) -> SyncStatus {
         SyncStatus {
@@ -231,6 +206,11 @@ mod tests {
         assert_eq!(idle, "Up to date.", "idle");
         let pending = phase_line(&status(SyncPhase::Idle, 2));
         assert_eq!(pending, "2 changes waiting to go up.", "pending");
+        let mut full = status(SyncPhase::Error("any wording".to_owned()), 2);
+        full.problem = Some(SyncProblem::Full);
+        let full = phase_line(&full);
+        assert!(full.contains("no room") && full.contains("safe"), "{full}");
+        assert!(!full.contains("wording"), "its own words: {full}");
         let failed = phase_line(&status(SyncPhase::Error("the disk is full".to_owned()), 0));
         assert!(
             failed.contains("safe") && failed.contains("The disk is full."),

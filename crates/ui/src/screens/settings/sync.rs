@@ -1,82 +1,116 @@
-//! Sync: the status with Sync now and Disconnect (and linking Dropbox again when it fails),
-//! or linking a folder (desktop) or Dropbox.
+//! Sync: the status with Sync now, Move and Disconnect (and connecting again when the place
+//! refuses the sign-in), or the list of places and the form of the chosen one.
 
+pub mod again;
 pub mod attempt;
+pub mod choose;
 pub mod disconnect;
 pub mod dropbox;
+pub mod dropbox_form;
+pub mod folder_form;
 pub mod guide;
+pub mod moving;
+pub mod names;
+pub mod nextcloud_form;
 pub mod paused;
+pub mod problem;
+pub mod webdav;
 
 use core::fmt::Write as _;
 
 use leptos::prelude::{
-    AddAnyAttr, ClassAttribute, ElementChild, Get, GetUntracked, IntoAny, IntoView, Memo, RwSignal,
-    Set, With, component, view,
+    AddAnyAttr, ClassAttribute, ElementChild, Get, IntoAny, IntoView, Memo, RwSignal, Set, With,
+    component, view,
 };
 use leptos::task::spawn_local;
-use wa_api::{ConnectFolder, RemoteKind, SyncNow, SyncPhase, SyncStatus};
+use wa_api::{RemoteKind, SyncNow, SyncPhase, SyncStatus};
 
-use self::attempt::AttemptError;
+use self::again::Reconnect;
+use self::choose::{Chooser, Entry};
 use self::disconnect::DisconnectButton;
-use self::dropbox::DropboxLink;
+use self::moving::MoveButton;
 use self::paused::{PausedNotice, is_paused};
+use self::problem::problem_line;
 
-use super::super::desk::sync::local_only;
-use super::folder::FolderField;
-use super::row::{Row, Section};
-use crate::components::{Button, ButtonStyle, Dialog, SyncChip, last_synced};
-use crate::platform;
-use crate::state::attempt::{Attempt, connected, sentence};
-use crate::state::{AppState, use_app, use_linking};
+use super::row::Section;
+use crate::components::{Button, ButtonStyle, SyncChip, last_synced};
+use crate::state::attempt::sentence;
+use crate::state::connecting::nextcloud;
+use crate::state::{use_app, use_connecting, use_linking};
 
 /// The sync section.
 #[component]
 pub fn SyncSection() -> impl IntoView {
     let app = use_app();
+    let connecting = use_connecting();
     use_linking().resume(app);
-    let remote = Memo::new(move |_| {
+    nextcloud::resume(&connecting, app);
+    let place = Memo::new(move |_| {
         app.sync
             .with(|s| s.as_ref().map_or(RemoteKind::None, |s| s.remote))
     });
-    let title = move || match remote.get() {
-        RemoteKind::None => "Not syncing",
-        RemoteKind::Folder => "A folder",
-        RemoteKind::Dropbox => "Dropbox",
-    };
+    let form = move || (place.get() == RemoteKind::None).then(|| connecting.choice.get())?;
+    let heading = move || form().map_or("Sync", names::connect);
     view! {
-        <Section id="sync" title="Sync">
-            <div class="wa-setting">
-                <div class="wa-setting__text">
-                    <span class="wa-setting__title">{title}</span>
-                    <span class="wa-setting__detail">{move || app.sync.with(|s| describe(s.as_ref(), platform::is_android()))}</span>
-                </div>
-                <div class="wa-setting__control"><SyncChip /></div>
-            </div>
-            {move || match remote.get() {
-                RemoteKind::None => view! {
-                    {(!platform::is_android()).then(|| view! { <FolderLink /> })}
-                    <dropbox::Dropbox />
-                }.into_any(),
-                RemoteKind::Folder | RemoteKind::Dropbox => view! {
+        <Section id="sync" title=heading>
+            {move || form().is_none().then(|| view! { <Status place=place.get() /> })}
+            {move || match place.get() {
+                RemoteKind::None => view! { <Chooser way=Entry::List /> }.into_any(),
+                place @ (RemoteKind::Folder
+                | RemoteKind::Dropbox
+                | RemoteKind::Nextcloud
+                | RemoteKind::Koofr
+                | RemoteKind::WebDav) => view! {
                     <PausedNotice />
-                    <Reconnect />
-                    <Connected />
+                    <Reconnect place=place />
+                    <Connected place=place />
                 }.into_any(),
             }}
         </Section>
     }
 }
 
-/// One line about the sync status.
-fn describe(status: Option<&SyncStatus>, android: bool) -> String {
+/// The place and how sync is doing; or why to choose one.
+#[component]
+fn Status(place: RemoteKind) -> impl IntoView {
+    let app = use_app();
+    let left = use_connecting().moved_from;
+    let syncs = place != RemoteKind::None;
+    let title = move || match left.get() {
+        Some(_) if !syncs => "Choose the new place",
+        Some(_) | None => names::title(place),
+    };
+    let detail = move || app.sync.with(|s| describe(s.as_ref(), left.get()));
+    view! {
+        <div class="wa-setting">
+            <div class="wa-setting__text">
+                <span class="wa-setting__title">{title}</span>
+                <span class="wa-setting__detail">{detail}</span>
+            </div>
+            {syncs.then(|| view! { <div class="wa-setting__control"><SyncChip /></div> })}
+        </div>
+    }
+}
+
+/// One line about the sync status; without a place, what to choose, or what to keep of the
+/// place just `left`.
+fn describe(status: Option<&SyncStatus>, left: Option<RemoteKind>) -> String {
     let Some(status) = status.filter(|status| status.remote != RemoteKind::None) else {
-        return local_only(android, "");
+        return left.map_or_else(
+            || "Your vault is on this device only. Choose where your other devices can find it. Only encrypted files go there.".to_owned(),
+            |place| format!(
+                "This device no longer syncs with {}. Keep everything there until every device has moved.",
+                names::in_words(place)
+            ),
+        );
     };
     let mut line = last_synced(Some(status)).unwrap_or_else(|| "Not synced yet".to_owned());
     if status.pending > 0 {
         let _written = write!(line, " · {} waiting", status.pending);
     }
-    if let SyncPhase::Error(why) = &status.phase
+    if let Some(problem) = problem_line(status) {
+        let _written = write!(line, " · {problem}");
+    } else if let SyncPhase::Error(why) = &status.phase
         && !is_paused(status)
     {
         let _written = write!(line, " · {}", sentence(why));
@@ -87,44 +121,9 @@ fn describe(status: Option<&SyncStatus>, android: bool) -> String {
     line
 }
 
-/// Whether Dropbox may need a new sign-in: it failed, or this device has no access yet. Not
-/// while sync is paused: linking again is no way out of that.
-pub fn needs_link(status: &SyncStatus) -> bool {
-    status.remote == RemoteKind::Dropbox
-        && matches!(status.phase, SyncPhase::Error(_))
-        && !is_paused(status)
-}
-
-/// Linking Dropbox again, from a failed sync until one works, and while a sign-in waits for
-/// its code (neither a retry nor a lock may take away a half-typed code).
+/// Sync now, moving to another place, and Disconnect after a confirmation.
 #[component]
-fn Reconnect() -> impl IntoView {
-    let app = use_app();
-    let linking = use_linking();
-    let failed = Memo::new(move |before: Option<&bool>| {
-        app.sync.with(|status| match status {
-            Some(status) if needs_link(status) => true,
-            Some(status) if status.phase == SyncPhase::Idle || is_paused(status) => false,
-            Some(_) | None => before.copied().unwrap_or(false),
-        })
-    });
-    let needed = Memo::new(move |_| failed.get() || linking.is_waiting());
-    move || {
-        needed.get().then(|| view! {
-            <Row
-                title="Connect Dropbox again"
-                detail="Sync cannot use Dropbox now. If Sync now keeps failing, link it again with the same Dropbox account as your other devices. Your pages stay here."
-                stack=true
-            >
-                <DropboxLink />
-            </Row>
-        })
-    }
-}
-
-/// Sync now, and Disconnect after a confirmation.
-#[component]
-fn Connected() -> impl IntoView {
+fn Connected(place: RemoteKind) -> impl IntoView {
     let app = use_app();
     let busy = RwSignal::new(false);
     let sync_now = move |_| {
@@ -142,68 +141,20 @@ fn Connected() -> impl IntoView {
             <Button variant=ButtonStyle::Tonal icon="sync" on:click=sync_now attr:disabled=move || busy.get()>
                 "Sync now"
             </Button>
+            <MoveButton place=place />
             <DisconnectButton />
         </div>
     }
-}
-
-/// "Use a folder…": a path in a dialog, then `sync.connect_folder`.
-#[component]
-fn FolderLink() -> impl IntoView {
-    let app = use_app();
-    let open = RwSignal::new(false);
-    let path = RwSignal::new(String::new());
-    let attempt = Attempt::default();
-    let connect = move |_| connect_folder(app, attempt, path, move || open.set(false));
-    view! {
-        <Row title="A folder" detail="Syncthing, a Dropbox folder or a USB stick: any folder kept in step.">
-            <Button variant=ButtonStyle::Outlined icon="folder" on:click=move |_| open.set(true)>
-                "Use a folder…"
-            </Button>
-        </Row>
-        <Dialog open=open headline="Sync with a folder" icon="folder">
-            <p class="wa-dialog__body">
-                "Only encrypted files with random names go there. Pick an empty folder, or the one your other device uses."
-            </p>
-            <FolderField value=path picker_title="Choose the sync folder" attempt=attempt />
-            <AttemptError attempt=attempt id="wa-folder-error" />
-            <div class="wa-dialog__actions">
-                <Button variant=ButtonStyle::Text on:click=move |_| open.set(false)>"Cancel"</Button>
-                <Button variant=ButtonStyle::Text on:click=connect attr:disabled=move || attempt.busy.get()>
-                    "Connect"
-                </Button>
-            </div>
-        </Dialog>
-    }
-}
-
-/// Makes the folder at `path` the remote; `done` runs once it is.
-pub fn connect_folder(
-    app: AppState,
-    attempt: Attempt,
-    path: RwSignal<String>,
-    done: impl FnOnce() + 'static,
-) {
-    let path = path.get_untracked().trim().to_owned();
-    if path.is_empty() {
-        return;
-    }
-    attempt.run(app, &ConnectFolder { path }, move |status| {
-        if let Ok(status) = status {
-            done();
-            connected(app, status);
-        }
-    });
 }
 
 #[cfg(test)]
 mod tests {
     use wa_api::{RemoteKind, SyncPhase, SyncProblem, SyncStatus};
 
-    use super::{describe, needs_link};
+    use super::describe;
 
     #[test]
-    fn a_dropbox_without_access_says_so_and_can_be_linked_again() {
+    fn a_failure_is_told_and_a_full_place_in_our_own_words() {
         let mut status = SyncStatus {
             remote: RemoteKind::Dropbox,
             phase: SyncPhase::Error("Dropbox needs to be connected again".to_owned()),
@@ -215,18 +166,19 @@ mod tests {
             failed_files: Vec::new(),
             app_key: None,
         };
-        assert!(needs_link(&status), "Dropbox failed");
-        let paused = SyncStatus {
-            problem: Some(SyncProblem::LocationMissing),
-            ..status.clone()
-        };
-        assert!(!needs_link(&paused), "linking again would not help");
-        let line = describe(Some(&status), false);
+        let line = describe(Some(&status), None);
         assert!(line.contains("needs to be connected again."), "{line}");
-        status.phase = SyncPhase::Offline;
-        assert!(!needs_link(&status), "offline passes by itself");
-        status.phase = SyncPhase::Error("full".to_owned());
-        status.remote = RemoteKind::Folder;
-        assert!(!needs_link(&status), "a folder has no sign-in");
+        status.remote = RemoteKind::Nextcloud;
+        status.problem = Some(SyncProblem::Full);
+        let full = describe(Some(&status), None);
+        assert!(full.contains("Nextcloud has no room"), "{full}");
+        assert!(!full.contains("Dropbox"), "{full}");
+    }
+
+    #[test]
+    fn after_a_move_it_says_to_keep_the_old_place() {
+        assert!(describe(None, None).contains("on this device only"));
+        let line = describe(None, Some(RemoteKind::Koofr));
+        assert!(line.contains("Koofr. Keep everything there"), "{line}");
     }
 }
