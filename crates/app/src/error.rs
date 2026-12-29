@@ -72,7 +72,7 @@ pub(crate) const fn sync_reason(err: &SyncError) -> &'static str {
         SyncError::Address(why) => why,
         SyncError::Certificate => "the server's certificate is not one this app trusts",
         SyncError::Unsafe => {
-            "this service can overwrite a newer version without telling. Writer Aid does not use it, to keep your text safe"
+            "this service can overwrite a newer version without telling. Writer Aid does not use it, to keep your text safe. Nothing was sent there but a small test file"
         },
         SyncError::Unreadable {
             path: _path,

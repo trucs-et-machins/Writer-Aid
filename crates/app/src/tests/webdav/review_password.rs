@@ -2,7 +2,7 @@
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use wa_api::{DisconnectRemote, LockVault, RekeyStep, RemoteKind, StartRekey, SyncPhase};
+use wa_api::{DisconnectRemote, LockVault, RekeyStep, RemoteKind, StartRekey};
 use wa_vault::Format;
 
 use super::browser::{Server, begin, finish};
