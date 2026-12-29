@@ -34,6 +34,17 @@ pub(crate) fn render(body: &str, keep_comments: bool, titles: TitleById<'_>) -> 
     out
 }
 
+/// One line holding a `TK`, as the book reads it. A stray `%%` that would hide the `TK`
+/// keeps the words around it.
+pub fn readable_tk(line: &str, titles: &dyn Fn(PageId) -> Option<String>) -> String {
+    let shown = render(line, false, titles);
+    if shown.contains("TK") {
+        shown
+    } else {
+        render(line, true, titles)
+    }
+}
+
 /// `text` with each wiki link replaced by what it shows: its label, else the page's title
 /// (by id) or the typed title. A link to an unknown id with no label shows nothing.
 fn link_text(text: &str, titles: TitleById<'_>) -> String {

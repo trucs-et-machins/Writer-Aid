@@ -16,5 +16,6 @@ mod words;
 mod tests;
 
 pub use index::{Index, SearchDoc};
+pub use plain::readable_tk;
 pub use text::TextMatch;
 pub use titles::TitleMatch;

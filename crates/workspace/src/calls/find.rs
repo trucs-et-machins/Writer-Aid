@@ -61,18 +61,22 @@ pub(crate) fn loose_ends(state: &State) -> Vec<LooseEndRow> {
     order
         .iter()
         .filter_map(|id| state.pages.get(id))
-        .flat_map(rows)
+        .flat_map(|page| rows(state, page))
         .collect()
 }
 
-fn rows(page: &Page) -> Vec<LooseEndRow> {
+fn rows(state: &State, page: &Page) -> Vec<LooseEndRow> {
+    let title_of = |id| state.pages.get(&id).map(|it| it.meta.title.clone());
     wa_domain::loose_ends(&page.body)
         .into_iter()
         .map(|end| LooseEndRow {
             page: page.id,
             title: page.meta.title.clone(),
             is_tk: end.kind == LooseEndKind::Tk,
-            text: end.text,
+            text: match end.kind {
+                LooseEndKind::Tk => wa_search::readable_tk(&end.text, &title_of),
+                LooseEndKind::Comment => end.text,
+            },
             offset: u32::try_from(end.start).unwrap_or(u32::MAX),
         })
         .collect()

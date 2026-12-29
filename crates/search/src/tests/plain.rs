@@ -16,6 +16,15 @@ fn check(query: &str, body: &str, expected: &str) {
 }
 
 #[test]
+fn a_tk_line_reads_without_marks() {
+    let none = |_| None;
+    let line = crate::readable_tk("## The **lamp** TK", &none);
+    assert_eq!(line, "The lamp TK", "heading and emphasis");
+    let stray = crate::readable_tk("end of note %% then TK", &none);
+    assert_eq!(stray, "end of note then TK", "the TK stays");
+}
+
+#[test]
 fn headings_and_quotes_lose_their_marks() {
     check(
         "needle",
