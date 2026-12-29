@@ -7,7 +7,7 @@
 //! must link Dropbox again, `?join=paused` shows sync stopped at an empty location (and
 //! `?join=gone` the same during a join). `?others` shows a place that also holds a vault of
 //! another version of the app, `?failed` a file the last sync could not read, `?conflicts`
-//! the demo book's copy of a pin to settle.
+//! the demo book's copy of a pin to settle (without it, the demo lists and counts none).
 //! `?place=` shows a state of the sync places (see [`webdav`]), alone or with `?join=`.
 //! `?fingerprint[=on]` offers fingerprint unlock; `?shared` holds shared text; [`rekey`],
 //! [`sealed`], [`trash`], [`cuts`] and [`revised`] have their own. Any passphrase unlocks.

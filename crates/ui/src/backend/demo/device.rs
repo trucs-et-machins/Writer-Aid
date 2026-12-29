@@ -3,9 +3,10 @@
 use serde_json::Value;
 use wa_api::{
     ApiError, Call, ConnectFolder, DisconnectRemote, DropboxBegin, DropboxFinish, DropboxPending,
-    DropboxStart, ExportToFolder, GetSettings, ImportFromFolder, OldBuilds, OpenDropboxConsole,
-    OpenLink, RemoteKind, Request, SaveManuscript, SessionState, SetSettings, SyncNow, SyncPhase,
-    SyncProblem, SyncStatus, UnreadableVersions, decode_args, encode_reply, is_app_key,
+    DropboxStart, ExportToFolder, GetSettings, ImportFromFolder, ListConflicts, OldBuilds,
+    OpenDropboxConsole, OpenLink, RemoteKind, Request, SaveManuscript, SessionState, SetSettings,
+    SyncNow, SyncPhase, SyncProblem, SyncStatus, UnreadableVersions, decode_args, encode_reply,
+    is_app_key,
 };
 use wa_domain::Timestamp;
 
@@ -93,6 +94,9 @@ pub fn answer(
             demo.settings = call.settings;
             encode_reply::<SetSettings>(&())
         }),
+        ListConflicts::NAME if demo.sync.conflicts == 0 => {
+            encode_reply::<ListConflicts>(&Vec::new())
+        },
         SyncNow::NAME => {
             if demo.sync.remote != RemoteKind::None {
                 demo.sync.last_success = Some(now);
