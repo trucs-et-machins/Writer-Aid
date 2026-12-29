@@ -24,6 +24,28 @@ pub enum Pick {
     Nothing,
 }
 
+/// What a press of Enter does before anything is looked up.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Press {
+    /// Enter was already pressed for this text.
+    Ignore,
+    /// The search for this text failed: ask again, then act.
+    AskAgain,
+    /// Act on the newest answer, or wait for it.
+    Decide,
+}
+
+/// `held` is the text an Enter is already held for, `failed` the text whose search failed.
+pub fn press(held: Option<&str>, failed: Option<&str>, text: &str) -> Press {
+    if held == Some(text) {
+        Press::Ignore
+    } else if failed == Some(text) {
+        Press::AskAgain
+    } else {
+        Press::Decide
+    }
+}
+
 /// What Enter does for `text`. `answered` is the text the newest reply answers, `rows` the
 /// hits that may be chosen, `at` the highlighted row (one past the rows is "Create").
 pub fn pick(
@@ -75,7 +97,7 @@ mod tests {
     use wa_api::{PageSummary, TitleHit};
     use wa_domain::{KindKey, PageId, Timestamp};
 
-    use super::{Choice, Pick, offers_create, pick};
+    use super::{Choice, Pick, Press, offers_create, pick, press};
 
     fn hit(seed: u8, title: &str, alias: Option<&str>) -> TitleHit {
         TitleHit {
@@ -101,6 +123,18 @@ mod tests {
         assert!(!offers_create("The archivist", &hits), "same alias");
         assert!(!offers_create("  ", &hits), "nothing typed");
         assert!(offers_create("Ilse", &[]), "no hits");
+    }
+
+    #[test]
+    fn enter_tries_again_after_a_failure() {
+        assert_eq!(press(None, Some("Iris"), "Iris"), Press::AskAgain, "search");
+        assert_eq!(press(None, None, "Iris"), Press::Decide, "choice forgotten");
+        assert_eq!(press(Some("Iris"), None, "Iris"), Press::Ignore, "twice");
+        assert_eq!(
+            press(None, Some("Ilse"), "Iris"),
+            Press::Decide,
+            "other text"
+        );
     }
 
     #[test]

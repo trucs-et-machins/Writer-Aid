@@ -5,7 +5,7 @@ use leptos_router::NavigateOptions;
 use wa_api::CreatePage;
 use wa_domain::{KindKey, builtin};
 
-use super::Choice;
+use super::{Choice, Failed};
 use crate::screens::search::kit::page_href;
 use crate::state::AppState;
 
@@ -14,6 +14,7 @@ pub fn open_choice(
     app: AppState,
     navigate: impl Fn(&str, NavigateOptions) + 'static,
     choice: Choice,
+    failed: Failed,
 ) {
     match choice {
         Choice::Page(id) => navigate(&page_href(id), NavigateOptions::default()),
@@ -33,7 +34,10 @@ pub fn open_choice(
                     app.toasts.show("Created a new note.");
                     navigate(&page_href(id), NavigateOptions::default());
                 },
-                Err(error) => app.toasts.error(&error),
+                Err(error) => {
+                    failed();
+                    app.toasts.error(&error);
+                },
             }
         }),
     }

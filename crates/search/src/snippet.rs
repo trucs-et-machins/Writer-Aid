@@ -50,12 +50,13 @@ fn hits(text: &str, query: &[String]) -> Vec<(usize, usize)> {
 /// query matches nothing else; the excerpt is cut from the text as the book shows it.
 pub(crate) fn build(body: &str, query: &[String], titles: TitleById<'_>) -> (String, Vec<Span>) {
     let main = render(body, false, titles);
-    let text = if hits(&main, query).is_empty() && body.contains("%%") {
-        render(body, true, titles)
-    } else {
-        main
-    };
-    cut(&text, query)
+    if hits(&main, query).is_empty() && body.contains("%%") {
+        let with_comments = render(body, true, titles);
+        if !hits(&with_comments, query).is_empty() {
+            return cut(&with_comments, query);
+        }
+    }
+    cut(&main, query)
 }
 
 /// The window of at most 120 characters around the first hit of `text`, with ellipses.

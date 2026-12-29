@@ -16,6 +16,27 @@ fn check(query: &str, body: &str, expected: &str) {
 }
 
 #[test]
+fn an_escaped_asterisk_stays() {
+    let none = |_| None;
+    let line = crate::readable_tk(r"\*TK\* here", &none);
+    assert_eq!(line, r"\*TK\* here", "as typed");
+}
+
+#[test]
+fn a_title_only_match_never_shows_a_comment() {
+    let mut index = Index::new();
+    index.upsert(crate::SearchDoc {
+        id: wa_domain::PageId::from_bytes([1; 16]),
+        title: "Iris".to_owned(),
+        aliases: Vec::new(),
+        kind: wa_domain::KindKey::new("note").unwrap(),
+        body: "A quiet day. %%private thought%%".to_owned(),
+    });
+    let hit = index.text("iris", &[], 5).remove(0);
+    assert_eq!(hit.snippet, "A quiet day.", "the comment stays out");
+}
+
+#[test]
 fn a_tk_line_reads_without_marks() {
     let none = |_| None;
     let line = crate::readable_tk("## The **lamp** TK", &none);

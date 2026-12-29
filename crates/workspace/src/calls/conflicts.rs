@@ -54,8 +54,8 @@ fn pages(state: &State) -> Vec<Conflict> {
     sorted(found)
 }
 
-/// Relationship copies with a live end that is not in the trash, shown on that end. A
-/// relationship with an end in the trash is not shown anywhere, so it is not listed.
+/// Relationship copies, shown on an end that can be opened. One with an end trashed itself
+/// is not shown anywhere, so it is not listed (the rule of `relation.list`).
 fn relations(state: &State) -> Vec<Conflict> {
     let found = state
         .relations
@@ -72,10 +72,10 @@ fn relation_item(state: &State, relation: &Relation) -> Option<(String, Conflict
         .iter()
         .filter_map(|id| state.pages.get(id))
         .collect();
-    if ends.iter().any(|page| is_trashed(state, page)) {
+    if ends.iter().any(|page| page.meta.trashed.is_some()) {
         return None;
     }
-    let page = *ends.first()?;
+    let page = *ends.iter().find(|page| !is_trashed(state, page))?;
     let label = if page.id == relation.from {
         relation.label.clone()
     } else {

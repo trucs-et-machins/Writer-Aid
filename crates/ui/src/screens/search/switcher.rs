@@ -65,9 +65,9 @@ pub fn QuickSwitcher() -> impl IntoView {
     let pathname = use_location().pathname;
     let open = RwSignal::new(false);
     let query = RwSignal::new(String::new());
-    let on_choose = Rc::new(move |choice: Choice| {
+    let on_choose = Rc::new(move |choice: Choice, failed| {
         open.set(false);
-        open_choice(app, navigate.clone(), choice);
+        open_choice(app, navigate.clone(), choice, failed);
     });
     let setup = Setup {
         limit: LIMIT,

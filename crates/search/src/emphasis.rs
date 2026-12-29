@@ -57,7 +57,7 @@ fn opener_ok(line: &str, marker: &str, open: usize) -> bool {
         .and_then(|text| text.chars().next());
     let before = line.get(..open).and_then(|text| text.chars().next_back());
     after.is_some_and(|c| !c.is_whitespace() && !marker.starts_with(c))
-        && !before.is_some_and(|c| marker.starts_with(c) || glued(marker, c))
+        && !before.is_some_and(|c| c == '\\' || marker.starts_with(c) || glued(marker, c))
 }
 
 /// The first marker at or after `inner` that can close, and is not empty content.
@@ -79,7 +79,7 @@ fn closer_ok(line: &str, marker: &str, at: usize) -> bool {
     let after = line
         .get(at + marker.len()..)
         .and_then(|text| text.chars().next());
-    before.is_some_and(|c| !c.is_whitespace() && !marker.starts_with(c))
+    before.is_some_and(|c| !c.is_whitespace() && c != '\\' && !marker.starts_with(c))
         && !after.is_some_and(|c| marker.starts_with(c) || glued(marker, c))
 }
 

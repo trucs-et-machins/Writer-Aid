@@ -1,7 +1,7 @@
 //! Conflicts to settle: one item per open conflict from `conflict.list`.
 //!
-//! Each has a link to where it is settled. A page copy also has Delete copy (to the trash, with
-//! Undo), and so has a setup or payoff whose passage is gone, which no other screen can delete.
+//! Each has a link to where it shows. A page copy also has Delete copy (to the trash, with
+//! Undo), and so has a setup or payoff: a tap on its passage may open the original instead.
 //! When two devices change the same thing, sync keeps the other version: a page copy, a
 //! relationship, a passage mark, a setup or payoff, or a map pin.
 
@@ -103,7 +103,7 @@ fn close(panel: Option<RwSignal<bool>>) {
 enum Deletable {
     /// A page copy, to the trash.
     Page(PageId),
-    /// A setup or payoff whose passage is gone.
+    /// A setup or payoff.
     Mark(MarkId),
 }
 
@@ -145,14 +145,8 @@ const fn copy_of(item: &Conflict) -> Option<Deletable> {
             page: _page,
             page_title: _page_title,
             quote: _quote,
-            found,
-        } => {
-            if *found {
-                None
-            } else {
-                Some(Deletable::Mark(*id))
-            }
-        },
+            found: _found,
+        } => Some(Deletable::Mark(*id)),
         Conflict::Relation {
             id: _relation,
             page: _page,

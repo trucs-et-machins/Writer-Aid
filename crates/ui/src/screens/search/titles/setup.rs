@@ -7,6 +7,9 @@ use wa_api::TitleHit;
 
 use super::Choice;
 
+/// Called when a choice could not be done.
+pub type Failed = Rc<dyn Fn()>;
+
 /// Which hits a field may show and choose.
 pub type Keep = Rc<dyn Fn(&TitleHit) -> bool>;
 
@@ -18,8 +21,9 @@ pub struct Setup {
     pub create: bool,
     /// Which hits may be shown and chosen.
     pub keep: Keep,
-    /// Runs with the choice Enter made.
-    pub on_choose: Rc<dyn Fn(Choice)>,
+    /// Runs with the choice Enter made, and what to call if it could not be done, so that
+    /// Enter works again.
+    pub on_choose: Rc<dyn Fn(Choice, Failed)>,
 }
 
 impl std::fmt::Debug for Setup {

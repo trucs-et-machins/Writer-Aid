@@ -4,6 +4,7 @@
 //! it waits, and a waiting Enter is dropped when the writer types more or the field closes.
 //! Rows of the previous answer stay on screen meanwhile, so the list does not blink.
 
+mod follow;
 mod open;
 mod pick;
 mod setup;
@@ -11,16 +12,15 @@ mod setup;
 use std::rc::Rc;
 
 use leptos::prelude::{
-    Effect, Get, GetUntracked, GetValue, LocalStorage, RwSignal, Set, SetValue, StoredValue, With,
+    Get, GetUntracked, GetValue, LocalStorage, RwSignal, Set, StoredValue, Update, With,
     WithUntracked, WithValue,
 };
-use leptos::task::spawn_local;
-use wa_api::{SearchTitles, TitleHit};
+use wa_api::TitleHit;
 
 pub use self::open::open_choice;
 use self::pick::kept;
-pub use self::pick::{Choice, KeyOutcome, Pick, offers_create, pick};
-pub use self::setup::{Keep, Setup};
+pub use self::pick::{Choice, KeyOutcome, Pick, Press, offers_create, pick, press};
+pub use self::setup::{Failed, Keep, Setup};
 use crate::state::AppState;
 
 /// Enter pressed for a query: waiting for its reply, or already acted on.
@@ -45,6 +45,10 @@ pub struct TitleSearch {
     answered: RwSignal<Option<String>>,
     /// The Enter pressed for a query, if any.
     intent: RwSignal<Option<(Intent, String)>>,
+    /// The text whose search failed last, if it has not been asked again.
+    failed: RwSignal<Option<String>>,
+    /// Raised to ask for the same text again.
+    again: RwSignal<u32>,
     /// The field's settings, reachable only while the field is alive.
     setup: StoredValue<Rc<Setup>, LocalStorage>,
 }
@@ -59,45 +63,11 @@ impl TitleSearch {
             active: RwSignal::new(0),
             answered: RwSignal::new(None),
             intent: RwSignal::new(None),
+            failed: RwSignal::new(None),
+            again: RwSignal::new(0),
             setup: StoredValue::new_local(Rc::new(setup)),
         };
-        let latest = StoredValue::new(0_u64);
-        Effect::new(move |_| {
-            let text = query.get();
-            let ticket = latest.get_value().wrapping_add(1);
-            latest.set_value(ticket);
-            search.active.set(0);
-            search.forget_enter_for_other(&text);
-            if text.trim().is_empty() {
-                search.hits.set(Vec::new());
-                search.answered.set(None);
-                return;
-            }
-            spawn_local(async move {
-                let reply = app
-                    .call(&SearchTitles {
-                        query: text.clone(),
-                        limit,
-                    })
-                    .await;
-                if latest.try_get_value() != Some(ticket) {
-                    return;
-                }
-                match reply {
-                    Ok(hits) => {
-                        search.hits.try_set(hits);
-                        search.answered.try_set(Some(text.clone()));
-                        search.settle(&text);
-                    },
-                    Err(error) => {
-                        search.hits.try_set(Vec::new());
-                        search.answered.try_set(None);
-                        search.intent.try_set(None);
-                        app.toasts.error(&error);
-                    },
-                }
-            });
-        });
+        follow::follow(search, app, limit);
         search
     }
 
@@ -152,12 +122,16 @@ impl TitleSearch {
     /// Enter: opens the choice now, or waits for the reply to what is typed.
     pub fn enter(self) {
         let text = self.query.get_untracked();
-        if self
-            .intent
-            .get_untracked()
-            .is_some_and(|(_, for_text)| for_text == text)
-        {
-            return;
+        let held = self.intent.get_untracked().map(|(_, typed)| typed);
+        let failed = self.failed.get_untracked();
+        match press(held.as_deref(), failed.as_deref(), &text) {
+            Press::Ignore => return,
+            Press::AskAgain => {
+                self.intent.try_set(Some((Intent::Waiting, text)));
+                self.again.update(|times| *times = times.wrapping_add(1));
+                return;
+            },
+            Press::Decide => {},
         }
         match self.choose(&text) {
             Pick::Wait => {
@@ -220,7 +194,7 @@ impl TitleSearch {
     fn open(self, kind: Intent, text: String, choice: Choice) {
         self.intent.try_set(Some((kind, text)));
         if let Some(setup) = self.setup.try_get_value() {
-            (setup.on_choose)(choice);
+            (setup.on_choose)(choice, Rc::new(move || self.cancel()));
         }
     }
 

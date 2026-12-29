@@ -1,5 +1,7 @@
 //! The hits of a title search as links, with the "Create “…”" row.
 
+use std::rc::Rc;
+
 use leptos::either::Either;
 use leptos::prelude::{
     Callable, Callback, ClassAttribute, CollectView, ElementChild, Get, IntoView, OnAttribute,
@@ -49,7 +51,8 @@ pub fn TitleResults(
                     return;
                 }
                 follow();
-                open_choice(app, navigate.clone(), Choice::Create(title.clone()));
+                let failed = Rc::new(|| {});
+                open_choice(app, navigate.clone(), Choice::Create(title.clone()), failed);
             };
             view! {
                 <button

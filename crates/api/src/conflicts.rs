@@ -38,8 +38,8 @@ pub enum Conflict {
         /// The passage as it was marked.
         quote: String,
     },
-    /// A setup or payoff that lost a conflict. Settled in the reading view, or in the list
-    /// itself once its passage is gone.
+    /// A setup or payoff that lost a conflict. Shown in the reading view, or in the ledger
+    /// once its passage is gone, and deleted from the list itself.
     StoryMark {
         /// The mark.
         id: MarkId,

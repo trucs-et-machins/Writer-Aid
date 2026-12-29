@@ -15,7 +15,7 @@ use wa_domain::{PageId, builtin};
 
 use super::super::search::bar::SearchBar;
 use super::super::search::kit::{kind_name, marked, page_mark};
-use super::super::search::titles::{Choice, Setup, TitleSearch};
+use super::super::search::titles::{Choice, Failed, Setup, TitleSearch};
 use crate::components::{BottomSheet, Dialog, Segmented};
 use crate::state::{AppState, WindowClass, use_app};
 
@@ -80,17 +80,22 @@ fn Picker(
     let query = RwSignal::new(String::new());
     let mode = RwSignal::new(FileMode::Append);
     let current = move || capture.with_untracked(|shown| shown.as_ref().map(|page| page.id));
-    let choose = move |target: PageId| {
+    let choose = move |target: PageId, failed: Failed| {
         if let Some(id) = current() {
-            file(app, (id, target), mode.get_untracked(), (open, on_done));
+            file(
+                app,
+                (id, target),
+                mode.get_untracked(),
+                (open, on_done, failed),
+            );
         }
     };
     let keep = move |hit: &TitleHit| {
         capture.with(|shown| shown.as_ref().is_some_and(|page| is_target(hit, page.id)))
     };
-    let on_choose = Rc::new(move |choice: Choice| {
+    let on_choose = Rc::new(move |choice: Choice, failed: Failed| {
         if let Choice::Page(target) = choice {
-            choose(target);
+            choose(target, failed);
         }
     });
     let setup = Setup {
@@ -112,6 +117,7 @@ fn Picker(
         event.prevent_default();
         search.enter();
     };
+    let clicked = move |target: PageId| choose(target, Rc::new(|| {}));
     let rows = move || {
         let found = search.shown();
         let hint = if query.get().trim().is_empty() {
@@ -125,7 +131,7 @@ fn Picker(
             Some(text) => Either::Left(view! { <p class="wa-file__hint">{text}</p> }),
             None => Either::Right(view! {
                 <div class="wa-list wa-list--inset wa-file__list">
-                    {found.into_iter().map(|hit| target_row(hit, choose)).collect_view()}
+                    {found.into_iter().map(|hit| target_row(hit, clicked)).collect_view()}
                 </div>
             }),
         }
@@ -171,7 +177,7 @@ fn file(
     app: AppState,
     (capture, target): (PageId, PageId),
     mode: FileMode,
-    (open, on_done): (RwSignal<bool>, Callback<()>),
+    (open, on_done, failed): (RwSignal<bool>, Callback<()>, Failed),
 ) {
     spawn_local(async move {
         match app
@@ -191,7 +197,10 @@ fn file(
                     FileMode::AsChildNote => "Filed as a note under the page.",
                 });
             },
-            Err(error) => app.toasts.error(&error),
+            Err(error) => {
+                failed();
+                app.toasts.error(&error);
+            },
         }
     });
 }
