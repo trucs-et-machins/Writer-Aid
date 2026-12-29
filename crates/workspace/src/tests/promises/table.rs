@@ -25,7 +25,7 @@ fn a_scene_counts_where_the_whole_name_stands_whatever_marks_it_ends_with() {
             "The harbour at Wick: Harbour, then Wick.",
             0,
         ),
-        ("Tom Jr.", "Then Tom Jr. left.", 1),
+        ("Tom Jr.", "Then Tom Jr. left", 1),
         ("Tom Jr.", "Tom and Jr left.", 0),
         ("Iris", "Irises.", 0),
     ];

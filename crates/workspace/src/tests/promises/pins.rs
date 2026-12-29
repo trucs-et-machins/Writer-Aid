@@ -60,3 +60,27 @@ fn a_pin_whose_page_is_in_the_trash_can_be_moved_but_not_pointed_at_another_such
     let trashed = PinRefusal::PageUnavailable(PageGone::Trashed);
     assert_eq!(refused, Err(ApiError::Pin(trashed)));
 }
+
+#[test]
+fn a_pin_that_can_no_longer_be_read_leaves_the_map_but_its_file_is_not_touched() {
+    let mut ws = fresh();
+    let (map, spot) = (map_page(&mut ws, "Coast"), spot_page(&mut ws, "Iris"));
+    let pin = save(&mut ws, map, spot, "").unwrap();
+    let writes = ws.store().writes;
+    ws.pins().forget(pin);
+    assert_eq!(ws.pins().get(pin), None);
+    assert!(ws.pins().on_map(map).is_empty(), "off the map");
+    assert_eq!(ws.store().writes, writes, "nothing is written over it");
+}
+
+#[test]
+fn a_removed_pin_that_came_back_is_removed_again_for_every_device() {
+    let mut ws = fresh();
+    let (map, spot) = (map_page(&mut ws, "Coast"), spot_page(&mut ws, "Iris"));
+    let pin = save(&mut ws, map, spot, "").unwrap();
+    ws.pins().bury(pin, at(5)).unwrap();
+    assert_eq!(ws.pins().get(pin), None, "off the map");
+    let marker = &ws.store().pin_tombstones[&pin];
+    assert_eq!((marker.id, marker.deleted), (pin, at(5)), "for the others");
+    assert!(!ws.store().pins.contains_key(&pin), "in place of the pin");
+}

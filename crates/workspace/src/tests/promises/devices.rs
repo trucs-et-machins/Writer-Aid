@@ -3,7 +3,10 @@
 
 use serde_json::json;
 use wa_api::{DeviceList, LockAnswer};
-use wa_domain::{DeviceId, DeviceState, Extra, LockAck, LockOrder, Timestamp, VaultId};
+use wa_domain::{
+    DeviceId, DeviceState, Extra, FOR_PASSPHRASE, LockAck, LockOrder, LockRequest, Timestamp,
+    VaultId,
+};
 
 use crate::tests::{NOW, Ws, at, fresh, id_of, me, ok, reopened, write};
 
@@ -185,4 +188,33 @@ fn what_a_device_writes_about_itself_leaves_the_others_and_its_own_words_alone()
         "its words are still counted"
     );
     assert_eq!(mine.lock_ack.as_ref().map(|ack| ack.epoch), Some(1));
+}
+
+#[test]
+fn a_request_from_another_device_is_due_with_its_name_until_this_one_answers_it() {
+    let mut ws = fresh();
+    ok(&mut ws, "devices.lock_others", json!({}));
+    assert_eq!(ws.devices().lock_due(), None, "never its own request");
+    other(&mut ws, 1, "A", |device| {
+        device.lock_request = Some(LockRequest {
+            epoch: 5,
+            at: at(7),
+            purpose: Some(FOR_PASSPHRASE.to_owned()),
+            extra: Extra::new(),
+        });
+    });
+    let (due, name) = ws.devices().lock_due().unwrap();
+    assert_eq!((name.as_str(), due.at, due.order.epoch), ("A", at(7), 5));
+    assert!(due.for_passphrase, "and why");
+    ws.devices().answer_lock(due.order, true, at(8)).unwrap();
+    assert_eq!(ws.devices().lock_due(), None, "answered");
+}
+
+#[test]
+fn debug_output_counts_devices_and_never_names_them() {
+    let mut ws = fresh();
+    for (id, name) in [(1, "A"), (2, "B")] {
+        other(&mut ws, id, name, |_device| {});
+    }
+    assert_eq!(format!("{:?}", ws.devices()), "Devices { count: 2 }");
 }
