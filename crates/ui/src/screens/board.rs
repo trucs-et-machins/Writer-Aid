@@ -17,8 +17,8 @@ use std::rc::Rc;
 use leptos::ev::{self, KeyboardEvent};
 use leptos::prelude::{
     ClassAttribute, ElementChild, For, Get, GetUntracked, GlobalAttributes, IntoAny, IntoView,
-    NodeRefAttribute, OnAttribute, Set, SetValue, Show, With, component, on_cleanup, view,
-    window_event_listener,
+    NodeRefAttribute, OnAttribute, Set, SetValue, Show, With, component, on_cleanup,
+    provide_context, view, window_event_listener,
 };
 use wa_domain::PageId;
 
@@ -37,6 +37,7 @@ use crate::state::{AppState, use_app};
 pub fn Corkboard() -> impl IntoView {
     let app = use_app();
     let board = BoardState::new(app);
+    provide_context(board);
     save_first(app);
     if cfg!(feature = "demo") {
         board.editing.set(demo_card());
