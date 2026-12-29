@@ -1,4 +1,4 @@
-use super::{Scope, Versioned, other_header};
+use super::{Scope, Versioned, other_header, placed};
 use crate::{Expect, MemoryRemote, Remote, RemoteEntry, RemoteError, SyncError};
 
 /// A place that refuses every file, naming it by its place path.
@@ -163,4 +163,13 @@ fn a_rekeyed_vault_notices_other_formats_but_not_its_own_stub() {
             assert_eq!(ours.others(), noticed, "{header} from {scope:?}");
         }
     }
+}
+
+#[test]
+fn a_file_stored_where_its_vault_path_is_placed_is_found_there() {
+    let mut place = MemoryRemote::default();
+    place.store(&placed("pages/a.wa"), b"ours");
+    let mut ours = Versioned::new(&mut place);
+    let paths: Vec<_> = ours.list().unwrap().into_iter().map(|e| e.path).collect();
+    assert_eq!(paths, ["pages/a.wa"]);
 }

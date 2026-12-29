@@ -209,3 +209,13 @@ fn a_stamp_of_a_thousand_dots_is_read_and_a_longer_one_proves_nothing() {
         assert_eq!(compare(&first, &later), relation, "{count} dots");
     }
 }
+
+#[test]
+fn a_dot_before_the_first_write_of_a_chain_proves_nothing() {
+    let mut first = built("one", None);
+    let lineage = Lineage::of(&first);
+    let mut second = plain("two");
+    Lineage::stamp(&mut second, Some(&lineage), lineage.next().unwrap()).unwrap();
+    first[KEY]["dots"][0][1] = json!(0);
+    assert_eq!(compare(&first, &second), Relation::Unproven, "no write 0");
+}

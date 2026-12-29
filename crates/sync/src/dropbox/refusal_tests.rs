@@ -67,6 +67,11 @@ fn a_header_dropbox_will_not_describe_counts_as_there_never_as_absent() {
 fn only_a_genuine_not_found_means_no_other_format() {
     let not_found = Some("path/not_found/..");
     assert!(!other_format_noticed("/v4/pages/x.wa", None), "no header");
+    let inside = format!("{OTHER_HEADER}/x.wa");
+    assert!(
+        !other_format_noticed(&inside, None),
+        "a folder of that name"
+    );
     assert!(
         !other_format_noticed(OTHER_HEADER, not_found),
         "said absent"
@@ -91,4 +96,18 @@ fn an_unknown_refusal_is_named_by_its_tags_and_nothing_else() {
         long.ends_with(&format!("error {}", "tag/".repeat(20))),
         "{long}"
     );
+}
+
+#[test]
+fn only_a_reset_begins_a_listing_again() {
+    for (status, summary, reset) in [
+        (409, "reset/..", true),
+        (409, "path/malformed_path/..", false),
+        (409, "too_many_requests/..", false),
+        (500, "reset/..", false),
+    ] {
+        let body = serde_json::json!({ "error_summary": summary });
+        let reply = super::fake::reply(status, &body);
+        assert_eq!(super::api::is_reset(&reply), reset, "{status} {summary}");
+    }
 }
