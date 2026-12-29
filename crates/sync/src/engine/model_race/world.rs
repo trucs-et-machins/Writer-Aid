@@ -1,8 +1,10 @@
 //! The model's world with late writes, checked at every moment.
 
+mod finish;
+
 use std::collections::{BTreeSet, VecDeque};
 
-use super::super::model::{DEVICES, Op, settle};
+use super::super::model::Op;
 use super::super::model_remote::Watched;
 use super::super::model_texts::{Placed, placed};
 use super::super::model_world::World;
@@ -11,8 +13,10 @@ use super::displaced::Displaced;
 use super::server::{Fate, Flight, Lands, Racing, Stored};
 use super::tally::Tally;
 use crate::layout::HEADER;
-use crate::testkit::{GONE, Key, text};
+use crate::testkit::Key;
 use crate::{Remote as _, SyncError};
+
+pub(super) use self::finish::finish;
 
 pub(super) struct RaceWorld {
     world: World,
@@ -182,7 +186,9 @@ impl RaceWorld {
         }
     }
 
-    /// Does the write `id`, over whatever is there. It is late if anybody acted meanwhile.
+    /// Does the write `id`, over whatever is there. It is late if anybody acted meanwhile,
+    /// or if it was never checked against what it writes over: two writes the server
+    /// accepted for the same version can land with nothing done in between.
     fn land(&mut self, id: usize) {
         self.check(&"before a late write");
         let at = self.flights.iter().position(|it| it.id == id).unwrap();
@@ -195,7 +201,7 @@ impl RaceWorld {
         self.world.remote.inner.store(&late.path, &late.bytes);
         if late.path == HEADER {
             self.tally.blind_headers += usize::from(blind);
-        } else if let Some((now, _)) = now.filter(|_| late.acts != self.acts) {
+        } else if let Some((now, _)) = now.filter(|_| blind || late.acts != self.acts) {
             self.tally.blind += usize::from(blind);
             self.displaced.add(placed(&late.path, &now));
         }
@@ -222,29 +228,5 @@ impl RaceWorld {
         let texts = std::mem::replace(&mut self.texts, self.world.texts());
         let published = std::mem::replace(&mut self.published, self.world.published());
         (texts, published)
-    }
-
-    /// Lets every late write land, settles as the model does, and wants every text that a
-    /// late write wrote over back on the remote.
-    pub(super) fn finish(mut self) -> Tally {
-        self.world.remote.heal();
-        let purged = self.world.purged();
-        for device in (0..DEVICES).cycle().take(DEVICES * 60) {
-            if self.flights.is_empty() {
-                break;
-            }
-            self.plain(&Op::Sync(device));
-            self.plain(&Op::Open(device));
-        }
-        assert!(self.flights.is_empty(), "every write landed");
-        settle(&mut self.world);
-        let published = self.world.published();
-        let lost = self.displaced.lost(&self.world.edits, &published);
-        assert!(lost.is_none(), "{lost:?} never came back");
-        for path in purged {
-            let there = self.world.remote.inner.content(&path).map(text);
-            assert!(there.is_some_and(|it| it.starts_with(GONE)), "{path} back");
-        }
-        self.tally
     }
 }

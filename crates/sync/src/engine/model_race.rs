@@ -6,7 +6,8 @@
 //! was told. The server keeps the old file or the new one, never half of one.
 //!
 //! Every rule of the model holds at every moment. Only a text that a late write wrote over
-//! may be missing on the remote, only while a device holds it, and it is back in the end.
+//! may be missing on the remote, only while a device holds it, and it is back in the end,
+//! unless a writer replaced it or purged the copy that held it.
 //! With `vault.json` of format 3 no race costs a passphrase, not even one of two changed at
 //! once. In format 2 it can, so there it does not race: `limits.rs` shows what is lost.
 
@@ -14,6 +15,7 @@ mod devices;
 mod displaced;
 mod half_written;
 mod limits;
+mod regressions;
 mod server;
 mod tally;
 mod world;
@@ -24,7 +26,7 @@ use proptest::test_runner::{RngAlgorithm, TestError, TestRng, TestRunner};
 use self::devices::Headers;
 use self::server::{Fate, Lands, Reply};
 use self::tally::Tally;
-use self::world::RaceWorld;
+use self::world::{RaceWorld, finish};
 use super::model::{DEVICES, Op, SLOTS, cases, op};
 
 /// One step of a racing history.
@@ -99,7 +101,7 @@ fn run(steps: &[Step], headers: Headers, read_back: bool) -> Tally {
             Step::Race(edits, device, fates) => world.race(edits, *device, fates),
         }
     }
-    world.finish()
+    finish(world)
 }
 
 #[test]

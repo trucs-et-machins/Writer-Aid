@@ -109,7 +109,7 @@ flowchart LR
   still exists. `watched_tests.rs`: a remote that notes every call, for quiet rounds, passphrase
   changes and copies that change while they are looked up. `race_tests.rs`, `order_tests.rs`: changes during remote calls, order of steps. Never add an excuse. More cases:
   `WA_MODEL_CASES=150000 cargo test -p wa-sync --release --locked --lib engine::model` (~1 h).
-- `engine/model_race.rs`: the same with writers that race on a server that checks first and writes later; `model_race/limits.rs` pins what that can still cost. `model_race/half_written.rs`: a page or header cut in half on the remote (a half header stops every device: never let a remote write one).
+- `engine/model_race.rs`: the same with writers that race on a server that checks first and writes later; `model_race/limits.rs` pins what that can still cost, `model_race/regressions.rs` keeps the histories that once failed (add each new one there: no failure file is kept). `model_race/half_written.rs`: a page or header cut in half on the remote (a half header stops every device: never let a remote write one).
 - Other crates use `MemoryRemote` (`fail_next(Fault::…)`) to test their sync loop.
 
 ## Gate
