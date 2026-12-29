@@ -3,7 +3,7 @@
 use leptos::either::Either;
 use leptos::prelude::{
     Callable, Callback, ClassAttribute, CollectView, ElementChild, Get, IntoView, OnAttribute,
-    With, component, view,
+    component, view,
 };
 use leptos_router::hooks::use_navigate;
 use wa_api::TitleHit;
@@ -32,8 +32,7 @@ pub fn TitleResults(
     };
     let rows = move || {
         search
-            .hits
-            .get()
+            .shown()
             .into_iter()
             .enumerate()
             .map(|(at, hit)| hit_row(search, at, hit, follow))
@@ -42,10 +41,13 @@ pub fn TitleResults(
     let create = move || {
         let navigate = navigate.clone();
         search.offers_create().then(|| {
-            let at = search.hits.with(Vec::len);
-            let title = search.query.get().trim().to_owned();
+            let at = search.shown().len();
+            let title = search.query().get().trim().to_owned();
             let shown = title.clone();
             let pick = move |_| {
+                if !search.answers_now() {
+                    return;
+                }
                 follow();
                 open_choice(app, navigate.clone(), Choice::Create(title.clone()));
             };
@@ -53,7 +55,7 @@ pub fn TitleResults(
                 <button
                     type="button"
                     class="wa-list-item wa-find__hit wa-find__create"
-                    class:wa-find__hit--active=move || search.active.get() == at
+                    class:wa-find__hit--active=move || search.active().get() == at
                     on:click=pick
                 >
                     <span class="wa-list-item__leading"><Icon name="add" /></span>
@@ -94,7 +96,7 @@ fn hit_row(
     view! {
         <a
             class="wa-list-item wa-find__hit"
-            class:wa-find__hit--active=move || search.active.get() == at
+            class:wa-find__hit--active=move || search.active().get() == at
             href=page_href(page.id)
             on:click=move |_| follow()
         >

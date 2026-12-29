@@ -9,11 +9,13 @@ pub mod switcher;
 pub mod text;
 pub mod titles;
 
+use std::rc::Rc;
+
 use leptos::either::Either;
 use leptos::ev::KeyboardEvent;
 use leptos::prelude::{
-    AddAnyAttr, AriaAttributes, ClassAttribute, CollectView, ElementChild, Get, GetUntracked,
-    GlobalAttributes, IntoAny, IntoView, OnAttribute, RwSignal, Set, component, view,
+    AddAnyAttr, AriaAttributes, ClassAttribute, CollectView, Effect, ElementChild, Get,
+    GetUntracked, GlobalAttributes, IntoAny, IntoView, OnAttribute, RwSignal, Set, component, view,
 };
 use leptos_router::hooks::{use_location, use_navigate};
 
@@ -23,7 +25,7 @@ use self::kit::{param, raw_param};
 use self::loose::LooseTab;
 use self::switcher::FIND_FIELD;
 use self::text::TextTab;
-use self::titles::{KeyOutcome, TitleSearch, open_choice};
+use self::titles::{Choice, KeyOutcome, Setup, TitleSearch, open_choice};
 use super::PaneBody;
 use crate::components::{EmptyState, TopBar, aria_bool};
 use crate::state::use_app;
@@ -82,7 +84,19 @@ pub fn Search() -> impl IntoView {
     let address = use_location().search.get_untracked();
     let query = RwSignal::new(param(&address, "q").unwrap_or_default());
     let tab = RwSignal::new(Tab::from_param(raw_param(&address, "tab")));
-    let titles = TitleSearch::new(app, query, TITLE_LIMIT);
+    let on_choose = Rc::new(move |choice: Choice| open_choice(app, navigate.clone(), choice));
+    let setup = Setup {
+        limit: TITLE_LIMIT,
+        create: true,
+        keep: Rc::new(|_: &wa_api::TitleHit| true),
+        on_choose,
+    };
+    let titles = TitleSearch::new(app, query, setup);
+    Effect::new(move |_| {
+        if tab.get() != Tab::Titles {
+            titles.cancel();
+        }
+    });
     let keys = move |event: KeyboardEvent| {
         if tab.get_untracked() != Tab::Titles {
             return;
@@ -90,10 +104,6 @@ pub fn Search() -> impl IntoView {
         match titles.key(&event.key()) {
             KeyOutcome::Ignored => {},
             KeyOutcome::Handled => event.prevent_default(),
-            KeyOutcome::Open(choice) => {
-                event.prevent_default();
-                open_choice(app, navigate.clone(), choice);
-            },
         }
     };
     let panel = move || match tab.get() {
@@ -147,7 +157,7 @@ fn Tabs(tab: RwSignal<Tab>) -> impl IntoView {
 #[component]
 fn TitlesPanel(search: TitleSearch) -> impl IntoView {
     move || {
-        if search.query.get().trim().is_empty() {
+        if search.query().get().trim().is_empty() {
             Either::Left(view! {
                 <EmptyState
                     icon="search"
