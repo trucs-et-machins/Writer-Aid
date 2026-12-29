@@ -26,6 +26,8 @@ mod failed_tests;
 #[cfg(test)]
 mod fault_tests;
 #[cfg(test)]
+mod half_written_tests;
+#[cfg(test)]
 mod header_tests;
 #[cfg(test)]
 mod image_clash_tests;
@@ -33,6 +35,8 @@ mod image_clash_tests;
 mod model;
 #[cfg(test)]
 mod model_harm;
+#[cfg(test)]
+mod model_race;
 #[cfg(test)]
 mod model_remote;
 #[cfg(test)]

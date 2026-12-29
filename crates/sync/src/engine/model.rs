@@ -59,7 +59,7 @@ pub(super) enum Op {
     Shadow(usize),
 }
 
-fn op() -> impl Strategy<Value = Op> {
+pub(super) fn op() -> impl Strategy<Value = Op> {
     let fault = prop_oneof![
         Just(Fault::Offline),
         Just(Fault::Conflict),
@@ -121,6 +121,11 @@ fn run(ops: &[Op]) {
     for op in ops {
         world.apply(op);
     }
+    settle(&mut world);
+}
+
+/// Syncs every device until nothing moves, and checks what is left.
+pub(super) fn settle(world: &mut World) {
     world.remote.heal();
     let purged = world.purged();
     for replica in (0..DEVICES).cycle().take(DEVICES * 10) {
@@ -143,18 +148,18 @@ fn run(ops: &[Op]) {
     }
 }
 
-/// `WA_MODEL_CASES` cases (96 by default). Shrinking stops after a minute, so a failure,
+/// `WA_MODEL_CASES` cases, or `default`. Shrinking stops after a minute, so a failure,
 /// or a mutant that makes rounds loop, is reported quickly.
-fn cases() -> ProptestConfig {
+pub(super) fn cases(default: u32) -> ProptestConfig {
     let cases = std::env::var("WA_MODEL_CASES").ok();
     ProptestConfig {
         max_shrink_time: 60_000,
-        ..ProptestConfig::with_cases(cases.and_then(|it| it.parse().ok()).unwrap_or(96))
+        ..ProptestConfig::with_cases(cases.and_then(|it| it.parse().ok()).unwrap_or(default))
     }
 }
 
 proptest! {
-    #![proptest_config(cases())]
+    #![proptest_config(cases(96))]
 
     #[test]
     fn replicas_converge_and_lose_nothing(ops in prop::collection::vec(op(), 1..60)) {

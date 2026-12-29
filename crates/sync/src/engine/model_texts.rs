@@ -63,6 +63,20 @@ impl Edits {
                 })
     }
 
+    /// `text` and everything writers put in its place there, one after the other.
+    pub(super) fn heirs(&self, (place, text): &Placed) -> BTreeSet<String> {
+        let mut found = BTreeSet::from([text.clone()]);
+        for next in self
+            .0
+            .get(&(place.clone(), text.clone()))
+            .into_iter()
+            .flatten()
+        {
+            found.extend(self.heirs(&(place.clone(), next.clone())));
+        }
+        found
+    }
+
     /// A text of `before` that is neither in `after` nor rightly replaced.
     pub(super) fn lost<'a>(
         &self,

@@ -1,5 +1,7 @@
 //! Test versions, stamped like real ones, and a sink that keeps copies like the app's.
 
+mod join;
+
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
@@ -60,6 +62,8 @@ pub(crate) struct Kept {
     pub(super) root: PathBuf,
     /// What `same_image` answers for every blob (`None` by default).
     pub(crate) same_images: Option<bool>,
+    /// Whether headers are joined as format 3 ones: a retired passphrase stays out.
+    pub(crate) format_3: bool,
 }
 
 /// Whether a test sink lets a round start on an empty remote.
@@ -86,6 +90,11 @@ impl Kept {
     /// The folder of versions set aside, each under the hash of its bytes.
     fn aside(&self) -> PathBuf {
         self.root.with_extension("aside")
+    }
+
+    /// The header `old` after its passphrases gave way to `new`.
+    pub(crate) fn changed(&self, old: &[u8], new: &[u8]) -> Vec<u8> {
+        join::changed(self, old, new)
     }
 
     /// Every version set aside: its file, its path and its bytes.
@@ -189,6 +198,9 @@ impl ConflictSink for Kept {
     }
 
     fn merge_header(&self, ours: &[u8], theirs: &[u8]) -> Result<HeaderMerge, SyncError> {
+        if self.format_3 {
+            return join::join_header(self, ours, theirs);
+        }
         let (mine, other) = (passphrases(ours), passphrases(theirs));
         let all: BTreeSet<Vec<u8>> = mine.union(&other).cloned().collect();
         Ok(if all == mine {
@@ -199,6 +211,14 @@ impl ConflictSink for Kept {
             let all: Vec<Vec<u8>> = all.into_iter().collect();
             HeaderMerge::Both(all.join(&b','))
         })
+    }
+
+    fn rolled_back(&self, ours: &[u8], theirs: &[u8]) -> Result<Option<Vec<u8>>, SyncError> {
+        if self.format_3 {
+            join::answer_header(self, ours, theirs)
+        } else {
+            Ok(None)
+        }
     }
 }
 
