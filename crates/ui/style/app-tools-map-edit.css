@@ -126,3 +126,11 @@
 .wa-pin-form__count {
   overflow-wrap: anywhere;
 }
+
+/* A toast on the map screen hangs from under the top bar, not over the strip under the picture:
+   that strip wraps to any height, and its hint, buttons and pin list sit at the bottom. Scoped
+   to the map so the other screens keep their toasts at the bottom. */
+.wa-app:has(.wa-map__main) ~ .wa-toasts .wa-snackbar--float {
+  top: calc(var(--wa-inset-top, 0px) + var(--wa-size-topbar) + var(--wa-space-2));
+  bottom: auto;
+}
