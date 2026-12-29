@@ -20,6 +20,7 @@ mod cuts_calls;
 mod cuts_review;
 #[cfg(feature = "demo")]
 mod demo;
+mod demo_then;
 mod dictionary;
 mod edit;
 mod facts;
