@@ -50,17 +50,17 @@ On Nextcloud a `MOVE` removes the old file first: for an instant it is "not foun
 a missing `vault.json` is asked for again before the round stops. The old, encrypted file goes to
 Nextcloud's trash, which empties itself.
 
-**Evidence:** the engine's model test, given a server that lets a whole foreign round pass between check
-and write, ran 3,500 random histories with 2,300 races: every text stayed on some device and all ended
-equal. Without step 3 it failed within 100. It did not cover cut uploads, raced headers or writes
-landing rounds later; the permanent test must. What stays possible:
+**Evidence:** `engine/model_race.rs` runs random histories on a server that checks first and writes any
+time later, with cuts and failed read-backs: 3,900 histories, 17,834 racing writes, every text and (format
+3) every passphrase kept. Without step 3 it fails at once. What stays possible, pinned in `limits.rs`:
 
-- **Text** that has just lost a race exists only on its device until its next round. If that device is
-  lost then, so is the text. "Forget this vault" therefore syncs first and, if that fails, counts
-  the vault as not synced.
-- **Passphrase:** changed on two devices at once, one of the two may stop working. The other and the
-  24 words open the vault. Two first re-keys crossing can leave one device needing to join again.
-  A folder place has the same limits.
+- **Text:** a write still under way on the server can land on top of a newer version that was sent and
+  read back. That text is then only on its device, until the next round there sends it again. If the
+  device is lost before, so is the text. "Forget this vault" therefore syncs once more first and, if
+  that fails, counts the vault as not synced.
+- **Passphrase, in a vault never re-keyed (format 2):** while two devices write `vault.json` at once, a
+  new passphrase can be lost and a retired one come back. The 24 words open the vault.
+- Two first re-keys crossing can leave one device needing to join again.
 
 ## The test when connecting
 

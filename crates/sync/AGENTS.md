@@ -108,6 +108,7 @@ flowchart LR
   place may be lost or leave the remote, unless a writer replaced it there and the replacement
   still exists. `race_tests.rs`, `order_tests.rs`: changes during remote calls, order of steps. Never add an excuse. More cases:
   `WA_MODEL_CASES=150000 cargo test -p wa-sync --release --locked --lib engine::model` (~1 h).
+- `engine/model_race.rs`: the same with writers that race on a server that checks first and writes later; `model_race/limits.rs` pins what that can still cost. `half_written_tests.rs`: a page or header cut in half on the remote (a half header stops every device: never let a remote write one).
 - Other crates use `MemoryRemote` (`fail_next(Fault::…)`) to test their sync loop.
 
 ## Gate

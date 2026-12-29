@@ -3,6 +3,7 @@
 use std::sync::Mutex;
 
 use super::client::Carry;
+use super::nextcloud::{SignInPage, withdraw};
 use super::{Account, Address, WebDavRemote, Writing};
 use crate::testkit::{Replica, contract, page, text};
 use crate::{Expect, Remote as _, SyncError, UreqHttp, Versioned};
@@ -136,4 +137,32 @@ fn whoever_was_told_saved_wrote_what_is_there() {
     }
     eprintln!("told saved: {won} in {ROUNDS} rounds, of them replaced at once: {crossed}");
     wipe(&account);
+}
+
+#[test]
+#[ignore = "needs a Nextcloud in WA_WEBDAV and a browser that grants access"]
+fn a_browser_sign_in_gives_an_account_that_can_be_withdrawn() {
+    let Some(known) = account() else {
+        return;
+    };
+    let files = known.address().as_text();
+    let host = files.trim_start_matches("http://").split('/').next();
+    let mut http = UreqHttp::with_https_only(false);
+    let page = SignInPage::begin(&mut http, Address::plain(host.unwrap(), "")).unwrap();
+    eprintln!("LOGIN {}", page.login_url());
+    let mut told = None;
+    for _ in 0..40 {
+        told = page.poll(&mut http).unwrap();
+        if told.is_some() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_secs(1));
+    }
+    let own = told.unwrap();
+    assert_ne!(own.password(), known.password(), "a password of its own");
+    let works = |account: &Account| remote(account, Writing::Aside, "a").client.children("");
+    assert!(works(&own).is_ok(), "signs in");
+    assert!(page.poll(&mut http).unwrap().is_none(), "told once");
+    withdraw(&mut http, &own).unwrap();
+    assert!(matches!(works(&own), Err(SyncError::Auth)), "withdrawn");
 }

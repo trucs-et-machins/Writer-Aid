@@ -45,8 +45,8 @@ by the same device's next one.
 
 Servers compare first and write later. If both are told "saved", one version is gone from the place
 but not from the device that wrote it: its next round finds a version not built on its own and keeps
-both ([lineage](../adr/0013-page-lineage.md)). `engine/model_race.rs` tests this over random histories.
-Not covered: a device lost before that round; two passphrase changes at once, of which one may win.
+both ([lineage](../adr/0013-page-lineage.md)). `engine/model_race.rs` tests this over random histories;
+what it cannot save is pinned in `model_race/limits.rs` and named in the ADR.
 
 ## In the app
 
@@ -71,6 +71,8 @@ docker run -d --name nc -p 127.0.0.1:8081:80 -e SQLITE_DATABASE=nc \
 WA_WEBDAV="127.0.0.1:8081 /remote.php/webdav writer synthetic-pass-1" \
   cargo test -p wa-sync --lib webdav::real -- --ignored --nocapture --test-threads 1
 ```
+
+The browser sign-in has such a test too (`browser_sign_in`): it prints a page to open and grant.
 
 ## Known limits
 
