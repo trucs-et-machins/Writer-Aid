@@ -120,3 +120,28 @@ fn builds_before_removals_skip_the_new_lines() {
         .collect();
     assert_eq!(old, ["Maren"], "how 0.5.2 reads the lines");
 }
+
+#[test]
+fn a_clear_or_a_removal_beats_an_add_of_the_same_moment_on_another_device() {
+    let mut theirs = WordList::default();
+    theirs.add("Iris", at(20));
+    theirs.add("Maren", at(21));
+    let mut cleared = WordList::default();
+    cleared.clear(at(20));
+    let mut removed = WordList::default();
+    removed.add("Iris", at(10));
+    removed.remove("Iris", at(20));
+    for here in [&cleared, &removed] {
+        assert_eq!(merged(here, &theirs).sorted(), ["Maren"], "{here:?}");
+        assert_eq!(merged(&theirs, here).sorted(), ["Maren"], "{here:?}");
+    }
+}
+
+#[test]
+fn a_cleared_page_names_no_word_even_one_removed_in_the_same_moment() {
+    let mut list = WordList::default();
+    list.add("Iris", at(10));
+    list.remove("Iris", at(20));
+    list.clear(at(20));
+    assert!(!list.body().contains("Iris"), "{}", list.body());
+}
