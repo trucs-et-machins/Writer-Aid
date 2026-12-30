@@ -27,13 +27,21 @@ fn ids(ws: &Ws) -> Vec<String> {
     pages.chain(snapshots).collect()
 }
 
-/// The backup as one text, each random id replaced by `<idN>`, numbered by first appearance.
+/// The version of the app that the pinned digests were taken with.
+const PINNED_VERSION: &str = "0.6.1";
+
+/// The backup as one text, each random id replaced by `<idN>`, numbered by first appearance,
+/// and this build's version by the one of the pins, so that a release does not change them.
 fn normalised(ws: &Ws, files: &Value) -> String {
     let known = ids(ws);
     let mut rest = String::new();
     for file in files.as_array().unwrap() {
         write!(rest, "== {}\n{}\n", file[0], file[1]).unwrap();
     }
+    let version = |of: &str| format!(r#"\"app_version\": \"{of}\""#);
+    let mine = version(env!("CARGO_PKG_VERSION"));
+    assert_eq!(rest.matches(&mine).count(), 1, "one version");
+    rest = rest.replace(&mine, &version(PINNED_VERSION));
     let mut seen: Vec<String> = Vec::new();
     let mut out = String::new();
     while let Some((at, id)) = known
