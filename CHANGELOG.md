@@ -6,6 +6,8 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 
 ## Unreleased
 
+## 0.7.0 — 2026-12-29
+
 ### Added
 
 - **Sync without Dropbox.** Settings → Sync now also offers Nextcloud, Koofr (not tried with a real account yet) and other WebDAV services. With Nextcloud you grant access in the browser and type no password. A service is tested when you connect it, and refused if it could overwrite your text without telling. [How to connect](docs/guides/webdav-setup.md).
