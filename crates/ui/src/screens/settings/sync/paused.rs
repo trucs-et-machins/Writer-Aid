@@ -7,6 +7,7 @@ use leptos::prelude::{
 };
 use wa_api::{RemoteKind, SyncProblem, SyncStatus};
 
+use crate::backend;
 use crate::components::Icon;
 use crate::state::use_app;
 
@@ -15,13 +16,18 @@ pub fn is_paused(status: &SyncStatus) -> bool {
     status.remote != RemoteKind::None && status.problem == Some(SyncProblem::LocationMissing)
 }
 
-/// What to look at, for each kind of location.
-pub const fn checks(remote: RemoteKind) -> &'static [&'static str] {
+/// What to look at, for each kind of location; `phone` for a folder on a phone.
+pub const fn checks(remote: RemoteKind, phone: bool) -> &'static [&'static str] {
     match remote {
         RemoteKind::Dropbox => &[
             "On dropbox.com, look in Apps, then your app's folder: are its files there?",
             "If they are gone, look in Deleted files on dropbox.com. Dropbox can often restore them.",
             "Check that this device uses the same Dropbox account and app as your other devices.",
+        ],
+        RemoteKind::Folder if phone => &[
+            "If the folder is on a memory card, is the card in?",
+            "Has Syncthing finished, and does it show the files?",
+            "Was the folder renamed or moved?",
         ],
         RemoteKind::Folder => &[
             "Is the drive plugged in, and the folder where it was?",
@@ -82,7 +88,7 @@ pub fn PausedNotice(
                     <p>{body}</p>
                     <p>"What to check:"</p>
                     <ul class="wa-paused__checks">
-                        {checks(remote).iter().map(|line| view! { <li>{*line}</li> }).collect_view()}
+                        {checks(remote, backend::phone_folders()).iter().map(|line| view! { <li>{*line}</li> }).collect_view()}
                     </ul>
                     <p>"Leave everything else as it is. When the files are back, sync again."</p>
                 </div>
@@ -137,8 +143,8 @@ mod tests {
             RemoteKind::Koofr,
             RemoteKind::WebDav,
         ] {
-            assert!(!checks(remote).is_empty(), "{remote:?}");
-            for line in checks(remote) {
+            assert!(!checks(remote, false).is_empty(), "{remote:?}");
+            for line in checks(remote, false).iter().chain(checks(remote, true)) {
                 let line = line.to_lowercase();
                 for word in ["delete ", "remove", "create", "disconnect", "link "] {
                     assert!(!line.contains(word), "{word}: {line}");

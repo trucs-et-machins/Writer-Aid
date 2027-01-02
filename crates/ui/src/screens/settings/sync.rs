@@ -12,7 +12,9 @@ pub mod guide;
 pub mod moving;
 pub mod names;
 pub mod nextcloud_form;
+pub mod no_access;
 pub mod paused;
+pub mod phone_folder_form;
 pub mod problem;
 pub mod webdav;
 
@@ -29,6 +31,7 @@ use self::again::Reconnect;
 use self::choose::{Chooser, Entry};
 use self::disconnect::DisconnectButton;
 use self::moving::MoveButton;
+use self::no_access::{NoAccessNotice, is_blocked, when_words};
 use self::paused::{PausedNotice, is_paused};
 use self::problem::problem_line;
 
@@ -63,6 +66,7 @@ pub fn SyncSection() -> impl IntoView {
                 | RemoteKind::Koofr
                 | RemoteKind::WebDav) => view! {
                     <PausedNotice />
+                    <NoAccessNotice />
                     <Reconnect place=place />
                     <Connected place=place />
                 }.into_any(),
@@ -105,7 +109,8 @@ fn describe(status: Option<&SyncStatus>, left: Option<RemoteKind>) -> String {
             ),
         );
     };
-    let mut line = last_synced(Some(status)).unwrap_or_else(|| "Not synced yet".to_owned());
+    let when = last_synced(Some(status)).unwrap_or_else(|| "Not synced yet".to_owned());
+    let mut line = when_words(status, when);
     if status.pending > 0 {
         let _written = write!(line, " · {} waiting", status.pending);
     }
@@ -113,6 +118,7 @@ fn describe(status: Option<&SyncStatus>, left: Option<RemoteKind>) -> String {
         let _written = write!(line, " · {problem}");
     } else if let SyncPhase::Error(why) = &status.phase
         && !is_paused(status)
+        && !is_blocked(status)
     {
         let _written = write!(line, " · {}", sentence(why));
     }
@@ -187,6 +193,25 @@ mod tests {
         let full = describe(Some(&status), None);
         assert!(full.contains("Nextcloud has no room"), "{full}");
         assert!(!full.contains("Dropbox"), "{full}");
+    }
+
+    #[test]
+    fn without_access_nothing_reads_as_synced_now() {
+        let status = SyncStatus {
+            remote: RemoteKind::Folder,
+            phase: SyncPhase::Error("any wording".to_owned()),
+            pending: 1,
+            conflicts: 0,
+            last_success: None,
+            problem: Some(SyncProblem::NoAccess),
+            other_versions: false,
+            failed_files: Vec::new(),
+            app_key: None,
+        };
+        let line = describe(Some(&status), None);
+        assert!(line.starts_with("Not synced yet · 1 waiting"), "{line}");
+        assert!(line.contains("Sync is off"), "{line}");
+        assert!(!line.contains("any wording"), "{line}");
     }
 
     #[test]

@@ -4,6 +4,7 @@
 //! `refused` (a service that fails the test). Connected: `connected`, `signin`,
 //! `signin-nextcloud`, `signin-webdav`, `full`, `paused`, `move`, `moveleft`, `moveaway`.
 //! With `?join=form` the first ones show while joining, with `?join=cut` the sign-in ones.
+//! The `phone…` states are in [`super::phone_folder`].
 
 use serde_json::Value;
 use wa_api::{
@@ -33,7 +34,8 @@ pub fn starting(place: Option<&str>, join: Option<&str>, now: Timestamp) -> Opti
     };
     let mut status = match place? {
         "list" | "nextcloud" | "waiting" | "password" | "koofr" | "dropbox" | "folder"
-        | "refused" => return Some(idle(RemoteKind::None, None)),
+        | "refused" | "phone" | "phone-ask" | "phone-still-off" | "phone-old" | "phone-browse"
+        | "phone-folder" | "phone-new" => return Some(idle(RemoteKind::None, None)),
         "connected" | "move" | "moveleft" | "moveaway" => idle(RemoteKind::Koofr, None),
         "signin" => failed(RemoteKind::Koofr, SyncProblem::SignIn),
         "signin-nextcloud" => failed(RemoteKind::Nextcloud, SyncProblem::SignIn),
@@ -43,6 +45,11 @@ pub fn starting(place: Option<&str>, join: Option<&str>, now: Timestamp) -> Opti
             ..failed(RemoteKind::Koofr, SyncProblem::Full)
         },
         "paused" => failed(RemoteKind::Nextcloud, SyncProblem::LocationMissing),
+        "phone-synced" => idle(RemoteKind::Folder, None),
+        "phone-revoked" => SyncStatus {
+            pending: 2,
+            ..failed(RemoteKind::Folder, SyncProblem::NoAccess)
+        },
         _ => return None,
     };
     if join.is_none() {

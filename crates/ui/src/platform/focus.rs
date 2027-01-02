@@ -26,6 +26,15 @@ pub fn go_to(element: &HtmlElement) {
     let _focused: Result<(), JsValue> = element.focus_with_options(&still);
 }
 
+/// Scrolls `element` to the top of its pane (below its `scroll-margin`) and focuses it: for
+/// the heading of a step, so what follows shows.
+pub fn go_top(element: &HtmlElement) {
+    element.scroll_into_view();
+    let still = FocusOptions::new();
+    still.set_prevent_scroll(true);
+    let _focused: Result<(), JsValue> = element.focus_with_options(&still);
+}
+
 /// Shows an error and the button it belongs to, once it is laid out. The error wins.
 pub fn reveal_error(error: web_sys::HtmlDivElement) {
     request_animation_frame(move || {

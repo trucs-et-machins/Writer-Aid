@@ -8,14 +8,17 @@
 //! `?join=gone` the same during a join). `?others` shows a place that also holds a vault of
 //! another version of the app, `?failed` a file the last sync could not read, `?conflicts`
 //! the demo book's copy of a pin to settle (without it, the demo lists and counts none).
-//! `?place=` shows a state of the sync places (see [`webdav`]), alone or with `?join=`.
+//! `?place=` shows a state of the sync places (see [`webdav`], and [`phone_folder`] for
+//! `phone…`), alone or with `?join=`.
 //! `?fingerprint[=on]` offers fingerprint unlock; `?shared` holds shared text; [`rekey`],
 //! [`sealed`], [`trash`], [`cuts`] and [`revised`] have their own. Any passphrase unlocks.
 
+pub mod address;
 pub mod cuts;
 pub mod device;
 pub mod export;
 pub mod fingerprint;
+pub mod phone_folder;
 pub mod picture;
 pub mod rekey;
 pub mod revised;
@@ -26,6 +29,8 @@ pub mod trash;
 pub mod vault;
 pub mod webdav;
 
+pub use self::address::{phone_folders, preview, preview_app_key, preview_place};
+
 use core::future::ready;
 use std::cell::RefCell;
 
@@ -34,9 +39,9 @@ use wa_api::{ApiError, DropboxStart, NextcloudStart, Request, SessionState, Sett
 use wa_domain::Timestamp;
 use wa_workspace::{MemoryStore, Workspace};
 
+use self::address::{flag, start_session};
 use super::LocalFuture;
 use crate::clock;
-use crate::screens::search::kit::raw_param;
 
 /// The demo's whole world: what the app and the vault would hold.
 #[derive(Debug)]
@@ -59,6 +64,8 @@ pub struct Demo {
     fingerprint: Option<bool>,
     /// The faked re-key.
     rekey: wa_api::RekeyStatus,
+    /// The faked phone's folders and permission.
+    phone: phone_folder::Phone,
     /// Captures sealed while locked, filed at the unlock (see [`sealed`]).
     sealed: Vec<String>,
     /// Sealed captures the faked last unlock could not open.
@@ -92,29 +99,6 @@ pub const fn has_folder_picker() -> bool {
 /// The browser demo has no native folder picker: always `None`.
 pub fn pick_folder(_title: &str) -> LocalFuture<Option<String>> {
     Box::pin(ready(None))
-}
-
-/// Whether the address has `?name`.
-fn flag(name: &str) -> bool {
-    let search = crate::start::search();
-    crate::start::pairs(&search).any(|(key, _value)| key == name)
-}
-
-/// The join state `?join=` asks to show.
-pub fn preview() -> Option<String> {
-    raw_param(&crate::start::search(), "join").map(str::to_owned)
-}
-
-/// The state of the sync places `?place=` asks to show.
-pub fn preview_place() -> Option<String> {
-    raw_param(&crate::start::search(), "place").map(str::to_owned)
-}
-
-/// A stand-in for the shared Dropbox app's key when the address has `?dropbox=builtin`.
-pub fn preview_app_key() -> Option<&'static str> {
-    let search = crate::start::search();
-    let builtin = crate::start::pairs(&search).any(|pair| pair == ("dropbox", "builtin"));
-    builtin.then_some("writeraiddemo")
 }
 
 impl Demo {
@@ -158,12 +142,16 @@ impl Demo {
             session,
             fingerprint: fingerprint::starting(),
             rekey: rekey::starting(),
+            phone: phone_folder::Phone::starting(preview_place().as_deref()),
             settings: settings::starting(),
         }
     }
 
     fn handle(&mut self, request: &Request, now: Timestamp) -> Result<Value, ApiError> {
         if let Some(reply) = vault::answer(self, request) {
+            return reply;
+        }
+        if let Some(reply) = phone_folder::answer(self, request, now) {
             return reply;
         }
         if let Some(reply) = device::answer(self, request, now) {
@@ -198,52 +186,5 @@ impl Demo {
             .ok_or_else(|| ApiError::Storage("the demo world could not be built".to_owned()))?
             .handle(request, now);
         picture::shape(request, reply)
-    }
-}
-
-/// The session the address bar asks for: `?locked`, `?novault`, else unlocked.
-fn start_session() -> SessionState {
-    session_for(&crate::start::search())
-}
-
-/// The session a query string asks for.
-fn session_for(search: &str) -> SessionState {
-    let mut state = SessionState::Unlocked;
-    for (key, value) in crate::start::pairs(search) {
-        match key {
-            "locked" => state = SessionState::Locked,
-            "join" if matches!(value, "lost" | "paused") => state = SessionState::Unlocked,
-            "join" if value == "found" => state = SessionState::Locked,
-            "novault" | "join" => state = SessionState::NoVault,
-            _ => {},
-        }
-    }
-    state
-}
-
-#[cfg(test)]
-mod tests {
-    use wa_api::SessionState;
-
-    use super::session_for;
-
-    #[test]
-    fn query_picks_the_session() {
-        assert_eq!(session_for(""), SessionState::Unlocked, "default");
-        assert_eq!(session_for("?locked"), SessionState::Locked, "locked");
-        assert_eq!(
-            session_for("?locked?theme=dark"),
-            SessionState::Locked,
-            "sloppy"
-        );
-        assert_eq!(
-            session_for("?theme=light&novault"),
-            SessionState::NoVault,
-            "no vault"
-        );
-        let joining = session_for("?join=cut?theme=dark");
-        assert_eq!(joining, SessionState::NoVault, "joining");
-        let found = session_for("?join=found");
-        assert_eq!(found, SessionState::Locked, "joined");
     }
 }

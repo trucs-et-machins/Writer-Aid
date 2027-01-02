@@ -105,6 +105,7 @@ fn host(session: SessionState) -> Demo {
         pending: None,
         nextcloud: None,
         fingerprint: None,
+        phone: super::super::phone_folder::Phone::starting(None),
         rekey: RekeyStatus::default(),
         sealed: Vec::new(),
         unreadable: 0,

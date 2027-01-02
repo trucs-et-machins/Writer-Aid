@@ -135,8 +135,9 @@ page shows how the pieces fit.
   when it appears: `DropboxPending` decides between the code and the key. `ApiError::Locked`
   keeps the code for after the unlock; after another failure the backend is asked again.
 - `state/connecting.rs`: the open form, the WebDAV fields and calls. `connecting/nextcloud.rs`: the browser sign-in; the waiting step asks every 3 s, one question at a time, only while visible, and `resume` finds the sign-in again after a lock.
-- `settings/sync/`, shared with joining: `choose` (the list, `Entry`: how a form was reached), `nextcloud_form`, `webdav`, `dropbox_form`, `folder_form`; `again` (when and how to connect again), `moving` (Move to another place…), `names` (what a place is called, use it everywhere), `problem` (refused sign-in, full place), `guide`, `AttemptError`, `DisconnectButton`.
+- `settings/sync/`, shared with joining: `choose` (the list, `Entry`: how a form was reached), `nextcloud_form`, `webdav`, `dropbox_form`, `folder_form` (computers), `phone_folder_form` (phones: `ask`, `browse`, `new_folder`, `words`; asks access again on return, reopens after a lock); `again` (when and how to connect again), `moving` (Move to another place…), `names` (what a place is called, use it everywhere), `problem` (refused sign-in, full place), `guide`, `AttemptError`, `DisconnectButton`.
 - `finish::way` picks the main action: Try again, or connect again when the sign-in was refused.
+- `no_access.rs`: Android took "All files access" away. Calm notice with "Open Android settings"; syncs again by itself on return. Settings, `/sync` and joining (`Way::Access`).
 - `paused.rs`: sync stopped at an empty or disconnected location. Never offer deleting, creating, disconnecting or linking again there.
 - "Connect … again" shows from a refused sign-in (Dropbox: any error) until a sync works, and while a browser sign-in waits; `/sync` shows the reason and links there.
 - `platform/focus.rs`: a new step focuses its title or first field, a refused form its first invalid field. Errors, and the typed field with its button, scroll into view.

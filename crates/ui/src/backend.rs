@@ -16,7 +16,8 @@ use self::tauri as host;
 use core::pin::Pin;
 
 pub use host::{
-    EXPORT_NOTE, has_folder_picker, pick_folder, preview, preview_app_key, preview_place,
+    EXPORT_NOTE, has_folder_picker, phone_folders, pick_folder, preview, preview_app_key,
+    preview_place,
 };
 use wa_api::{ApiError, Call, Request};
 

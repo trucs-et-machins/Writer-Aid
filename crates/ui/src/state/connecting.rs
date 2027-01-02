@@ -4,6 +4,7 @@
 //! Nextcloud is in [`nextcloud`].
 
 pub mod nextcloud;
+pub mod phone;
 pub mod preview;
 
 use leptos::prelude::{
@@ -51,6 +52,8 @@ pub struct Connecting {
     pub asking: StoredValue<bool>,
     /// The running call, and why the last one failed.
     pub attempt: Attempt,
+    /// A trip to Android's settings for a folder.
+    pub phone: phone::PhoneFolder,
 }
 
 /// Provides this and the Dropbox sign-in for the whole app.
@@ -179,6 +182,7 @@ impl Connecting {
         self.forget_password();
         self.refused.set(false);
         self.attempt.error.set(None);
+        self.phone.went.set(false);
     }
 }
 
