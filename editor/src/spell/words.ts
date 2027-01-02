@@ -9,8 +9,8 @@ export interface Word {
   text: string;
 }
 
-/** Letters, with apostrophes and hyphens inside (`can’t`, `l’archive`, `porte-monnaie`). */
-const WORD = /[\p{L}\p{M}\p{N}]+(?:['’ʼ-][\p{L}\p{M}\p{N}]+)*/gu;
+/** A word: letters, with apostrophes and hyphens inside (`can’t`, `l’archive`, `porte-monnaie`). */
+export const WORD = /[\p{L}\p{M}\p{N}]+(?:['’ʼ-][\p{L}\p{M}\p{N}]+)*/gu;
 /** Web and mail addresses written without Markdown. */
 const ADDRESS = /\b(?:[a-z][a-z0-9+.-]*:\/\/|www\.)\S+|[^\s@<>()[\]]+@[^\s@<>()[\]]+\.[a-z]{2,}/giu;
 /** Syntax nodes whose text is never checked. */

@@ -13,7 +13,7 @@
 | WB-09 | ✓ WebDAV places: Nextcloud (sign-in through the browser), Koofr and others that pass a connect test; moving between places ([ADR 0041](../adr/0041-webdav-places.md)). S3 left out: Backblaze B2 cannot refuse a stale write; R2 would fit if somebody asks | Free alternatives to Dropbox |  |
 | WB-11 | ✓ Secure copy (no clipboard history), lock on suspend ([ADR 0034](../adr/0034-lock-on-sleep.md)); Settings names the Android keyboard in use and whether it was installed later | Fewer leak paths |  |
 | WB-12 | Syncthing folder on Android (all-files access, opt-in) | Cloud-free sync | L |
-| WB-81 | Wiki names count as spelled right: titles and aliases, in part and whole, lose the wavy underline without being added to the dictionary | Invented names stop looking like mistakes | S |
+| WB-81 | ✓ Wiki names count as spelled right: titles and aliases, in part and whole, lose the wavy underline without being added to the dictionary | Invented names stop looking like mistakes | S |
 | WB-82 | Echo finder: phrases repeated across the whole book, each with its chapters (the edit lens sees only the open page) | Catch habits before a reader does | M |
 | WB-83 | Almost the same name: finds words close to a wiki name but not equal ("Thessalie" for "Thessaly") and offers to fix them; creating a page warns when its name is close to an existing one | Slips and look-alike names caught early | M |
 | WB-84 | Cast by chapter: a grid of characters and chapters in reading order (the visual timeline shows absences in story time) | See who disappears for too long | M |

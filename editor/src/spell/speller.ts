@@ -1,4 +1,5 @@
 import type { Dictionary, Found } from "./dictionary";
+import type { Names } from "./names";
 
 /** Straight apostrophes, as the dictionaries write them. */
 export function straighten(word: string): string {
@@ -26,16 +27,20 @@ export function casing(word: string): Casing {
   return word === capitalize(lower) ? "title" : "mixed";
 }
 
-/** English possessive and French elisions around a name: `Iris’s`, `d’Iris`, `qu’Iris`. */
-function bareName(word: string): string {
-  return word.replace(/'s$/i, "").replace(/^(?:qu|[cdjlmnst])'/i, "");
+/** French elisions before a name, as in `wa-domain`'s mentions. */
+const ELISION = /^(?:jusqu|lorsqu|puisqu|qu|[cdjlmnst])'/i;
+
+/** A straightened word without its possessive or elision: `Iris's`, `d'Iris`, `jusqu'Iris`. */
+export function bareName(word: string): string {
+  return word.replace(/'s$/i, "").replace(ELISION, "");
 }
 
-/** Checks words against one or more dictionaries and the writer's own words. */
+/** Checks words against dictionaries, the writer's own words and the names of wiki pages. */
 export class Speller {
   /** The dictionaries, most important first. */
   readonly dictionaries: readonly Dictionary[];
   private readonly own: Set<string>;
+  private names: Names | null = null;
 
   /** A checker for these dictionaries and added words. */
   constructor(dictionaries: readonly Dictionary[], own: Iterable<string>) {
@@ -48,10 +53,15 @@ export class Speller {
     this.own.add(straighten(word));
   }
 
-  /** Whether `word` is spelled right, in any dictionary or as an added word. */
+  /** Counts the words of these page names as right, replacing any earlier ones. */
+  useNames(names: Names): void {
+    this.names = names;
+  }
+
+  /** Whether `word` is spelled right: in a dictionary, added, or a name word. */
   correct(word: string): boolean {
     const plain = straighten(word);
-    if (this.isOwn(plain) || this.found(plain, false)) {
+    if (this.isOwn(plain) || this.names?.has(plain) || this.found(plain, false)) {
       return true;
     }
     if (plain.includes("-")) {

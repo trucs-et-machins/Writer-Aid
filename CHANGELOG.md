@@ -6,6 +6,10 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 
 ## Unreleased
 
+### Added
+
+- **Names count as spelled right.** The names of your wiki pages, and their other names, lose the wavy underline, whole or in part, also in *Iris’s* and *d’Iris*. Nothing is added to your dictionary, and a renamed or deleted page counts at once. Titles of notes do not count.
+
 ## 0.7.0 — 2026-12-29
 
 ### Added
