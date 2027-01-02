@@ -24,6 +24,7 @@ mod cuts_review;
 mod demo;
 mod demo_then;
 mod dictionary;
+mod echo;
 mod edit;
 mod facts;
 mod facts_as_of;

@@ -3,7 +3,7 @@
 //! Nothing new is stored: each page gets a snapshot, then one write of text and details
 //! together, then its marks follow. A page that is no longer as it was listed is left alone.
 
-mod around;
+pub(super) mod around;
 mod list;
 mod marks;
 mod page;
@@ -31,7 +31,7 @@ fn finder(what: &ReplaceWhat) -> Result<Finder, ApiError> {
 }
 
 /// Whether sync or a stale save made `page` to keep a version, which must stay as it is.
-fn is_copy(page: &Page) -> bool {
+pub(super) fn is_copy(page: &Page) -> bool {
     page.meta.tags.iter().any(|tag| tag == CONFLICT_TAG)
 }
 

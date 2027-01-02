@@ -6,6 +6,7 @@ pub(crate) mod conflicts;
 pub(crate) mod continuity;
 pub(crate) mod cuts;
 pub(crate) mod dictionary;
+pub(crate) mod echo;
 pub(crate) mod facts;
 pub(crate) mod find;
 pub(crate) mod graph;

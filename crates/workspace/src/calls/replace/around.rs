@@ -13,7 +13,7 @@ use crate::state::State;
 const BEFORE: usize = 60;
 
 /// A text whose places are shown.
-pub(super) struct Around<'a> {
+pub(in crate::calls) struct Around<'a> {
     state: &'a State,
     text: &'a str,
     links: Vec<Link>,
@@ -21,15 +21,15 @@ pub(super) struct Around<'a> {
 }
 
 /// What stands before and after a place on its line.
-pub(super) struct Sides {
+pub(in crate::calls) struct Sides {
     pub(super) before: String,
     pub(super) after: String,
     /// The place is in a comment.
-    pub(super) comment: bool,
+    pub(in crate::calls) comment: bool,
 }
 
 impl<'a> Around<'a> {
-    pub(super) fn new(state: &'a State, text: &'a str) -> Self {
+    pub(in crate::calls) fn new(state: &'a State, text: &'a str) -> Self {
         let comments = loose_ends(text).into_iter();
         Self {
             state,
@@ -42,8 +42,21 @@ impl<'a> Around<'a> {
         }
     }
 
+    /// `at`, widened over every link it only partly covers, so no link markup shows. A place
+    /// inside one link stays as it is.
+    pub(in crate::calls) fn whole_links(&self, at: &Range<usize>) -> Range<usize> {
+        let mut whole = at.clone();
+        for link in &self.links {
+            let inside = link.start < at.start && at.end < link.end;
+            if !inside && link.start < at.end && at.start < link.end {
+                whole = whole.start.min(link.start)..whole.end.max(link.end);
+            }
+        }
+        whole
+    }
+
     /// Both sides of `at`, whole up to the ends of its line or comment.
-    pub(super) fn sides(&self, at: &Range<usize>) -> Sides {
+    pub(in crate::calls) fn sides(&self, at: &Range<usize>) -> Sides {
         let part = |range: Range<usize>| self.text.get(range).unwrap_or_default();
         let mut span = part(0..at.start).rfind('\n').map_or(0, |at| at + 1)
             ..part(at.end..self.text.len())
@@ -85,7 +98,7 @@ impl<'a> Around<'a> {
     }
 
     /// The excerpt for a place with these `sides`.
-    pub(super) fn excerpt(&self, at: &Range<usize>, sides: &Sides) -> Excerpt {
+    pub(in crate::calls) fn excerpt(&self, at: &Range<usize>, sides: &Sides) -> Excerpt {
         let found = self.text.get(at.clone()).unwrap_or_default();
         shown(self.state, [&sides.before, found, &sides.after], BEFORE)
     }

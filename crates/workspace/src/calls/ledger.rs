@@ -52,7 +52,7 @@ pub(crate) fn setup(state: &State, id: MarkId) -> Option<&Mark> {
 pub(crate) struct Places {
     /// Manuscript pages in binder order.
     pub(crate) order: BTreeMap<PageId, usize>,
-    chapters: BTreeMap<PageId, u32>,
+    pub(crate) chapters: BTreeMap<PageId, u32>,
 }
 
 impl Places {
