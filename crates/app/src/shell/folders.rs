@@ -1,4 +1,5 @@
-//! Folder and file calls: a native picker on desktop for an empty path; unsupported on mobile.
+//! Folder and file calls: a native picker on desktop for an empty path. On mobile only the
+//! sync folder can be used, with a path the app's own browser gave; the rest is unsupported.
 
 use tauri::AppHandle;
 use wa_api::{
@@ -44,11 +45,18 @@ pub(super) fn prepare(app: &AppHandle, request: Request) -> Result<Request, ApiE
     }
 }
 
-/// Android has no folder paths to offer yet.
+/// Android: a sync folder needs a path (`folder.browse` gives it); export, import and save
+/// have no folders to offer yet.
 #[cfg(mobile)]
 pub(super) fn prepare(_app: &AppHandle, request: Request) -> Result<Request, ApiError> {
+    if request.name == ConnectFolder::NAME
+        && wa_api::decode_args::<ConnectFolder>(&request)?
+            .path
+            .is_empty()
+    {
+        return Err(ApiError::Invalid("no folder was chosen".to_owned()));
+    }
     let folder_calls = [
-        ConnectFolder::NAME,
         ExportToFolder::NAME,
         ImportFromFolder::NAME,
         SaveManuscript::NAME,
@@ -106,7 +114,7 @@ pub(super) fn choose(app: &AppHandle, title: &str) -> Result<Option<String>, Api
         .ok_or_else(|| invalid("that folder's name cannot be used"))
 }
 
-/// Android has no folder picker yet.
+/// Android has no native folder picker: the app looks through folders itself.
 #[cfg(mobile)]
 pub(super) fn choose(_app: &AppHandle, _title: &str) -> Result<Option<String>, ApiError> {
     Err(ApiError::Unsupported(

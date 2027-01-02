@@ -209,7 +209,9 @@ fn take_remote(
     }
     match inner.live.take() {
         Some(remote) => Ok(Some(remote)),
-        None => sync::open_remote(&inner.remote, inner.token.as_ref()).map(Some),
+        None => {
+            sync::open_remote(manager.phone.get(), &inner.remote, inner.token.as_ref()).map(Some)
+        },
     }
 }
 

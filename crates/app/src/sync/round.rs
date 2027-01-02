@@ -101,7 +101,7 @@ fn prepare(manager: &SessionManager) -> Option<Job> {
     before_round(inner, now);
     let remote = match inner.live.take() {
         Some(remote) => remote,
-        None => match open_remote(&inner.remote, inner.token.as_ref()) {
+        None => match open_remote(manager.phone.get(), &inner.remote, inner.token.as_ref()) {
             Ok(remote) => remote,
             Err(err) => {
                 inner.sync.phase = failed_phase(&err);
@@ -195,7 +195,7 @@ fn engine<'m>(
             }
         },
         (Err(SyncError::Refused), Some(why)) => Err(why),
-        (Err(SyncError::Vanished), _) => Err(join::vanished(&manager.paths)),
+        (Err(SyncError::Vanished), _) => Err(join::vanished(manager)),
         (Err(err), _) => Err(err.into()),
         (Ok(report), _) => {
             if let Some(inner) = held

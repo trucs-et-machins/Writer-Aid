@@ -8,7 +8,7 @@ Human guide: [docs/guides/android.md](../../../../docs/guides/android.md).
 |---|---|---|
 | `build.gradle.kts` | ours | Registry modules build into `build/<module>`; every module on Java/Kotlin 17 |
 | `app/build.gradle.kts` | ours (template) | compile/target SDK 37, minSdk 29, Java 17 |
-| `app/src/main/AndroidManifest.xml` | ours | No backup or device transfer, WebView metrics opt-out, `INTERNET` only, `adjustResize` |
+| `app/src/main/AndroidManifest.xml` | ours | No backup or device transfer, WebView metrics opt-out, `INTERNET` and the opt-in `MANAGE_EXTERNAL_STORAGE` only, `adjustResize` |
 | `app/src/main/res/xml/data_extraction_rules.xml` | ours | Excludes every domain from cloud backup and device transfer |
 | `MainActivity.kt` | ours | Edge to edge, WebView hardening, privacy shield in `onResume`/`onPause`, shared intents to `SharedText` |
 | `LocalSettings.kt` | ours | Reads `<dataDir>/[dev/]v2/local/settings.json` (Rust writes it); `SETTINGS` pinned by `paths.rs` |
@@ -16,6 +16,7 @@ Human guide: [docs/guides/android.md](../../../../docs/guides/android.md).
 | `KeyboardPrivacy.kt` | ours | WB-08: `IME_FLAG_NO_PERSONALIZED_LEARNING` from `keyboard_learning` (set unless `"allowed"`); called by wry's `RustWebView.onCreateInputConnection`, which `.cargo/config.toml` adds (`WRY_RUSTWEBVIEW_CLASS_EXTENSION`; pinned by `src/tests/keyboard.rs`) |
 | `KeystorePlugin.kt`, `UnlockKey.kt` | ours | Tauri plugin `keystore` for fingerprint unlock ([ADR 0023](../../../../docs/adr/0023-fingerprint-unlock.md)): `status`, `wrap`, `unwrap` behind BiometricPrompt + `CryptoObject`, `forget`; AES-GCM Keystore key, StrongBox if present, invalidated by enrolment; framework APIs only |
 | `SharePlugin.kt`, `res/xml/shortcuts.xml` | ours | Share sheet (`ACTION_SEND`, `text/*`) and the *New capture* shortcut: `SharedText` keeps them in memory; Tauri plugin `share` (`take`) hands them to Rust ([ADR 0024](../../../../docs/adr/0024-shared-text-in-memory.md)) |
+| `StoragePlugin.kt` | ours | Tauri plugin `storage` for a sync folder in shared storage ([ADR 0042](../../../../docs/adr/0042-folder-on-the-phone.md)): `status` (`too_old`/`off`/`on` and the volumes mounted for writing), `ask` (opens "All files access"); names pinned by `src/tests/storage_plugin.rs` |
 | `InsetBridge.kt` | ours | Content view padded by the keyboard height; `--wa-safe-*` and `--wa-keyboard-inset` on `<html>` |
 | `java/.../generated/`, `tauri.settings.gradle`, `app/tauri.*`, `jniLibs/`, `assets/` | Tauri | Rewritten on every build, git-ignored: never edit |
 | `buildSrc/` | template | The `rust` Gradle plugin (ABI flavors, `rustBuild*` tasks) |
@@ -41,9 +42,13 @@ flowchart LR
 - The keyboard flag is ORed in after `super.onCreateInputConnection` (Chromium fills `EditorInfo` first).
   Never log `EditorInfo` itself: `initialSurroundingText` holds writing. Debug logs carry the flags only.
 - System back belongs to Tauri's app plugin, which forwards it to the UI. Add no `OnBackPressedCallback`.
+- The `storage` plugin is for Rust only (`shell/storage.rs`). Its commands run on the main thread: Rust
+  asks from a helper thread and waits 3 s at most. Keep them quick; a failure rejects, never says `off`.
 - The `keystore` plugin is for Rust only (`shell/keystore.rs`): never add a capability for it.
   Rejections carry codes (`cancelled`, `unavailable`, `invalidated`), never secrets or logs.
-- Only `INTERNET` is requested. androidx.core adds its signature-level
+- Only `INTERNET` and `MANAGE_EXTERNAL_STORAGE` are requested; the second does nothing until the writer
+  turns "All files access" on (ADR 0042). No `READ`/`WRITE_EXTERNAL_STORAGE`, no legacy storage flag.
+  androidx.core adds its signature-level
   `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` (app-private, protects receivers below API 33): keep it.
 
 ## Test

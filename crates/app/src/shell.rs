@@ -9,6 +9,7 @@ mod keyboard;
 mod keystore;
 pub(crate) mod pick_image;
 mod share;
+mod storage;
 mod suspend;
 mod web;
 
@@ -18,8 +19,8 @@ use serde_json::Value;
 use tauri::plugin::TauriPlugin;
 use tauri::{AppHandle, Emitter as _, Manager as _, RunEvent, Wry};
 use wa_api::{
-    ApiError, Call as _, DropboxBegin, ForgetVault, GetKeyboard, NextcloudBegin, PickFolder,
-    PickImage, RecoverVault, Request, TakeShared, WriteClipboard,
+    ApiError, AskStorageAccess, Call as _, DropboxBegin, ForgetVault, GetKeyboard, NextcloudBegin,
+    PickFolder, PickImage, RecoverVault, Request, TakeShared, WriteClipboard,
 };
 
 use crate::fence::Fence;
@@ -46,7 +47,8 @@ pub(crate) fn run() {
         .invoke_handler(tauri::generate_handler![call]);
     let builder = pick_image::install(builder);
     let builder = clipboard::install(keystore::install(watch_background(builder)));
-    match share::install(keyboard::install(builder)).build(context()) {
+    let builder = share::install(keyboard::install(builder));
+    match storage::install(builder).build(context()) {
         Ok(app) => app.run(|handle, event| {
             if matches!(event, RunEvent::Exit)
                 && let Some(shell) = handle.try_state::<Shell>()
@@ -104,6 +106,11 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         fence,
         notify,
     )?);
+    if let Some(ask) = storage::phone(app.handle())
+        && manager.phone.set(ask).is_err()
+    {
+        log::warn!("the phone was already set");
+    }
     timers::spawn(&manager);
     suspend::watch(&manager);
     if !app.manage(Shell { manager }) {
@@ -135,8 +142,8 @@ async fn call(app: AppHandle, request: Request) -> Result<Value, ApiError> {
         .map_err(|_err| ApiError::Unsupported("the call was interrupted".to_owned()))?
 }
 
-/// Answers one call: folder pickers, web pages and fingerprint unlock first, then the
-/// session manager.
+/// Answers one call: folder pickers, web pages, storage access and fingerprint unlock first,
+/// then the session manager.
 fn answer(app: &AppHandle, request: Request) -> Result<Value, ApiError> {
     if request.name == PickFolder::NAME {
         let call = wa_api::decode_args::<PickFolder>(&request)?;
@@ -147,6 +154,9 @@ fn answer(app: &AppHandle, request: Request) -> Result<Value, ApiError> {
     }
     if request.name == WriteClipboard::NAME {
         return clipboard::answer(app, &request);
+    }
+    if request.name == AskStorageAccess::NAME {
+        return storage::answer(app, &request);
     }
     let manager = app
         .try_state::<Shell>()
