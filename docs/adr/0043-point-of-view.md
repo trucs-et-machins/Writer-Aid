@@ -3,8 +3,8 @@
 - **Status:** proposed (2027-01-02), backlog item WB-87. Waits for the writer's answers.
 - **Context:** The writer wants to note whose eyes a scene uses, and to see each character's share
   of the words. It must be possible to turn off, and it must not intrude.
-- **Decision:** the point of view is a **sheet value of the scene**, under the key `pov`. Scenes can
-  hold sheet values since 0.1; their template has no fields, so no screen shows one today.
+- **Decision:** the point of view is a **sheet value of the scene**, under the key `pov`. Scenes could
+  always hold sheet values; their template has no fields, so no editing screen shows one.
   Nothing new is stored: no new key, type, folder or format.
 
 ## 1. What is stored
@@ -28,47 +28,54 @@
 
 ## 2. What happens to it
 
-"Released" is the code of 0.7.0, run on such scenes in a scratch test.
+"0.7.0" is the released code, run on such scenes in scratch tests; rows marked * were only read.
 
-| Case | This version | Released |
+| Case | This version | 0.7.0 |
 |---|---|---|
 | Text or other details saved | Kept | Kept |
-| Both devices change the scene | As for any page: both versions stay, one as a conflict copy | The same |
-| Split | Both halves keep it. With several viewpoints, the message says so | Both halves keep it |
-| Merge | Both lists joined, first scene first. Narrator and a character: the first scene's stays, and the message says one was dropped; the other is in the snapshot | The same |
-| Snapshot restored | Its point of view comes back. One without any leaves today's alone | One without any removes it; "Before restoring" has it |
+| Two devices change one scene * | Both versions stay, one as a conflict copy, as for any page. The list says "only the point of view differs: Iris / Maren" when that is so | Both stay; the list does not say what differs |
+| Split | Both halves keep it. With several viewpoints, the message says so | Both keep it |
+| Merge | Both lists joined, first scene first; not set and Iris gives Iris. **Whenever the result differs from one of the two, the message says what it is now** | The same value, no message |
+| Merge, narrator and a character | The first scene's stays, the message says so; the other is in the snapshot | The same |
+| Snapshot restored | Exactly the one it holds. If that is none, the question says the scene goes back to "Not set"; "Before restoring" has today's | The same, not said |
 | Character in the trash | Kept, shown "(in the trash)", still counted | Kept |
-| Character deleted for good | Kept, shown "(missing page)", counted on its own line. The question before deleting says how many scenes use it | Kept |
-| Whole backup, then import | Follows the character to its new id | The same |
-| Backup of a part, imported where the character is not | Dropped, like every sheet link; the readable line `pov: "[[Iris]]"` stays in the file | The same |
-| Passphrase change | The page carries it | The same |
+| Character deleted for good | Kept, shown "(missing page)", counted on a line of its own. The question before deleting says how many scenes use it | Kept |
+| Backup, then import | Follows the character to its new id. One the backup lacks (in the trash, or outside an exported part) is kept as "(missing page)" | Follows too, but one that is lacking is **dropped**, so a shared scene becomes the other character's |
+| Passphrase change * | The page carries it | The same |
 
-- Two characters cannot be merged in the app. If that comes, sheet links must follow, these too.
-- An older app shows the scene under the character's "Mentioned in", with the label `pov`, and has
-  no screen to change it.
-- **It is not a mention.** This version leaves it out of "Mentioned in", the graph, ages and "True
-  then", so turning it on changes none of them.
+- So import exempts `pov` on manuscript pages, and in their snapshots, from the rule that drops sheet
+  links to unknown pages, as it does for facts by story date.
+- An older app lists the scene on the character's page with the label `pov`, draws a line in the
+  graph, shows the character's age in the scene, and has no screen to change it.
+- **It is not a mention.** This version leaves it out of "Mentioned in", the graph and "Ages then". The
+  index of links stays complete; those screens filter it. The trash calls it "Point of view".
+- **Many scenes at once, on a device that has not synced,** can give as many conflict copies. So
+  scenes are set one at a time, and the list of section 3 asks for a sync first if one is due.
 
 ## 3. What the writer sees
 
 Three places, all in Details, no new screen and no new menu entry:
 
 1. **A scene:** one line under the synopsis, "Point of view", with the name or "Not set". A tap opens
-   the choice: characters (several may be ticked), "Narrator", "Not set". If the scene before has one,
-   it is offered first. Binder, corkboard, timeline and the editor show nothing.
+   the choice: characters (several may be ticked, no conflict copies), "Narrator", "Not set". If the
+   scene before has one, it is offered first. Binder, corkboard, timeline and editor show nothing.
 2. **A book, part or chapter:** "Points of view", the share of each in the scenes below. It appears
    once a scene below has one. "Not set" comes last and opens the list of those scenes, to set them there.
-3. **A character:** one line, "Point of view of 4 scenes · 1 204 words · 38 %", if there are any.
+3. **A character:** one line for each book with such scenes, "Point of view of 4 scenes · 38 % of The
+   Saltglass Archive". Nothing otherwise.
 
 ## 4. How the words count
 
-- The words are those the binder counts: comments are not words, trashed pages do not count.
-  Conflict copies are left out, or a scene would count twice.
+- Each page counts as in the binder: its own text, without comments. The pages are those the
+  binder shows below the book, part or chapter, so nothing in the trash.
+- A conflict copy's own words are left out, or a scene would count twice. So with an open conflict
+  the total is lower than the binder's.
 - Any page of the manuscript with its own text counts, and can have a point of view: also a chapter
   written without scenes. A chapter does not pass its point of view on to its scenes.
-- **A scene with several viewpoints is shared equally** between them, and the line says how many
-  scenes are shared. The app cannot know who has which paragraph; splitting the scene is exact.
-- Shares are of all words below, "Not set" included, so they add up to 100 %.
+- **A scene with several viewpoints is shared equally**, and the section says how many are. The app
+  cannot know who has which paragraph; splitting the scene is exact. A repeated id counts once.
+- Shares are of all words below, "Not set" included. Words and percentages are rounded so that they
+  add up to the total and to 100 (largest remainder).
 - Computed when shown, never stored.
 
 ## 5. Turning it off
@@ -79,10 +86,14 @@ sync and backups keep the values either way.
 
 ## 6. Build and tests
 
-One pull request. Every released fixture still opens; one new vault and one new backup fixture hold a
-scene with one viewpoint, several, a narrator, a trashed and a missing character. The code of 0.7.0
-opens, edits, syncs and imports them. Export, import, export again gives the same points of view.
-Shares add up to the words below for random trees (property test).
+One pull request. Every released fixture still opens; one new vault and one new backup fixture hold
+scenes with one viewpoint, several, a narrator, a trashed and a missing character. The code of 0.7.0
+opens, edits, syncs and imports them, also on two devices and after a passphrase change. Export,
+import, export again gives the same points of view. Shares add up for random trees (property test).
+
+An independent review attacked the first draft. Keeping today's point of view when an old snapshot has
+none (it made a restore impossible to take back), dropping a missing character on import, silent
+merges and undefined rounding were changed as above.
 
 ## Alternatives
 
@@ -95,5 +106,7 @@ Shares add up to the words below for random trees (property test).
 - **A field on the scene template:** vaults have their own template, which an import or a new version
   never changes.
 - **Inherited from the chapter:** moving a scene would silently change whose eyes it uses.
+- **Setting a whole chapter in one tap:** many files changed at once, see section 2.
+- **No conflict copy when only this value differs:** a change to sync, for a rare case.
 - **Guessed from the text:** wrong in dialogue and in the first person.
 - **The switch stored for the book:** one more thing two devices can disagree on, for one tap a device.
