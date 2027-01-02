@@ -132,8 +132,8 @@ fn the_way_down_and_what_the_folder_shows() {
     let parent = browse(&device, phone.folder("Sync")).unwrap();
     assert!(parent.folders[0].signs.vault && parent.folders[0].signs.syncthing);
     let signs = |names: &str| browse(&device, phone.folder(names)).unwrap().signs;
-    let (above, inner) = (signs("Sync"), signs("Sync/Book/Part"));
-    assert!(!above.syncthing && inner.syncthing, "kept from there down");
+    let (outer, inner) = (signs("Sync"), signs("Sync/Book/Part"));
+    assert!(!outer.syncthing && inner.syncthing, "kept from there down");
 }
 
 #[test]
