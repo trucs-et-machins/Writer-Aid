@@ -22,6 +22,8 @@ ignore = [
     # Remove both on 2027-01-12, when the fixes are 14 days old: `cargo update -p zbus -p zvariant`.
     { id = "RUSTSEC-2026-0740", reason = "zbus, via tauri-plugin-opener on Linux; medium (local denial of service); only used to show a file in its folder, which the app never calls" },
     { id = "RUSTSEC-2026-0741", reason = "zvariant, via zbus on Linux; medium (local denial of service); same unused path" },
+    # Remove on 2027-01-15, when 5.19.3 is 14 days old: `cargo update -p zbus`.
+    { id = "RUSTSEC-2026-0752", reason = "zbus, via tauri-plugin-opener on Linux; medium (local denial of service); only services built on zbus are affected, and the app runs none" },
     # Remove on 2027-01-10, when 0.3.8 is 14 days old: `cargo update -p field-offset`.
     { crate = "field-offset@0.3.6", reason = "yanked, no advisory; via gtk-rs 0.18 (Tauri on Linux); every version back to 0.3.2 is yanked and the fixed one is too new" },
 ]
