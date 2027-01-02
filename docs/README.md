@@ -28,7 +28,7 @@ flowchart LR
 | Architecture | [Dropbox remote](architecture/dropbox.md) | Requests, listings, rate limits, what the fake server imitates |
 | Architecture | [WebDAV remote](architecture/webdav.md) | Nextcloud, Koofr and others: writing, listing, the connect test, the fake server |
 | Security | [threat-model](security/threat-model.md) | What we defend, what we do not |
-| Decisions | [adr/](adr/) | ADRs 0001 to 0041 |
+| Decisions | [adr/](adr/) | ADRs 0001 to 0046 |
 | Research | [stack](research/2026-11-stack.md), [tooling](research/2026-11-tooling.md), [sync-crypto](research/2026-11-sync-crypto.md), [feature-debate](research/2026-11-feature-debate.md) | Evidence behind the ADRs |
 | Guides | [install](guides/install.md) | Install, first start, the warnings: for friends |
 | Guides | [build your own AppImage](guides/build-appimage.md) | Linux without an RPM or DEB: one command |
@@ -88,6 +88,7 @@ flowchart LR
 | [0039](adr/0039-replace-across-the-book.md) | Replacing words across the book |
 | [0040](adr/0040-comparing-a-snapshot.md) | Seeing what changed since a snapshot |
 | [0041](adr/0041-webdav-places.md) | WebDAV places: Nextcloud, Koofr; why not S3 |
+| [0046](adr/0046-almost-the-same-name.md) | Almost the same name: what counts as a slip, and who decides |
 
 ## Doc rules
 

@@ -9,6 +9,8 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 ### Added
 
 - **Names count as spelled right.** The names of your wiki pages, and their other names, lose the wavy underline, whole or in part, also in *Iris’s* and *d’Iris*. Nothing is added to your dictionary, and a renamed or deleted page counts at once. Titles of notes do not count.
+- **Almost a name you know.** Wiki → Names to look at now starts with the words of your scenes that are close to a name but not equal, like *Thessalie* for *Thessaly*, each in its sentence. Fix it (with a snapshot and Undo), leave it, or say it is another name.
+- **Look-alike names.** When you give a page a name close to another page's, a quiet line says so and links to that page. It never stops you.
 
 ## 0.7.0 — 2026-12-29
 
