@@ -111,14 +111,19 @@ pub(super) fn write_new_linked(path: &Path, bytes: &[u8]) -> io::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use std::fs::{self, File};
+    use std::fs;
+    #[cfg(not(windows))]
+    use std::fs::File;
     use std::io::{self, ErrorKind};
     use std::path::Path;
 
     use super::super::{write_atomic, write_existing_if};
-    use super::{install_new, write_new_locked};
+    use super::install_new;
+    #[cfg(not(windows))]
+    use super::write_new_locked;
 
     /// A lock the file system does not offer.
+    #[cfg(not(windows))]
     fn unsupported(_folder: &File) -> io::Result<()> {
         Err(ErrorKind::Unsupported.into())
     }
