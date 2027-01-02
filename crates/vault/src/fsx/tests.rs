@@ -109,12 +109,12 @@ fn write_new_has_one_winner_and_never_a_partial_file() {
 fn the_windows_way_of_write_new_has_one_winner_and_leaves_nothing_behind() {
     one_winner(|path, bytes| {
         fs::create_dir_all(path.parent().unwrap())?;
-        super::write_new_linked(path, bytes)
+        super::new::write_new_linked(path, bytes)
     });
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("vault.json");
-    super::write_new_linked(&path, b"first").unwrap();
-    let again = super::write_new_linked(&path, b"second").unwrap_err();
+    super::new::write_new_linked(&path, b"first").unwrap();
+    let again = super::new::write_new_linked(&path, b"second").unwrap_err();
     assert_eq!(again.kind(), io::ErrorKind::AlreadyExists, "refused");
     assert_eq!(fs::read(&path).unwrap(), b"first", "kept");
     assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1, "no temp file");

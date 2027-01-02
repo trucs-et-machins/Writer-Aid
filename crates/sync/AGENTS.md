@@ -13,6 +13,7 @@ flowchart LR
     engine -->|"check, inspect, keep"| sink["ConflictSink (app: fence, key, copies)"]
     subgraph remotes
         folder["FolderRemote"]
+        gated["GatedFolder (phone)"] --> folder
         memory["MemoryRemote (tests)"]
         dropbox["DropboxRemote"] --> http["Http: UreqHttp or fake"]
         webdav["WebDavRemote"] --> http
@@ -37,6 +38,7 @@ flowchart LR
 | `remote.rs`, `error.rs` | `Remote`, `RemoteEntry`, `Expect`; `SyncError` (alias `RemoteError`, names files, never their folders) |
 | `versioned.rs` | `Versioned`, `FORMAT_DIR`: the place seen through this format's folder `v2/`; `other_folder`/`other_header`: the one rule for other formats |
 | `folder.rs`, `folder/listing.rs`, `memory.rs` | Folder remote (SHA-256 revisions; listing `v2/`, `v3/` with each generation's `vault.json`, other formats' headers); in-memory remote with `Fault` injection |
+| `folder/gated.rs` | `GatedFolder`, `Gate`: a folder the system can close to the app (Android shared storage, ADR 0042) |
 | `http.rs`, `http/any.rs` | `Http` trait (`post`; `request` for any method), `HttpResponse`, `UreqHttp` (HTTPS only, timeouts, no gzip, no redirects); errors in fixed words that name nobody |
 | `dropbox.rs`, `dropbox/` | [Dropbox remote](../../docs/architecture/dropbox.md), API shapes, PKCE sign-in, wiped and redacted tokens; `listed.rs` follows a listing that changes while it is read; `pace.rs` keeps to `Retry-After`; `fake/` server for tests |
 | `webdav.rs`, `webdav/` | [WebDAV remote](../../docs/architecture/webdav.md): connect test, upload aside and read back, strict listings, Nextcloud's browser sign-in, `fake/` server (also included by `wa-app`'s tests) |
@@ -66,6 +68,16 @@ flowchart LR
 - `FolderRemote` never creates its root. Every name of a path it touches passes
   `fsx::plain_name` (stricter on Windows). Tests that make files unreadable by mode are `cfg(unix)`.
 - **Never overwrite blindly.** Every `put` carries an `Expect`; every `delete` a revision.
+  Sync tools ignore our locks, so `FolderRemote` looks again once its temp file is on disk
+  (`write_existing_if`, `write_new`). Only the instant between that look and the rename is left.
+- **A closed folder hides files instead of refusing** (Android without All files access shows only
+  what the app wrote). `GatedFolder` believes a listing only if the gate said open before and
+  after it. Every error of `get`, `put` or `delete`, `NotFound` and `Conflict` too, becomes
+  `NoAccess` (closed) or `Offline` (no answer); `put` and `delete` also ask first. Not noticed: closed
+  and opened again between the two questions. A phone folder is never used unwrapped.
+- **`NoAccess` stops the round at once.** It is never a per-file failure (`only_this`), a
+  missing file or an empty place; `midway` leaves it as it is. The base keeps completed steps.
+- A root that is gone or whose mount is dead (`NotConnected`) is `Vanished`.
 - **Image blobs** (`blobs/<id>.wa`, `layout::is_blob`) sync with `DIRS` (ADR 0027). A round sends and receives every other file first, blobs last. An Offline error on one blob skips it (it waits for the next round, not named failed); two Offline results in a row stop the other blobs of that round, and a success resets the count. A Protocol or Unreadable error names the blob failed (tried next round). Pages go on. A blob the sink finds to be the same image as ours (`ConflictSink::same_image`) is agreed at the remote's revision, with no copy and no write. A blob the sink cannot check yet (a locked vault answers `Conflict`) is skipped on install and comes in a later round, like a blob that fetch skips. `SyncReport::unsent_blobs` names those of ours still to be uploaded, whatever the reason; never one damaged there, unreadable here or only waiting to come down. A blob download is capped at `wa_vault::envelope_max(Blob)` (`dropbox::download_cap`); other downloads keep the 256 MiB limit.
 - **Image merge rules** (`engine/merge.rs`, `blob_plan`, `write_once_plan`): a blob that does
   not open (`Unreadable`) never replaces a live one, and two damaged copies are `Damaged`;
@@ -100,7 +112,10 @@ flowchart LR
 
 ## Tests
 
-- `testkit::contract` runs the same checks on every remote (folder, memory, Dropbox and WebDAV fakes).
+- `testkit::contract` runs the same checks on every remote (folder, gated folder, memory, Dropbox and WebDAV fakes).
+- `folder/gated/revoked_tests.rs` (with `phone.rs`): access taken away as Android does it, at
+  each point of a two-device round. `folder/shared_tests.rs`: sync-tool and crash leftovers,
+  half files, names that differ by case, files put there while we write.
 - `engine/model.rs` (with `model_world.rs`, `model_texts.rs`, `model_harm.rs`, `model_remote.rs`):
   three devices and one remote with real lineage, edited and purged copies, joins that set
   versions aside, through losses on either side, stale edits, backups, clones, edits with

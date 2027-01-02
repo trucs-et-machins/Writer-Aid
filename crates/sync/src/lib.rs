@@ -2,7 +2,8 @@
 //!
 //! [`sync_once`] runs one round, a three-way compare of the local working copy, the
 //! remote listing and the base recorded in [`SyncState`]. Backends implement [`Remote`]:
-//! [`FolderRemote`] for Syncthing or Dropbox-desktop folders, [`MemoryRemote`] for tests
+//! [`FolderRemote`] for Syncthing or Dropbox-desktop folders ([`GatedFolder`] for one the
+//! system can close to the app), [`MemoryRemote`] for tests
 //! and [`dropbox::DropboxRemote`] for the Dropbox HTTP API. [`Versioned`] keeps a format to
 //! its own folder of the place.
 //!
@@ -28,7 +29,7 @@ pub mod webdav;
 pub use encode::content_hash;
 pub use engine::{ConflictSink, Content, ROUND_LIMIT, SyncReport, sync_once, sync_until};
 pub use error::{RemoteError, SyncError};
-pub use folder::FolderRemote;
+pub use folder::{FolderRemote, Gate, GatedFolder};
 pub use http::{Http, HttpRequest, HttpResponse, UreqHttp};
 pub use layout::is_blob;
 pub use memory::{Fault, MemoryRemote};

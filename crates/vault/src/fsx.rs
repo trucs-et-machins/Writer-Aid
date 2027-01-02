@@ -3,17 +3,16 @@
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 pub use name::plain_name;
+pub use new::write_new;
 
 mod name;
+mod new;
 
 /// How often a replace is tried on Windows, where another program may hold the file open.
 const WINDOWS_TRIES: u32 = 5;
-/// Numbers the temp files of [`write_new`] on Windows, so racing callers never share one.
-static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
 
 /// Writes `bytes` to `path` atomically: temp file in the same folder, fsync, rename.
 ///
@@ -37,45 +36,43 @@ pub fn write_existing(path: &Path, bytes: &[u8]) -> io::Result<()> {
     sync_folder(parent)
 }
 
-/// Like [`write_atomic`], but only if `path` does not exist yet: of several concurrent
-/// callers, in any process, exactly one succeeds.
+/// Like [`write_existing`], but renames only if `still` says so.
 ///
-/// The check and the rename happen under a lock on the folder, which the system drops when
-/// the process ends, so a crash leaves at most a temp file. No hard link: Android forbids
-/// them. Without folder locks (some network file systems) it fails and writes nothing.
-/// Windows cannot lock a folder: there a hard link from a temp file of its own decides.
+/// `still` runs once the temp file is on disk, so the caller can look again at `path` as late
+/// as it can. Answers whether it wrote; otherwise the temp file is removed and `path` is
+/// untouched.
+///
+/// A program that ignores our locks, such as a sync tool, can still change `path` between
+/// that look and the rename.
 ///
 /// # Errors
-/// [`io::ErrorKind::AlreadyExists`] if `path` exists; other I/O errors.
-pub fn write_new(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let parent = parent_of(path)?;
-    make_folders(parent, Folders::Shared)?;
-    if cfg!(windows) {
-        return write_new_linked(path, bytes);
+/// Returns the underlying I/O error, also that of `still`; `path` is then untouched.
+pub fn write_existing_if(
+    path: &Path,
+    bytes: &[u8],
+    still: impl FnOnce() -> io::Result<bool>,
+) -> io::Result<bool> {
+    let (parent, temp_path) = write_temp(path, bytes, ".tmp-write", Folders::Existing)?;
+    let wrote = replace_if(&temp_path, path, still)?;
+    if wrote {
+        sync_folder(parent)?;
     }
-    let folder = File::open(parent)?;
-    folder.lock()?;
-    if fs::symlink_metadata(path).is_ok() {
-        return Err(io::ErrorKind::AlreadyExists.into());
-    }
-    let (_parent, temp_path) = write_temp(path, bytes, ".tmp-new", Folders::Existing)?;
-    replace(&temp_path, path)?;
-    folder.sync_all()
+    Ok(wrote)
 }
 
-/// [`write_new`] without a folder lock: a hard link from a temp file of this call's own
-/// fails if `path` exists, so of racing callers exactly one wins. A crash leaves at most
-/// that temp file. Needs hard links (NTFS has them; FAT drives do not).
-fn write_new_linked(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    if fs::symlink_metadata(path).is_ok() {
-        return Err(io::ErrorKind::AlreadyExists.into());
+/// Renames `temp` over `path` if `still` says so; else removes `temp`.
+fn replace_if(
+    temp: &Path,
+    path: &Path,
+    still: impl FnOnce() -> io::Result<bool>,
+) -> io::Result<bool> {
+    match still() {
+        Ok(true) => replace(temp, path).map(|()| true),
+        refused => {
+            remove_optional(temp)?;
+            refused
+        },
     }
-    let count = NEXT_TEMP.fetch_add(1, Ordering::Relaxed);
-    let suffix = format!(".tmp-new-{}-{count}", std::process::id());
-    let (_parent, temp_path) = write_temp(path, bytes, &suffix, Folders::Existing)?;
-    let linked = fs::hard_link(&temp_path, path);
-    remove_optional(&temp_path)?;
-    linked
 }
 
 /// Like [`write_atomic`], but on Unix only the owner may read the file (0600) and the
