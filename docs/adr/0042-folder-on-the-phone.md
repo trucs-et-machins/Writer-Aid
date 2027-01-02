@@ -31,7 +31,7 @@ devices, and a round could end as "synced". So on a phone the folder is wrapped 
 
 - A listing counts only if access was on **before and after** it.
 - After any error access is looked at again. If it is off, the round stops with `NoAccess`: nothing
-  changes on either side, what waits stays waiting, and the writer is told how to turn it on again.
+  more is read or written, what waits stays waiting, and the writer is told how to turn it on again.
 - No answer within 3 seconds is "not now", never "off" or "synced". The question is never asked with
   the session lock held, because Android's main thread answers it and may want that lock.
 

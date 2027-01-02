@@ -72,7 +72,7 @@ pub fn about(view: &FolderView, joining: bool) -> About {
         };
     }
     let first = match (view.signs.vault, joining, view.empty) {
-        (true, true, _) => "Your vault is here.",
+        (true, true, _) => "A vault is here.",
         (true, false, _) => "A vault is here. This device joins it.",
         (false, true, _) => {
             "There is no vault in this folder. Check that Syncthing has finished, and that this is the right folder."
@@ -157,7 +157,7 @@ mod tests {
         assert!(text(&none).contains("no vault"), "{none:?}");
         let found = about(&view(VAULT), true);
         assert!(found.use_it);
-        assert_eq!(text(&found), "Your vault is here.");
+        assert_eq!(text(&found), "A vault is here.");
     }
 
     #[test]

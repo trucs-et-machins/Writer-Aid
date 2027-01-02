@@ -1,5 +1,5 @@
 //! Android took "All files access" away, so sync cannot use the folder: a calm notice with
-//! the way back. Nothing is changed anywhere.
+//! the way back. Nothing is lost anywhere.
 
 use leptos::ev;
 use leptos::prelude::{
@@ -35,12 +35,12 @@ pub const fn words(joining: bool) -> (&'static str, &'static str) {
     if joining {
         (
             "Joining is paused: no access",
-            "Android no longer lets Writer Aid use the sync folder, because All files access is off. Nothing was changed, here or there. Files that already arrived are kept.",
+            "Android no longer lets Writer Aid use the sync folder, because All files access is off. Nothing is lost, here or there. Files that already arrived are kept.",
         )
     } else {
         (
             "Sync is off: no access to the folder",
-            "Android no longer lets Writer Aid use the sync folder, because All files access is off. Nothing was changed, here or there. You can keep writing: your words are on this phone and wait.",
+            "Android no longer lets Writer Aid use the sync folder, because All files access is off. Nothing is lost, here or there. You can keep writing: your words are on this phone and wait.",
         )
     }
 }
@@ -153,10 +153,10 @@ mod tests {
     }
 
     #[test]
-    fn it_says_nothing_changed() {
+    fn it_says_nothing_is_lost() {
         for joining in [true, false] {
             let (_, body) = words(joining);
-            assert!(body.contains("Nothing was changed"), "{joining}");
+            assert!(body.contains("Nothing is lost"), "{joining}");
         }
         assert!(words(false).1.contains("keep writing"));
         assert!(!words(true).1.contains("writing"), "no vault here yet");

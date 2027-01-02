@@ -79,14 +79,15 @@ fn Crumbs(form: Form, view: FolderView, focuses: bool) -> impl IntoView {
             request_animation_frame(move || focus::go_to(&here));
         }
     });
-    let above = view.above.into_iter().map(|step| {
+    let deep = !view.above.is_empty();
+    let above = view.above.into_iter().enumerate().map(|(depth, step)| {
         let path = step.path.clone();
         view! {
             <li>
+                {(depth > 0).then(|| view! { <Icon name="chevron_right" /> })}
                 <button type="button" class="wa-crumbs__step" on:click=move |_| form.go(path.clone())>
                     {step.name}
                 </button>
-                <Icon name="chevron_right" />
             </li>
         }
     });
@@ -95,7 +96,8 @@ fn Crumbs(form: Form, view: FolderView, focuses: bool) -> impl IntoView {
             <ol class="wa-crumbs">
                 {above.collect_view()}
                 <li class="wa-crumbs__here" aria-current="location" tabindex="-1" node_ref=node>
-                    {view.here.name}
+                    {deep.then(|| view! { <Icon name="chevron_right" /> })}
+                    <span>{view.here.name}</span>
                 </li>
             </ol>
         </nav>

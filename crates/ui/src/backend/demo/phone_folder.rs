@@ -174,7 +174,7 @@ fn step(path: Option<&str>) -> FolderStep {
 
 fn name(path: Option<&str>) -> &str {
     match path {
-        None => "Storages",
+        None => "This phone",
         Some(PHONE) => "Phone storage",
         Some(CARD) => "Memory card",
         Some(path) => path.rsplit_once('/').map_or(path, |(_, name)| name),
@@ -211,7 +211,7 @@ mod tests {
         let vault = look(Some(VAULT), &[], true);
         assert!(vault.usable && vault.signs.vault && vault.signs.syncthing);
         let steps: Vec<_> = vault.above.iter().map(|step| &*step.name).collect();
-        assert_eq!(steps, ["Storages", "Phone storage", "Sync"]);
+        assert_eq!(steps, ["This phone", "Phone storage", "Sync"]);
         assert!(
             !look(Some(PHONE), &[], false).usable,
             "the top of a storage"

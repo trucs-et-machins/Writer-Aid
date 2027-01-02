@@ -8,7 +8,7 @@ for the data, and gets its own folder ([ADR 0014](docs/adr/0014-vault-format-2.m
 
 ### Added
 
-- **Sync on the phone without a cloud.** Settings → Sync → "Folder on this phone" uses a folder that Syncthing keeps in step, on Android 11 or newer. Android's permission "All files access" is needed for it; the app says what it allows before asking, and asks only if you choose this place. Only encrypted files go there. If the permission is turned off later, or the folder or memory card is gone, sync stops, says so and changes nothing. [How to set it up](docs/guides/syncthing-setup.md). Not tried on a real phone yet.
+- **Sync on the phone without a cloud.** Settings → Sync → "Folder on this phone" uses a folder that Syncthing keeps in step, on Android 11 or newer. Android's permission "All files access" is needed for it; the app says what it allows before asking, and asks only if you choose this place. Only encrypted files go there. If the permission is turned off later, or the folder or memory card is gone, sync stops and says so, and nothing is lost. [How to set it up](docs/guides/syncthing-setup.md). Not tried on a real phone yet.
 
 ### Changed
 

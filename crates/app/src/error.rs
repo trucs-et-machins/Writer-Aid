@@ -85,7 +85,7 @@ pub(crate) const fn sync_reason(err: &SyncError) -> &'static str {
         SyncError::State(_) => "the sync state file is damaged",
         SyncError::Vanished => "the sync location looks empty or disconnected; nothing was changed",
         SyncError::NoAccess => {
-            "this phone does not let Writer Aid use the sync folder. Nothing was changed"
+            "this phone does not let Writer Aid use the sync folder. Nothing is lost"
         },
         SyncError::Refused => "the sync location holds something else than this vault",
         SyncError::Random(_) => "no randomness available",

@@ -207,12 +207,10 @@ fn take_remote(
     if inner.remote.kind == RemoteKind::None {
         return Ok(None);
     }
-    match inner.live.take() {
-        Some(remote) => Ok(Some(remote)),
-        None => {
-            sync::open_remote(manager.phone.get(), &inner.remote, inner.token.as_ref()).map(Some)
-        },
+    if let Some(remote) = inner.live.take() {
+        return Ok(Some(remote));
     }
+    sync::open_remote(manager.phone.get(), &inner.remote, inner.token.as_ref()).map(Some)
 }
 
 /// Sends what waits and takes in what the others sent. A round can itself leave a write (a
