@@ -51,3 +51,8 @@ reason = "zbus, via tauri-plugin-opener on Linux; medium; only used to show a fi
 id = "RUSTSEC-2026-0741"
 effectiveUntil = 2027-01-15
 reason = "zvariant, via zbus on Linux; medium; same unused path; the fix is 14 days old on 2027-01-12"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0752"
+effectiveUntil = 2027-01-18
+reason = "zbus, via tauri-plugin-opener on Linux; medium; only services built on zbus are affected, and the app runs none; the fix is 14 days old on 2027-01-15"
