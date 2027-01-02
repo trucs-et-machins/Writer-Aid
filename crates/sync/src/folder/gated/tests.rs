@@ -108,9 +108,9 @@ fn nothing_is_written_or_deleted_while_closed() {
     for shut in [Gate::Closed, Gate::Unknown] {
         let mut remote = GatedFolder::new(dir.path(), gate(&[shut; 3]).0);
         let other = format!("v2/{}", page(2));
-        assert!(remote.put(&other, b"y", &Expect::Absent).is_err());
+        remote.put(&other, b"y", &Expect::Absent).unwrap_err();
         assert!(!dir.path().join(&other).exists(), "{shut:?}: not written");
-        assert!(remote.delete(&path, &rev).is_err());
+        remote.delete(&path, &rev).unwrap_err();
         assert!(dir.path().join(&path).exists(), "{shut:?}: not deleted");
     }
 }
