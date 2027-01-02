@@ -6,6 +6,7 @@
 
 mod attachment;
 mod calendar;
+mod close;
 mod compare;
 mod cut;
 mod device;
@@ -42,6 +43,7 @@ pub use calendar::{
     StoryCalendar, calendar_in_use, calendar_pages, from_plain_day, is_calendar, is_version,
     plain_day,
 };
+pub use close::{Close, Slip, close, find_slips, is_slip};
 pub use compare::{
     Change, Comparison, Passage, PassageKind, Run, Side, Span, Style, bring_back, can_come_back,
     compare,

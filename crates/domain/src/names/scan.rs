@@ -33,7 +33,7 @@ struct Run<'a, F> {
 }
 
 /// Calls `on` with each name in `body` (number `index`) and where it was found.
-pub(super) fn runs(body: &str, index: usize, max: usize, on: impl FnMut(&str, Found)) {
+pub(crate) fn runs(body: &str, index: usize, max: usize, on: impl FnMut(&str, Found)) {
     let links = find_links(body);
     let mut run = Run {
         body,

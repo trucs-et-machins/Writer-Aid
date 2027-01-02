@@ -29,6 +29,6 @@ const FRENCH: &str = "\
     toutes très tu un une vers voici voilà vos votre vous y chapitre partie";
 
 /// Whether `word` (lowercase) is a common word in English or French.
-pub(super) fn is_stop(word: &str) -> bool {
+pub(crate) fn is_stop(word: &str) -> bool {
     WORDS.contains(word)
 }

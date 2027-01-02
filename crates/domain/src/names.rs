@@ -15,8 +15,8 @@ mod stop;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub use self::scan::Found;
-use self::scan::runs;
-use self::stop::is_stop;
+pub(crate) use self::scan::runs;
+pub(crate) use self::stop::is_stop;
 
 /// Most words in one name.
 const MAX_WORDS: usize = 4;
