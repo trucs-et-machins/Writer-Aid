@@ -86,8 +86,8 @@ Open **Settings → Sync** on the first device.
   [use your own Dropbox app](dropbox-setup.md#use-your-own-dropbox-app-advanced).
 - **Nextcloud**, **Koofr** or another WebDAV service: choose it in the list and follow the
   steps on the screen: [WebDAV setup](webdav-setup.md).
-- **A folder** (desktop only): pick a folder that another tool keeps in step between
-  your computers, for example Syncthing.
+- **A folder** that another tool keeps in step, for example Syncthing, also on a phone with
+  Android 11 or newer: [Syncthing setup](syncthing-setup.md).
 
 Wait until the sync chip says **Synced**. More detail: [Dropbox setup](dropbox-setup.md).
 

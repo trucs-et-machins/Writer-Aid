@@ -38,8 +38,8 @@ sha256sum --check --ignore-missing SHA256SUMS
 ```
 
 Sync through a free Dropbox account ([setup](docs/guides/dropbox-setup.md)), your Nextcloud or
-another WebDAV service ([setup](docs/guides/webdav-setup.md)), or a folder you sync yourself
-(Syncthing). They only ever hold encrypted files. Going back to an older version: [releases](docs/guides/releases.md).
+another WebDAV service ([setup](docs/guides/webdav-setup.md)), or a folder that
+Syncthing keeps in step, on the phone too ([setup](docs/guides/syncthing-setup.md)). They only ever hold encrypted files. Going back to an older version: [releases](docs/guides/releases.md).
 
 Step-by-step for friends: [docs/guides/install.md](docs/guides/install.md).
 
