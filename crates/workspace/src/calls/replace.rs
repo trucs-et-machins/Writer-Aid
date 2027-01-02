@@ -31,12 +31,12 @@ fn finder(what: &ReplaceWhat) -> Result<Finder, ApiError> {
 }
 
 /// Whether sync or a stale save made `page` to keep a version, which must stay as it is.
-fn is_copy(page: &Page) -> bool {
+pub(crate) fn is_copy(page: &Page) -> bool {
     page.meta.tags.iter().any(|tag| tag == CONFLICT_TAG)
 }
 
 /// Names everything a replacement reads on `page`. Never stored, so its form may change.
-fn seen(page: &Page) -> String {
+pub(crate) fn seen(page: &Page) -> String {
     let mut hasher = DefaultHasher::new();
     (&page.body, &page.meta.title, &page.meta.synopsis).hash(&mut hasher);
     format!("{:?}{:?}", page.meta.fields, page.meta.field_changes).hash(&mut hasher);

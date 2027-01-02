@@ -133,3 +133,11 @@ fn a_long_manuscript_is_fast() {
         "about 180k words in {took:?}"
     );
 }
+
+#[test]
+fn an_accent_stored_apart_stays_in_its_name() {
+    let body = "We met E\u{301}loi\u{308}se there. We met E\u{301}loi\u{308}se again.";
+    let found = harvest_names(&[body], &[], 2);
+    let names: Vec<&str> = found.iter().map(|name| name.name.as_str()).collect();
+    assert_eq!(names, ["E\u{301}loi\u{308}se"], "one name, whole");
+}

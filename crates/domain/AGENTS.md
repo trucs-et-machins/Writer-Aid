@@ -15,7 +15,7 @@ has `extra`, and `tests/round_trip.rs` covers every type.
 | `ids.rs` | `Id<K>`: random 128-bit ids, 26 lowercase Crockford base32 characters |
 | `time.rs` | `Timestamp` (ms, UTC) and `DayKey` (local day, Monday-based weeks) |
 | `slug.rs` | `KindKey`, `FieldKey`: validated, never-renamed keys |
-| `kind.rs` | `TemplateSpec`, `FieldDef`, `FieldType`, `Behavior`, `builtin` keys, `template_for` |
+| `kind.rs` | `TemplateSpec`, `FieldDef`, `FieldType`, `Behavior`, `builtin` keys, `template_for`, `is_name_kind` (titles are names; the list of `editor/src/spell/names.ts`) |
 | `page.rs` | `Page`, `PageMeta` (unknown keys kept in `extra`), `FieldValue`, `Status`, `PageRecord`, `Tombstone` |
 | `rank.rs` | Fractional `Rank` (tests in `rank/tests.rs`) |
 | `links.rs` | `find_links`, `link_markup` |
@@ -25,6 +25,7 @@ has `extra`, and `tests/round_trip.rs` covers every type.
 | `mentions.rs` | `find_mentions` (names as plain text), `link_spans` (turn them into id links) |
 | `replace.rs`, `replace/` | `Finder` (where words stand: `seek`, word edges in `edge`), `fit` (capitals) and `hint`, `replace_hits` (links keep their target; `None` if markup would break: `guard`), `moved_to` ([ADR 0039](../../docs/adr/0039-replace-across-the-book.md)) |
 | `names.rs`, `names/` | `harvest_names`: recurring capitalised names (`scan` reads runs, `stop` the EN/FR stop lists) |
+| `close.rs`, `close/` | `close`, `is_slip`: how near two spellings are; `find_slips`: manuscript words close to a known name (`book`) ([ADR 0046](../../docs/adr/0046-almost-the-same-name.md)) |
 | `device.rs`, `stats.rs` | `DeviceState` (`build`, `seen`), `latest_bridge`, `week_summary` |
 | `device/lock.rs` | `LockRequest`, `LockAck`, `LockOrder` (epoch, then device id), `lock_due`, `next_lock_epoch` (epochs over `MAX_EPOCH_JUMP` above the others' ignored), `answered` ([ADR 0020](../../docs/adr/0020-passphrase-change-and-rekey.md)) |
 | `mark.rs`, `mark/anchor.rs` | `MarkRecord` (live, or `"state": "gone"`), `Mark`, `MarkKind` (reading `ALL`, story `STORY`: setup, payoff naming its setup in `pays_off`, [ADR 0025](../../docs/adr/0025-setup-payoff-ledger.md)); `Anchor::around`/`locate` (quote, 32 characters each side, offset; `None` = detached) ([ADR 0019](../../docs/adr/0019-reading-marks.md)) |

@@ -58,7 +58,7 @@ flowchart TD
 | `devices.rs` | `devices.list`, `devices.lock_others`, and the methods above; writes only this device's file |
 | `state.rs`, `state/derived.rs` | Pages, snapshots, devices, index; words, links, titles, kinds |
 | `tree.rs`, `backlinks.rs`, `text.rs` | Ranks and the binder; backlink context and `excerpt`; text helpers |
-| `calls/mentions.rs`, `calls/names.rs` | Appearances and linking mentions; the name harvester (manuscript bodies only, names of live pages known) |
+| `calls/mentions.rs`, `calls/names.rs`, `calls/close.rs` | Appearances and linking mentions; the name harvester (manuscript bodies only, names of live pages known); words close to a wiki name (`is_name_kind` pages, the writer's words right; reads only) |
 | `seed.rs`, `demo.rs`, `demo/fixture.rs`, `demo/relations.rs`, `demo/marks.rs`, `demo/ledger.rs`, `demo/maps.rs`, `hooks.rs` | New vault, demo world (with relationships, marks, setups, payoffs and one map with three pins), conflict copies |
 | `calls/continuity.rs` + `continuity/` | `continuity.list`: `links`, `dates` (undated, out of order), `lives` (after death, before birth), `relations`, `setups` (open in the last fifth, orphan payoffs), `facts` (a change whose scene moved off its day) |
 | `calls/facts.rs` + `facts/` | `sheet.as_of` and the lens's `then` ([ADR 0038](../../docs/adr/0038-facts-by-story-date.md)): `named` (sheets a scene names), `ties` (dated relationships), `words` (`fields` in sheet order, a value or a whole history as words; the trash, peek card, backlinks and lint use it too) |

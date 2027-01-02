@@ -3,8 +3,8 @@
 use serde_json::Value;
 use wa_api::{
     AddMark, AddWord, AllRelations, AllTitles, ApiError, Appearances, Binder, BringBack, Call,
-    Capture, ClearDictionary, CompareSnapshot, CompileManuscript, Continuity, CreatePage,
-    CutToNote, DeleteCut, DeleteMark, EditMark, EmptyCuts, ExportBackup, ExportCheck,
+    Capture, ClearDictionary, CloseNames, CompareSnapshot, CompileManuscript, Continuity,
+    CreatePage, CutToNote, DeleteCut, DeleteMark, EditMark, EmptyCuts, ExportBackup, ExportCheck,
     ExportMarkdown, FileCapture, FindToReplace, FreezeDraft, GetBridge, GetCalendar, GetDictionary,
     GetGraph, GetLens, GetPage, GetSheetAsOf, GetStoryBoard, GetTimeline, HarvestNames,
     ImportFiles, LinkMentions, ListConflicts, ListCuts, ListDevices, ListInbox, ListLedger,
@@ -19,8 +19,8 @@ use wa_api::{
 };
 
 use crate::calls::{
-    backup, compare, conflicts, continuity, cuts, dictionary, facts, find, graph, history, inbox,
-    ledger, maps, marks, mentions, names, organize, pages, peek, pins, progress, reading,
+    backup, close, compare, conflicts, continuity, cuts, dictionary, facts, find, graph, history,
+    inbox, ledger, maps, marks, mentions, names, organize, pages, peek, pins, progress, reading,
     relations, replace, scenes, story, trash,
 };
 use crate::ctx::Ctx;
@@ -131,6 +131,7 @@ fn mentions_call(cx: &mut Ctx<'_>, request: &Request) -> Result<Value, ApiError>
         }),
         LinkMentions::NAME => run(request, |c: LinkMentions| mentions::link(cx, &c)),
         HarvestNames::NAME => run(request, |c: HarvestNames| Ok(names::harvest(cx.state, &c))),
+        CloseNames::NAME => run(request, |CloseNames| Ok(close::list(cx.state))),
         Continuity::NAME => run(request, |Continuity| Ok(continuity::list(cx.state))),
         GetGraph::NAME => run(request, |c: GetGraph| Ok(graph::get(cx.state, &c))),
         _ => mark_calls(cx, request),

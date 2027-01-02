@@ -9,6 +9,7 @@
 mod biometric;
 mod board;
 mod clipboard;
+mod close;
 mod compare;
 mod conflicts;
 mod continuity;
@@ -58,6 +59,7 @@ pub use board::{
     BoardCharacter, BoardFinding, BoardGroup, BoardRelation, BoardScene, GetStoryBoard, StoryBoard,
 };
 pub use clipboard::WriteClipboard;
+pub use close::{CloseHow, CloseList, CloseName, CloseNames, CloseSpot};
 pub use compare::{BringBack, BroughtBack, CompareSnapshot, SnapshotCompared, UndoBringBack};
 pub use conflicts::{Conflict, ListConflicts};
 pub use continuity::{Continuity, Finding, FindingKind, Severity, Why};

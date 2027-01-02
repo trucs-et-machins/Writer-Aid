@@ -11,6 +11,8 @@ mod backup_pins;
 mod backup_pins_limits;
 mod backup_props;
 mod board;
+mod close;
+mod close_perf;
 mod compare;
 mod compare_take_out;
 mod conflicts;

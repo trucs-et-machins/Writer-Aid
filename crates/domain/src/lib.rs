@@ -71,7 +71,8 @@ pub use import::{
     ReadBackup, ReadPage, ReadSnapshot, SkippedFile, read_backup, rebind, rebind_marks,
 };
 pub use kind::{
-    Behavior, FieldDef, FieldType, TemplateSpec, builtin, is_hidden_kind, template_for,
+    Behavior, FieldDef, FieldType, TemplateSpec, builtin, is_hidden_kind, is_name_kind,
+    template_for,
 };
 pub use links::{Link, LinkTarget, find_links, link_markup};
 pub use mark::{Anchor, Mark, MarkKind, MarkRecord, MarkTombstone};

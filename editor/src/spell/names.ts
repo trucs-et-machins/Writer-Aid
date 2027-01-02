@@ -18,7 +18,10 @@ interface Place {
   at: number;
 }
 
-/** Page kinds whose titles are not names; every other kind's are. */
+/**
+ * Page kinds whose titles are not names; every other kind's are. The same list as `is_name_kind`
+ * in `crates/domain/src/kind.rs`.
+ */
 const NOT_NAMES = new Set(
   "book part chapter scene capture template note calendar dictionary".split(" "),
 );

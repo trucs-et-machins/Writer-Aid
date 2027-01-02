@@ -1,5 +1,7 @@
 //! Reading a body line by line into runs of capitalised words.
 
+use unicode_normalization::char::is_combining_mark;
+
 use super::stop::is_stop;
 use crate::links::{Link, find_links};
 use crate::mentions::{ELISIONS, is_word};
@@ -79,14 +81,15 @@ fn line_runs<F: FnMut(&str, Found)>(run: &mut Run<'_, F>, links: &[Link], from: 
     flush(run);
 }
 
-/// End of the word starting at `start`: letters and digits, joined by apostrophes or hyphens.
+/// End of the word starting at `start`: letters and digits with their accents, joined by
+/// apostrophes or hyphens.
 fn word_end(body: &str, start: usize, to: usize) -> usize {
     let rest = body.get(start..to).unwrap_or_default();
     let mut end = 0;
     let mut chars = rest.char_indices().peekable();
     while let Some((at, c)) = chars.next() {
         let joins = matches!(c, '\'' | '’' | '-') && chars.peek().is_some_and(|&(_, n)| is_word(n));
-        if !is_word(c) && !joins {
+        if !is_word(c) && !is_combining_mark(c) && !joins {
             break;
         }
         end = at + c.len_utf8();

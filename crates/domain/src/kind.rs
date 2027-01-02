@@ -144,5 +144,24 @@ pub fn is_hidden_kind(kind: &KindKey) -> bool {
     kind.as_str() == builtin::DICTIONARY
 }
 
+/// Kinds whose titles are not names. The editor keeps the same list
+/// (`NOT_NAMES` in `editor/src/spell/names.ts`).
+const NOT_NAMES: [&str; 9] = [
+    builtin::BOOK,
+    builtin::PART,
+    builtin::CHAPTER,
+    builtin::SCENE,
+    builtin::CAPTURE,
+    builtin::TEMPLATE,
+    builtin::NOTE,
+    builtin::CALENDAR,
+    builtin::DICTIONARY,
+];
+
+/// Whether the titles and aliases of pages of `kind` are names: people, places, things.
+pub fn is_name_kind(kind: &KindKey) -> bool {
+    !NOT_NAMES.contains(&kind.as_str())
+}
+
 #[cfg(test)]
 mod tests;
