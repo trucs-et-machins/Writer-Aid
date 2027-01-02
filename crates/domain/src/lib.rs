@@ -9,6 +9,7 @@ mod calendar;
 mod compare;
 mod cut;
 mod device;
+mod echo;
 mod export;
 mod fact;
 mod ids;
@@ -53,6 +54,7 @@ pub use device::lock::{
     lock_due, next_lock_epoch, request_order,
 };
 pub use device::{BridgeNote, DeviceState, LastOpen, WeekSummary, latest_bridge, week_summary};
+pub use echo::{EchoAt, FoundEcho, echo_key, find_echoes};
 pub use export::{
     BackupCounts, BackupMark, BackupOptions, BackupPin, EXPORT_FORMAT, ExportFile, ExportManifest,
     ExportScope, MANIFEST_FILE, MARKS_FILE, ManuscriptFont, ManuscriptStyle, PINS_FILE,

@@ -15,6 +15,7 @@ mod continuity;
 mod cuts;
 mod devices;
 mod dictionary;
+mod echo;
 mod error;
 mod export;
 mod facts;
@@ -69,6 +70,7 @@ pub use devices::{
     DeviceList, DeviceRow, ListDevices, LockAnswer, LockOthers, OldBuilds, OldDevice,
 };
 pub use dictionary::{AddWord, ClearDictionary, GetDictionary, RemoveWord};
+pub use echo::{Echo, EchoChapter, EchoList, EchoPlace, EchoSpot, FindEchoes, ShowEchoes};
 pub use error::ApiError;
 pub use export::{
     BackupCheck, CompileManuscript, ExportBackup, ExportCheck, ExportMarkdown, ExportToFolder,
