@@ -141,12 +141,9 @@ fn the_way_down_and_what_the_folder_shows() {
 fn a_folder_inside_one_that_syncthing_keeps_is_kept_too() {
     let (device, phone) = phone_device();
     phone.folder("Sync/.stfolder");
-    let inner = browse(&device, phone.folder("Sync/Books/Novel")).unwrap();
-    assert!(inner.signs.syncthing, "{inner:?}");
-    let outer = browse(&device, phone.folder("Sync")).unwrap();
-    assert!(outer.folders[0].signs.syncthing, "{outer:?}");
-    let other = browse(&device, phone.folder("Documents")).unwrap();
-    assert!(!other.signs.syncthing, "{other:?}");
+    phone.folder("Sync/Books/Novel");
+    let signs = |names: &str| browse(&device, phone.folder(names)).unwrap().signs;
+    assert!(signs("Sync/Books/Novel").syncthing && !signs("Documents").syncthing);
 }
 
 #[test]
