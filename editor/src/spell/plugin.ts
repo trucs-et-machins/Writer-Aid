@@ -8,7 +8,10 @@ import {
   type ViewUpdate,
 } from "@codemirror/view";
 import { error, onSurfaceVariant, outlineVariant } from "../colors";
+import { titlesField } from "../state";
+import { EMPTY_TITLES } from "../titles";
 import { loadDictionaries, type SpellLanguage } from "./load";
+import { type Names, namesFor } from "./names";
 import { Speller } from "./speller";
 import { suggest } from "./suggest";
 import { type Word, wordAt, wordsToCheck } from "./words";
@@ -42,6 +45,7 @@ class SpellView implements PluginValue {
   speller: Speller | null = null;
   readonly language: SpellLanguage;
   private readonly view: EditorView;
+  private names: Names;
   private readonly verdicts = new Map<string, boolean>();
   private timer: ReturnType<typeof setTimeout> | undefined;
   private gone = false;
@@ -49,11 +53,13 @@ class SpellView implements PluginValue {
   constructor(view: EditorView, settings: SpellSettings) {
     this.view = view;
     this.language = settings.language;
+    this.names = namesFor(view.state.field(titlesField, false) ?? EMPTY_TITLES);
     checkers.set(view, this);
     loadDictionaries(settings.base, settings.language)
       .then((dictionaries) => {
         if (!this.gone && dictionaries.length > 0) {
           this.speller = new Speller(dictionaries, settings.words);
+          this.speller.useNames(this.names);
           this.view.dispatch({ effects: recheck.of(null) });
         }
       })
@@ -65,7 +71,7 @@ class SpellView implements PluginValue {
       this.decorations = this.decorations.map(update.changes);
     }
     const asked = update.transactions.some((tr) => tr.effects.some((e) => e.is(recheck)));
-    if (asked) {
+    if (this.renamed(update) || asked) {
       this.decorations = this.build();
     } else if (update.docChanged || update.viewportChanged || update.selectionSet) {
       clearTimeout(this.timer);
@@ -86,7 +92,32 @@ class SpellView implements PluginValue {
     this.view.dispatch({ effects: recheck.of(null) });
   }
 
-  correct(text: string): boolean {
+  /** Whether `word`, where it stands, is spelled right. */
+  correct(word: Word): boolean {
+    if (this.spelled(word.text)) {
+      return true;
+    }
+    const line = this.view.state.doc.lineAt(word.from);
+    return this.names.inName(line.text, word.from - line.from, word.to - line.from);
+  }
+
+  /** Takes up changed page names; false when the set of names is the same. */
+  private renamed(update: ViewUpdate): boolean {
+    const titles = update.state.field(titlesField, false);
+    if (!titles || titles === update.startState.field(titlesField, false)) {
+      return false;
+    }
+    const names = namesFor(titles);
+    if (names.key === this.names.key) {
+      return false;
+    }
+    this.names = names;
+    this.speller?.useNames(names);
+    this.verdicts.clear();
+    return true;
+  }
+
+  private spelled(text: string): boolean {
     const speller = this.speller;
     if (!speller) {
       return true;
@@ -111,7 +142,7 @@ class SpellView implements PluginValue {
     const to = Math.min(state.doc.length, viewport.to + MARGIN);
     const head = this.view.hasFocus ? state.selection.main.head : -1;
     const marks = wordsToCheck(state, from, to)
-      .filter((word) => head !== word.to && !this.correct(word.text))
+      .filter((word) => head !== word.to && !this.correct(word))
       .map((word) => misspelt.range(word.from, word.to));
     return Decoration.set(marks);
   }
@@ -121,7 +152,7 @@ class SpellView implements PluginValue {
 export function misspellingAt(view: EditorView, pos: number): Misspelling | null {
   const checker = checkers.get(view);
   const word = wordAt(view.state, pos);
-  if (!checker?.speller || !word || checker.correct(word.text)) {
+  if (!checker?.speller || !word || checker.correct(word)) {
     return null;
   }
   return { ...word, suggestions: suggest(word.text, checker.speller) };

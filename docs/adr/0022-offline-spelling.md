@@ -36,6 +36,9 @@
   - **Older builds:** no new key, folder or format; a kind is free text. 0.4.1 has 0.3.0's
     unknown-kind path, proven safe in [ADR 0017](0017-story-dates-and-calendar.md): it keeps
     the page and lists it in its wiki under `dictionary`, whose header asks to keep it.
+- **Wiki names** (WB-81, 2027-01-02) count as right, from the titles and aliases the editor already
+  holds for links: no stored words. Not those of notes, templates or the manuscript, which are
+  ordinary words. Possessives and elisions as in `wa_domain::mentions`; plurals are still marked.
 - **Dictionaries** (data, unmodified, in Settings → Licenses): `en_US` SCOWL 2026-04-16
   (Fedora; SCOWL notice + Kuenning BSD), `en_GB` 1.18 (Fedora; LGPL-2.1, ISO-8859-1), `fr`
   Grammalecte "classique" 7.7 (MPL-2.0). `deny.toml` (crates) allows MPL-2.0; SCOWL's notice
