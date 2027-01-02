@@ -70,6 +70,11 @@ impl Places {
         let order = ids.into_iter().zip(0..).collect();
         Self { order, chapters }
     }
+
+    /// The number of chapter `id` in the manuscript.
+    pub(crate) fn chapter_number(&self, id: PageId) -> Option<u32> {
+        self.chapters.get(&id).copied()
+    }
 }
 
 /// The ledger: paid and open setups, then orphan payoffs.
