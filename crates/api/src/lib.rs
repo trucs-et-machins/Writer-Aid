@@ -8,6 +8,7 @@
 
 mod biometric;
 mod board;
+mod cast;
 mod clipboard;
 mod compare;
 mod conflicts;
@@ -57,6 +58,7 @@ pub use biometric::{
 pub use board::{
     BoardCharacter, BoardFinding, BoardGroup, BoardRelation, BoardScene, GetStoryBoard, StoryBoard,
 };
+pub use cast::{CastByChapter, CastCell, CastColumn, CastMember, CastPage, CastSpot, GetCast};
 pub use clipboard::WriteClipboard;
 pub use compare::{BringBack, BroughtBack, CompareSnapshot, SnapshotCompared, UndoBringBack};
 pub use conflicts::{Conflict, ListConflicts};
