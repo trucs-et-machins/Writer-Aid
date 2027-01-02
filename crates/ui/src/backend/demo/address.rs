@@ -4,9 +4,10 @@ use wa_api::SessionState;
 
 use crate::screens::search::kit::raw_param;
 
-/// Whether the demo shows the phone's folders: `?place=phone…`.
+/// Whether the demo shows the phone's folders: `?place=phone…`, or an Android browser.
 pub fn phone_folders() -> bool {
-    cfg!(target_arch = "wasm32") && preview_place().is_some_and(|place| place.starts_with("phone"))
+    let asked = || preview_place().is_some_and(|place| place.starts_with("phone"));
+    cfg!(target_arch = "wasm32") && (asked() || crate::platform::is_android())
 }
 
 /// Whether the address has `?name`.

@@ -4,6 +4,8 @@
 //! the 24 words open them. The join marker says they all came from joining, so none holds
 //! edits made here. It is set before the first download and gone before a vault opens.
 
+use std::path::PathBuf;
+
 use wa_api::{ApiError, RemoteKind};
 use wa_domain::VaultId;
 use wa_sync::{Remote, SyncError, Versioned};
@@ -16,6 +18,7 @@ use super::rekeyed;
 use crate::error::AppError;
 use crate::fence::Fence;
 use crate::paths::Paths;
+use crate::phone;
 use crate::session::SessionManager;
 
 /// Why a device without a vault cannot use a remote without one.
@@ -152,15 +155,32 @@ pub(super) fn phone_words(manager: &SessionManager, err: AppError) -> AppError {
     }
 }
 
-/// On a device holding a vault, before a first upload into a phone's folder: refuses files
-/// of this format without their `vault.json`. Another device's vault may be half copied, and
-/// uploading would give it a second header.
-pub(super) fn refuse_partial(remote: &mut dyn Remote, paths: &Paths) -> Result<(), AppError> {
-    let mut place = Versioned::scoped(remote, rekeyed::scope(paths));
-    if Vault::exists(&paths.vault()) && !place.list()?.is_empty() {
+/// On a phone holding a vault, before a first upload into `folder`: refuses one that another
+/// vault is still being copied into, which the upload would give a second header. Asks the
+/// phone, so the session lock must be free.
+pub(super) fn refuse_half_copied(
+    manager: &SessionManager,
+    folder: Option<&PathBuf>,
+) -> Result<(), AppError> {
+    let (Some(ask), Some(folder)) = (manager.phone.get(), folder) else {
+        return Ok(());
+    };
+    if !Vault::exists(&manager.paths.vault()) {
+        return Ok(());
+    }
+    let header = rekeyed::scope(&manager.paths).placed(HEADER_FILE);
+    if phone::gated(ask, folder.clone()).half_copied(&header)? {
         return Err(AppError::invalid(HALF_THERE));
     }
     Ok(())
+}
+
+/// [`refuse_half_copied`] for the next round: until the first good one, the place may have
+/// filled up since it was connected.
+pub(super) fn refuse_first_upload(manager: &SessionManager) -> Result<(), AppError> {
+    let remote = manager.lock().remote.clone();
+    let folder = remote.folder.filter(|_| remote.fresh);
+    refuse_half_copied(manager, folder.as_ref())
 }
 
 /// Before connecting: marks an empty device as joining.

@@ -32,7 +32,8 @@ devices, and a round could end as "synced". So on a phone the folder is wrapped 
 - A listing counts only if access was on **before and after** it.
 - After any error access is looked at again. If it is off, the round stops with `NoAccess`: nothing
   more is read or written, what waits stays waiting, and the writer is told how to turn it on again.
-- No answer within 3 seconds is "not now", never "off" or "synced". The question is never asked with
+- No answer within 3 seconds is "not now" and the round stops, never "off" (only a picture can wait alone for
+  the next round, as with any place out of reach). The question is never asked with
   the session lock held, because Android's main thread answers it and may want that lock.
 
 A missing folder or card stops the round as on a computer (`Vanished`) and is never created again.
@@ -42,9 +43,10 @@ A missing folder or card stops the round as on a computer (`Vanished`) and is ne
 In the app, not with Android's picker, which answers with a document address and not a path, and sends
 the writer away once more (the vault may lock). Our list marks folders that hold Syncthing's `.stfolder`
 or a vault. Refused: the top of the phone's storage, hidden folders, and `Android/data` and `Android/obb`,
-which other apps cannot open and which go when the app is uninstalled. A folder with parts of a vault but
-no `vault.json` is refused on a device that has a vault: Syncthing is still copying, and a second header
-would mix two vaults.
+which other apps cannot open and which go when the app is uninstalled. A folder with anything of a vault
+in it (even hidden temporary files) but no `vault.json` is refused on a device that has a vault: Syncthing is
+still copying, and a second header would mix two vaults. This is looked at when connecting and before every
+round until the first good one.
 
 ## Syncthing beside us
 

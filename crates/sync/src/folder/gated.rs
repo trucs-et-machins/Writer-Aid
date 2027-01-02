@@ -5,7 +5,7 @@
 use std::fmt;
 use std::path::PathBuf;
 
-use super::FolderRemote;
+use super::{FolderRemote, half};
 use crate::error::{RemoteError, SyncError};
 use crate::remote::{Expect, Remote, RemoteEntry};
 
@@ -47,6 +47,19 @@ impl GatedFolder {
             folder: FolderRemote::new(root),
             gate,
         }
+    }
+
+    /// Whether the folder holds part of a vault whose `header` (a place path) has not arrived:
+    /// a sync tool is still copying it, and a first upload would add a second header.
+    ///
+    /// # Errors
+    /// [`SyncError::NoAccess`] or [`SyncError::Offline`] unless the folder is open before and
+    /// after; I/O errors.
+    pub fn half_copied(&mut self, header: &str) -> Result<bool, RemoteError> {
+        self.open_now()?;
+        let found = half::copied(self.folder.root(), header);
+        self.open_now()?;
+        found
     }
 
     /// Fails unless the folder is open now.

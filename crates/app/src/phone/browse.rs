@@ -104,7 +104,7 @@ fn view(volumes: &[Volume], spot: &Spot<'_>) -> Result<FolderView, AppError> {
         above,
         usable: spot.usable(),
         empty,
-        signs: signs(&spot.path),
+        signs: signs(&spot.path, spot.below.len()),
         folders,
     })
 }
@@ -146,7 +146,7 @@ fn storages(volumes: &[Volume]) -> FolderView {
         let path = crate::export::resolved(&volume.path);
         Some(FolderEntry {
             name: volume.name.clone(),
-            signs: signs(&path),
+            signs: signs(&path, 0),
             path: path.to_str()?.to_owned(),
         })
     });
@@ -186,7 +186,7 @@ fn inside(spot: &Spot<'_>) -> Result<(Vec<FolderEntry>, bool), AppError> {
             folders.push(FolderEntry {
                 name: name.to_owned(),
                 path: text.to_owned(),
-                signs: signs(&path),
+                signs: signs(&path, below.len()),
             });
         }
     }
@@ -194,17 +194,18 @@ fn inside(spot: &Spot<'_>) -> Result<(Vec<FolderEntry>, bool), AppError> {
     Ok((folders, empty))
 }
 
-/// What `folder` shows of itself; links are not followed.
-fn signs(folder: &Path) -> FolderSigns {
+/// What `folder`, `depth` folders below the top of its storage, shows of itself; links are
+/// not followed. Syncthing keeps a folder in step if its marker is there or anywhere above.
+fn signs(folder: &Path, depth: usize) -> FolderSigns {
     let found = |path: &Path| fs::symlink_metadata(path).ok();
     let vault = [FORMAT_DIR, FORMAT3_DIR].iter().any(|format| {
         let format = folder.join(format);
         found(&format).is_some_and(|it| it.is_dir())
             && found(&format.join(HEADER_FILE)).is_some_and(|it| it.is_file())
     });
-    let marker = found(&folder.join(".stfolder"));
+    let marked = |kept: &Path| found(&kept.join(".stfolder")).is_some_and(|it| !it.is_symlink());
     FolderSigns {
         vault,
-        syncthing: marker.is_some_and(|it| !it.is_symlink()),
+        syncthing: folder.ancestors().take(depth + 1).any(marked),
     }
 }

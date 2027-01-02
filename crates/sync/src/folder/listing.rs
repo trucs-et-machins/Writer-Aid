@@ -6,6 +6,7 @@ use std::fs;
 use std::io;
 use std::path::Path;
 
+use super::root_error;
 use crate::encode::content_hash;
 use crate::error::SyncError;
 use crate::layout;
@@ -156,9 +157,8 @@ pub(super) fn other_formats(root: &Path, out: &mut Vec<RemoteEntry>) -> Result<(
     if plain_file(&root.join(layout::HEADER)) {
         out.push(RemoteEntry::unreadable(layout::HEADER.to_owned()));
     }
-    let entries = fs::read_dir(root).map_err(|err| SyncError::io(root, err))?;
-    for entry in entries {
-        let entry = entry.map_err(|err| SyncError::io(root, err))?;
+    for entry in fs::read_dir(root).map_err(root_error)? {
+        let entry = entry.map_err(root_error)?;
         let Ok(name) = entry.file_name().into_string() else {
             continue;
         };

@@ -84,9 +84,8 @@ pub(super) fn adopt_during(
     if same_place && !held && !old.fresh {
         return Err(SyncError::Vanished.into());
     }
-    let phone_folder = config.kind == RemoteKind::Folder && manager.phone.get().is_some();
-    if phone_folder && !held && !same_place {
-        join::refuse_partial(&mut *remote, &manager.paths)?;
+    if !held {
+        join::refuse_half_copied(manager, config.folder.as_ref())?;
     }
     join::mark(&manager.paths)?;
     let proven = same_place && config.location.is_some() && old.location == config.location;

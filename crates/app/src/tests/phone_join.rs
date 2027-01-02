@@ -8,7 +8,7 @@ use std::sync::{Arc, Weak};
 
 use wa_api::{
     ConfirmNewWords, ConnectFolder, DisconnectRemote, GetNewWords, MakeFolder, Request,
-    SessionState, StartRekey, SyncNow, SyncPhase,
+    SessionState, StartRekey, StorageAccess, SyncNow, SyncPhase,
 };
 use wa_vault::HEADER_FILE;
 
@@ -86,6 +86,58 @@ fn a_half_copied_vault_is_not_given_a_second_header() {
     let computer = Device::new(Fence::Dev);
     let usual = connect(&computer, &text(&place)).unwrap_err();
     assert!(!usual.contains("Syncthing"), "as before: {usual}");
+}
+
+/// The first round can be cut before it put our header there, and a sync tool can fill the
+/// folder before the next one.
+#[test]
+fn a_folder_filled_after_a_cut_first_round_gets_no_second_header() {
+    let mut cut = 0;
+    for answers in 0..12 {
+        let phone = Phone::new();
+        let (_computer, theirs) = uploaded(&phone);
+        let (device, _words) = Device::created();
+        phone.hand_to(&device);
+        let place = PathBuf::from(phone.folder("New"));
+        phone.revoke_after(answers);
+        let connected = connect(&device, &text(&place));
+        phone.set(StorageAccess::On);
+        let header = place.join("v2").join(HEADER_FILE);
+        if connected.is_err() || header.exists() {
+            continue;
+        }
+        cut += 1;
+        fs::create_dir_all(place.join("v2")).unwrap();
+        fs::rename(theirs.join("v2/pages"), place.join("v2/pages")).unwrap();
+        let held = files_under(&place);
+        let status = device.ask(&SyncNow).unwrap();
+        let SyncPhase::Error(why) = &status.phase else {
+            panic!("{answers}: {status:?}");
+        };
+        assert!(why.contains("part of a vault"), "{why}");
+        assert_eq!(status.last_success, None);
+        assert!(connect(&device, &text(&place)).is_err(), "nor connected");
+        assert!(files_under(&place) == held, "nothing uploaded");
+    }
+    assert!(cut > 0, "no first round was cut before its header");
+}
+
+#[test]
+fn a_copy_that_has_only_just_begun_gets_no_second_header() {
+    let phone = Phone::new();
+    let (device, _words) = Device::created();
+    phone.hand_to(&device);
+    let generation = "v3/0123456789abcdefghjkmnpqrs/pages";
+    for begun in ["v2/pages", generation] {
+        let place = phone.folder(&format!("{}/.stfolder", begun.replace('/', "-")));
+        let place = PathBuf::from(place).parent().unwrap().to_owned();
+        fs::create_dir_all(place.join(begun)).unwrap();
+        let hidden = place.join(begun).join(".syncthing.0123.wa.tmp");
+        wa_vault::fsx::write_atomic(&hidden, b"half").unwrap();
+        let why = connect(&device, &text(&place)).unwrap_err();
+        assert!(why.contains("part of a vault"), "{begun}: {why}");
+        assert_eq!(files_under(&place).len(), 1, "{begun}: nothing uploaded");
+    }
 }
 
 #[test]

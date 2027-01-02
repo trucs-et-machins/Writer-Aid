@@ -131,6 +131,22 @@ fn the_way_down_and_what_the_folder_shows() {
     assert!(filled.signs.vault && !filled.empty, "{filled:?}");
     let parent = browse(&device, phone.folder("Sync")).unwrap();
     assert!(parent.folders[0].signs.vault && parent.folders[0].signs.syncthing);
+    assert!(
+        !parent.signs.syncthing,
+        "a folder inside it is none of its own"
+    );
+}
+
+#[test]
+fn a_folder_inside_one_that_syncthing_keeps_is_kept_too() {
+    let (device, phone) = phone_device();
+    phone.folder("Sync/.stfolder");
+    let inner = browse(&device, phone.folder("Sync/Books/Novel")).unwrap();
+    assert!(inner.signs.syncthing, "{inner:?}");
+    let outer = browse(&device, phone.folder("Sync")).unwrap();
+    assert!(outer.folders[0].signs.syncthing, "{outer:?}");
+    let other = browse(&device, phone.folder("Documents")).unwrap();
+    assert!(!other.signs.syncthing, "{other:?}");
 }
 
 #[test]

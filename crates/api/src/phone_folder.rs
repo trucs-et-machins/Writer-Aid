@@ -107,7 +107,8 @@ pub struct FolderEntry {
 pub struct FolderSigns {
     /// A vault is in it.
     pub vault: bool,
-    /// Syncthing keeps it in step: it holds Syncthing's marker `.stfolder`.
+    /// Syncthing keeps it in step: it, or a folder above it, holds the
+    /// marker `.stfolder`.
     pub syncthing: bool,
 }
 

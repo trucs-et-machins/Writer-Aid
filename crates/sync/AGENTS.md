@@ -38,7 +38,7 @@ flowchart LR
 | `remote.rs`, `error.rs` | `Remote`, `RemoteEntry`, `Expect`; `SyncError` (alias `RemoteError`, names files, never their folders) |
 | `versioned.rs` | `Versioned`, `FORMAT_DIR`: the place seen through this format's folder `v2/`; `other_folder`/`other_header`: the one rule for other formats |
 | `folder.rs`, `folder/listing.rs`, `memory.rs` | Folder remote (SHA-256 revisions; listing `v2/`, `v3/` with each generation's `vault.json`, other formats' headers); in-memory remote with `Fault` injection |
-| `folder/gated.rs` | `GatedFolder`, `Gate`: a folder the system can close to the app (Android shared storage, ADR 0042) |
+| `folder/gated.rs` | `GatedFolder`, `Gate`: a folder the system can close to the app (Android shared storage, ADR 0042); `half_copied` (`folder/half.rs`): part of a vault without its header, so a tool is still copying |
 | `http.rs`, `http/any.rs` | `Http` trait (`post`; `request` for any method), `HttpResponse`, `UreqHttp` (HTTPS only, timeouts, no gzip, no redirects); errors in fixed words that name nobody |
 | `dropbox.rs`, `dropbox/` | [Dropbox remote](../../docs/architecture/dropbox.md), API shapes, PKCE sign-in, wiped and redacted tokens; `listed.rs` follows a listing that changes while it is read; `pace.rs` keeps to `Retry-After`; `fake/` server for tests |
 | `webdav.rs`, `webdav/` | [WebDAV remote](../../docs/architecture/webdav.md): connect test, upload aside and read back, strict listings, Nextcloud's browser sign-in, `fake/` server (also included by `wa-app`'s tests) |

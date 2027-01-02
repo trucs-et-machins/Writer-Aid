@@ -44,6 +44,11 @@ impl FolderRemote {
         }
     }
 
+    /// The place's folder.
+    fn root(&self) -> &Path {
+        &self.root
+    }
+
     /// Lists the place when the clock says `now`; also how many blob files were read.
     fn list_at(&mut self, now: Option<i64>) -> Result<(Vec<RemoteEntry>, usize), SyncError> {
         self.present()?;
@@ -78,7 +83,7 @@ impl FolderRemote {
                 Ok(())
             },
             Ok(_) => Err(SyncError::Vanished),
-            Err(err) => Err(root_error(&self.root, err)),
+            Err(err) => Err(root_error(err)),
         }
     }
 
@@ -111,7 +116,7 @@ impl FolderRemote {
         path: &str,
         bytes: &[u8],
         expect: &Expect,
-        written: impl FnOnce(),
+        mut written: impl FnMut(),
     ) -> Result<String, RemoteError> {
         let file = self.file(path)?;
         let current = layout::read_checked(&file, path)?.map(|old| content_hash(&old));
@@ -142,13 +147,16 @@ impl FolderRemote {
 }
 
 /// What it means that the root cannot be looked at: one that is gone, or whose mount is
-/// dead, has vanished.
-fn root_error(root: &Path, err: io::Error) -> SyncError {
+/// dead, has vanished. Its name is the writer's, so the error does not carry it.
+fn root_error(err: io::Error) -> SyncError {
     let gone = [io::ErrorKind::NotFound, io::ErrorKind::NotConnected];
     if gone.contains(&err.kind()) {
         SyncError::Vanished
     } else {
-        SyncError::io(root, err)
+        SyncError::Io {
+            path: "the sync folder".to_owned(),
+            source: err,
+        }
     }
 }
 
@@ -215,6 +223,7 @@ mod blob_hash_tests;
 #[cfg(test)]
 mod blob_tests;
 mod gated;
+mod half;
 #[cfg(test)]
 #[cfg(unix)]
 mod link_tests;

@@ -3,7 +3,6 @@
 
 use std::fs;
 use std::io;
-use std::path::Path;
 
 use super::{FolderRemote, root_error};
 use crate::testkit::{DAMAGED, Replica, page};
@@ -161,11 +160,10 @@ fn a_file_put_there_while_a_replacement_is_written_is_a_conflict_and_stays() {
 
 #[test]
 fn a_root_whose_mount_is_dead_has_vanished() {
-    let root = Path::new("/somewhere");
     for gone in [io::ErrorKind::NotConnected, io::ErrorKind::NotFound] {
-        let err = root_error(root, gone.into());
+        let err = root_error(gone.into());
         assert!(matches!(err, SyncError::Vanished), "{err:?}");
     }
-    let denied = root_error(root, io::ErrorKind::PermissionDenied.into());
-    assert_eq!(denied.to_string(), "cannot access somewhere");
+    let denied = root_error(io::ErrorKind::PermissionDenied.into());
+    assert_eq!(denied.to_string(), "cannot access the sync folder");
 }

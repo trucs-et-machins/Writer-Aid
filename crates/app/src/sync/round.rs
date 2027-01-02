@@ -1,18 +1,18 @@
 //! One sync round: prepare under the lock, run the engine, fold the results back in.
 
 use std::cell::RefCell;
-use std::path::Path;
 use std::sync::{MutexGuard, PoisonError, TryLockError};
 
 use wa_api::{RemoteKind, SyncPhase, SyncProblem, SyncStatus};
-use wa_sync::{Remote, SyncError, SyncReport, SyncState, Versioned, sync_once};
-use wa_vault::{VaultError, fsx};
+use wa_sync::{Remote, SyncError, SyncReport, Versioned, sync_once};
+use wa_vault::VaultError;
 
 use super::guard::{Guarded, Held};
 use super::join;
 use super::outcome;
 use super::rekeyed;
 use super::sink::Sink;
+use super::starting;
 use super::{emit_sync, failed_phase, open_remote, problem_of, sync_reply};
 use crate::error::AppError;
 use crate::files;
@@ -130,8 +130,9 @@ fn prepare(manager: &SessionManager) -> Option<Job> {
 /// The remote is kept for the next round only if no lock happened meanwhile, so a
 /// Dropbox token never outlives the session it was opened in.
 fn execute(manager: &SessionManager, mut job: Job) -> bool {
+    let clear = join::refuse_first_upload(manager);
     let held: Held<'_> = RefCell::new(Some(manager.lock()));
-    let outcome = engine(manager, &mut *job.remote, &held);
+    let outcome = clear.and_then(|()| engine(manager, &mut *job.remote, &held));
     let mut guard = held.into_inner().unwrap_or_else(|| manager.lock());
     let changed = outcome::conclude(manager, &mut guard, job.pending, &outcome);
     if guard.locks == job.locks && guard.sync.problem != Some(SyncProblem::SignIn) {
@@ -164,7 +165,7 @@ fn engine<'m>(
     remote: &mut (dyn Remote + Send),
     held: &Held<'m>,
 ) -> Result<SyncReport, AppError> {
-    let mut state = load_state(&manager.paths.sync_state())?;
+    let mut state = starting::load_state(&manager.paths.sync_state())?;
     let fresh = held.borrow().as_ref().is_some_and(|it| it.remote.fresh);
     let mut guarded = Guarded::new(remote, &manager.inner, held);
     rekeyed::stop_if_lost(&manager.paths, &mut guarded, held)?;
@@ -236,15 +237,4 @@ pub(crate) fn writes_waiting(inner: &mut Inner) -> u32 {
         Some(open) => open.workspace.store().pending(),
         None => inner.sync.pending_locked,
     }
-}
-
-/// The sync state; a damaged one is replaced by an empty one, which never deletes a file.
-fn load_state(file: &Path) -> Result<SyncState, SyncError> {
-    let loaded = SyncState::load(file);
-    if !matches!(loaded, Err(SyncError::State(_))) {
-        return loaded;
-    }
-    log::warn!("the sync state was damaged: comparing everything again");
-    fsx::remove_optional(file).map_err(|source| SyncError::io(file, source))?;
-    SyncState::load(file)
 }

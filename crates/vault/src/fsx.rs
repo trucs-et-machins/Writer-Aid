@@ -38,7 +38,7 @@ pub fn write_existing(path: &Path, bytes: &[u8]) -> io::Result<()> {
 
 /// Like [`write_existing`], but renames only if `still` says so.
 ///
-/// `still` runs once the temp file is on disk, so the caller can look again at `path` as late
+/// `still` runs once the temp file is on disk, before every try of the rename, so the caller can look again at `path` as late
 /// as it can. Answers whether it wrote; otherwise the temp file is removed and `path` is
 /// untouched.
 ///
@@ -50,7 +50,7 @@ pub fn write_existing(path: &Path, bytes: &[u8]) -> io::Result<()> {
 pub fn write_existing_if(
     path: &Path,
     bytes: &[u8],
-    still: impl FnOnce() -> io::Result<bool>,
+    still: impl FnMut() -> io::Result<bool>,
 ) -> io::Result<bool> {
     let (parent, temp_path) = write_temp(path, bytes, ".tmp-write", Folders::Existing)?;
     let wrote = replace_if(&temp_path, path, still)?;
@@ -64,15 +64,18 @@ pub fn write_existing_if(
 fn replace_if(
     temp: &Path,
     path: &Path,
-    still: impl FnOnce() -> io::Result<bool>,
+    mut still: impl FnMut() -> io::Result<bool>,
 ) -> io::Result<bool> {
-    match still() {
-        Ok(true) => replace(temp, path).map(|()| true),
-        refused => {
-            remove_optional(temp)?;
-            refused
-        },
+    let mut agreed = false;
+    let done = rename_if(temp, path, || {
+        let answer = still();
+        agreed = matches!(answer, Ok(true));
+        answer
+    });
+    if !agreed {
+        remove_optional(temp)?;
     }
+    done
 }
 
 /// Like [`write_atomic`], but on Unix only the owner may read the file (0600) and the
@@ -131,17 +134,30 @@ fn write_temp<'a>(
     Ok((parent, temp_path))
 }
 
-/// Renames `temp` over `path`. Windows refuses while another program, such as a virus
-/// scanner or a sync client, holds `path` open, so there it waits and tries again.
+/// Renames `temp` over `path`.
 fn replace(temp: &Path, path: &Path) -> io::Result<()> {
+    rename_if(temp, path, || Ok(true)).map(|_done| ())
+}
+
+/// Renames `temp` over `path` if `still` says so. Windows refuses while another program, such
+/// as a virus scanner or a sync client, holds `path` open, so there it waits and tries again,
+/// and `still` is asked before every try.
+fn rename_if(
+    temp: &Path,
+    path: &Path,
+    mut still: impl FnMut() -> io::Result<bool>,
+) -> io::Result<bool> {
     let mut left = if cfg!(windows) { WINDOWS_TRIES } else { 1 };
     loop {
+        if !still()? {
+            return Ok(false);
+        }
         match fs::rename(temp, path) {
             Err(err) if left > 1 && err.kind() == io::ErrorKind::PermissionDenied => {
                 left -= 1;
                 std::thread::sleep(Duration::from_millis(50));
             },
-            other => return other,
+            other => return other.map(|()| true),
         }
     }
 }

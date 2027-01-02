@@ -68,7 +68,7 @@ fn hold(
 
 /// Puts `bytes` at `path` if nothing is there, before the temp file is written and again
 /// after; `written` runs between the two.
-fn install_new(path: &Path, bytes: &[u8], written: impl FnOnce()) -> io::Result<()> {
+fn install_new(path: &Path, bytes: &[u8], mut written: impl FnMut()) -> io::Result<()> {
     let exists = io::ErrorKind::AlreadyExists;
     if !is_absent(path)? {
         return Err(exists.into());

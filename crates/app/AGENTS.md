@@ -130,7 +130,7 @@ sequenceDiagram
   A remote without `vault.json` stops the round, unless `RemoteConfig::fresh`. Header bytes are checked in `Sink::check`, not before.
 - A place without its sign-in reports an error phase at once (WebDAV: `SyncProblem::SignIn`, which also pauses the ticks: a server blocks an address that keeps trying). Calls with a passphrase or password wipe the request JSON.
 - When sync brings a new `vault.json`, the open vault re-reads it (`reread_header`) or locks.
-- The session mutex is never held across network I/O, nor while the phone is asked (`AskPhone`, so any gated remote call): Android's main thread answers and may wait for that lock. No answer is `Offline`, access off `NoAccess`; neither counts as a sync. The round lock serializes rounds and remote changes; the sync base survives only if `location` (Dropbox app key + account; WebDAV address + user, salted) matches.
+- The session mutex is never held across network I/O, nor while the phone is asked (`AskPhone`, so any gated remote call): Android's main thread answers and may wait for that lock. No answer is `Offline`, access off `NoAccess`; neither counts as a sync (an image alone may wait for the next round). Before every round of a place never synced yet, `join::refuse_first_upload` refuses a folder another vault is still being copied into. The round lock serializes rounds and remote changes; the sync base survives only if `location` (Dropbox app key + account; WebDAV address + user, salted) matches.
 - The backend knows no shared Dropbox key: the UI sends the key in `dropbox_begin`. A Dropbox
   remote always opens with the App key saved in `remote.json` (`open_remote`; `tests/own_key.rs`).
 - A remote holding another vault is refused. A version is stored before `keep` answers `Ok`,
