@@ -1,5 +1,7 @@
 import { DEFAULT_CONFIG, parseConfig } from "./config";
 import { Instance } from "./instance";
+import { knownAs } from "./spell/known";
+import { loadDictionaries } from "./spell/load";
 import type { Emit } from "./state";
 
 const editors = new Map<number, Instance>();
@@ -94,6 +96,24 @@ function destroy(handle: number): void {
   editors.delete(handle);
 }
 
+/**
+ * What the two bundled languages know of each word of a JSON array: a JSON object word →
+ * `"word"` or `"name"`, unknown words left out. Rejects when no dictionary loads.
+ */
+async function knownWords(wordsJson: string, base: string): Promise<string> {
+  const { dictionaries: path } = parseConfig(
+    JSON.stringify({ dictionaries: base }),
+    DEFAULT_CONFIG,
+  );
+  const dictionaries = await loadDictionaries(path, "both");
+  if (dictionaries.length === 0) {
+    throw new Error("dictionary missing");
+  }
+  const words: unknown = JSON.parse(wordsJson);
+  const list = Array.isArray(words) ? words.filter((word) => typeof word === "string") : [];
+  return JSON.stringify(knownAs(list, dictionaries));
+}
+
 /** The editor API, bound by the Rust UI with `#[wasm_bindgen(js_namespace = WaEditor)]`. */
 export const WaEditor = Object.freeze({
   mount,
@@ -111,6 +131,7 @@ export const WaEditor = Object.freeze({
   getCursor,
   insertAt,
   destroy,
+  knownWords,
 });
 
 Object.assign(globalThis, { WaEditor });

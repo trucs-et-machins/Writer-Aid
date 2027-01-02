@@ -23,6 +23,7 @@ loads it with a classic `<script>` before the wasm calls it. No logging anywhere
 | `getCursor(h) → number` | Where the cursor or selection starts now, as a UTF-8 byte offset (`-1` for an unknown handle) |
 | `insertAt(h, offset, text)` | Inserts `text` at a UTF-8 byte offset of the current text (past the end: at the end), word for word: no smart typography, one undo step of its own, selected, its start in sight; `change` follows as for typing (`insert.ts`) |
 | `destroy(h)` | Removes the editor; pending events are dropped |
+| `knownWords(wordsJson, base) → Promise<string>` | No editor needed. Both bundled languages (dictionaries under `base`) say of each word: `"word"` (known in lowercase), `"name"` (only with its capital), unknown ones left out; several words are `"word"` only if each is. Rejects when no dictionary loads (`spell/known.ts`) |
 
 Config: `{theme: "light"|"dark", font: "serif"|"sans"|"mono", fontSize: 10–48 px, focusMode,
 typewriter, typography: "en"|"fr"|"none", lens, lensLanguage: "auto"|"en"|"fr",
@@ -59,8 +60,7 @@ extern "C" {
     fn set_doc(handle: u32, doc: &str);
     #[wasm_bindgen(js_name = getDoc)]
     fn get_doc(handle: u32) -> String;
-    fn exec(handle: u32, command: &str) -> bool;
-    // setConfig, setTitles, focus, setCursor, destroy: same pattern.
+    fn exec(handle: u32, command: &str) -> bool; // setConfig, setTitles, focus…: same pattern
 }
 ```
 
