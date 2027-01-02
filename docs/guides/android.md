@@ -67,7 +67,8 @@ certified phones, but installs over `adb` stay allowed ([ADR 0010](../adr/0010-a
 
 | Where | What |
 |---|---|
-| Manifest | `allowBackup=false`, `fullBackupContent=false`, `dataExtractionRules` excluding every domain from cloud backup and device transfer, WebView metrics opt-out, `adjustResize`, only `INTERNET` (androidx adds its app-private, signature-level receiver permission; kept) |
+| Manifest | `allowBackup=false`, `fullBackupContent=false`, `dataExtractionRules` excluding every domain from cloud backup and device transfer, WebView metrics opt-out, `adjustResize`, only `INTERNET` and `MANAGE_EXTERNAL_STORAGE` (androidx adds its app-private, signature-level receiver permission; kept) |
+| Shared storage | `MANAGE_EXTERNAL_STORAGE` ("All files access", Android 11+) is declared but off until the writer turns it on to sync with a folder ([ADR 0042](../adr/0042-folder-on-the-phone.md)). No `READ`/`WRITE_EXTERNAL_STORAGE`, no legacy storage. Only encrypted files go into the folder; the vault stays in app-private storage |
 | WebView | Autofill and content capture off, Safe Browsing off (local content only), no Share / Web search / Process text in the selection menu |
 | Insets | The WebView ends at the keyboard's top edge (the page shrinks, nothing hides under the keyboard); `--wa-safe-top`, `--wa-safe-bottom`, `--wa-safe-left`, `--wa-safe-right` and `--wa-keyboard-inset` (0) are set on `<html>` in CSS px. The WebView's `env(safe-area-inset-bottom)` stays 0 above the gesture bar: use the variables |
 | Back | Tauri's app plugin sends system back to the UI. It closes the top dialog, sheet or menu first. While unlocking or joining it goes to the previous step (from the Dropbox code to the App key; the sign-in is kept), and leaves the app only from Welcome or the locked vault. It stays on the 24 recovery words, during a running create, recover or connect, and on an unfinished join. Elsewhere: go back, else leave the app |
@@ -75,6 +76,19 @@ certified phones, but installs over `adb` stay allowed ([ADR 0010](../adr/0010-a
 | Fingerprint | Settings → Security → *Unlock with fingerprint* (passphrase, then a finger). A Keystore key, StrongBox when present, wraps a device secret ([ADR 0023](../adr/0023-fingerprint-unlock.md)). The emulator: enrol a finger in its Settings, then `adb -e emu finger touch 1` |
 | Keyboard | Every input connection the WebView opens carries `IME_FLAG_NO_PERSONALIZED_LEARNING`: keyboards are asked not to learn typed words; suggestions and autocorrect stay. Wry's `RustWebView` gets an `onCreateInputConnection` override from `WRY_RUSTWEBVIEW_CLASS_EXTENSION` in `.cargo/config.toml`; it calls `KeyboardPrivacy.kt`, which follows `keyboard_learning` (Settings → Security; only `"allowed"` drops the flag), read each time a field takes the keyboard. Debug builds log the flags (`adb logcat -s WaKeyboard`, `0x1000000` set), never text. `KeyboardPlugin.kt` names the keyboard in use for Settings; the manifest's `<queries>` entry makes keyboards visible |
 | Share and shortcut | Share text or a link to *Writer Aid*: it becomes a capture; locked, it waits in memory until the unlock ([ADR 0024](../adr/0024-shared-text-in-memory.md)). Long-press the icon → *New capture*. Emulator: `adb shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT hello dev.writeraid.app` |
+
+## Sync with a folder (emulator)
+
+Android 11 or later; Android 10 is refused. In the app, choose *Folder on this phone* and turn on
+*All files access* on the screen it opens, or switch it from the computer:
+
+```sh
+adb shell appops set --uid dev.writeraid.app MANAGE_EXTERNAL_STORAGE allow   # or: deny
+adb shell mkdir -p /sdcard/Sync/writer
+```
+
+Pick that folder in the app. To play Syncthing, copy the files with `adb pull` and `adb push` between
+it and a synthetic vault's sync folder on the computer. `deny` ends the app: open it again.
 
 ## Privacy shield
 
@@ -93,7 +107,7 @@ Gradle builds Tauri's Android library and the plugins' Android projects straight
 The root `build.gradle.kts` sends their build output to `crates/app/gen/android/build/<module>` and compiles
 every module for Java 17. Check after a build: `find ~/.cargo/registry/src -path '*android/build' -type d`
 prints nothing. Files under `gen/android` that Tauri regenerates (`generated/`, `tauri.*.gradle*`, jniLibs)
-and all build folders are git-ignored; `MainActivity.kt`, `PrivacyShield.kt`, `LocalSettings.kt`, `KeyboardPrivacy.kt`, `KeyboardPlugin.kt`, `ClipPlugin.kt`, `InsetBridge.kt`, the
+and all build folders are git-ignored; `MainActivity.kt`, `PrivacyShield.kt`, `LocalSettings.kt`, `KeyboardPrivacy.kt`, `KeyboardPlugin.kt`, `ClipPlugin.kt`, `StoragePlugin.kt`, `InsetBridge.kt`, the
 manifest, `KeystorePlugin.kt`, `UnlockKey.kt` and `res/xml/data_extraction_rules.xml` are ours and committed.
 
 ## Troubleshooting

@@ -31,6 +31,7 @@ mod marks;
 mod mentions;
 mod organize;
 mod pages;
+mod phone_folder;
 mod pins;
 mod progress;
 mod rekey;
@@ -106,6 +107,10 @@ pub use organize::{
 pub use pages::{
     Backlink, Binder, CreatePage, Crumb, EditableMeta, GetPage, KindGroup, PageSummary, PageView,
     RefreshPage, SaveBody, SaveMeta, Saved, TreeNode, Wiki,
+};
+pub use phone_folder::{
+    AskStorageAccess, BrowseFolders, FolderEntry, FolderSigns, FolderStep, FolderView,
+    GetStorageAccess, MakeFolder, StorageAccess,
 };
 pub use pins::{
     MapPins, PageGone, PinDraft, PinOnPage, PinRef, PinRefusal, PinRemove, PinSave, PinView,

@@ -11,6 +11,7 @@ use super::link_again::LinkAgain;
 use crate::components::{Button, ButtonStyle};
 use crate::screens::settings::sync::attempt::AttemptError;
 use crate::screens::settings::sync::disconnect::{DisconnectButton, Stopping};
+use crate::screens::settings::sync::no_access::{NoAccessNotice, is_blocked};
 use crate::screens::settings::sync::paused::{PausedNotice, is_paused};
 use crate::screens::settings::sync::problem::problem_line;
 use crate::state::attempt::{Attempt, connected, sentence};
@@ -31,12 +32,15 @@ pub enum Way {
     Relink,
     /// Trying again once the sync location is back.
     Restore,
+    /// Turning "All files access" on again.
+    Access,
 }
 
 /// What can finish a join with this status.
 pub fn way(status: &SyncStatus) -> Way {
     match &status.phase {
         SyncPhase::Syncing => Way::Wait,
+        _ if is_blocked(status) => Way::Access,
         SyncPhase::Error(_) if is_paused(status) => Way::Restore,
         SyncPhase::Error(_) if status.problem == Some(SyncProblem::SignIn) => Way::Relink,
         SyncPhase::Error(why)
@@ -79,6 +83,7 @@ pub fn FinishJoin(
         path.get() == Way::Relink || linking.entering.get() || connecting.page.get().is_some()
     });
     let paused = Memo::new(move |_| path.get() == Way::Restore);
+    let stopped = move || paused.get() || path.get() == Way::Access;
     let line = move || {
         app.sync.with(|s| {
             s.as_ref()
@@ -87,24 +92,26 @@ pub fn FinishJoin(
     };
     let title = move || match path.get() {
         Way::Wait => "Joining your vault…",
-        Way::Retry | Way::Relink | Way::Restore => "Finish joining",
+        Way::Retry | Way::Relink | Way::Restore | Way::Access => "Finish joining",
     };
     view! {
         <section class="wa-unlock__step" aria-labelledby="wa-finish-title">
             <h2 class="wa-unlock__title" id="wa-finish-title" tabindex="-1">{title}</h2>
-            <Show when=move || !paused.get() fallback=|| view! { <PausedNotice joining=true /> }>
+            <PausedNotice joining=true />
+            <NoAccessNotice joining=true />
+            <Show when=move || !stopped()>
                 <p class="wa-unlock__text" role="status">
                     {line}
                     {move || (path.get() != Way::Wait).then_some(" Files that already arrived are kept.")}
                 </p>
             </Show>
-            <Show when=move || !relink.get()>
+            <Show when=move || !relink.get() && path.get() != Way::Access>
                 <div class="wa-unlock__actions"><Retry style=ButtonStyle::Filled path=path attempt=attempt /></div>
             </Show>
             <AttemptError attempt=attempt />
-            <Show when=move || !paused.get()><LinkAgain main=relink /></Show>
+            <Show when=move || !stopped()><LinkAgain main=relink /></Show>
             <div class="wa-unlock__actions wa-unlock__actions--row">
-                <Show when=move || relink.get()><Retry style=ButtonStyle::Text path=path attempt=attempt /></Show>
+                <Show when=move || relink.get() || path.get() == Way::Access><Retry style=ButtonStyle::Text path=path attempt=attempt /></Show>
                 <Button variant=ButtonStyle::Text on:click=move |_| flow.step.set(Step::Recover)>
                     "Recover with 24 words"
                 </Button>
@@ -180,6 +187,10 @@ mod tests {
         let missing = Some(SyncProblem::LocationMissing);
         let gone = with(RemoteKind::Dropbox, failed("any wording"), missing);
         assert_eq!(gone, Way::Restore, "gone");
+        let off = Some(SyncProblem::NoAccess);
+        let shut = with(RemoteKind::Folder, failed("any"), off);
+        assert_eq!(shut, Way::Access, "no access");
+        assert_eq!(with(RemoteKind::Folder, SyncPhase::Idle, off), Way::Access);
         for remote in [RemoteKind::Nextcloud, RemoteKind::Koofr, RemoteKind::WebDav] {
             let refused = with(remote, failed("any"), Some(SyncProblem::SignIn));
             assert_eq!(refused, Way::Relink, "{remote:?}");

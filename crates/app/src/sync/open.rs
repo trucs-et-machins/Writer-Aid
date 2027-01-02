@@ -7,6 +7,7 @@ use wa_sync::{FolderRemote, Http, Remote, UreqHttp};
 use super::RemoteConfig;
 use super::token::{self, SignIn};
 use crate::error::AppError;
+use crate::phone::{self, AskPhone};
 use crate::session::{Inner, SessionManager};
 
 /// Why a Dropbox remote without a token cannot sync.
@@ -55,12 +56,19 @@ pub(crate) fn attach_token(manager: &SessionManager, inner: &mut Inner) {
     }
 }
 
-/// Opens the remote `config` describes.
+/// Opens the remote `config` describes. On a phone a folder is opened behind its access
+/// check. Nothing is asked of the phone here, so the session lock may be held.
 pub(crate) fn open_remote(
+    phone: Option<&AskPhone>,
     config: &RemoteConfig,
     token: Option<&SignIn>,
 ) -> Result<Box<dyn Remote + Send>, AppError> {
-    open_remote_with(config, token, UreqHttp::new())
+    match (phone, &config.folder) {
+        (Some(ask), Some(folder)) if config.kind == RemoteKind::Folder => {
+            Ok(Box::new(phone::gated(ask, folder.clone())))
+        },
+        _ => open_remote_with(config, token, UreqHttp::new()),
+    }
 }
 
 /// [`open_remote`] over any HTTP client. Dropbox always uses the App key stored with the

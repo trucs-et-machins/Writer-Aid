@@ -112,6 +112,11 @@ pub fn has_folder_picker() -> bool {
     !crate::platform::is_android()
 }
 
+/// Whether folders are those of a phone, chosen in the app with "All files access".
+pub fn phone_folders() -> bool {
+    cfg!(target_arch = "wasm32") && crate::platform::is_android()
+}
+
 /// Asks the app for a folder with its native picker; `None` if cancelled or unavailable.
 pub fn pick_folder(title: &str) -> LocalFuture<Option<String>> {
     let asked = super::call(&PickFolder {

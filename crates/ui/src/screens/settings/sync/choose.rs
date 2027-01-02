@@ -2,8 +2,8 @@
 //! Settings and joining (`screens/unlock/join.rs`).
 
 use leptos::prelude::{
-    AddAnyAttr, AnyView, ClassAttribute, CollectView, Effect, ElementChild, Get, IntoAny, IntoView,
-    Set, component, on_cleanup, view,
+    AddAnyAttr, AnyView, ClassAttribute, CollectView, Effect, ElementChild, Get, GetUntracked,
+    IntoAny, IntoView, Set, component, on_cleanup, view,
 };
 use wa_api::RemoteKind;
 
@@ -11,29 +11,25 @@ use super::super::row::Row;
 use super::dropbox_form::DropboxForm;
 use super::folder_form::FolderForm;
 use super::nextcloud_form::NextcloudForm;
+use super::phone_folder_form::PhoneFolderForm;
 use super::webdav::WebDavForm;
+use crate::backend;
 use crate::components::{Button, ButtonStyle};
-use crate::platform;
 use crate::state::connecting::button_id;
 use crate::state::{use_app, use_connecting, use_linking};
 
-/// The places offered, in order; Android has no folder sync.
-pub fn offered(android: bool) -> Vec<RemoteKind> {
-    let mut places = vec![
-        RemoteKind::Nextcloud,
-        RemoteKind::Koofr,
-        RemoteKind::Dropbox,
-        RemoteKind::Folder,
-        RemoteKind::WebDav,
-    ];
-    if android {
-        places.retain(|place| *place != RemoteKind::Folder);
-    }
-    places
-}
+/// The places offered, in order.
+pub const OFFERED: [RemoteKind; 5] = [
+    RemoteKind::Nextcloud,
+    RemoteKind::Koofr,
+    RemoteKind::Dropbox,
+    RemoteKind::Folder,
+    RemoteKind::WebDav,
+];
 
-/// The name of `place` in the list, one line about it and its button.
-pub const fn offer(place: RemoteKind) -> [&'static str; 3] {
+/// The name of `place` in the list, one line about it and its button; `phone` for the folder
+/// of a phone.
+pub const fn offer(place: RemoteKind, phone: bool) -> [&'static str; 3] {
     match place {
         RemoteKind::Nextcloud => [
             "Nextcloud",
@@ -49,6 +45,11 @@ pub const fn offer(place: RemoteKind) -> [&'static str; 3] {
             "Dropbox",
             "2 GB free. Writer Aid uses only its own folder.",
             "Connect",
+        ],
+        RemoteKind::Folder if phone => [
+            "Folder on this phone",
+            "A folder that Syncthing keeps in step. No account, no cloud.",
+            "Use a folder…",
         ],
         RemoteKind::Folder => [
             "A folder",
@@ -97,6 +98,11 @@ pub fn Chooser(
     let connecting = use_connecting();
     let linking = use_linking();
     Effect::new(move |_| {
+        if connecting.choice.get().is_none() && connecting.phone.went.get_untracked() {
+            connecting.choice.set(Some(RemoteKind::Folder));
+        }
+    });
+    Effect::new(move |_| {
         if connecting.choice.get().is_none() && linking.entering.get() {
             connecting.choice.set(Some(RemoteKind::Dropbox));
         }
@@ -117,10 +123,11 @@ pub fn Chooser(
 /// One row for each place.
 fn list() -> AnyView {
     let connecting = use_connecting();
-    offered(platform::is_android())
+    let phone = backend::phone_folders();
+    OFFERED
         .into_iter()
         .map(|place| {
-            let [title, detail, action] = offer(place);
+            let [title, detail, action] = offer(place, phone);
             view! {
                 <Row title=title detail=detail>
                     <Button
@@ -146,6 +153,9 @@ fn form(place: RemoteKind, way: Entry) -> AnyView {
             view! { <WebDavForm service=place way=way /> }.into_any()
         },
         RemoteKind::Dropbox => view! { <DropboxForm way=way /> }.into_any(),
+        RemoteKind::Folder if backend::phone_folders() => {
+            view! { <PhoneFolderForm way=way /> }.into_any()
+        },
         RemoteKind::Folder => view! { <FolderForm way=way /> }.into_any(),
         RemoteKind::None => ().into_any(),
     }
@@ -177,21 +187,18 @@ pub fn forget_on_leaving() {
 mod tests {
     use wa_api::RemoteKind;
 
-    use super::{offer, offered};
+    use super::{OFFERED, offer};
 
     #[test]
-    fn android_offers_every_place_but_a_folder() {
-        let desktop = offered(false);
-        assert_eq!(desktop.len(), 5, "all");
-        assert_eq!(desktop.first(), Some(&RemoteKind::Nextcloud));
-        let android = offered(true);
-        assert_eq!(android.len(), 4, "one less");
-        assert!(!android.contains(&RemoteKind::Folder));
-        for place in desktop {
-            assert!(
-                offer(place).iter().all(|text| !text.is_empty()),
-                "{place:?}"
-            );
+    fn every_place_has_words_and_a_phone_names_its_folder() {
+        for place in OFFERED {
+            for phone in [false, true] {
+                let words = offer(place, phone);
+                assert!(words.iter().all(|text| !text.is_empty()), "{place:?}");
+                assert!(place == RemoteKind::Folder || words == offer(place, false));
+            }
         }
+        assert_eq!(offer(RemoteKind::Folder, true)[0], "Folder on this phone");
+        assert_eq!(offer(RemoteKind::Folder, false)[0], "A folder");
     }
 }

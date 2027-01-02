@@ -4,7 +4,9 @@
 //! the 24 words open them. The join marker says they all came from joining, so none holds
 //! edits made here. It is set before the first download and gone before a vault opens.
 
-use wa_api::RemoteKind;
+use std::path::PathBuf;
+
+use wa_api::{ApiError, RemoteKind};
 use wa_domain::VaultId;
 use wa_sync::{Remote, SyncError, Versioned};
 use wa_vault::{
@@ -16,12 +18,20 @@ use super::rekeyed;
 use crate::error::AppError;
 use crate::fence::Fence;
 use crate::paths::Paths;
+use crate::phone;
 use crate::session::SessionManager;
 
 /// Why a device without a vault cannot use a remote without one.
 const NOTHING_THERE: &str = "there is no vault there yet. On your first device, connect sync \
      and wait until it says synced. Then check that this device uses the same account, \
      or the same folder";
+/// [`NOTHING_THERE`] on a phone, where another tool may still be copying the vault there.
+const NOTHING_THERE_YET: &str = "there is no complete vault there yet. On your first \
+     device, connect sync and wait until it says synced, then wait until Syncthing has \
+     finished copying to this phone. Then check that you chose the same folder";
+/// Why a phone does not upload into a folder holding files but no main file.
+const HALF_THERE: &str = "this folder holds part of a vault: its main file has not arrived \
+     yet. Wait until Syncthing has finished, or choose an empty folder";
 /// Why a remote header cannot be joined.
 const BAD_HEADER: &str = "the vault there is damaged";
 /// Why a place holding only a vault of another version of the app cannot be joined.
@@ -126,12 +136,51 @@ pub(super) fn check_header(bytes: &[u8], paths: &Paths, fence: Fence) -> Result<
 }
 
 /// What a round that found no vault on the remote tells the writer.
-pub(super) fn vanished(paths: &Paths) -> AppError {
-    if only_downloads(paths) {
-        AppError::invalid(NOTHING_THERE)
+pub(super) fn vanished(manager: &SessionManager) -> AppError {
+    if only_downloads(&manager.paths) {
+        phone_words(manager, AppError::invalid(NOTHING_THERE))
     } else {
         SyncError::Vanished.into()
     }
+}
+
+/// `err` with the words that fit this device: on a phone, "nothing there" also means that
+/// the vault may still be arriving.
+pub(super) fn phone_words(manager: &SessionManager, err: AppError) -> AppError {
+    let nothing = matches!(&err, AppError::Api(ApiError::Invalid(why)) if why == NOTHING_THERE);
+    if nothing && manager.phone.get().is_some() {
+        AppError::invalid(NOTHING_THERE_YET)
+    } else {
+        err
+    }
+}
+
+/// On a phone holding a vault, before a first upload into `folder`: refuses one that another
+/// vault is still being copied into, which the upload would give a second header. Asks the
+/// phone, so the session lock must be free.
+pub(super) fn refuse_half_copied(
+    manager: &SessionManager,
+    folder: Option<&PathBuf>,
+) -> Result<(), AppError> {
+    let (Some(ask), Some(folder)) = (manager.phone.get(), folder) else {
+        return Ok(());
+    };
+    if !Vault::exists(&manager.paths.vault()) {
+        return Ok(());
+    }
+    let header = rekeyed::scope(&manager.paths).placed(HEADER_FILE);
+    if phone::gated(ask, folder.clone()).half_copied(&header)? {
+        return Err(AppError::invalid(HALF_THERE));
+    }
+    Ok(())
+}
+
+/// [`refuse_half_copied`] for the next round: until the first good one, the place may have
+/// filled up since it was connected.
+pub(super) fn refuse_first_upload(manager: &SessionManager) -> Result<(), AppError> {
+    let remote = manager.lock().remote.clone();
+    let folder = remote.folder.filter(|_| remote.fresh);
+    refuse_half_copied(manager, folder.as_ref())
 }
 
 /// Before connecting: marks an empty device as joining.

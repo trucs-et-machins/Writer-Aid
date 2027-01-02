@@ -19,7 +19,7 @@ mod unlocked;
 pub(crate) mod vault;
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 
 use serde_json::Value;
 use wa_api::{
@@ -42,6 +42,7 @@ use crate::error::AppError;
 use crate::fence::Fence;
 use crate::files::{self, DeviceInfo};
 use crate::paths::Paths;
+use crate::phone::{self, AskPhone};
 use crate::rekey;
 use crate::sealed;
 use crate::story_maps;
@@ -98,6 +99,8 @@ pub(crate) struct SessionManager {
     running: AtomicBool,
     /// Which picture import is the newest.
     pub(crate) imports: Imports,
+    /// How to ask the phone about its shared storage; never set on a computer.
+    pub(crate) phone: OnceLock<AskPhone>,
 }
 
 impl SessionManager {
@@ -141,6 +144,7 @@ impl SessionManager {
             notify,
             running: AtomicBool::new(true),
             imports: Imports::default(),
+            phone: OnceLock::new(),
         })
     }
 
@@ -155,6 +159,7 @@ impl SessionManager {
             RecoverVault::NAME => return secret(request, |c| vault::recover(self, c)),
             name if name.starts_with(rekey::PREFIX) => return rekey::handle(self, request),
             name if name.starts_with(sync::PREFIX) => return sync::handle(self, request),
+            name if name.starts_with(phone::PREFIX) => return phone::handle(self, &request),
             _ => &request,
         };
         match request.name.as_str() {

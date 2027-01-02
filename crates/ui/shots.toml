@@ -3719,3 +3719,101 @@ name = "sync-conflicts-dark-desktop"
 route = "/sync?conflicts"
 theme = "dark"
 viewport = "desktop"
+
+# A folder on the phone (Android): `?place=phone…` (states: `src/backend/demo/phone_folder.rs`).
+
+[[shot]]
+name = "phone-folder-ask-light"
+route = "/settings?section=sync&place=phone-ask"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "phone-folder-ask-dark"
+route = "/settings?section=sync&place=phone-ask"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "phone-folder-browse-light"
+route = "/settings?section=sync&place=phone-browse"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "phone-folder-browse-dark"
+route = "/settings?section=sync&place=phone-browse"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "phone-folder-folder-light"
+route = "/settings?section=sync&place=phone-folder"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "phone-folder-folder-dark"
+route = "/settings?section=sync&place=phone-folder"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "phone-folder-revoked-light"
+route = "/settings?section=sync&place=phone-revoked"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "phone-folder-revoked-dark"
+route = "/settings?section=sync&place=phone-revoked"
+theme = "dark"
+viewport = "phone"
+
+[[shot]]
+name = "phone-folder-still-off-light"
+route = "/settings?section=sync&place=phone-still-off"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "phone-folder-old-light"
+route = "/settings?section=sync&place=phone-old"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "phone-folder-new-light"
+route = "/settings?section=sync&place=phone-new"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "phone-folder-list-light"
+route = "/settings?section=sync&place=phone"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "phone-folder-synced-light"
+route = "/settings?section=sync&place=phone-synced"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "phone-folder-join-light"
+route = "/unlock?join=form&place=phone-browse"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "phone-folder-join-found-light"
+route = "/unlock?join=form&place=phone-folder"
+theme = "light"
+viewport = "phone"
+
+[[shot]]
+name = "phone-folder-join-revoked-light"
+route = "/unlock?join=cut&place=phone-revoked"
+theme = "light"
+viewport = "phone"

@@ -4,36 +4,49 @@
 //! location is proven to be the same one: a base recorded elsewhere could make an older
 //! version look newer. Nothing is saved before the remote passed its checks.
 
+use std::path::PathBuf;
 use std::sync::MutexGuard;
 
 use wa_api::{ApiError, MoveCheck, RemoteKind, SyncPhase, SyncStatus};
-use wa_sync::{FolderRemote, Http, Remote, SyncError, UreqHttp};
+use wa_sync::{Http, Remote, SyncError, UreqHttp};
 use wa_vault::fsx;
 
 use super::join::{self, check_remote};
 use super::round::round;
 use super::token::{self, SignIn};
-use super::{RemoteConfig, SyncInfo, attach_token, nextcloud, sync_reply};
+use super::{RemoteConfig, SyncInfo, attach_token, nextcloud, open_remote, sync_reply};
 use crate::attachments::queue;
 use crate::error::AppError;
 use crate::files;
+use crate::phone;
 use crate::session::{Session, SessionManager, outside_path};
 
-/// `sync.connect_folder`: checks the folder, makes it the remote, syncs once.
+/// `sync.connect_folder`: checks the folder, makes it the remote, syncs once. On a phone the
+/// folder follows the rules of `phone/places.rs` and needs "All files access".
 pub(crate) fn connect_folder(manager: &SessionManager, path: &str) -> Result<SyncStatus, AppError> {
+    let phone = manager.phone.get();
+    let folder = match phone {
+        Some(ask) => phone::sync_folder(manager, ask, path)?,
+        None => existing_folder(manager, path)?,
+    };
+    let config = RemoteConfig {
+        kind: RemoteKind::Folder,
+        folder: Some(folder),
+        ..RemoteConfig::default()
+    };
+    let remote = open_remote(phone, &config, None)?;
+    adopt_during(manager, &manager.rounds(), (config, None), remote)
+}
+
+/// A computer's sync folder: any folder that exists outside the app's data.
+fn existing_folder(manager: &SessionManager, path: &str) -> Result<PathBuf, AppError> {
     let folder = outside_path(manager, path)?;
     if !folder.is_dir() {
         return Err(AppError::invalid(
             "that folder does not exist or its drive is not connected",
         ));
     }
-    let remote = Box::new(FolderRemote::new(folder.clone()));
-    let config = RemoteConfig {
-        kind: RemoteKind::Folder,
-        folder: Some(folder),
-        ..RemoteConfig::default()
-    };
-    adopt_during(manager, &manager.rounds(), (config, None), remote)
+    Ok(folder)
 }
 
 /// [`adopt_during`] with its own round lock.
@@ -59,7 +72,8 @@ pub(super) fn adopt_during(
     (mut config, token): (RemoteConfig, Option<SignIn>),
     mut remote: Box<dyn Remote + Send>,
 ) -> Result<SyncStatus, AppError> {
-    let held = check_remote(&mut *remote, &manager.paths, manager.fence)?;
+    let held = check_remote(&mut *remote, &manager.paths, manager.fence)
+        .map_err(|err| join::phone_words(manager, err))?;
     let old = manager.lock().remote.clone();
     let named = !config.kind.is_webdav() || old.location == config.location;
     let same_place = old.kind == config.kind
@@ -69,6 +83,9 @@ pub(super) fn adopt_during(
     config.fresh = !held;
     if same_place && !held && !old.fresh {
         return Err(SyncError::Vanished.into());
+    }
+    if !held {
+        join::refuse_half_copied(manager, config.folder.as_ref())?;
     }
     join::mark(&manager.paths)?;
     let proven = same_place && config.location.is_some() && old.location == config.location;

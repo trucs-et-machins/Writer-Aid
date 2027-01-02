@@ -47,7 +47,7 @@ fn a_root_that_is_no_folder_is_vanished_and_one_that_cannot_be_looked_at_is_not(
     let listed = FolderRemote::new(&file).list();
     assert!(matches!(listed, Err(SyncError::Vanished)), "{listed:?}");
     let unseen = FolderRemote::new(file.join("inside")).list();
-    assert_eq!(refused(&unseen), Some("inside"), "{unseen:?}");
+    assert_eq!(refused(&unseen), Some("the sync folder"), "{unseen:?}");
 }
 
 /// The lock that every create takes holds the writer up between its look and its write.

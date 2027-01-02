@@ -19,6 +19,7 @@ pub fn problem_line(status: &SyncStatus) -> Option<String> {
         SyncProblem::Full => Some(format!(
             "{place} has no room for some files. They wait on this device, and the others sync. Make room there, then sync now."
         )),
+        SyncProblem::NoAccess => Some("Sync is off: no access to the folder.".to_owned()),
         SyncProblem::LocationMissing => None,
     }
 }
@@ -54,6 +55,8 @@ mod tests {
         status.phase = SyncPhase::Syncing;
         assert_eq!(problem_line(&status), None, "a try is running");
         status.phase = SyncPhase::Idle;
+        status.problem = Some(SyncProblem::NoAccess);
+        assert!(problem_line(&status).unwrap().contains("no access"));
         status.problem = Some(SyncProblem::LocationMissing);
         assert_eq!(problem_line(&status), None, "has its own notice");
     }

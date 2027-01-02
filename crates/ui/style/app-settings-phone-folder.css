@@ -1,0 +1,142 @@
+/* A folder on the phone: the permission's facts and the folder browser. Owned by the UI core. */
+
+.wa-phone-folder__heading {
+  font: var(--wa-type-title-medium);
+  letter-spacing: var(--md-sys-typescale-title-medium-tracking);
+  scroll-margin-top: 4.5rem;
+}
+
+.wa-phone-folder__heading:focus,
+.wa-crumbs__here:focus {
+  outline: none;
+}
+
+.wa-unlock__step .wa-phone-folder__heading {
+  margin-top: var(--wa-space-2);
+}
+
+ul.wa-phone-folder__facts {
+  display: grid;
+  gap: var(--wa-space-2);
+  padding-inline-start: 1.25rem;
+  list-style: disc;
+  font: var(--wa-type-body-medium);
+  letter-spacing: var(--md-sys-typescale-body-medium-tracking);
+}
+
+.wa-phone-folder__note,
+.wa-phone-folder__about {
+  font: var(--wa-type-body-medium);
+  letter-spacing: var(--md-sys-typescale-body-medium-tracking);
+}
+
+/* An announcement region that is still empty takes no room. */
+.wa-phone-folder__status:not(:has(p)) {
+  margin-top: calc(-1 * var(--wa-space-4));
+}
+
+.wa-phone-folder__note {
+  padding: var(--wa-space-3) var(--wa-space-4);
+  border-radius: var(--md-sys-shape-corner-medium);
+  background: var(--md-sys-color-surface-container-highest);
+}
+
+.wa-phone-folder__about {
+  display: grid;
+  gap: var(--wa-space-2);
+}
+
+.wa-phone-folder__actions {
+  gap: var(--wa-space-2);
+}
+
+.wa-phone-folder__actions:not(:has(button)) {
+  display: none;
+}
+
+ol.wa-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  list-style: none;
+  font: var(--wa-type-label-large);
+}
+
+.wa-crumbs li {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.wa-crumbs__step {
+  min-width: 48px;
+  min-height: 48px;
+  padding-inline: var(--wa-space-1);
+  border: 0;
+  background: none;
+  color: var(--md-sys-color-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.wa-crumbs__here {
+  min-height: 48px;
+  padding-inline: var(--wa-space-1);
+  font-weight: 600;
+}
+
+ul.wa-folders {
+  list-style: none;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.wa-folders li {
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.wa-folders__row {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-3);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--wa-space-2) var(--wa-space-1);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: var(--wa-type-body-large);
+  text-align: start;
+  cursor: pointer;
+}
+
+.wa-folders__row > .wa-icon {
+  flex: none;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.wa-folders__name {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--wa-space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.wa-folders__sign {
+  flex-basis: auto;
+  padding-inline: var(--wa-space-2);
+  border-radius: var(--md-sys-shape-corner-small);
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  font: var(--wa-type-label-medium);
+}
+
+@media (hover: hover) {
+  :is(.wa-folders__row, .wa-crumbs__step):hover {
+    background: var(--md-sys-color-surface-container-high);
+  }
+}

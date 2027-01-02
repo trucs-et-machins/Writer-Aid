@@ -4,7 +4,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use wa_vault::fsx::{plain_name, remove_optional, write_existing, write_new};
+use wa_vault::fsx::{plain_name, read_optional, remove_optional, write_existing_if, write_new};
 
 use crate::encode::content_hash;
 use crate::error::{RemoteError, SyncError};
@@ -20,9 +20,10 @@ use crate::versioned::{FORMAT_DIR, FORMAT3_DIR};
 /// Headers of other formats are only looked for, never read, and listed as unreadable;
 /// nothing else of the root or of other formats' folders is opened, and no link is followed:
 /// a linked format folder is refused with [`SyncError::Protocol`], changing nothing.
-/// Checks of `Expect` cannot be atomic against an outside tool.
+/// Checks of `Expect` cannot be atomic against an outside tool: a put looks again just before
+/// its rename, and only that instant is left.
 /// The root must exist and is never created: without it every call is
-/// [`SyncError::Vanished`], since it may be an unplugged drive.
+/// [`SyncError::Vanished`], since it may be an unplugged drive or a dead mount.
 ///
 /// A listing reuses the hash of an image blob whose file is unchanged since an earlier one
 /// (see `local::blob_cache`), for at most a day. The hashes live in this
@@ -41,6 +42,11 @@ impl FolderRemote {
             root: root.into(),
             blobs: BlobCache::default(),
         }
+    }
+
+    /// The place's folder.
+    fn root(&self) -> &Path {
+        &self.root
     }
 
     /// Lists the place when the clock says `now`; also how many blob files were read.
@@ -77,8 +83,7 @@ impl FolderRemote {
                 Ok(())
             },
             Ok(_) => Err(SyncError::Vanished),
-            Err(err) if err.kind() == io::ErrorKind::NotFound => Err(SyncError::Vanished),
-            Err(err) => Err(SyncError::io(&self.root, err)),
+            Err(err) => Err(root_error(err)),
         }
     }
 
@@ -104,6 +109,63 @@ impl FolderRemote {
         }
         Ok(file)
     }
+
+    /// [`Remote::put`]; `written` runs once a replacement is on disk, before the last look.
+    fn put_watched(
+        &self,
+        path: &str,
+        bytes: &[u8],
+        expect: &Expect,
+        mut written: impl FnMut(),
+    ) -> Result<String, RemoteError> {
+        let file = self.file(path)?;
+        let current = layout::read_checked(&file, path)?.map(|old| content_hash(&old));
+        let holds = match expect {
+            Expect::Absent => current.is_none(),
+            Expect::Rev(rev) => current.as_ref() == Some(rev),
+        };
+        if !holds {
+            return Err(SyncError::conflict(path));
+        }
+        make_parent(&self.root, &file)?;
+        let wrote = match expect {
+            Expect::Absent => write_new(&file, bytes).map(|()| true),
+            Expect::Rev(rev) => write_existing_if(&file, bytes, || {
+                written();
+                is_at(&file, path, rev)
+            }),
+        };
+        match wrote {
+            Ok(true) => Ok(content_hash(bytes)),
+            Ok(false) => Err(SyncError::conflict(path)),
+            Err(err) if err.kind() == io::ErrorKind::AlreadyExists => {
+                Err(SyncError::conflict(path))
+            },
+            Err(err) => Err(SyncError::io(&file, err)),
+        }
+    }
+}
+
+/// What it means that the root cannot be looked at: one that is gone, or whose mount is
+/// dead, has vanished. Its name is the writer's, so the error does not carry it.
+fn root_error(err: io::Error) -> SyncError {
+    let gone = [io::ErrorKind::NotFound, io::ErrorKind::NotConnected];
+    if gone.contains(&err.kind()) {
+        SyncError::Vanished
+    } else {
+        SyncError::Io {
+            path: "the sync folder".to_owned(),
+            source: err,
+        }
+    }
+}
+
+/// Whether the file of vault path `path` still is at `rev`.
+fn is_at(file: &Path, path: &str, rev: &str) -> io::Result<bool> {
+    if layout::refuse_long_blob(file, path).is_err() {
+        return Ok(false);
+    }
+    Ok(read_optional(file)?.is_some_and(|bytes| content_hash(&bytes) == rev))
 }
 
 /// Creates the folders between `root` and `file`, but never `root` itself.
@@ -127,6 +189,7 @@ fn make_parent(root: &Path, file: &Path) -> Result<(), SyncError> {
     Ok(())
 }
 
+pub use gated::{Gate, GatedFolder};
 use listing::{Found, collect, generations, other_formats};
 
 impl Remote for FolderRemote {
@@ -142,27 +205,7 @@ impl Remote for FolderRemote {
     }
 
     fn put(&mut self, path: &str, bytes: &[u8], expect: &Expect) -> Result<String, RemoteError> {
-        let file = self.file(path)?;
-        let current = layout::read_checked(&file, path)?.map(|old| content_hash(&old));
-        let holds = match expect {
-            Expect::Absent => current.is_none(),
-            Expect::Rev(rev) => current.as_ref() == Some(rev),
-        };
-        if !holds {
-            return Err(SyncError::conflict(path));
-        }
-        make_parent(&self.root, &file)?;
-        let written = match expect {
-            Expect::Absent => write_new(&file, bytes),
-            Expect::Rev(_) => write_existing(&file, bytes),
-        };
-        match written {
-            Err(err) if err.kind() == io::ErrorKind::AlreadyExists => {
-                Err(SyncError::conflict(path))
-            },
-            Err(err) => Err(SyncError::io(&file, err)),
-            Ok(()) => Ok(content_hash(bytes)),
-        }
+        self.put_watched(path, bytes, expect, || ())
     }
 
     fn delete(&mut self, path: &str, rev: &str) -> Result<(), RemoteError> {
@@ -179,6 +222,8 @@ impl Remote for FolderRemote {
 mod blob_hash_tests;
 #[cfg(test)]
 mod blob_tests;
+mod gated;
+mod half;
 #[cfg(test)]
 #[cfg(unix)]
 mod link_tests;
@@ -186,5 +231,7 @@ mod listing;
 #[cfg(test)]
 #[cfg(unix)]
 mod put_tests;
+#[cfg(test)]
+mod shared_tests;
 #[cfg(test)]
 mod tests;

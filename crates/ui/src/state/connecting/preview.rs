@@ -29,6 +29,13 @@ pub fn show(connecting: &Connecting, app: AppState) {
         },
         Some("dropbox") => connecting.open(RemoteKind::Dropbox),
         Some("folder") => connecting.open(RemoteKind::Folder),
+        Some("phone-ask" | "phone-old" | "phone-browse" | "phone-folder" | "phone-new") => {
+            connecting.open(RemoteKind::Folder);
+        },
+        Some("phone-still-off") => {
+            connecting.open(RemoteKind::Folder);
+            connecting.phone.went.set(true);
+        },
         Some("refused") => {
             connecting.open(RemoteKind::WebDav);
             fill("https://files.example.org/dav", "ana");

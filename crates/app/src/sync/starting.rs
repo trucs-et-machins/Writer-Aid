@@ -1,7 +1,10 @@
-//! What the sync status says at startup, before the first round.
+//! What sync starts from: the status before the first round, and the state of the last one.
+
+use std::path::Path;
 
 use wa_api::{RemoteKind, SyncPhase, SyncProblem};
-use wa_sync::SyncState;
+use wa_sync::{SyncError, SyncState};
+use wa_vault::fsx;
 
 use super::{RemoteConfig, SyncInfo, reconnect};
 use crate::paths::Paths;
@@ -23,4 +26,15 @@ pub(crate) fn starting_info(session: &Session, remote: &RemoteConfig, paths: &Pa
         info.problem = remote.kind.is_webdav().then_some(SyncProblem::SignIn);
     }
     info
+}
+
+/// The sync state; a damaged one is replaced by an empty one, which never deletes a file.
+pub(super) fn load_state(file: &Path) -> Result<SyncState, SyncError> {
+    let loaded = SyncState::load(file);
+    if !matches!(loaded, Err(SyncError::State(_))) {
+        return loaded;
+    }
+    log::warn!("the sync state was damaged: comparing everything again");
+    fsx::remove_optional(file).map_err(|source| SyncError::io(file, source))?;
+    SyncState::load(file)
 }

@@ -56,6 +56,9 @@ pub enum SyncProblem {
     SignIn,
     /// The service has no room for some files. They wait on this device; the others sync.
     Full,
+    /// Android's "All files access" was turned off (or never on), so the sync folder on the
+    /// phone cannot be seen. The round stopped; what waits stays waiting (ADR 0042).
+    NoAccess,
 }
 
 /// Sync status shown in the status chip.

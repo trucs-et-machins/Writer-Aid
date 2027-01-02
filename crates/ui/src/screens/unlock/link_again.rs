@@ -6,13 +6,14 @@ use leptos::prelude::{
 };
 use wa_api::{RemoteKind, SyncPhase, SyncStatus};
 
-use crate::platform;
+use crate::backend;
 use crate::screens::settings::sync::again::{form, sign_in_waits};
 use crate::screens::settings::sync::choose::Entry;
 use crate::screens::settings::sync::dropbox::DropboxLink;
 use crate::screens::settings::sync::folder_form::FolderForm;
 use crate::screens::settings::sync::guide::FindKey;
 use crate::screens::settings::sync::names;
+use crate::screens::settings::sync::phone_folder_form::PhoneFolderForm;
 use crate::state::{use_app, use_connecting, use_linking};
 
 /// Whether a WebDAV form shows: from an error until a sync works. While joining, the app
@@ -39,7 +40,12 @@ pub fn LinkAgain(
     });
     move || match place.get() {
         RemoteKind::Dropbox => view! { <DropboxAgain main=main /> }.into_any(),
-        RemoteKind::Folder if !platform::is_android() => view! {
+        RemoteKind::Folder if backend::phone_folders() => view! {
+            <h3 class="wa-unlock__subtitle">{names::connect_again(RemoteKind::Folder)}</h3>
+            <PhoneFolderForm way=Entry::Again />
+        }
+        .into_any(),
+        RemoteKind::Folder => view! {
             <h3 class="wa-unlock__subtitle">{names::connect_again(RemoteKind::Folder)}</h3>
             <FolderForm way=Entry::Again />
         }
@@ -47,7 +53,7 @@ pub fn LinkAgain(
         place @ (RemoteKind::Nextcloud | RemoteKind::Koofr | RemoteKind::WebDav) => {
             view! { <WebDavAgain place=place /> }.into_any()
         },
-        RemoteKind::Folder | RemoteKind::None => ().into_any(),
+        RemoteKind::None => ().into_any(),
     }
 }
 

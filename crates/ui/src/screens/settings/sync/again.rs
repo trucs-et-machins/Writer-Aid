@@ -22,7 +22,7 @@ use crate::state::{Connecting, Linking, use_app, use_connecting, use_linking};
 pub const fn needs_sign_in(status: &SyncStatus) -> bool {
     match (status.remote, status.problem) {
         (RemoteKind::None | RemoteKind::Folder, _)
-        | (_, Some(SyncProblem::LocationMissing | SyncProblem::Full))
+        | (_, Some(SyncProblem::LocationMissing | SyncProblem::Full | SyncProblem::NoAccess))
         | (RemoteKind::Nextcloud | RemoteKind::Koofr | RemoteKind::WebDav, None) => false,
         (
             RemoteKind::Dropbox | RemoteKind::Nextcloud | RemoteKind::Koofr | RemoteKind::WebDav,

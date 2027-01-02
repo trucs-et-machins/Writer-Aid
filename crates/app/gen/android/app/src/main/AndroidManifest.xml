@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- The only permission: sync with Dropbox or a WebDAV service. -->
+    <!-- Sync with Dropbox or a WebDAV service. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Opt-in (ADR 0042): sync with a folder that another app such as Syncthing keeps in step.
+         Declaring it asks nothing; the writer turns "All files access" on in Android's settings
+         (StoragePlugin.kt opens that screen). Only encrypted files go into the folder. -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
 
     <!-- Lets Settings name the keyboard in use (KeyboardPlugin.kt); grants nothing else. -->
     <queries>

@@ -28,13 +28,14 @@ flowchart LR
 | Architecture | [Dropbox remote](architecture/dropbox.md) | Requests, listings, rate limits, what the fake server imitates |
 | Architecture | [WebDAV remote](architecture/webdav.md) | Nextcloud, Koofr and others: writing, listing, the connect test, the fake server |
 | Security | [threat-model](security/threat-model.md) | What we defend, what we do not |
-| Decisions | [adr/](adr/) | ADRs 0001 to 0041 |
+| Decisions | [adr/](adr/) | ADRs 0001 to 0042 |
 | Research | [stack](research/2026-11-stack.md), [tooling](research/2026-11-tooling.md), [sync-crypto](research/2026-11-sync-crypto.md), [feature-debate](research/2026-11-feature-debate.md) | Evidence behind the ADRs |
 | Guides | [install](guides/install.md) | Install, first start, the warnings: for friends |
 | Guides | [build your own AppImage](guides/build-appimage.md) | Linux without an RPM or DEB: one command |
 | Guides | [getting-started](guides/getting-started.md) | Set up a Fedora/Nobara machine |
 | Guides | [dropbox-setup](guides/dropbox-setup.md) | Connect Dropbox; your own app; register the shared app |
 | Guides | [webdav-setup](guides/webdav-setup.md) | Connect Nextcloud, Koofr or another WebDAV service; move there |
+| Guides | [syncthing-setup](guides/syncthing-setup.md) | Sync without a cloud; the folder on the phone |
 | Guides | [pull request screenshots](guides/pull-request-screenshots.md) | Take them, and show them in the description |
 | Guides | [releases](guides/releases.md) | Publish a version; go back to an older one |
 | Guides | [dependency updates](guides/dependency-updates.md) | Renovate, the weekly task, security exceptions |
@@ -88,6 +89,7 @@ flowchart LR
 | [0039](adr/0039-replace-across-the-book.md) | Replacing words across the book |
 | [0040](adr/0040-comparing-a-snapshot.md) | Seeing what changed since a snapshot |
 | [0041](adr/0041-webdav-places.md) | WebDAV places: Nextcloud, Koofr; why not S3 |
+| [0042](adr/0042-folder-on-the-phone.md) | A sync folder on the phone, with All files access |
 
 ## Doc rules
 

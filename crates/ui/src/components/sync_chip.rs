@@ -39,8 +39,16 @@ impl SyncLook {
             Some(SyncProblem::Full) if resting => {
                 return look("problem", "sync_problem", "No room left");
             },
-            Some(SyncProblem::SignIn | SyncProblem::Full | SyncProblem::LocationMissing) | None => {
+            Some(SyncProblem::NoAccess) if resting => {
+                return look("problem", "sync_problem", "Sync off: no access");
             },
+            Some(
+                SyncProblem::SignIn
+                | SyncProblem::Full
+                | SyncProblem::NoAccess
+                | SyncProblem::LocationMissing,
+            )
+            | None => {},
         }
         let unsynced = status.failed_files.len();
         match (&status.phase, status.conflicts, status.pending) {
@@ -172,6 +180,19 @@ mod tests {
         full.problem = Some(SyncProblem::Full);
         let look = SyncLook::of(Some(&full));
         assert_eq!((look.variant, &*look.label), ("problem", "No room left"));
+        full.problem = Some(SyncProblem::NoAccess);
+        let off = SyncLook::of(Some(&full));
+        assert_eq!(
+            (off.variant, &*off.label),
+            ("problem", "Sync off: no access")
+        );
+        full.phase = SyncPhase::Idle;
+        assert_eq!(
+            SyncLook::of(Some(&full)).label,
+            "Sync off: no access",
+            "never synced"
+        );
+        full.phase = SyncPhase::Error("any wording".to_owned());
         full.problem = Some(SyncProblem::SignIn);
         assert_eq!(SyncLook::of(Some(&full)).label, "Connect again");
         full.phase = SyncPhase::Syncing;

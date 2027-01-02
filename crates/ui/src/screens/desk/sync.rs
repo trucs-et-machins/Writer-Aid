@@ -24,6 +24,7 @@ use self::unreadable::Unreadable;
 use super::super::PaneBody;
 use super::super::settings::sync::again::needs_sign_in;
 use super::super::settings::sync::names;
+use super::super::settings::sync::no_access::{NoAccessNotice, when_words};
 use super::super::settings::sync::paused::PausedNotice;
 use crate::components::sync_chip::{SyncLook, sync_tip};
 use crate::components::{Button, ButtonStyle, Dialog, Icon, TopBar, last_synced};
@@ -123,7 +124,7 @@ pub fn SyncPanel(
                     <p class="wa-syncpanel__detail">{detail}</p>
                 </div>
             </div>
-            <PausedNotice />
+            <PausedNotice /><NoAccessNotice />
             <div class="wa-syncpanel__actions">
                 {move || (remote() != RemoteKind::None).then(|| view! {
                     <Button variant=ButtonStyle::Tonal icon="sync" on:click=sync_now attr:disabled=move || busy.get()>
@@ -146,6 +147,7 @@ pub fn detail_line(status: Option<&SyncStatus>) -> String {
     match status.filter(|status| status.remote != RemoteKind::None) {
         Some(status) => {
             let when = last_synced(Some(status)).unwrap_or_else(|| "Not synced yet".to_owned());
+            let when = when_words(status, when);
             format!("{} {when}.", phase_line(status))
         },
         None => ONLY_HERE.to_owned(),
