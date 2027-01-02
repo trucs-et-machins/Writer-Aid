@@ -140,6 +140,7 @@ pub(crate) const fn problem_of(err: &AppError, kind: RemoteKind) -> Option<SyncP
     match err {
         AppError::Sync(SyncError::Vanished) => Some(SyncProblem::LocationMissing),
         AppError::Sync(SyncError::Auth) if kind.is_webdav() => Some(SyncProblem::SignIn),
+        AppError::Sync(SyncError::NoAccess) => Some(SyncProblem::NoAccess),
         AppError::Sync(SyncError::Full(_)) => Some(SyncProblem::Full),
         AppError::Api(_)
         | AppError::Vault(_)

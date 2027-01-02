@@ -17,6 +17,7 @@ mod images;
 mod import;
 mod load;
 mod paths;
+mod phone;
 mod rekey;
 mod sealed;
 mod session;

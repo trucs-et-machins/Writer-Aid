@@ -60,6 +60,10 @@ pub enum SyncError {
     /// replaced. Nothing was changed on either side.
     #[error("the sync location looks empty or disconnected; nothing was changed")]
     Vanished,
+    /// The system does not let this app see the folder now. What it showed meanwhile may be
+    /// only a part, so nothing it listed counts.
+    #[error("the system does not let this app use the sync folder")]
+    NoAccess,
     /// A [`ConflictSink`](crate::ConflictSink) refused what the remote holds.
     #[error("the remote holds something that does not belong to this vault")]
     Refused,
