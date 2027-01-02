@@ -1,12 +1,13 @@
 //! `page.appearances` and `mentions.link`: where a page is named in the manuscript, and
 //! turning its plain mentions into links.
 
-use std::collections::BTreeSet;
+mod matching;
 
 use wa_api::{ApiError, Appearance, Appearances, Excerpt, LinkMentions, Linked, SaveBody, Spot};
-use wa_domain::{Page, PageId, find_links, find_mentions, link_spans, strip_comments};
+use wa_domain::{Page, PageId, find_mentions, link_spans, strip_comments};
 
-use crate::backlinks::{names, points_at, shown};
+pub(crate) use self::matching::{Scanned, Target, spots};
+use crate::backlinks::shown;
 use crate::calls::pages;
 use crate::ctx::Ctx;
 use crate::state::{State, invalid};
@@ -17,44 +18,26 @@ const BEFORE: usize = 36;
 
 /// Manuscript pages naming page `id`, in binder order, by link or by title or alias.
 pub(crate) fn appearances(state: &State, id: PageId) -> Result<Vec<Appearance>, ApiError> {
-    let target = state.live(id)?;
-    let plain = plain_names(target);
-    let folded = names(target);
+    let target = Target::of(state.live(id)?);
     let mut order = Vec::new();
     tree::flatten(&tree::binder(state), &mut order);
     Ok(order
         .into_iter()
         .filter(|scene| *scene != id)
         .filter_map(|scene| state.pages.get(&scene))
-        .filter_map(|scene| appearance(state, scene, id, &plain, &folded))
+        .filter_map(|scene| appearance(state, scene, &target))
         .collect())
 }
 
 /// How `scene` names the target, if it does.
-fn appearance(
-    state: &State,
-    scene: &Page,
-    target: PageId,
-    plain: &[String],
-    folded: &BTreeSet<String>,
-) -> Option<Appearance> {
+fn appearance(state: &State, scene: &Page, target: &Target) -> Option<Appearance> {
     let body = scene.body.as_str();
-    let mut spots: Vec<(usize, usize, bool)> = find_links(body)
-        .into_iter()
-        .filter(|link| points_at(link, target, folded))
-        .map(|link| (link.start, link.end, true))
-        .collect();
-    let linked = spots.len();
-    spots.extend(
-        find_mentions(body, plain)
-            .into_iter()
-            .map(|mention| (mention.start, mention.end, false)),
-    );
+    let spots = spots(&Scanned::of(body), target);
     if spots.is_empty() {
         return None;
     }
+    let linked = spots.iter().filter(|spot| spot.2).count();
     let unlinked = spots.len() - linked;
-    spots.sort_unstable();
     Some(Appearance {
         scene: state.summary(scene),
         linked: count(linked),
